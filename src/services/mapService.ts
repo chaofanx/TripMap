@@ -19,90 +19,99 @@ declare global {
   }
 }
 
-const LOCAL_STORAGE_KEY = 'tripmap_backup_v1';
-const LOCAL_CONFIG_KEY = 'tripmap_config_v1';
+const EMPTY_CONFIG: AmapConfig = {
+  amapWebServiceKey: '',
+  amapJsKey: '',
+  amapSecurityCode: '',
+};
 
 export async function loadInitialState(): Promise<{
+  ok: boolean;
+  authRequired?: boolean;
+  error?: string;
   savedTrips: { trips: TripPlan[]; activeTripId: string } | null;
   config: AmapConfig;
 }> {
   try {
     const resp = await fetch('/api/state');
-    if (resp.ok) {
-      const data = await resp.json();
+    if (resp.status === 401) {
       return {
-        savedTrips: data.savedTrips || null,
-        config: data.config || {
-          amapWebServiceKey: '',
-          amapJsKey: '',
-          amapSecurityCode: '',
-        },
+        ok: false,
+        authRequired: true,
+        savedTrips: null,
+        config: { ...EMPTY_CONFIG },
       };
     }
-  } catch {
-    // Fallback to localStorage
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return {
+        ok: false,
+        error: data.error || data.message || `读取数据库失败 (HTTP ${resp.status})`,
+        savedTrips: null,
+        config: { ...EMPTY_CONFIG },
+      };
+    }
+    return {
+      ok: true,
+      savedTrips: data.savedTrips || null,
+      config: data.config || { ...EMPTY_CONFIG },
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? `无法连接后端服务：${e.message}` : '无法连接后端服务',
+      savedTrips: null,
+      config: { ...EMPTY_CONFIG },
+    };
   }
-
-  let savedTrips = null;
-  let config: AmapConfig = {
-    amapWebServiceKey: '',
-    amapJsKey: '',
-    amapSecurityCode: '',
-  };
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) savedTrips = JSON.parse(raw);
-    const rawCfg = localStorage.getItem(LOCAL_CONFIG_KEY);
-    if (rawCfg) config = JSON.parse(rawCfg);
-  } catch {
-    // ignore
-  }
-  return { savedTrips, config };
 }
 
 export async function persistTripsState(
   trips: TripPlan[],
   activeTripId: string
-): Promise<void> {
+): Promise<{ ok: boolean; error?: string; authRequired?: boolean }> {
   const payload = { trips, activeTripId };
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // ignore quota errors
-  }
-  try {
-    await fetch('/api/state', {
+    const resp = await fetch('/api/state', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-  } catch {
-    // ignore offline
+    if (resp.status === 401) {
+      window.dispatchEvent(new Event('tripmap-auth-required'));
+      return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
+    }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data.ok === false) {
+      return {
+        ok: false,
+        error: data.error || data.message || `保存行程到数据库失败 (HTTP ${resp.status})`,
+      };
+    }
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? `保存失败：${e.message}` : '保存失败：网络异常',
+    };
   }
 }
 
 export async function saveAmapConfig(config: AmapConfig): Promise<AmapConfig> {
-  try {
-    // Never persist the LLM api key in browser storage
-    const { llmApiKey: _drop, clearLlmApiKey: _drop2, ...safe } = config;
-    localStorage.setItem(LOCAL_CONFIG_KEY, JSON.stringify(safe));
-  } catch {
-    // ignore
+  const resp = await fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  });
+  if (resp.status === 401) {
+    window.dispatchEvent(new Event('tripmap-auth-required'));
+    throw new Error('访问会话已过期，请重新验证口令');
   }
-  try {
-    const resp = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      return data.config;
-    }
-  } catch {
-    // ignore
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || data.ok === false) {
+    throw new Error(data.error || data.message || `保存配置到数据库失败 (HTTP ${resp.status})`);
   }
-  return config;
+  return data.config;
 }
 
 export async function testAmapWebServiceKey(key: string): Promise<{
@@ -122,20 +131,20 @@ export async function uploadGuideImage(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  try {
-    const resp = await fetch('/api/upload', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dataUrl, filename: file.name }),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.ok && data.url) return data.url;
-    }
-  } catch {
-    // Fallback to inline data URL if backend unavailable
+  const resp = await fetch('/api/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dataUrl, filename: file.name }),
+  });
+  if (resp.status === 401) {
+    window.dispatchEvent(new Event('tripmap-auth-required'));
+    throw new Error('访问会话已过期，请重新验证口令');
   }
-  return dataUrl;
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.ok || !data.url) {
+    throw new Error(data.error || data.message || `上传图片到数据库失败 (HTTP ${resp.status})`);
+  }
+  return data.url;
 }
 
 let amapJsLoadingPromise: Promise<any> | null = null;

@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+}
+
+model WorkspaceState {
+  id           String   @id @default("default")
+  activeTripId String   @default("")
+  updatedAt    DateTime @updatedAt
+}
+
+model TripRecord {
+  id             String   @id
+  workspaceId    String   @default("default")
+  name           String
+  departureCity  String   @default("")
+  city           String   @default("")
+  cities         Json     @default("[]")
+  startDate      String   @default("")
+  travelersCount Int      @default(2)
+  data           Json
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([workspaceId, sortOrder])
+}
+
+model AppConfig {
+  id                String   @id @default("default")
+  amapWebServiceKey String   @default("")
+  amapJsKey         String   @default("")
+  amapSecurityCode  String   @default("")
+  airlabsApiKey     String   @default("")
+  aviationstackKey  String   @default("")
+  llmBaseUrl        String   @default("")
+  llmApiKey         String   @default("")
+  llmModel          String   @default("")
+  planPrefs         Json?
+  updatedAt         DateTime @updatedAt
+}
+
+model UploadedFile {
+  id        String   @id
+  mimeType  String
+  data      Bytes
+  createdAt DateTime @default(now())
+}

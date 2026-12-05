@@ -64,6 +64,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             setDraft((prev) =>
               prev ? { ...prev, images: [...prev.images, url] } : prev
             );
+          } catch (err) {
+            alert(err instanceof Error ? err.message : '图片上传失败');
           } finally {
             setUploading(false);
           }
@@ -85,6 +87,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
       setDraft((prev) =>
         prev ? { ...prev, images: [...prev.images, ...urls] } : prev
       );
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '图片上传失败');
     } finally {
       setUploading(false);
       e.target.value = '';

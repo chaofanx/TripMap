@@ -1,0 +1,42 @@
+import { PrismaClient } from '@prisma/client';
+
+const globalForPrisma = globalThis as unknown as {
+  __tripmapPrisma?: PrismaClient;
+};
+
+export function resolvePostgresUrl(): string {
+  const candidates = [
+    process.env.DATABASE_URL_POOLED,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.PRISMA_DATABASE_URL,
+  ];
+  for (const c of candidates) {
+    const val = String(c || '').trim();
+    if (val.startsWith('postgres://') || val.startsWith('postgresql://')) {
+      return val;
+    }
+  }
+  return '';
+}
+
+export function isDatabaseConfigured(): boolean {
+  return Boolean(resolvePostgresUrl());
+}
+
+export function getPrisma(): PrismaClient {
+  if (!globalForPrisma.__tripmapPrisma) {
+    const url = resolvePostgresUrl();
+    if (!url) {
+      throw new Error(
+        '未配置 Prisma Postgres 数据库连接（请检查 DATABASE_URL_POOLED / DATABASE_URL / POSTGRES_URL）'
+      );
+    }
+    globalForPrisma.__tripmapPrisma = new PrismaClient({
+      datasources: {
+        db: { url },
+      },
+    });
+  }
+  return globalForPrisma.__tripmapPrisma;
+}

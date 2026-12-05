@@ -1,18 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ChevronDown,
   FolderPlus,
+  Home,
   KeyRound,
   Loader2,
+  Lock,
   MapPin,
   PanelLeftClose,
   PanelLeftOpen,
   PlaneTakeoff,
   Plus,
+  RefreshCw,
   Search,
   Share2,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -54,18 +59,31 @@ import { NewTripModal } from './components/NewTripModal';
 import { ExportItineraryModal } from './components/ExportItineraryModal';
 import { FlightManagerModal } from './components/FlightManagerModal';
 import { DayPlannerModal, type DayApplyPayload } from './components/DayPlannerModal';
+import { AccessGateModal } from './components/AccessGateModal';
+import { TripsHomePage } from './components/TripsHomePage';
 import { isLlmConfigured } from './services/llmService';
+import { fetchAuthStatus, logoutAccessCode } from './services/authService';
 import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
+import { parseImportedTripsJson } from './utils/tripImport';
 
 export function App() {
   const [trips, setTrips] = useState<TripPlan[]>([]);
   const [activeTripId, setActiveTripId] = useState<string>('');
+  const [viewPage, setViewPage] = useState<'home' | 'editor'>('home');
   const [config, setConfig] = useState<AmapConfig>({
     amapWebServiceKey: '',
     amapJsKey: '',
     amapSecurityCode: '',
   });
   const [hydrated, setHydrated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [authEnabled, setAuthEnabled] = useState(false);
+  const [authLocked, setAuthLocked] = useState(false);
+  const [storageMode, setStorageMode] = useState<'postgres' | 'local'>('postgres');
+  const [dbLoadError, setDbLoadError] = useState<string | null>(null);
+  const [dbSaveError, setDbSaveError] = useState<string | null>(null);
+  const [savingDb, setSavingDb] = useState(false);
+  const headerImportInputRef = useRef<HTMLInputElement | null>(null);
 
   // UI view state
   const [focusedDayId, setFocusedDayId] = useState<string>('all');
@@ -108,40 +126,95 @@ export function App() {
   } | null>(null);
   const lastPersistedSnapshotRef = useRef<string>('');
 
-  // Load saved state on mount
-  useEffect(() => {
-    void (async () => {
-      const { savedTrips, config: loadedCfg } = await loadInitialState();
-      setConfig(loadedCfg);
-      if (savedTrips && Array.isArray(savedTrips.trips) && savedTrips.trips.length > 0) {
-        const initActiveId = savedTrips.activeTripId || savedTrips.trips[0].id;
-        lastPersistedSnapshotRef.current = JSON.stringify({
-          trips: savedTrips.trips,
-          activeTripId: initActiveId,
-        });
-        setTrips(savedTrips.trips);
-        setActiveTripId(initActiveId);
-      } else {
-        const demo = createSampleQuanzhouTrip();
-        setTrips([demo]);
-        setActiveTripId(demo.id);
-      }
-      setHydrated(true);
-    })();
+  const loadWorkspaceState = useCallback(async () => {
+    setHydrated(false);
+    setDbLoadError(null);
+    const res = await loadInitialState();
+    if (res.authRequired) {
+      setAuthEnabled(true);
+      setAuthLocked(true);
+      setHydrated(false);
+      return;
+    }
+    if (!res.ok) {
+      setDbLoadError(res.error || '读取数据库失败，请检查数据库连接配置');
+      setHydrated(false);
+      return;
+    }
+    setConfig(res.config);
+    const loadedTrips =
+      res.savedTrips && Array.isArray(res.savedTrips.trips)
+        ? res.savedTrips.trips
+        : [];
+    const initActiveId =
+      res.savedTrips?.activeTripId || loadedTrips[0]?.id || '';
+    lastPersistedSnapshotRef.current = JSON.stringify({
+      trips: loadedTrips,
+      activeTripId: initActiveId,
+    });
+    setTrips(loadedTrips);
+    setActiveTripId(initActiveId);
+    setDbSaveError(null);
+    setHydrated(true);
   }, []);
 
-  // Auto-save whenever trips or activeTripId actually changes
+  const flushPersistToDb = useCallback(
+    async (nextTrips: TripPlan[], nextActiveId: string) => {
+      setSavingDb(true);
+      const res = await persistTripsState(nextTrips, nextActiveId);
+      setSavingDb(false);
+      if (res.ok) {
+        lastPersistedSnapshotRef.current = JSON.stringify({
+          trips: nextTrips,
+          activeTripId: nextActiveId,
+        });
+        setDbSaveError(null);
+      } else if (!res.authRequired) {
+        setDbSaveError(res.error || '保存行程到数据库失败');
+      }
+    },
+    []
+  );
+
+  // Check access gate + load saved state on mount
   useEffect(() => {
-    if (!hydrated || trips.length === 0) return;
+    void (async () => {
+      const status = await fetchAuthStatus();
+      setAuthEnabled(status.required);
+      setStorageMode(status.storageMode);
+      if (status.required && !status.authenticated) {
+        setAuthLocked(true);
+        setAuthChecking(false);
+        return;
+      }
+      setAuthLocked(false);
+      setAuthChecking(false);
+      await loadWorkspaceState();
+    })();
+  }, [loadWorkspaceState]);
+
+  // Listen for 401 session-expired events from API helpers
+  useEffect(() => {
+    const onAuthRequired = () => {
+      setAuthEnabled(true);
+      setAuthLocked(true);
+      setHydrated(false);
+    };
+    window.addEventListener('tripmap-auth-required', onAuthRequired);
+    return () => window.removeEventListener('tripmap-auth-required', onAuthRequired);
+  }, []);
+
+  // Auto-save whenever trips or activeTripId actually changes (DB only)
+  useEffect(() => {
+    if (!hydrated) return;
     const nextSnapshot = JSON.stringify({ trips, activeTripId });
     if (nextSnapshot === lastPersistedSnapshotRef.current) return;
 
     const timer = setTimeout(() => {
-      lastPersistedSnapshotRef.current = nextSnapshot;
-      void persistTripsState(trips, activeTripId);
+      void flushPersistToDb(trips, activeTripId);
     }, 400);
     return () => clearTimeout(timer);
-  }, [trips, activeTripId, hydrated]);
+  }, [trips, activeTripId, hydrated, flushPersistToDb]);
 
   // ESC cancels pickMode or dropdowns
   useEffect(() => {
@@ -1045,12 +1118,191 @@ export function App() {
     setSelectedPlaceId(airportPlace.id);
   };
 
-  if (!hydrated || !activeTrip) {
+  const handleImportTripsList = (imported: TripPlan[], openEditor = false) => {
+    if (imported.length === 0) return;
+    setTrips((prev) => [...imported, ...prev]);
+    setActiveTripId(imported[0].id);
+    setFocusedDayId('all');
+    setSelectedPlaceId(null);
+    if (openEditor) {
+      setViewPage('editor');
+    }
+  };
+
+  const handleHeaderImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = parseImportedTripsJson(
+          String(reader.result || ''),
+          new Set(trips.map((t) => t.id))
+        );
+        handleImportTripsList(imported, true);
+        setShowTripMenu(false);
+      } catch (err) {
+        alert(err instanceof Error ? err.message : '导入 JSON 失败');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  if (authChecking) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
-        <span className="text-sm font-semibold">正在加载 TripMap 旅行攻略地图...</span>
+        <span className="text-sm font-semibold">正在检查访问权限...</span>
       </div>
+    );
+  }
+
+  if (authLocked) {
+    return (
+      <AccessGateModal
+        storageMode={storageMode}
+        onUnlocked={() => {
+          setAuthLocked(false);
+          void loadWorkspaceState();
+        }}
+      />
+    );
+  }
+
+  if (dbLoadError) {
+    return (
+      <div className="min-h-screen w-screen flex items-center justify-center bg-slate-100 p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl border border-rose-200 shadow-lg p-7 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-extrabold text-slate-900">
+              读取 Prisma Postgres 数据库失败
+            </h1>
+            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 break-words">
+              {dbLoadError}
+            </p>
+            <p className="text-xs text-slate-500">
+              当前模式仅从云端数据库读写，不使用本地兜底文件。请检查数据库连接后重试。
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadWorkspaceState()}
+            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            重试连接数据库
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!hydrated) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
+        <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+        <span className="text-sm font-semibold">正在从数据库加载 TripMap 行程...</span>
+      </div>
+    );
+  }
+
+  const sharedModals = (
+    <>
+      <AmapKeyModal
+        isOpen={showKeyModal}
+        initialTab={keyModalInitialTab}
+        config={config}
+        onClose={() => setShowKeyModal(false)}
+        onSave={async (nextCfg) => {
+          const saved = await saveAmapConfig(nextCfg);
+          setConfig(saved);
+        }}
+      />
+
+      <NewTripModal
+        isOpen={showNewTripModal}
+        config={config}
+        onClose={() => setShowNewTripModal(false)}
+        onCreateTrip={(newTrip) => {
+          setTrips((prev) => [newTrip, ...prev]);
+          setActiveTripId(newTrip.id);
+          setSearchScopeCity('all');
+          setFocusedDayId(newTrip.days[0]?.id || 'all');
+          setSelectedPlaceId(null);
+          setViewPage('editor');
+        }}
+      />
+    </>
+  );
+
+  if (viewPage === 'home' || !activeTrip) {
+    return (
+      <>
+        <TripsHomePage
+          trips={trips}
+          activeTripId={activeTripId}
+          config={config}
+          authEnabled={authEnabled}
+          savingDb={savingDb}
+          dbError={dbSaveError}
+          onRetrySaveDb={() => void flushPersistToDb(trips, activeTripId)}
+          onOpenTrip={(tripId) => {
+            setActiveTripId(tripId);
+            setFocusedDayId('all');
+            setSelectedPlaceId(null);
+            setViewPage('editor');
+          }}
+          onCreateNewTrip={() => setShowNewTripModal(true)}
+          onImportTrips={(imported) => handleImportTripsList(imported, false)}
+          onDuplicateTrip={(src) => {
+            const copy: TripPlan = {
+              ...JSON.parse(JSON.stringify(src)),
+              id: `trip_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              name: `${src.name} (副本)`,
+              updatedAt: Date.now(),
+            };
+            setTrips((prev) => [copy, ...prev]);
+            setActiveTripId(copy.id);
+          }}
+          onRenameTrip={(tripId, newName) => {
+            setTrips((prev) =>
+              prev.map((t) =>
+                t.id === tripId ? { ...t, name: newName, updatedAt: Date.now() } : t
+              )
+            );
+          }}
+          onDeleteTrip={(tripId) => {
+            setTrips((prev) => {
+              const next = prev.filter((t) => t.id !== tripId);
+              if (activeTripId === tripId) {
+                setActiveTripId(next[0]?.id || '');
+              }
+              return next;
+            });
+          }}
+          onLoadDemoTrip={() => {
+            const demo = createSampleQuanzhouTrip();
+            demo.id = `trip_${Date.now()}`;
+            demo.updatedAt = Date.now();
+            setTrips((prev) => [demo, ...prev]);
+            setActiveTripId(demo.id);
+          }}
+          onOpenKeySettings={() => {
+            setKeyModalInitialTab('amap');
+            setShowKeyModal(true);
+          }}
+          onLockSession={async () => {
+            await logoutAccessCode();
+            setAuthLocked(true);
+            setHydrated(false);
+          }}
+        />
+        {sharedModals}
+      </>
     );
   }
 
@@ -1059,10 +1311,44 @@ export function App() {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-slate-100 overflow-hidden">
+      <input
+        ref={headerImportInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleHeaderImportJsonFile}
+        className="hidden"
+      />
+
+      {dbSaveError && (
+        <div className="bg-rose-600 text-white px-4 py-1.5 text-xs font-semibold flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>数据库保存失败：{dbSaveError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void flushPersistToDb(trips, activeTripId)}
+            className="px-2.5 py-0.5 rounded bg-white text-rose-700 font-bold cursor-pointer"
+          >
+            重试保存
+          </button>
+        </div>
+      )}
+
       {/* TOP NAVIGATION & SEARCH BAR */}
       <header className="h-14 bg-white border-b border-slate-200 px-3.5 flex items-center justify-between gap-3 shrink-0 z-[1000]">
-        {/* Brand + Trip Switcher */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Brand + Home + Trip Switcher */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewPage('home')}
+            title="返回行程管理主页"
+            className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <Home className="w-3.5 h-3.5 text-orange-600" />
+            <span className="hidden lg:inline">主页</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setShowPoolColumn(!showPoolColumn)}
@@ -1076,30 +1362,45 @@ export function App() {
             )}
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setViewPage('home')}
+            className="flex items-center gap-1.5 cursor-pointer"
+            title="返回行程主页"
+          >
             <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-sm shadow-2xs">
               图
             </div>
             <span className="font-extrabold text-sm text-slate-900 hidden sm:inline">
               TripMap
             </span>
-          </div>
+          </button>
 
           {/* Trip Selector Dropdown */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setShowTripMenu(!showTripMenu)}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-xs font-bold text-slate-800 flex items-center gap-1.5 max-w-[220px] cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-xs font-bold text-slate-800 flex items-center gap-1.5 max-w-[200px] cursor-pointer"
             >
               <span className="truncate">{activeTrip.name}</span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             </button>
 
             {showTripMenu && (
-              <div className="absolute left-0 top-10 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-[1500] space-y-1">
-                <div className="px-2.5 py-1 text-[11px] font-bold text-slate-400">
-                  我的旅行方案 ({trips.length})
+              <div className="absolute left-0 top-10 w-76 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-[1500] space-y-1">
+                <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-bold text-slate-400">
+                  <span>我的旅行方案 ({trips.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTripMenu(false);
+                      setViewPage('home');
+                    }}
+                    className="text-orange-600 hover:underline cursor-pointer"
+                  >
+                    全部管理 →
+                  </button>
                 </div>
                 {trips.map((t) => (
                   <div
@@ -1142,16 +1443,23 @@ export function App() {
                   </div>
                 ))}
 
-                <div className="border-t border-slate-100 pt-1 mt-1">
+                <div className="border-t border-slate-100 pt-1.5 mt-1 grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setShowTripMenu(false);
                       setShowNewTripModal(true);
                     }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <FolderPlus className="w-3.5 h-3.5" /> 新建我的元旦行程
+                    <FolderPlus className="w-3.5 h-3.5" /> 新建行程
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => headerImportInputRef.current?.click()}
+                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> 导入 JSON
                   </button>
                 </div>
               </div>
@@ -1506,6 +1814,21 @@ export function App() {
             <Share2 className="w-3.5 h-3.5" />
             <span>导出行程单</span>
           </button>
+
+          {authEnabled && (
+            <button
+              type="button"
+              onClick={async () => {
+                await logoutAccessCode();
+                setAuthLocked(true);
+                setHydrated(false);
+              }}
+              title="锁定退出当前口令会话"
+              className="p-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </header>
 
@@ -1651,16 +1974,7 @@ export function App() {
       </div>
 
       {/* MODALS */}
-      <AmapKeyModal
-        isOpen={showKeyModal}
-        initialTab={keyModalInitialTab}
-        config={config}
-        onClose={() => setShowKeyModal(false)}
-        onSave={async (nextCfg) => {
-          const saved = await saveAmapConfig(nextCfg);
-          setConfig(saved);
-        }}
-      />
+      {sharedModals}
 
       <FlightManagerModal
         isOpen={showFlightModal}
@@ -1722,27 +2036,13 @@ export function App() {
         onDelete={handleDeletePlace}
       />
 
-      <NewTripModal
-        isOpen={showNewTripModal}
-        config={config}
-        onClose={() => setShowNewTripModal(false)}
-        onCreateTrip={(newTrip) => {
-          setTrips((prev) => [newTrip, ...prev]);
-          setActiveTripId(newTrip.id);
-          setSearchScopeCity('all');
-          setFocusedDayId(newTrip.days[0]?.id || 'all');
-          setSelectedPlaceId(null);
-        }}
-      />
-
       <ExportItineraryModal
         isOpen={showExportModal}
         trip={activeTrip}
+        existingTripIds={new Set(trips.map((t) => t.id))}
         onClose={() => setShowExportModal(false)}
         onImportTripJson={(imported) => {
-          setTrips((prev) => [imported, ...prev]);
-          setActiveTripId(imported.id);
-          setFocusedDayId('all');
+          handleImportTripsList(imported, true);
         }}
       />
     </div>

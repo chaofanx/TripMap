@@ -182,20 +182,24 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
   };
 
   const handleSave = async () => {
-    await onSave({
-      amapWebServiceKey: wsKey.trim(),
-      amapJsKey: jsKey.trim(),
-      amapSecurityCode: secCode.trim(),
-      airlabsApiKey: airlabsKey.trim(),
-      aviationstackKey: avStackKey.trim(),
-      llmBaseUrl: llmBaseUrl.trim(),
-      llmModel: llmModel.trim(),
-      // Only sent when the user typed a new key; the server keeps the old one otherwise
-      ...(llmKeyInput.trim() ? { llmApiKey: llmKeyInput.trim() } : {}),
-      ...(clearLlmKey && !llmKeyInput.trim() ? { clearLlmApiKey: true } : {}),
-      planPrefs,
-    });
-    onClose();
+    try {
+      await onSave({
+        amapWebServiceKey: wsKey.trim(),
+        amapJsKey: jsKey.trim(),
+        amapSecurityCode: secCode.trim(),
+        airlabsApiKey: airlabsKey.trim(),
+        aviationstackKey: avStackKey.trim(),
+        llmBaseUrl: llmBaseUrl.trim(),
+        llmModel: llmModel.trim(),
+        // Only sent when the user typed a new key; the server keeps the old one otherwise
+        ...(llmKeyInput.trim() ? { llmApiKey: llmKeyInput.trim() } : {}),
+        ...(clearLlmKey && !llmKeyInput.trim() ? { clearLlmApiKey: true } : {}),
+        planPrefs,
+      });
+      onClose();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '保存配置到数据库失败');
+    }
   };
 
   return (
@@ -204,7 +208,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-orange-500 to-amber-500 text-white">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5" />
-            <h2 className="text-lg font-bold">API 数据源配置（仅本地保存）</h2>
+            <h2 className="text-lg font-bold">API 数据源配置（服务端安全保存）</h2>
           </div>
           <button
             type="button"

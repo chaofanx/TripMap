@@ -1,5 +1,11 @@
 node_modules/
 dist/
 data
+.env
+.env.*
+.vercel
 .DS_Store
 .idea
+
+.vercel
+.env*

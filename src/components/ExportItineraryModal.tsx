@@ -52,12 +52,17 @@ import {
   type PrintableCard,
   type PrintColorTheme,
 } from '../utils/exportLayout';
+import {
+  downloadTripJson,
+  parseImportedTripsJson,
+} from '../utils/tripImport';
 
 interface ExportItineraryModalProps {
   isOpen: boolean;
   trip: TripPlan;
+  existingTripIds?: Set<string>;
   onClose: () => void;
-  onImportTripJson: (imported: TripPlan) => void;
+  onImportTripJson: (imported: TripPlan[]) => void;
 }
 
 type ExportViewMode = 'a4' | 'long';
@@ -831,6 +836,7 @@ const A4SheetView: React.FC<
 export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   isOpen,
   trip,
+  existingTripIds,
   onClose,
   onImportTripJson,
 }) => {
@@ -1166,15 +1172,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   };
 
   const handleDownloadJson = () => {
-    const blob = new Blob([JSON.stringify(trip, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${trip.name}_tripmap.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTripJson(trip);
   };
 
   const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1183,17 +1181,14 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || '')) as TripPlan;
-        if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.places)) {
-          onImportTripJson({
-            ...parsed,
-            id: `trip_${Date.now()}`,
-            updatedAt: Date.now(),
-          });
-          onClose();
-        }
-      } catch {
-        alert('JSON 文件格式不正确');
+        const imported = parseImportedTripsJson(
+          String(reader.result || ''),
+          existingTripIds
+        );
+        onImportTripJson(imported);
+        onClose();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'JSON 文件格式不正确');
       }
     };
     reader.readAsText(file);
