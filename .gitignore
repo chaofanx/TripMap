@@ -1,5 +1,5 @@
 node_modules/
 dist/
-data/config.json
-data/uploads/
+data
 .DS_Store
+.idea
