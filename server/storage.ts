@@ -52,28 +52,31 @@ export async function loadSavedTrips(): Promise<SavedTripsPayload | null> {
 }
 
 export async function saveTripsState(payload: SavedTripsPayload): Promise<void> {
-  const trips = Array.isArray(payload.trips) ? payload.trips : [];
+  const rawTrips = Array.isArray(payload.trips) ? payload.trips : [];
   const activeTripId = String(payload.activeTripId || '');
   const prisma = getPrisma();
-  const ids = trips.map((t) => String(t.id)).filter(Boolean);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.workspaceState.upsert({
+  const normalized = rawTrips.map((trip, i) => ({
+    id: String(trip.id || `trip_${Date.now()}_${i}`),
+    trip,
+    sortOrder: i,
+  }));
+  const ids = normalized.map((x) => x.id);
+
+  // Use batch array $transaction to pipeline queries atomically without Prisma's 5s interactive TX timeout
+  await prisma.$transaction([
+    prisma.workspaceState.upsert({
       where: { id: 'default' },
       create: { id: 'default', activeTripId },
       update: { activeTripId },
-    });
-
-    await tx.tripRecord.deleteMany({
+    }),
+    prisma.tripRecord.deleteMany({
       where: {
         workspaceId: 'default',
         id: { notIn: ids.length ? ids : ['__none__'] },
       },
-    });
-
-    for (let i = 0; i < trips.length; i++) {
-      const trip = trips[i];
-      const id = String(trip.id || `trip_${Date.now()}_${i}`);
+    }),
+    ...normalized.map(({ id, trip, sortOrder }) => {
       const cities = Array.isArray(trip.cities)
         ? trip.cities.map(String)
         : trip.city
@@ -88,15 +91,15 @@ export async function saveTripsState(payload: SavedTripsPayload): Promise<void> 
         startDate: String(trip.startDate || ''),
         travelersCount: Math.max(1, Number(trip.travelersCount) || 2),
         data: trip,
-        sortOrder: i,
+        sortOrder,
       };
-      await tx.tripRecord.upsert({
+      return prisma.tripRecord.upsert({
         where: { id },
         create: { id, ...rowData },
         update: rowData,
       });
-    }
-  });
+    }),
+  ]);
 }
 
 export async function loadStoredConfig(): Promise<StoredConfig> {

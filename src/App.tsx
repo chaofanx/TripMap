@@ -158,19 +158,40 @@ export function App() {
     setHydrated(true);
   }, []);
 
+  const saveInFlightRef = useRef(false);
+  const pendingSaveRef = useRef<{ trips: TripPlan[]; activeTripId: string } | null>(null);
+
   const flushPersistToDb = useCallback(
     async (nextTrips: TripPlan[], nextActiveId: string) => {
+      if (saveInFlightRef.current) {
+        pendingSaveRef.current = { trips: nextTrips, activeTripId: nextActiveId };
+        return;
+      }
+      saveInFlightRef.current = true;
       setSavingDb(true);
-      const res = await persistTripsState(nextTrips, nextActiveId);
-      setSavingDb(false);
-      if (res.ok) {
-        lastPersistedSnapshotRef.current = JSON.stringify({
-          trips: nextTrips,
-          activeTripId: nextActiveId,
-        });
-        setDbSaveError(null);
-      } else if (!res.authRequired) {
-        setDbSaveError(res.error || '保存行程到数据库失败');
+      let curTrips = nextTrips;
+      let curActiveId = nextActiveId;
+
+      try {
+        while (true) {
+          const snapshot = JSON.stringify({ trips: curTrips, activeTripId: curActiveId });
+          const res = await persistTripsState(curTrips, curActiveId);
+          if (res.ok) {
+            lastPersistedSnapshotRef.current = snapshot;
+            setDbSaveError(null);
+          } else if (!res.authRequired) {
+            setDbSaveError(res.error || '保存行程到数据库失败');
+          }
+
+          const queued = pendingSaveRef.current;
+          pendingSaveRef.current = null;
+          if (!queued) break;
+          curTrips = queued.trips;
+          curActiveId = queued.activeTripId;
+        }
+      } finally {
+        saveInFlightRef.current = false;
+        setSavingDb(false);
       }
     },
     []
