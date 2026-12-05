@@ -1,0 +1,719 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import {
+  Compass,
+  Eye,
+  EyeOff,
+  Layers,
+  LocateFixed,
+  MapPinPlus,
+  Navigation,
+  Pencil,
+  Plus,
+} from 'lucide-react';
+import type { PlaceItem, TripDay, TripPlan } from '../types/trip';
+import { CATEGORY_META, TRANSPORT_META } from '../constants/ui';
+import { buildCurvedArc, formatDistance, formatDuration } from '../utils/geo';
+
+interface TripMapCanvasProps {
+  trip: TripPlan;
+  /** 'all' or specific day.id */
+  focusedDayId: string;
+  selectedPlaceId: string | null;
+  flyTarget?: { lng: number; lat: number; zoom?: number; seq: number } | null;
+  pickMode: boolean;
+  onTogglePickMode: () => void;
+  onMapPickPoint: (lng: number, lat: number) => void;
+  onSelectPlace: (placeId: string | null) => void;
+  onEditPlace: (place: PlaceItem) => void;
+  onQuickAddToDay: (placeId: string, dayId: string) => void;
+  onToggleHotelCircle: (placeId: string, km: number) => void;
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
+  trip,
+  focusedDayId,
+  selectedPlaceId,
+  flyTarget,
+  pickMode,
+  onTogglePickMode,
+  onMapPickPoint,
+  onSelectPlace,
+  onEditPlace,
+  onQuickAddToDay,
+  onToggleHotelCircle,
+}) => {
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const baseLayerRef = useRef<L.LayerGroup | null>(null);
+  const circlesLayerRef = useRef<L.LayerGroup | null>(null);
+  const routesLayerRef = useRef<L.LayerGroup | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+
+  const [satelliteMode, setSatelliteMode] = useState(false);
+  const [hideCandidates, setHideCandidates] = useState(false);
+  const lastTripIdRef = useRef<string>('');
+
+  const placeById = useMemo(
+    () => Object.fromEntries(trip.places.map((p) => [p.id, p])),
+    [trip.places]
+  );
+
+  // Map placeId -> list of { dayNumber, order, color, dayId }
+  const placeScheduleBadges = useMemo(() => {
+    const map: Record<
+      string,
+      Array<{ dayNumber: number; order: number; color: string; dayId: string }>
+    > = {};
+    for (const d of trip.days) {
+      d.stops.forEach((st, idx) => {
+        if (!map[st.placeId]) map[st.placeId] = [];
+        map[st.placeId].push({
+          dayNumber: d.dayNumber,
+          order: idx + 1,
+          color: d.color,
+          dayId: d.id,
+        });
+      });
+    }
+    return map;
+  }, [trip.days]);
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [trip.centerLat, trip.centerLng],
+      zoom: trip.zoom || 12,
+      zoomControl: false,
+      attributionControl: false,
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    baseLayerRef.current = L.layerGroup().addTo(map);
+    circlesLayerRef.current = L.layerGroup().addTo(map);
+    routesLayerRef.current = L.layerGroup().addTo(map);
+    markersLayerRef.current = L.layerGroup().addTo(map);
+
+    mapRef.current = map;
+    lastTripIdRef.current = trip.id;
+
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(mapContainerRef.current);
+
+    return () => {
+      resizeObserver.disconnect();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Switch AMap Street vs Satellite tiles (GCJ-02 native)
+  useEffect(() => {
+    const group = baseLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    if (!satelliteMode) {
+      L.tileLayer(
+        'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+        {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 19,
+        }
+      ).addTo(group);
+    } else {
+      L.tileLayer(
+        'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+        {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 18,
+        }
+      ).addTo(group);
+      // Road & label overlay on satellite
+      L.tileLayer(
+        'https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}',
+        {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 18,
+        }
+      ).addTo(group);
+    }
+  }, [satelliteMode]);
+
+  // Handle map click for custom point picking or right-click
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const handleClick = (e: L.LeafletMouseEvent) => {
+      if (pickMode) {
+        onMapPickPoint(
+          Number(e.latlng.lng.toFixed(6)),
+          Number(e.latlng.lat.toFixed(6))
+        );
+      } else {
+        onSelectPlace(null);
+      }
+    };
+
+    const handleContextMenu = (e: L.LeafletMouseEvent) => {
+      e.originalEvent.preventDefault();
+      onMapPickPoint(
+        Number(e.latlng.lng.toFixed(6)),
+        Number(e.latlng.lat.toFixed(6))
+      );
+    };
+
+    map.on('click', handleClick);
+    map.on('contextmenu', handleContextMenu);
+    return () => {
+      map.off('click', handleClick);
+      map.off('contextmenu', handleContextMenu);
+    };
+  }, [pickMode, onMapPickPoint, onSelectPlace]);
+
+  // Fly to trip center when active trip changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (lastTripIdRef.current !== trip.id) {
+      lastTripIdRef.current = trip.id;
+      if (trip.places.length > 1) {
+        const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
+      } else {
+        map.setView([trip.centerLat, trip.centerLng], trip.zoom || 12);
+      }
+    }
+  }, [trip.id, trip.centerLat, trip.centerLng, trip.zoom, trip.places]);
+
+  // Auto-fit map view when user switches Day 1 / Day 2 / Day 3 / All
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (focusedDayId === 'all') {
+      if (trip.places.length > 1) {
+        const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
+        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14 });
+      }
+      return;
+    }
+    const day = trip.days.find((d) => d.id === focusedDayId);
+    if (!day || day.stops.length === 0) return;
+    const pts = day.stops
+      .map((s) => placeById[s.placeId])
+      .filter(Boolean)
+      .map((p) => [p.lat, p.lng] as [number, number]);
+    if (pts.length === 1) {
+      map.setView(pts[0], 14, { animate: true });
+    } else if (pts.length > 1) {
+      map.fitBounds(L.latLngBounds(pts), { padding: [65, 65], maxZoom: 15 });
+    }
+  }, [focusedDayId, trip.id]);
+
+  // Pan smoothly when user selects a place
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedPlaceId) return;
+    const p = placeById[selectedPlaceId];
+    if (p) {
+      map.panTo([p.lat, p.lng], { animate: true });
+    }
+  }, [selectedPlaceId, placeById]);
+
+  // Fly to city when user clicks a city pill in multi-city trip
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyTarget) return;
+    map.setView([flyTarget.lat, flyTarget.lng], flyTarget.zoom || 12, {
+      animate: true,
+    });
+  }, [flyTarget]);
+
+  // Render Hotel Distance Circles (1km / 3km / 5km)
+  useEffect(() => {
+    const group = circlesLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    trip.places.forEach((p) => {
+      if (p.category !== 'hotel' || !p.radiusCircles?.length) return;
+      if (hideCandidates && p.priority === 'candidate' && !placeScheduleBadges[p.id]) {
+        return;
+      }
+
+      p.radiusCircles.forEach((km) => {
+        const radiusMeters = km * 1000;
+        L.circle([p.lat, p.lng], {
+          radius: radiusMeters,
+          color: '#7C3AED',
+          weight: 1.8,
+          dashArray: '6 5',
+          fillColor: '#8B5CF6',
+          fillOpacity: km === 1 ? 0.08 : km === 3 ? 0.05 : 0.03,
+          interactive: false,
+        }).addTo(group);
+
+        // Place distance label at top edge of the circle (1 deg lat ~ 111.32 km)
+        const edgeLat = p.lat + km / 111.32;
+        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(124,58,237,0.9);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,0.2);">🎯 ${escapeHtml(
+          p.name.slice(0, 6)
+        )} · ${km}km圈</div>`;
+        L.marker([edgeLat, p.lng], {
+          interactive: false,
+          icon: L.divIcon({
+            className: 'tripmap-circle-label',
+            html: labelHtml,
+            iconSize: [0, 0],
+          }),
+        }).addTo(group);
+      });
+    });
+  }, [trip.places, hideCandidates, placeScheduleBadges]);
+
+  // Render Daily Ordered Routes & Midpoint Transport Badges
+  useEffect(() => {
+    const group = routesLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    const orderedDays =
+      focusedDayId === 'all'
+        ? trip.days
+        : [
+            ...trip.days.filter((d) => d.id !== focusedDayId),
+            ...trip.days.filter((d) => d.id === focusedDayId),
+          ];
+
+    orderedDays.forEach((day: TripDay) => {
+      const isFocused = focusedDayId === 'all' || day.id === focusedDayId;
+      const lineOpacity = isFocused ? 0.92 : 0.22;
+      const lineWeight = isFocused ? 4.5 : 2.5;
+
+      for (let i = 0; i < day.stops.length - 1; i++) {
+        const fromStop = day.stops[i];
+        const toStop = day.stops[i + 1];
+        const p1 = placeById[fromStop.placeId];
+        const p2 = placeById[toStop.placeId];
+        if (!p1 || !p2) continue;
+
+        const segKey = `${fromStop.id}__${toStop.id}`;
+        const seg = day.segments[segKey];
+        const mode = seg?.mode || 'taxi';
+
+        let pathCoords: [number, number][];
+        if (seg?.polyline && seg.polyline.length > 1 && mode !== 'flight' && mode !== 'train') {
+          pathCoords = seg.polyline;
+        } else if (mode === 'flight' || mode === 'train') {
+          pathCoords = buildCurvedArc(p1.lat, p1.lng, p2.lat, p2.lng, 0.2);
+        } else {
+          pathCoords = buildCurvedArc(p1.lat, p1.lng, p2.lat, p2.lng, 0.08, 16);
+        }
+
+        // White halo casing for crisp legibility on map roads
+        if (isFocused) {
+          L.polyline(pathCoords, {
+            color: '#FFFFFF',
+            weight: lineWeight + 3,
+            opacity: 0.85,
+            interactive: false,
+          }).addTo(group);
+        }
+
+        const isDashed = mode === 'walk' || mode === 'flight' || mode === 'train';
+        L.polyline(pathCoords, {
+          color: day.color,
+          weight: lineWeight,
+          opacity: lineOpacity,
+          dashArray: isDashed ? '8 6' : undefined,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(group);
+
+        // Direction arrow + transport pill at midpoint when focused
+        if (isFocused && pathCoords.length >= 2) {
+          const midIdx = Math.floor(pathCoords.length / 2);
+          const midPt = pathCoords[midIdx];
+          const prevPt = pathCoords[Math.max(0, midIdx - 1)];
+          const nextPt = pathCoords[Math.min(pathCoords.length - 1, midIdx + 1)];
+          const angleDeg =
+            (Math.atan2(nextPt[1] - prevPt[1], nextPt[0] - prevPt[0]) * 180) /
+            Math.PI;
+
+          const tMeta = TRANSPORT_META[mode];
+          const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
+          const badgeHtml = `
+            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:#fff;border:1.5px solid ${day.color};color:#1e293b;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,0.16);">
+              <span>${tMeta.emoji}</span>
+              <span>${durText}</span>
+              <span style="display:inline-block;color:${day.color};font-size:10px;transform:rotate(${Math.round(
+            angleDeg - 90
+          )}deg);">➤</span>
+            </div>
+          `;
+
+          L.marker(midPt, {
+            interactive: false,
+            icon: L.divIcon({
+              className: 'tripmap-seg-pill',
+              html: badgeHtml,
+              iconSize: [0, 0],
+            }),
+          }).addTo(group);
+        }
+      }
+    });
+  }, [trip.days, focusedDayId, placeById]);
+
+  // Render Place Markers
+  useEffect(() => {
+    const group = markersLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    trip.places.forEach((place) => {
+      const schedules = placeScheduleBadges[place.id] || [];
+      const isUnscheduledCandidate =
+        schedules.length === 0 && place.priority === 'candidate';
+      if (hideCandidates && isUnscheduledCandidate) return;
+
+      const focusedMatches =
+        focusedDayId === 'all'
+          ? schedules
+          : schedules.filter((s) => s.dayId === focusedDayId);
+
+      const dimmed =
+        focusedDayId !== 'all' &&
+        schedules.length > 0 &&
+        focusedMatches.length === 0;
+
+      const isSelected = selectedPlaceId === place.id;
+      const meta = CATEGORY_META[place.category];
+
+      const primaryBadge = focusedMatches[0] || schedules[0];
+      const pinColor = primaryBadge ? primaryBadge.color : meta.color;
+
+      let topBadgeText = meta.emoji;
+      if (focusedDayId !== 'all' && focusedMatches.length > 0) {
+        topBadgeText = focusedMatches.map((m) => m.order).join(',');
+      } else if (schedules.length > 0) {
+        topBadgeText = `D${schedules[0].dayNumber}·${schedules[0].order}`;
+      }
+
+      const borderStyle =
+        place.priority === 'candidate' && schedules.length === 0
+          ? '2px dashed #fff'
+          : '2.5px solid #fff';
+
+      const scale = isSelected ? 'scale(1.14)' : 'scale(1)';
+      const opacity = dimmed ? '0.45' : '1';
+      const bookingDot = place.bookingRequired
+        ? `<span title="需提前预约" style="position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:999px;background:#EF4444;border:2px solid #fff;"></span>`
+        : '';
+
+      const html = `
+        <div style="transform:translate(-50%,-100%) ${scale};opacity:${opacity};display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.15s ease;">
+          <div style="position:relative;min-width:30px;height:30px;padding:0 7px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;gap:3px;box-shadow:0 4px 12px rgba(15,23,42,0.28);">
+            ${
+              schedules.length > 0
+                ? `<span>${meta.emoji}</span><span>${topBadgeText}</span>`
+                : `<span>${meta.emoji}</span>`
+            }
+            ${bookingDot}
+          </div>
+          <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${pinColor};margin-top:-1px;"></div>
+          <div style="margin-top:2px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,0.95);backdrop-filter:blur(4px);color:#0f172a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;border:1px solid ${
+            isSelected ? pinColor : 'rgba(148,163,184,0.45)'
+          };box-shadow:0 2px 5px rgba(15,23,42,0.12);">
+            ${place.priority === 'candidate' && schedules.length === 0 ? '🤔 ' : ''}${escapeHtml(
+        place.name
+      )}
+          </div>
+        </div>
+      `;
+
+      const marker = L.marker([place.lat, place.lng], {
+        zIndexOffset: isSelected ? 1000 : schedules.length > 0 ? 500 : 100,
+        icon: L.divIcon({
+          className: 'tripmap-custom-pin',
+          html,
+          iconSize: [0, 0],
+        }),
+      });
+
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onSelectPlace(place.id);
+      });
+
+      marker.addTo(group);
+    });
+  }, [
+    trip.places,
+    placeScheduleBadges,
+    focusedDayId,
+    selectedPlaceId,
+    hideCandidates,
+    onSelectPlace,
+  ]);
+
+  const handleFitAll = () => {
+    const map = mapRef.current;
+    if (!map || trip.places.length === 0) return;
+    const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
+    map.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
+  };
+
+  const selectedPlace = selectedPlaceId ? placeById[selectedPlaceId] : null;
+  const activeTargetDay =
+    trip.days.find((d) => d.id === focusedDayId) || trip.days[0];
+
+  return (
+    <div
+      className={`relative w-full h-full select-none ${
+        pickMode ? 'cursor-crosshair' : ''
+      }`}
+    >
+      <div ref={mapContainerRef} className="w-full h-full z-0" />
+
+      {/* Top Floating Controls on Map */}
+      <div className="absolute top-3.5 left-3.5 right-3.5 z-[500] pointer-events-none flex flex-wrap items-start justify-between gap-2">
+        {/* Day Legend Pills */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-white/92 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200/80">
+          <span className="text-[11px] font-bold text-slate-500 px-1 flex items-center gap-1">
+            <Compass className="w-3.5 h-3.5 text-orange-500" /> 路线图例:
+          </span>
+          {trip.days.map((d) => (
+            <span
+              key={d.id}
+              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full text-white"
+              style={{
+                backgroundColor: d.color,
+                opacity: focusedDayId === 'all' || focusedDayId === d.id ? 1 : 0.4,
+              }}
+            >
+              Day {d.dayNumber} ({d.stops.length})
+            </span>
+          ))}
+        </div>
+
+        {/* Right Map Action Buttons */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onTogglePickMode}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border transition flex items-center gap-1.5 cursor-pointer ${
+              pickMode
+                ? 'bg-orange-600 text-white border-orange-600 ring-4 ring-orange-500/30'
+                : 'bg-white/95 hover:bg-white text-slate-800 border-slate-200'
+            }`}
+          >
+            <MapPinPlus className="w-3.5 h-3.5" />
+            {pickMode ? '点击地图任意处落点 (ESC取消)' : '地图点击标点'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHideCandidates(!hideCandidates)}
+            className={`px-2.5 py-1.5 rounded-xl text-xs font-medium shadow-md border transition flex items-center gap-1 cursor-pointer ${
+              hideCandidates
+                ? 'bg-slate-800 text-white border-slate-800'
+                : 'bg-white/95 hover:bg-white text-slate-700 border-slate-200'
+            }`}
+            title="隐藏未排入日程的备选点，让主路线更清爽"
+          >
+            {hideCandidates ? (
+              <EyeOff className="w-3.5 h-3.5" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
+            {hideCandidates ? '已藏备选' : '显示备选'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSatelliteMode(!satelliteMode)}
+            className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center gap-1 cursor-pointer"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            {satelliteMode ? '街道图' : '卫星图'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleFitAll}
+            className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center gap-1 cursor-pointer"
+            title="自动缩放以看全所有地点"
+          >
+            <LocateFixed className="w-3.5 h-3.5" /> 看全图
+          </button>
+        </div>
+      </div>
+
+      {pickMode && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[500] bg-orange-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg pointer-events-none">
+          📌 请在地图上点击你要标记的野景点 / 机位 / 民宿位置（平时右键点击地图也可快速标点）
+        </div>
+      )}
+
+      {/* Selected Place Floating Inspector Card at Bottom of Map */}
+      {selectedPlace && (
+        <div className="absolute bottom-4 left-4 right-14 sm:right-auto sm:w-[400px] z-[600] bg-white/98 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                    CATEGORY_META[selectedPlace.category].bgLight
+                  } ${CATEGORY_META[selectedPlace.category].textDark}`}
+                >
+                  {CATEGORY_META[selectedPlace.category].emoji}{' '}
+                  {CATEGORY_META[selectedPlace.category].shortLabel}
+                </span>
+                <span
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                    selectedPlace.priority === 'confirmed'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {selectedPlace.priority === 'confirmed' ? '⭐ 必去/已定' : '🤔 备选'}
+                </span>
+                {selectedPlace.bookingRequired && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-100 text-red-700">
+                    ⚠️ 需预约
+                  </span>
+                )}
+              </div>
+              <h3 className="text-base font-bold text-slate-900 mt-1">
+                {selectedPlace.name}
+              </h3>
+              {selectedPlace.address && (
+                <p className="text-xs text-slate-500 mt-0.5">{selectedPlace.address}</p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onSelectPlace(null)}
+              className="text-xs text-slate-400 hover:text-slate-700 px-1.5 py-0.5 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+
+          {(selectedPlace.visitMinutes > 0 ||
+            selectedPlace.cost > 0 ||
+            selectedPlace.openingHours) && (
+            <div className="flex flex-wrap gap-2 text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg">
+              {selectedPlace.visitMinutes > 0 && (
+                <span>⏱️ 建议玩 {formatDuration(selectedPlace.visitMinutes)}</span>
+              )}
+              {selectedPlace.cost > 0 && (
+                <span>
+                  💰 ¥{selectedPlace.cost}
+                  {selectedPlace.category === 'hotel' ? '/晚' : '/人'}
+                </span>
+              )}
+              {selectedPlace.openingHours && (
+                <span>🕒 {selectedPlace.openingHours}</span>
+              )}
+            </div>
+          )}
+
+          {selectedPlace.bookingNote && (
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
+              🔔 预约提示：{selectedPlace.bookingNote}
+            </div>
+          )}
+
+          {selectedPlace.notes && (
+            <p className="text-xs text-slate-700 leading-relaxed line-clamp-3">
+              💡 {selectedPlace.notes}
+            </p>
+          )}
+
+          {selectedPlace.category === 'hotel' && (
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <span className="text-[11px] font-semibold text-violet-700">
+                距离参考圈:
+              </span>
+              {[1, 3, 5].map((km) => {
+                const on = (selectedPlace.radiusCircles || []).includes(km);
+                return (
+                  <button
+                    key={km}
+                    type="button"
+                    onClick={() => onToggleHotelCircle(selectedPlace.id, km)}
+                    className={`px-2 py-0.5 text-[11px] rounded-md border font-semibold cursor-pointer ${
+                      on
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100'
+                    }`}
+                  >
+                    {km}km
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+            {activeTargetDay && (
+              <button
+                type="button"
+                onClick={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
+                className="flex-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs cursor-pointer"
+                style={{ backgroundColor: activeTargetDay.color }}
+              >
+                <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber} 串联
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onEditPlace(selectedPlace)}
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5" /> 编辑卡片
+            </button>
+
+            <a
+              href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
+                selectedPlace.lat
+              }&name=${encodeURIComponent(selectedPlace.name)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center gap-1"
+              title="唤起高德地图查看详情或导航"
+            >
+              <Navigation className="w-3.5 h-3.5" /> 高德打开
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Distance Hint Bottom Left when nothing selected */}
+      {!selectedPlace && (
+        <div className="absolute bottom-2.5 left-3 z-[400] text-[11px] text-slate-600 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200/70 pointer-events-none">
+          高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 {trip.places.length} 个收藏点
+        </div>
+      )}
+    </div>
+  );
+};
