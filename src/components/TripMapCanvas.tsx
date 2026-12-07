@@ -5,6 +5,7 @@ import {
   Compass,
   Eye,
   EyeOff,
+  FileText,
   Layers,
   LocateFixed,
   MapPinPlus,
@@ -22,13 +23,16 @@ interface TripMapCanvasProps {
   focusedDayId: string;
   selectedPlaceId: string | null;
   flyTarget?: { lng: number; lat: number; zoom?: number; seq: number } | null;
-  pickMode: boolean;
-  onTogglePickMode: () => void;
-  onMapPickPoint: (lng: number, lat: number) => void;
+  pickMode?: boolean;
+  readOnly?: boolean;
+  onChangeFocusedDay?: (dayId: string) => void;
+  onTogglePickMode?: () => void;
+  onMapPickPoint?: (lng: number, lat: number) => void;
   onSelectPlace: (placeId: string | null) => void;
-  onEditPlace: (place: PlaceItem) => void;
-  onQuickAddToDay: (placeId: string, dayId: string) => void;
-  onToggleHotelCircle: (placeId: string, km: number) => void;
+  onEditPlace?: (place: PlaceItem) => void;
+  onViewPlaceDetail?: (place: PlaceItem) => void;
+  onQuickAddToDay?: (placeId: string, dayId: string) => void;
+  onToggleHotelCircle?: (placeId: string, km: number) => void;
 }
 
 function escapeHtml(str: string): string {
@@ -44,11 +48,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   focusedDayId,
   selectedPlaceId,
   flyTarget,
-  pickMode,
+  pickMode = false,
+  readOnly = false,
+  onChangeFocusedDay,
   onTogglePickMode,
   onMapPickPoint,
   onSelectPlace,
   onEditPlace,
+  onViewPlaceDetail,
   onQuickAddToDay,
   onToggleHotelCircle,
 }) => {
@@ -160,7 +167,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (!map) return;
 
     const handleClick = (e: L.LeafletMouseEvent) => {
-      if (pickMode) {
+      if (!readOnly && pickMode && onMapPickPoint) {
         onMapPickPoint(
           Number(e.latlng.lng.toFixed(6)),
           Number(e.latlng.lat.toFixed(6))
@@ -171,6 +178,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     };
 
     const handleContextMenu = (e: L.LeafletMouseEvent) => {
+      if (readOnly || !onMapPickPoint) return;
       e.originalEvent.preventDefault();
       onMapPickPoint(
         Number(e.latlng.lng.toFixed(6)),
@@ -184,7 +192,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       map.off('click', handleClick);
       map.off('contextmenu', handleContextMenu);
     };
-  }, [pickMode, onMapPickPoint, onSelectPlace]);
+  }, [pickMode, readOnly, onMapPickPoint, onSelectPlace]);
 
   // Fly to trip center when active trip changes
   useEffect(() => {
@@ -225,13 +233,17 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     }
   }, [focusedDayId, trip.id]);
 
-  // Pan smoothly when user selects a place
+  // Pan (and zoom in if too zoomed out) smoothly when user selects a place
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedPlaceId) return;
     const p = placeById[selectedPlaceId];
     if (p) {
-      map.panTo([p.lat, p.lng], { animate: true });
+      if (map.getZoom() < 13) {
+        map.setView([p.lat, p.lng], 14, { animate: true });
+      } else {
+        map.panTo([p.lat, p.lng], { animate: true });
+      }
     }
   }, [selectedPlaceId, placeById]);
 
@@ -486,86 +498,174 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   return (
     <div
       className={`relative w-full h-full select-none ${
-        pickMode ? 'cursor-crosshair' : ''
-      }`}
+        !readOnly && pickMode ? 'cursor-crosshair' : ''
+      } ${readOnly ? 'tripmap-readonly-map' : ''}`}
     >
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
       {/* Top Floating Controls on Map */}
-      <div className="absolute top-3.5 left-3.5 right-3.5 z-[500] pointer-events-none flex flex-wrap items-start justify-between gap-2">
-        {/* Day Legend Pills */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-white/92 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200/80">
-          <span className="text-[11px] font-bold text-slate-500 px-1 flex items-center gap-1">
-            <Compass className="w-3.5 h-3.5 text-orange-500" /> 路线图例:
-          </span>
-          {trip.days.map((d) => (
-            <span
-              key={d.id}
-              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full text-white"
-              style={{
-                backgroundColor: d.color,
-                opacity: focusedDayId === 'all' || focusedDayId === d.id ? 1 : 0.4,
-              }}
+      {readOnly ? (
+        <>
+          {/* Mobile Read-Only: Single-row Horizontal Day Filter Pills */}
+          <div className="absolute top-3 left-3 right-14 z-[500] pointer-events-none">
+            <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-white/92 backdrop-blur-md px-2 py-1.5 rounded-2xl shadow-md border border-slate-200/80">
+              {onChangeFocusedDay && (
+                <button
+                  type="button"
+                  onClick={() => onChangeFocusedDay('all')}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 transition cursor-pointer ${
+                    focusedDayId === 'all'
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  全部
+                </button>
+              )}
+              {trip.days.map((d) => {
+                const active = focusedDayId === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => onChangeFocusedDay?.(d.id)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border"
+                    style={{
+                      backgroundColor: active ? d.color : '#fff',
+                      color: active ? '#fff' : d.color,
+                      borderColor: d.color,
+                      opacity: focusedDayId === 'all' || active ? 1 : 0.75,
+                    }}
+                  >
+                    D{d.dayNumber}
+                    <span className="opacity-80 text-[10px]">({d.stops.length})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Mobile Read-Only: Compact Vertical Icon Tool Rail (Top Right) */}
+          <div className="absolute top-3 right-3 z-[500] flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handleFitAll}
+              title="看全图"
+              aria-label="看全图"
+              className="w-10 h-10 rounded-xl bg-white/95 active:bg-slate-100 text-slate-700 shadow-md border border-slate-200/90 flex items-center justify-center cursor-pointer"
             >
-              Day {d.dayNumber} ({d.stops.length})
+              <LocateFixed className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSatelliteMode(!satelliteMode)}
+              title={satelliteMode ? '切换街道图' : '切换卫星图'}
+              aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
+              className={`w-10 h-10 rounded-xl shadow-md border flex items-center justify-center cursor-pointer ${
+                satelliteMode
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white/95 active:bg-slate-100 text-slate-700 border-slate-200/90'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setHideCandidates(!hideCandidates)}
+              title={hideCandidates ? '显示备选点' : '隐藏备选点'}
+              aria-label={hideCandidates ? '显示备选点' : '隐藏备选点'}
+              className={`w-10 h-10 rounded-xl shadow-md border flex items-center justify-center cursor-pointer ${
+                hideCandidates
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white/95 active:bg-slate-100 text-slate-700 border-slate-200/90'
+              }`}
+            >
+              {hideCandidates ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="absolute top-3.5 left-3.5 right-3.5 z-[500] pointer-events-none flex flex-wrap items-start justify-between gap-2">
+          {/* Day Legend Pills */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-white/92 backdrop-blur-md px-2.5 py-1.5 rounded-xl shadow-md border border-slate-200/80">
+            <span className="text-[11px] font-bold text-slate-500 px-1 flex items-center gap-1">
+              <Compass className="w-3.5 h-3.5 text-orange-500" /> 路线图例:
             </span>
-          ))}
-        </div>
+            {trip.days.map((d) => (
+              <span
+                key={d.id}
+                className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full text-white"
+                style={{
+                  backgroundColor: d.color,
+                  opacity: focusedDayId === 'all' || focusedDayId === d.id ? 1 : 0.4,
+                }}
+              >
+                Day {d.dayNumber} ({d.stops.length})
+              </span>
+            ))}
+          </div>
 
-        {/* Right Map Action Buttons */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onTogglePickMode}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border transition flex items-center gap-1.5 cursor-pointer ${
-              pickMode
-                ? 'bg-orange-600 text-white border-orange-600 ring-4 ring-orange-500/30'
-                : 'bg-white/95 hover:bg-white text-slate-800 border-slate-200'
-            }`}
-          >
-            <MapPinPlus className="w-3.5 h-3.5" />
-            {pickMode ? '点击地图任意处落点 (ESC取消)' : '地图点击标点'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setHideCandidates(!hideCandidates)}
-            className={`px-2.5 py-1.5 rounded-xl text-xs font-medium shadow-md border transition flex items-center gap-1 cursor-pointer ${
-              hideCandidates
-                ? 'bg-slate-800 text-white border-slate-800'
-                : 'bg-white/95 hover:bg-white text-slate-700 border-slate-200'
-            }`}
-            title="隐藏未排入日程的备选点，让主路线更清爽"
-          >
-            {hideCandidates ? (
-              <EyeOff className="w-3.5 h-3.5" />
-            ) : (
-              <Eye className="w-3.5 h-3.5" />
+          {/* Right Map Action Buttons */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            {onTogglePickMode && (
+              <button
+                type="button"
+                onClick={onTogglePickMode}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border transition flex items-center gap-1.5 cursor-pointer ${
+                  pickMode
+                    ? 'bg-orange-600 text-white border-orange-600 ring-4 ring-orange-500/30'
+                    : 'bg-white/95 hover:bg-white text-slate-800 border-slate-200'
+                }`}
+              >
+                <MapPinPlus className="w-3.5 h-3.5" />
+                {pickMode ? '点击地图任意处落点 (ESC取消)' : '地图点击标点'}
+              </button>
             )}
-            {hideCandidates ? '已藏备选' : '显示备选'}
-          </button>
 
-          <button
-            type="button"
-            onClick={() => setSatelliteMode(!satelliteMode)}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center gap-1 cursor-pointer"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            {satelliteMode ? '街道图' : '卫星图'}
-          </button>
+            <button
+              type="button"
+              onClick={() => setHideCandidates(!hideCandidates)}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-medium shadow-md border transition flex items-center gap-1 cursor-pointer ${
+                hideCandidates
+                  ? 'bg-slate-800 text-white border-slate-800'
+                  : 'bg-white/95 hover:bg-white text-slate-700 border-slate-200'
+              }`}
+              title="隐藏未排入日程的备选点，让主路线更清爽"
+            >
+              {hideCandidates ? (
+                <EyeOff className="w-3.5 h-3.5" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+              {hideCandidates ? '已藏备选' : '显示备选'}
+            </button>
 
-          <button
-            type="button"
-            onClick={handleFitAll}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center gap-1 cursor-pointer"
-            title="自动缩放以看全所有地点"
-          >
-            <LocateFixed className="w-3.5 h-3.5" /> 看全图
-          </button>
+            <button
+              type="button"
+              onClick={() => setSatelliteMode(!satelliteMode)}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center gap-1 cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              {satelliteMode ? '街道图' : '卫星图'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleFitAll}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 flex items-center gap-1 cursor-pointer"
+              title="自动缩放以看全所有地点"
+            >
+              <LocateFixed className="w-3.5 h-3.5" /> 看全图
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {pickMode && (
+      {!readOnly && pickMode && (
         <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[500] bg-orange-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg pointer-events-none">
           📌 请在地图上点击你要标记的野景点 / 机位 / 民宿位置（平时右键点击地图也可快速标点）
         </div>
@@ -573,9 +673,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
       {/* Selected Place Floating Inspector Card at Bottom of Map */}
       {selectedPlace && (
-        <div className="absolute bottom-4 left-4 right-14 sm:right-auto sm:w-[400px] z-[600] bg-white/98 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-2.5">
+        <div
+          className={`absolute z-[600] bg-white/98 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5 ${
+            readOnly
+              ? 'bottom-3 left-3 right-3 max-w-md mx-auto'
+              : 'bottom-4 left-4 right-14 sm:right-auto sm:w-[400px]'
+          }`}
+        >
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span
                   className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
@@ -600,18 +706,21 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   </span>
                 )}
               </div>
-              <h3 className="text-base font-bold text-slate-900 mt-1">
+              <h3 className="text-base font-bold text-slate-900 mt-1 truncate">
                 {selectedPlace.name}
               </h3>
               {selectedPlace.address && (
-                <p className="text-xs text-slate-500 mt-0.5">{selectedPlace.address}</p>
+                <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                  {selectedPlace.address}
+                </p>
               )}
             </div>
 
             <button
               type="button"
               onClick={() => onSelectPlace(null)}
-              className="text-xs text-slate-400 hover:text-slate-700 px-1.5 py-0.5 cursor-pointer"
+              className="text-xs text-slate-400 hover:text-slate-700 px-2 py-1 cursor-pointer shrink-0"
+              aria-label="关闭"
             >
               ✕
             </button>
@@ -637,18 +746,18 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           )}
 
           {selectedPlace.bookingNote && (
-            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg">
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg line-clamp-2">
               🔔 预约提示：{selectedPlace.bookingNote}
             </div>
           )}
 
           {selectedPlace.notes && (
-            <p className="text-xs text-slate-700 leading-relaxed line-clamp-3">
+            <p className="text-xs text-slate-700 leading-relaxed line-clamp-2 sm:line-clamp-3">
               💡 {selectedPlace.notes}
             </p>
           )}
 
-          {selectedPlace.category === 'hotel' && (
+          {!readOnly && selectedPlace.category === 'hotel' && onToggleHotelCircle && (
             <div className="flex items-center gap-1.5 pt-0.5">
               <span className="text-[11px] font-semibold text-violet-700">
                 距离参考圈:
@@ -674,36 +783,71 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
-            {activeTargetDay && (
-              <button
-                type="button"
-                onClick={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
-                className="flex-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs cursor-pointer"
-                style={{ backgroundColor: activeTargetDay.color }}
-              >
-                <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber} 串联
-              </button>
+            {readOnly ? (
+              <>
+                <a
+                  href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
+                    selectedPlace.lat
+                  }&name=${encodeURIComponent(selectedPlace.name)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-1 px-3 py-2.5 rounded-xl text-xs font-bold bg-sky-600 active:bg-sky-700 text-white flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <Navigation className="w-3.5 h-3.5" /> 高德导航
+                </a>
+
+                {onViewPlaceDetail && (
+                  <button
+                    type="button"
+                    onClick={() => onViewPlaceDetail(selectedPlace)}
+                    className="flex-1 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 active:bg-slate-200 text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    攻略详情
+                    {selectedPlace.images.length > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-700">
+                        {selectedPlace.images.length}图
+                      </span>
+                    )}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {activeTargetDay && onQuickAddToDay && (
+                  <button
+                    type="button"
+                    onClick={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
+                    className="flex-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs cursor-pointer"
+                    style={{ backgroundColor: activeTargetDay.color }}
+                  >
+                    <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber} 串联
+                  </button>
+                )}
+
+                {onEditPlace && (
+                  <button
+                    type="button"
+                    onClick={() => onEditPlace(selectedPlace)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> 编辑卡片
+                  </button>
+                )}
+
+                <a
+                  href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
+                    selectedPlace.lat
+                  }&name=${encodeURIComponent(selectedPlace.name)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center gap-1"
+                  title="唤起高德地图查看详情或导航"
+                >
+                  <Navigation className="w-3.5 h-3.5" /> 高德打开
+                </a>
+              </>
             )}
-
-            <button
-              type="button"
-              onClick={() => onEditPlace(selectedPlace)}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" /> 编辑卡片
-            </button>
-
-            <a
-              href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
-                selectedPlace.lat
-              }&name=${encodeURIComponent(selectedPlace.name)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center gap-1"
-              title="唤起高德地图查看详情或导航"
-            >
-              <Navigation className="w-3.5 h-3.5" /> 高德打开
-            </a>
           </div>
         </div>
       )}
@@ -711,7 +855,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       {/* Subtle Distance Hint Bottom Left when nothing selected */}
       {!selectedPlace && (
         <div className="absolute bottom-2.5 left-3 z-[400] text-[11px] text-slate-600 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200/70 pointer-events-none">
-          高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 {trip.places.length} 个收藏点
+          {readOnly
+            ? `点击标点查看攻略与导航 · 共 ${trip.places.length} 个收藏点`
+            : `高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 ${trip.places.length} 个收藏点`}
         </div>
       )}
     </div>

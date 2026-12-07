@@ -306,7 +306,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   };
 
   return (
-    <div className="w-[388px] shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full">
+    <div className="w-[344px] lg:w-[388px] shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full">
       {/* Top Workbench View Tabs */}
       <div className="grid grid-cols-3 gap-1 p-2 bg-white border-b border-slate-200 shrink-0">
         <button

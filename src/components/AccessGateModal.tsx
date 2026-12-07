@@ -33,7 +33,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-orange-950 p-4">
+    <div className="min-h-dvh w-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-orange-950 p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
         <div className="bg-slate-900 text-white px-7 py-6 space-y-2">
           <div className="flex items-center justify-between">
@@ -85,7 +85,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   if (error) setError('');
                 }}
                 placeholder="请输入访问口令..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
               />
             </div>
             {error && (

@@ -63,6 +63,8 @@ import { FlightManagerModal } from './components/FlightManagerModal';
 import { DayPlannerModal, type DayApplyPayload } from './components/DayPlannerModal';
 import { AccessGateModal } from './components/AccessGateModal';
 import { TripsHomePage } from './components/TripsHomePage';
+import { MobileTripViewer } from './components/MobileTripViewer';
+import { useViewport } from './hooks/useViewport';
 import { isLlmConfigured } from './services/llmService';
 import { fetchAuthStatus, logoutAccessCode } from './services/authService';
 import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
@@ -73,6 +75,7 @@ import {
 import { parseImportedTripsJson } from './utils/tripImport';
 
 export function App() {
+  const { isMobile, isTablet } = useViewport();
   const [trips, setTrips] = useState<TripPlan[]>([]);
   const [activeTripId, setActiveTripId] = useState<string>('');
   const [viewPage, setViewPage] = useState<'home' | 'editor'>('home');
@@ -231,9 +234,16 @@ export function App() {
     return () => window.removeEventListener('tripmap-auth-required', onAuthRequired);
   }, []);
 
-  // Auto-save whenever trips or activeTripId actually changes (DB only)
+  // Auto-collapse candidate pool on tablet so map keeps comfortable width
   useEffect(() => {
-    if (!hydrated) return;
+    if (isTablet) {
+      setShowPoolColumn(false);
+    }
+  }, [isTablet]);
+
+  // Auto-save whenever trips or activeTripId actually changes (DB only; skipped in mobile read-only mode)
+  useEffect(() => {
+    if (!hydrated || isMobile) return;
     const nextSnapshot = JSON.stringify({ trips, activeTripId });
     if (nextSnapshot === lastPersistedSnapshotRef.current) return;
 
@@ -241,7 +251,7 @@ export function App() {
       void flushPersistToDb(trips, activeTripId);
     }, 400);
     return () => clearTimeout(timer);
-  }, [trips, activeTripId, hydrated, flushPersistToDb]);
+  }, [trips, activeTripId, hydrated, isMobile, flushPersistToDb]);
 
   // ESC cancels pickMode or dropdowns
   useEffect(() => {
@@ -1208,7 +1218,7 @@ export function App() {
 
   if (authChecking) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
+      <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
         <span className="text-sm font-semibold">正在检查访问权限...</span>
       </div>
@@ -1229,7 +1239,7 @@ export function App() {
 
   if (dbLoadError) {
     return (
-      <div className="min-h-screen w-screen flex items-center justify-center bg-slate-100 p-4">
+      <div className="min-h-dvh w-screen flex items-center justify-center bg-slate-100 p-4">
         <div className="max-w-md w-full bg-white rounded-3xl border border-rose-200 shadow-lg p-7 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
             <AlertTriangle className="w-6 h-6" />
@@ -1260,7 +1270,7 @@ export function App() {
 
   if (!hydrated) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
+      <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
         <span className="text-sm font-semibold">正在从数据库加载 TripMap 行程...</span>
       </div>
@@ -1306,6 +1316,7 @@ export function App() {
           authEnabled={authEnabled}
           savingDb={savingDb}
           dbError={dbSaveError}
+          readOnly={isMobile}
           onRetrySaveDb={() => void flushPersistToDb(trips, activeTripId)}
           onOpenTrip={(tripId) => {
             setActiveTripId(tripId);
@@ -1358,8 +1369,27 @@ export function App() {
             setHydrated(false);
           }}
         />
-        {sharedModals}
+        {!isMobile && sharedModals}
       </>
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <MobileTripViewer
+        trip={activeTrip}
+        trips={trips}
+        focusedDayId={focusedDayId}
+        selectedPlaceId={selectedPlaceId}
+        onBackHome={() => setViewPage('home')}
+        onSwitchTrip={(tripId) => {
+          setActiveTripId(tripId);
+          setFocusedDayId('all');
+          setSelectedPlaceId(null);
+        }}
+        onChangeFocusedDay={setFocusedDayId}
+        onSelectPlace={setSelectedPlaceId}
+      />
     );
   }
 
@@ -1367,7 +1397,7 @@ export function App() {
     activeTrip.days.find((d) => d.id === focusedDayId) || activeTrip.days[0];
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-100 overflow-hidden">
+    <div className="h-dvh w-screen flex flex-col bg-slate-100 overflow-hidden">
       <input
         ref={headerImportInputRef}
         type="file"
@@ -1902,34 +1932,48 @@ export function App() {
       </header>
 
       {/* MAIN WORKSPACE: CANDIDATE POOL + DAILY/HOTEL/BUDGET WORKBENCH + INTERACTIVE MAP */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        {showPoolColumn && (
-          <PlacePoolPanel
-            places={activeTrip.places}
-            days={activeTrip.days}
-            focusedDayId={focusedDayId}
-            selectedPlaceId={selectedPlaceId}
-            onSelectPlace={(pid) => setSelectedPlaceId(pid)}
-            onEditPlace={(place) =>
-              setEditingPlaceState({ place, isNew: false })
-            }
-            onTogglePriority={(placeId) =>
-              updateActiveTrip((prev) => ({
-                ...prev,
-                places: prev.places.map((p) =>
-                  p.id === placeId
-                    ? {
-                        ...p,
-                        priority:
-                          p.priority === 'confirmed' ? 'candidate' : 'confirmed',
-                      }
-                    : p
-                ),
-              }))
-            }
-            onAddPlaceToDay={handleQuickAddPlaceToDay}
-            onOpenBatchModal={() => setShowBatchModal(true)}
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
+        {showPoolColumn && isTablet && (
+          <div
+            className="absolute inset-0 z-[1050] bg-slate-900/25"
+            onClick={() => setShowPoolColumn(false)}
           />
+        )}
+        {showPoolColumn && (
+          <div
+            className={
+              isTablet
+                ? 'absolute inset-y-0 left-0 z-[1100] shadow-2xl h-full'
+                : 'h-full shrink-0'
+            }
+          >
+            <PlacePoolPanel
+              places={activeTrip.places}
+              days={activeTrip.days}
+              focusedDayId={focusedDayId}
+              selectedPlaceId={selectedPlaceId}
+              onSelectPlace={(pid) => setSelectedPlaceId(pid)}
+              onEditPlace={(place) =>
+                setEditingPlaceState({ place, isNew: false })
+              }
+              onTogglePriority={(placeId) =>
+                updateActiveTrip((prev) => ({
+                  ...prev,
+                  places: prev.places.map((p) =>
+                    p.id === placeId
+                      ? {
+                          ...p,
+                          priority:
+                            p.priority === 'confirmed' ? 'candidate' : 'confirmed',
+                        }
+                      : p
+                  ),
+                }))
+              }
+              onAddPlaceToDay={handleQuickAddPlaceToDay}
+              onOpenBatchModal={() => setShowBatchModal(true)}
+            />
+          </div>
         )}
 
         <ItineraryWorkbench
