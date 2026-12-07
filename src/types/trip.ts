@@ -107,24 +107,81 @@ export interface TripDay {
   dayNote: string;
 }
 
+export type BigTransportKind = 'flight' | 'train';
+
+export interface TrainStopInfo {
+  stationName: string;
+  arriveTime: string; // HH:mm or '----'
+  startTime: string; // HH:mm or '----'
+  arriveDayDiff: number; // 0 = same day, 1 = +1 day, etc.
+  runningTime?: string;
+  stopoverTime?: string;
+}
+
 export interface FlightInfo {
+  /** 'flight' (default when omitted for backward compatibility) or 'train' */
+  kind?: BigTransportKind;
+  /** Flight number (e.g. MU5655) or Train number (e.g. G1654) */
   flightNo: string;
+  /** Airline name or Train type label (e.g. 高速动车) */
   airline: string;
   date: string;
   depCity: string;
+  /** Departure airport or train station name */
   depAirport: string;
+  /** Airport IATA code (empty for train) */
   depIata: string;
+  /** Airport terminal (T2) or train gate / waiting hall */
   depTerminal?: string;
   depTime: string; // HH:mm
   arrCity: string;
+  /** Arrival airport or train station name */
   arrAirport: string;
+  /** Airport IATA code (empty for train) */
   arrIata: string;
+  /** Airport terminal (T2) or train exit note */
   arrTerminal?: string;
   arrTime: string; // HH:mm
+  /** Days offset on arrival (0 = same day, 1 = +1 day, 2 = +2 days) */
+  arriveDayDiff?: number;
   durationMinutes: number;
   cost?: number;
-  source?: 'airlabs' | 'aviationstack' | 'parsed_text' | 'estimated' | 'manual';
+  /** Train seat / coach info (e.g. "05车12F 二等座") */
+  seatInfo?: string;
+  /** Optional full stop list from 12306 for re-picking boarding/alighting stations */
+  stops?: TrainStopInfo[];
+  /** True when queried from a recent reference date (>15d pre-sale window) */
+  isReferenceSchedule?: boolean;
+  source?:
+    | 'airlabs'
+    | 'aviationstack'
+    | '12306'
+    | 'amap_rail'
+    | 'llm_parsed'
+    | 'parsed_text'
+    | 'estimated'
+    | 'manual';
   note?: string;
+}
+
+export type BigTransportInfo = FlightInfo;
+
+export function isTrainTransport(
+  info?: Pick<FlightInfo, 'kind'> | null
+): boolean {
+  return info?.kind === 'train';
+}
+
+export function getTransportEmoji(
+  info?: Pick<FlightInfo, 'kind'> | null
+): string {
+  return isTrainTransport(info) ? '🚄' : '✈️';
+}
+
+export function getTransportTypeLabel(
+  info?: Pick<FlightInfo, 'kind'> | null
+): string {
+  return isTrainTransport(info) ? '火车' : '航班';
 }
 
 export interface TripPlan {

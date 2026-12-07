@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import {
   getStopMinutes,
+  getTransportEmoji,
+  isTrainTransport,
   type PlaceItem,
   type RouteSegment,
   type TripPlan,
@@ -139,32 +141,55 @@ const OverviewCardView: React.FC<
       { tag: '返程', f: trip.returnFlight },
     ].filter((item) => Boolean(item.f));
 
+    const allTrain = rows.every((r) => isTrainTransport(r.f));
+    const allFlight = rows.every((r) => !isTrainTransport(r.f));
+    const heading = allTrain
+      ? '🚄 往返火车'
+      : allFlight
+      ? '✈️ 往返航班'
+      : '✈️🚄 往返大交通';
+
     return (
       <div className="space-y-1">
         <div className="text-[10px] font-extrabold text-sky-900 flex items-center gap-1">
-          <span>✈️ 往返航班</span>
+          <span>{heading}</span>
           <span className="text-slate-400 font-normal">
             {trip.departureCity || '出发地'} ⇄ {citiesLabel}
           </span>
         </div>
         <div className="space-y-1">
-          {rows.map(({ tag, f }) =>
-            f ? (
+          {rows.map(({ tag, f }) => {
+            if (!f) return null;
+            const isTrain = isTrainTransport(f);
+            return (
               <div
                 key={tag}
-                className="rounded-lg border border-sky-200/80 bg-sky-50/40 px-2 py-1 text-[10px]"
+                className={`rounded-lg border px-2 py-1 text-[10px] ${
+                  isTrain
+                    ? 'border-violet-200/80 bg-violet-50/40'
+                    : 'border-sky-200/80 bg-sky-50/40'
+                }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex items-center gap-1 min-w-0">
-                    <span className="px-1.5 py-0.2 rounded bg-sky-700 text-white font-bold text-[9px] shrink-0">
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-white font-bold text-[9px] shrink-0 ${
+                        isTrain ? 'bg-violet-700' : 'bg-sky-700'
+                      }`}
+                    >
                       {tag}
                     </span>
                     <span className="font-extrabold text-slate-900 truncate">
-                      {f.flightNo}
+                      {getTransportEmoji(f)} {f.flightNo}
                     </span>
                     {f.airline && (
                       <span className="text-slate-500 truncate text-[9px]">
                         {f.airline}
+                      </span>
+                    )}
+                    {isTrain && f.seatInfo && (
+                      <span className="text-violet-700 truncate text-[9px]">
+                        · {f.seatInfo}
                       </span>
                     )}
                   </div>
@@ -179,20 +204,31 @@ const OverviewCardView: React.FC<
                       {f.depTime || '--:--'}
                     </strong>{' '}
                     {f.depAirport}
-                    {f.depTerminal || ''}
+                    {f.depTerminal ? (isTrain ? `(${f.depTerminal})` : f.depTerminal) : ''}
                   </span>
-                  <span className="text-sky-600 font-bold px-1 shrink-0">→</span>
+                  <span
+                    className={`font-bold px-1 shrink-0 ${
+                      isTrain ? 'text-violet-600' : 'text-sky-600'
+                    }`}
+                  >
+                    →
+                  </span>
                   <span className="truncate text-right">
                     <strong className="font-extrabold">
                       {f.arrTime || '--:--'}
+                      {f.arriveDayDiff && f.arriveDayDiff > 0 ? (
+                        <sup className="text-[8px] text-violet-700 ml-0.5">
+                          +{f.arriveDayDiff}
+                        </sup>
+                      ) : null}
                     </strong>{' '}
                     {f.arrAirport}
-                    {f.arrTerminal || ''}
+                    {!isTrain ? f.arrTerminal || '' : ''}
                   </span>
                 </div>
               </div>
-            ) : null
-          )}
+            );
+          })}
         </div>
       </div>
     );
@@ -961,27 +997,42 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     lines.push('');
 
     if (trip.outboundFlight || trip.returnFlight) {
-      lines.push('## ✈️ 往返航班时刻');
-      if (trip.outboundFlight) {
-        const f = trip.outboundFlight;
+      const legs = [
+        { tag: '去程', f: trip.outboundFlight },
+        { tag: '返程', f: trip.returnFlight },
+      ].filter((x): x is { tag: string; f: NonNullable<TripPlan['outboundFlight']> } =>
+        Boolean(x.f)
+      );
+      const allTrain = legs.every((x) => isTrainTransport(x.f));
+      const allFlight = legs.every((x) => !isTrainTransport(x.f));
+      lines.push(
+        allTrain
+          ? '## 🚄 往返火车时刻'
+          : allFlight
+          ? '## ✈️ 往返航班时刻'
+          : '## ✈️🚄 往返大交通时刻'
+      );
+      legs.forEach(({ tag, f }) => {
+        const isTrain = isTrainTransport(f);
+        const daySuffix =
+          f.arriveDayDiff && f.arriveDayDiff > 0 ? `(+${f.arriveDayDiff}天)` : '';
+        const depExtra = f.depTerminal
+          ? isTrain
+            ? `(${f.depTerminal})`
+            : f.depTerminal
+          : '';
+        const arrExtra = !isTrain && f.arrTerminal ? f.arrTerminal : '';
+        const seatExtra = isTrain && f.seatInfo ? ` · ${f.seatInfo}` : '';
         lines.push(
-          `- **去程 (${f.date || '待定'})**：${f.airline} **${f.flightNo}** ｜ ${
-            f.depTime || '--:--'
-          } ${f.depAirport}${f.depTerminal || ''} → ${f.arrTime || '--:--'} ${
-            f.arrAirport
-          }${f.arrTerminal || ''}${showCost && f.cost ? `（¥${f.cost}/人）` : ''}`
+          `- **${getTransportEmoji(f)} ${tag} (${f.date || '待定'})**：${f.airline} **${
+            f.flightNo
+          }** ｜ ${f.depTime || '--:--'} ${f.depAirport}${depExtra} → ${
+            f.arrTime || '--:--'
+          }${daySuffix} ${f.arrAirport}${arrExtra}${seatExtra}${
+            showCost && f.cost ? `（¥${f.cost}/人）` : ''
+          }`
         );
-      }
-      if (trip.returnFlight) {
-        const f = trip.returnFlight;
-        lines.push(
-          `- **返程 (${f.date || '待定'})**：${f.airline} **${f.flightNo}** ｜ ${
-            f.depTime || '--:--'
-          } ${f.depAirport}${f.depTerminal || ''} → ${f.arrTime || '--:--'} ${
-            f.arrAirport
-          }${f.arrTerminal || ''}${showCost && f.cost ? `（¥${f.cost}/人）` : ''}`
-        );
-      }
+      });
       lines.push('');
     }
 
@@ -1581,65 +1632,101 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Round-Trip Flight Schedule Card */}
+                  {/* Round-Trip Big Transport Schedule Card */}
                   {(trip.outboundFlight || trip.returnFlight) && (
                     <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-2.5">
                       <div className="text-xs font-extrabold text-sky-950">
-                        ✈️ 往返航班时刻（{trip.departureCity || '出发地'} ⇄{' '}
-                        {citiesLabel}）
+                        {[trip.outboundFlight, trip.returnFlight]
+                          .filter(Boolean)
+                          .every((x) => isTrainTransport(x))
+                          ? '🚄 往返火车时刻'
+                          : [trip.outboundFlight, trip.returnFlight]
+                              .filter(Boolean)
+                              .every((x) => !isTrainTransport(x))
+                          ? '✈️ 往返航班时刻'
+                          : '✈️🚄 往返大交通时刻'}
+                        （{trip.departureCity || '出发地'} ⇄ {citiesLabel}）
                       </div>
                       <div className="space-y-2">
                         {[
                           { tag: '去程', f: trip.outboundFlight },
                           { tag: '返程', f: trip.returnFlight },
-                        ].map(
-                          ({ tag, f }) =>
-                            f && (
-                              <div
-                                key={tag}
-                                className="bg-white rounded-xl border border-sky-200/80 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
-                              >
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <span className="px-2 py-0.5 rounded-md bg-sky-600 text-white font-bold text-[10px]">
-                                    {tag}
-                                  </span>
-                                  <div>
-                                    <div className="font-extrabold text-slate-900">
-                                      {f.flightNo} · {f.airline}
-                                    </div>
-                                    <div className="text-[10px] text-slate-500">
-                                      {f.date}
-                                      {showCost && f.cost
-                                        ? ` · ¥${f.cost}/人`
-                                        : ''}
-                                    </div>
+                        ].map(({ tag, f }) => {
+                          if (!f) return null;
+                          const isTrain = isTrainTransport(f);
+                          return (
+                            <div
+                              key={tag}
+                              className={`bg-white rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs ${
+                                isTrain
+                                  ? 'border-violet-200/80'
+                                  : 'border-sky-200/80'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-white font-bold text-[10px] ${
+                                    isTrain ? 'bg-violet-600' : 'bg-sky-600'
+                                  }`}
+                                >
+                                  {tag}
+                                </span>
+                                <div>
+                                  <div className="font-extrabold text-slate-900">
+                                    {getTransportEmoji(f)} {f.flightNo} ·{' '}
+                                    {f.airline}
                                   </div>
-                                </div>
-
-                                <div className="flex items-center gap-3 text-right">
-                                  <div>
-                                    <div className="text-sm font-black text-slate-900">
-                                      {f.depTime || '--:--'}
-                                    </div>
-                                    <div className="text-[10px] text-slate-500">
-                                      {f.depAirport}
-                                      {f.depTerminal || ''}
-                                    </div>
-                                  </div>
-                                  <span className="text-sky-500 font-bold">→</span>
-                                  <div>
-                                    <div className="text-sm font-black text-slate-900">
-                                      {f.arrTime || '--:--'}
-                                    </div>
-                                    <div className="text-[10px] text-slate-500">
-                                      {f.arrAirport}
-                                      {f.arrTerminal || ''}
-                                    </div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {f.date}
+                                    {isTrain && f.seatInfo
+                                      ? ` · ${f.seatInfo}`
+                                      : ''}
+                                    {showCost && f.cost
+                                      ? ` · ¥${f.cost}/人`
+                                      : ''}
                                   </div>
                                 </div>
                               </div>
-                            )
-                        )}
+
+                              <div className="flex items-center gap-3 text-right">
+                                <div>
+                                  <div className="text-sm font-black text-slate-900">
+                                    {f.depTime || '--:--'}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {f.depAirport}
+                                    {f.depTerminal
+                                      ? isTrain
+                                        ? `(${f.depTerminal})`
+                                        : f.depTerminal
+                                      : ''}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`font-bold ${
+                                    isTrain ? 'text-violet-500' : 'text-sky-500'
+                                  }`}
+                                >
+                                  →
+                                </span>
+                                <div>
+                                  <div className="text-sm font-black text-slate-900">
+                                    {f.arrTime || '--:--'}
+                                    {f.arriveDayDiff && f.arriveDayDiff > 0 ? (
+                                      <sup className="text-[9px] text-violet-600 ml-0.5">
+                                        +{f.arriveDayDiff}天
+                                      </sup>
+                                    ) : null}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {f.arrAirport}
+                                    {!isTrain ? f.arrTerminal || '' : ''}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

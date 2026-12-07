@@ -16,12 +16,16 @@ import {
   Search,
   Sparkles,
   Sun,
+  TrainFront,
   Trash2,
   Users,
   Wallet,
 } from 'lucide-react';
 import {
   getStopMinutes,
+  getTransportEmoji,
+  getTransportTypeLabel,
+  isTrainTransport,
   type AmapConfig,
   type PlaceItem,
   type RouteSegment,
@@ -30,6 +34,7 @@ import {
   type TripPlan,
 } from '../types/trip';
 import { lookupFlightSchedule } from '../services/flightService';
+import { lookupTrainSchedule } from '../services/trainService';
 import {
   assessDayWorkload,
   CATEGORY_META,
@@ -200,7 +205,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       const fTotal = trip.outboundFlight.cost * n;
       transportGroupTotal += fTotal;
       transportLines.push({
-        label: `✈️ 去程 ${trip.outboundFlight.flightNo || '航班'} (¥${trip.outboundFlight.cost}×${n}人)`,
+        label: `${getTransportEmoji(trip.outboundFlight)} 去程 ${
+          trip.outboundFlight.flightNo || getTransportTypeLabel(trip.outboundFlight)
+        } (¥${trip.outboundFlight.cost}×${n}人)`,
         amount: fTotal,
       });
     }
@@ -208,7 +215,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       const fTotal = trip.returnFlight.cost * n;
       transportGroupTotal += fTotal;
       transportLines.push({
-        label: `🛬 返程 ${trip.returnFlight.flightNo || '航班'} (¥${trip.returnFlight.cost}×${n}人)`,
+        label: `${isTrainTransport(trip.returnFlight) ? '🚄' : '🛬'} 返程 ${
+          trip.returnFlight.flightNo || getTransportTypeLabel(trip.returnFlight)
+        } (¥${trip.returnFlight.cost}×${n}人)`,
         amount: fTotal,
       });
     }
@@ -413,7 +422,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             </button>
           </div>
 
-          {/* Departure City & Round-trip Flight Quick Banner */}
+          {/* Departure City & Round-trip Big Transport Quick Banner */}
           <div className="px-3 pt-2.5 shrink-0">
             <button
               type="button"
@@ -422,7 +431,13 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="text-[11px] font-extrabold text-sky-950 flex items-center gap-1.5">
-                  <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  {isTrainTransport(
+                    trip.outboundFlight || trip.returnFlight
+                  ) ? (
+                    <TrainFront className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  ) : (
+                    <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                  )}
                   <span className="truncate">
                     {trip.departureCity || '上海'}出发 · 往返大交通
                   </span>
@@ -431,24 +446,38 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   {trip.outboundFlight || trip.returnFlight ? (
                     <>
                       {trip.outboundFlight
-                        ? `去 ${trip.outboundFlight.flightNo || '航班'} ${
-                            trip.outboundFlight.depTime || '--:--'
-                          }→${trip.outboundFlight.arrTime || '--:--'}`
+                        ? `${getTransportEmoji(trip.outboundFlight)} 去 ${
+                            trip.outboundFlight.flightNo ||
+                            getTransportTypeLabel(trip.outboundFlight)
+                          } ${trip.outboundFlight.depTime || '--:--'}→${
+                            trip.outboundFlight.arrTime || '--:--'
+                          }${
+                            trip.outboundFlight.arriveDayDiff
+                              ? `(+${trip.outboundFlight.arriveDayDiff}天)`
+                              : ''
+                          }`
                         : '去程待填'}
                       {' ｜ '}
                       {trip.returnFlight
-                        ? `返 ${trip.returnFlight.flightNo || '航班'} ${
-                            trip.returnFlight.depTime || '--:--'
-                          }→${trip.returnFlight.arrTime || '--:--'}`
+                        ? `${getTransportEmoji(trip.returnFlight)} 返 ${
+                            trip.returnFlight.flightNo ||
+                            getTransportTypeLabel(trip.returnFlight)
+                          } ${trip.returnFlight.depTime || '--:--'}→${
+                            trip.returnFlight.arrTime || '--:--'
+                          }${
+                            trip.returnFlight.arriveDayDiff
+                              ? `(+${trip.returnFlight.arriveDayDiff}天)`
+                              : ''
+                          }`
                         : '返程待填'}
                     </>
                   ) : (
-                    '点此填航班号自动识别起降时间并一键同步机场'
+                    '点此填航班号/火车车次或粘贴短信，一键识别时刻并同步站点'
                   )}
                 </div>
               </div>
               <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-white text-sky-700 border border-sky-200 shrink-0">
-                {trip.outboundFlight || trip.returnFlight ? '管理' : '填航班'}
+                {trip.outboundFlight || trip.returnFlight ? '管理' : '填大交通'}
               </span>
             </button>
           </div>
@@ -974,7 +1003,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                             placeholder="如：MU5655 / G1654 / 地铁2号线转1号线"
                                             className="flex-1 px-2 py-1 text-xs bg-white border border-slate-300 rounded-md"
                                           />
-                                          {seg.mode === 'flight' && (
+                                          {(seg.mode === 'flight' || seg.mode === 'train') && (
                                             <button
                                               type="button"
                                               disabled={
@@ -986,20 +1015,47 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                                 setSegFlightLookingKey(lk);
                                                 try {
                                                   const p2 = placeById[nextStop.placeId];
-                                                  const outcome = await lookupFlightSchedule(
-                                                    seg.transportNote,
-                                                    day.date || trip.startDate,
-                                                    place.district || trip.departureCity || trip.city,
-                                                    p2?.district || trip.city,
-                                                    config
-                                                  );
+                                                  const depCtx =
+                                                    place.district ||
+                                                    trip.departureCity ||
+                                                    trip.city;
+                                                  const arrCtx =
+                                                    p2?.district || trip.city;
+                                                  const outcome =
+                                                    seg.mode === 'train'
+                                                      ? await lookupTrainSchedule(
+                                                          seg.transportNote,
+                                                          day.date || trip.startDate,
+                                                          depCtx,
+                                                          arrCtx,
+                                                          config
+                                                        )
+                                                      : await lookupFlightSchedule(
+                                                          seg.transportNote,
+                                                          day.date || trip.startDate,
+                                                          depCtx,
+                                                          arrCtx,
+                                                          config
+                                                        );
                                                   if (outcome) {
                                                     const f = outcome.flight;
+                                                    const daySuffix =
+                                                      f.arriveDayDiff &&
+                                                      f.arriveDayDiff > 0
+                                                        ? `(+${f.arriveDayDiff}天)`
+                                                        : '';
                                                     const timeStr =
                                                       f.depTime && f.arrTime
-                                                        ? `${f.depTime}-${f.arrTime}`
+                                                        ? `${f.depTime}-${f.arrTime}${daySuffix}`
                                                         : '';
-                                                    const formatted = `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}${f.depTerminal || ''}→${f.arrAirport}${f.arrTerminal || ''}`.trim();
+                                                    const formatted =
+                                                      seg.mode === 'train'
+                                                        ? `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}→${f.arrAirport}${
+                                                            f.seatInfo
+                                                              ? ` (${f.seatInfo})`
+                                                              : ''
+                                                          }`.trim()
+                                                        : `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}${f.depTerminal || ''}→${f.arrAirport}${f.arrTerminal || ''}`.trim();
                                                     onUpdateSegmentPatch(day.id, segKey, {
                                                       transportNote: formatted,
                                                       durationMinutes:
@@ -1012,8 +1068,16 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                                   setSegFlightLookingKey(null);
                                                 }
                                               }}
-                                              className="px-2 py-1 rounded-md bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-[10px] font-bold shrink-0 inline-flex items-center gap-0.5 cursor-pointer"
-                                              title="按航班号或粘贴文本自动识别起降时间与飞行时长"
+                                              className={`px-2 py-1 rounded-md disabled:opacity-40 text-white text-[10px] font-bold shrink-0 inline-flex items-center gap-0.5 cursor-pointer ${
+                                                seg.mode === 'train'
+                                                  ? 'bg-violet-600 hover:bg-violet-700'
+                                                  : 'bg-sky-600 hover:bg-sky-700'
+                                              }`}
+                                              title={
+                                                seg.mode === 'train'
+                                                  ? '按火车车次或粘贴 12306 短信自动识别发到时间与耗时'
+                                                  : '按航班号或粘贴文本自动识别起降时间与飞行时长'
+                                              }
                                             >
                                               <Search className="w-3 h-3" />
                                               {segFlightLookingKey === `${day.id}_${segKey}`

@@ -249,7 +249,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold text-sky-950 flex items-center gap-1.5">
                 <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600" />
-                行程出发城市（用于识别往返航班与机场）
+                行程出发城市（用于识别往返机票/火车票与站点）
               </label>
               <input
                 type="text"

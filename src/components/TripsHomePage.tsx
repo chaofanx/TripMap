@@ -15,11 +15,16 @@ import {
   Plus,
   Search,
   Sparkles,
+  TrainFront,
   Trash2,
   Upload,
   Users,
 } from 'lucide-react';
-import type { AmapConfig, TripPlan } from '../types/trip';
+import {
+  isTrainTransport,
+  type AmapConfig,
+  type TripPlan,
+} from '../types/trip';
 import { formatTripCitiesLabel, getTripCities } from '../utils/geo';
 import {
   downloadAllTripsJson,
@@ -489,8 +494,22 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                             {trip.travelersCount || 2}人
                           </span>
                           {trip.departureCity && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 font-semibold">
-                              <PlaneTakeoff className="w-3 h-3 text-sky-600" />
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
+                                isTrainTransport(
+                                  trip.outboundFlight || trip.returnFlight
+                                )
+                                  ? 'bg-violet-50 text-violet-800'
+                                  : 'bg-sky-50 text-sky-800'
+                              }`}
+                            >
+                              {isTrainTransport(
+                                trip.outboundFlight || trip.returnFlight
+                              ) ? (
+                                <TrainFront className="w-3 h-3 text-violet-600" />
+                              ) : (
+                                <PlaneTakeoff className="w-3 h-3 text-sky-600" />
+                              )}
                               {trip.departureCity}出发
                               {trip.outboundFlight?.flightNo
                                 ? ` ${trip.outboundFlight.flightNo}`

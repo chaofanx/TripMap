@@ -7,25 +7,43 @@ import {
 } from '../data/airports';
 import { calcStraightDistanceMeters } from '../utils/geo';
 
-/** Compute duration in minutes between two HH:mm strings (supports +1 overnight) */
-export function calcFlightDurationMinutes(depTime: string, arrTime: string): number {
+/** Compute duration in minutes between two HH:mm strings (supports +1/+2 overnight) */
+export function calcFlightDurationMinutes(
+  depTime: string,
+  arrTime: string,
+  arriveDayDiff?: number
+): number {
   const m1 = depTime.match(/^(\d{1,2}):(\d{2})$/);
   const m2 = arrTime.match(/^(\d{1,2}):(\d{2})$/);
   if (!m1 || !m2) return 0;
   const t1 = Number(m1[1]) * 60 + Number(m1[2]);
   let t2 = Number(m2[1]) * 60 + Number(m2[2]);
-  if (t2 <= t1) t2 += 24 * 60;
-  return t2 - t1;
+  if (typeof arriveDayDiff === 'number' && arriveDayDiff > 0) {
+    t2 += arriveDayDiff * 24 * 60;
+  } else if (t2 <= t1) {
+    t2 += 24 * 60;
+  }
+  return Math.max(0, t2 - t1);
+}
+
+/** Given HH:mm + durationMinutes, return arrival HH:mm and day offset */
+export function addMinutesWithDayDiff(
+  depTime: string,
+  durationMinutes: number
+): { arrTime: string; dayDiff: number } {
+  const m1 = depTime.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m1 || durationMinutes <= 0) return { arrTime: '', dayDiff: 0 };
+  const rawTotal = Number(m1[1]) * 60 + Number(m1[2]) + durationMinutes;
+  const dayDiff = Math.floor(rawTotal / (24 * 60));
+  const rem = rawTotal % (24 * 60);
+  const hh = String(Math.floor(rem / 60)).padStart(2, '0');
+  const mm = String(rem % 60).padStart(2, '0');
+  return { arrTime: `${hh}:${mm}`, dayDiff };
 }
 
 /** Given HH:mm + durationMinutes, return arrival HH:mm */
 export function addMinutesToHHmm(depTime: string, durationMinutes: number): string {
-  const m1 = depTime.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m1 || durationMinutes <= 0) return '';
-  const total = (Number(m1[1]) * 60 + Number(m1[2]) + durationMinutes) % (24 * 60);
-  const hh = String(Math.floor(total / 60)).padStart(2, '0');
-  const mm = String(total % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
+  return addMinutesWithDayDiff(depTime, durationMinutes).arrTime;
 }
 
 /** Estimate realistic Chinese domestic block time (minutes) between two airports */

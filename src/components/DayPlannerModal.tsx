@@ -702,8 +702,8 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 <p className="text-[11px] text-slate-500">
                   只会补全空白：你手动填过的时段和交通方式会保留；景点顺序不会被改动；新增或删除景点需要你逐项确认。
                   {trip.outboundFlight || trip.returnFlight
-                    ? ' 已填的往返航班会用来限定首日和末日的可用时段。'
-                    : ' 提示：填好往返航班后，首日和末日的时段会更准。'}
+                    ? ' 已填的往返大交通（航班/火车）会用来限定首日和末日的可用时段。'
+                    : ' 提示：填好往返大交通（航班/火车）后，首日和末日的时段会更准。'}
                 </p>
               </section>
 

@@ -7,7 +7,7 @@ import type {
   TripDay,
   TripPlan,
 } from '../types/trip';
-import { getStopMinutes } from '../types/trip';
+import { getStopMinutes, isTrainTransport } from '../types/trip';
 import { calcStraightDistanceMeters, estimateFallbackSegment } from '../utils/geo';
 
 /* -------------------------------------------------------------------------- */
@@ -147,9 +147,17 @@ function flightLine(
   label: string,
   f: NonNullable<TripPlan['outboundFlight']>
 ): string {
-  return `${label} ${f.flightNo || ''} ${f.date || ''} ${f.depTime || '--:--'} ${f.depAirport}${
-    f.depTerminal || ''
-  } → ${f.arrTime || '--:--'} ${f.arrAirport}${f.arrTerminal || ''}`.replace(/\s+/g, ' ');
+  const isTrain = isTrainTransport(f);
+  const typeTag = isTrain ? f.airline || '火车' : '航班';
+  const daySuffix =
+    f.arriveDayDiff && f.arriveDayDiff > 0 ? `(+${f.arriveDayDiff}天)` : '';
+  const depExtra = f.depTerminal ? (isTrain ? `(${f.depTerminal})` : f.depTerminal) : '';
+  const arrExtra = !isTrain && f.arrTerminal ? f.arrTerminal : '';
+  return `${label}(${typeTag}) ${f.flightNo || ''} ${f.date || ''} ${
+    f.depTime || '--:--'
+  } ${f.depAirport}${depExtra} → ${f.arrTime || '--:--'}${daySuffix} ${
+    f.arrAirport
+  }${arrExtra}`.replace(/\s+/g, ' ');
 }
 
 export function buildTripBrief(trip: TripPlan) {
@@ -273,14 +281,26 @@ export function buildDayContext(
 
   const constraints: string[] = [];
   if (isFirstDay && trip.outboundFlight?.arrTime) {
-    constraints.push(
-      `今天是第一天，${flightLine('去程航班', trip.outboundFlight)}。落地后出机场、取行李、进城至少预留 60 分钟，落地前不要安排游玩。`
-    );
+    if (isTrainTransport(trip.outboundFlight)) {
+      constraints.push(
+        `今天是第一天，${flightLine('去程火车/高铁', trip.outboundFlight)}。列车到站后无需提取托运行李，出站进城预留 25-35 分钟即可，到站前不要安排游玩。`
+      );
+    } else {
+      constraints.push(
+        `今天是第一天，${flightLine('去程航班', trip.outboundFlight)}。落地后出机场、取行李、进城至少预留 60 分钟，落地前不要安排游玩。`
+      );
+    }
   }
   if (isLastDay && trip.returnFlight?.depTime) {
-    constraints.push(
-      `今天是最后一天，${flightLine('返程航班', trip.returnFlight)}。国内航班需提前约 120 分钟到机场，并留出最后一站到机场的交通时间，之后不要再安排游玩。`
-    );
+    if (isTrainTransport(trip.returnFlight)) {
+      constraints.push(
+        `今天是最后一天，${flightLine('返程火车/高铁', trip.returnFlight)}。火车/高铁一般提前 35-45 分钟到站安检检票即可，并留出最后一站到车站的交通时间，之后不要再安排游玩。`
+      );
+    } else {
+      constraints.push(
+        `今天是最后一天，${flightLine('返程航班', trip.returnFlight)}。国内航班需提前约 120 分钟到机场，并留出最后一站到机场的交通时间，之后不要再安排游玩。`
+      );
+    }
   }
   if (startHotel && !day.stops.some((s) => s.placeId === startHotel.id)) {
     constraints.push(`今天从酒店「${startHotel.name}」出发，但行程里还没有它作为起点。`);

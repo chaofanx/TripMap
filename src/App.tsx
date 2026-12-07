@@ -16,20 +16,22 @@ import {
   Search,
   Share2,
   Sparkles,
+  TrainFront,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import type {
-  AmapConfig,
-  DayStop,
-  FlightInfo,
-  PlaceItem,
-  RouteSegment,
-  SearchPoiResult,
-  TransportMode,
-  TripDay,
-  TripPlan,
+import {
+  isTrainTransport,
+  type AmapConfig,
+  type DayStop,
+  type FlightInfo,
+  type PlaceItem,
+  type RouteSegment,
+  type SearchPoiResult,
+  type TransportMode,
+  type TripDay,
+  type TripPlan,
 } from './types/trip';
 import { createSampleQuanzhouTrip } from './data/sampleTrip';
 import {
@@ -64,6 +66,10 @@ import { TripsHomePage } from './components/TripsHomePage';
 import { isLlmConfigured } from './services/llmService';
 import { fetchAuthStatus, logoutAccessCode } from './services/authService';
 import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
+import {
+  findTrainStationByName,
+  stripStationSuffix,
+} from './data/trainStations';
 import { parseImportedTripsJson } from './utils/tripImport';
 
 export function App() {
@@ -1001,32 +1007,52 @@ export function App() {
   ) => {
     if (!activeTrip || activeTrip.days.length === 0) return;
 
+    const isTrain = isTrainTransport(flight);
     const targetAirportName =
       direction === 'outbound' ? flight.arrAirport : flight.depAirport;
     const targetIata = direction === 'outbound' ? flight.arrIata : flight.depIata;
     const targetCity = direction === 'outbound' ? flight.arrCity : flight.depCity;
     const targetTerminal =
       direction === 'outbound' ? flight.arrTerminal : flight.depTerminal;
+    const targetCore = stripStationSuffix(targetAirportName);
 
-    // 1. Check if matching airport already exists in trip.places
+    // 1. Check if matching airport or train station already exists in trip.places
     let airportPlace = activeTrip.places.find(
       (p) =>
         p.category === 'transport_hub' &&
         (p.name.includes(targetAirportName) ||
           targetAirportName.includes(p.name) ||
+          (isTrain &&
+            targetCore.length >= 2 &&
+            stripStationSuffix(p.name).includes(targetCore)) ||
           (targetIata && p.name.includes(targetIata)))
     );
 
     let nextPlaces = [...activeTrip.places];
 
     if (!airportPlace) {
-      // Resolve GCJ-02 coordinates from built-in airport DB or AMap search
-      const dbAirport =
-        (targetIata ? findAirportByIata(targetIata) : undefined) ||
-        findAirportByNameKeyword(targetAirportName);
-      let lng = dbAirport?.lng;
-      let lat = dbAirport?.lat;
-      let address = dbAirport ? `${dbAirport.city} · ${dbAirport.name}` : targetCity;
+      // Resolve GCJ-02 coordinates from built-in hub DB or AMap search
+      let lng: number | undefined;
+      let lat: number | undefined;
+      let address = targetCity;
+
+      if (isTrain) {
+        const dbStation = findTrainStationByName(targetAirportName);
+        if (dbStation) {
+          lng = dbStation.lng;
+          lat = dbStation.lat;
+          address = `${dbStation.city} · ${dbStation.name}`;
+        }
+      } else {
+        const dbAirport =
+          (targetIata ? findAirportByIata(targetIata) : undefined) ||
+          findAirportByNameKeyword(targetAirportName);
+        if (dbAirport) {
+          lng = dbAirport.lng;
+          lat = dbAirport.lat;
+          address = `${dbAirport.city} · ${dbAirport.name}`;
+        }
+      }
 
       if (lng === undefined || lat === undefined) {
         const res = await searchPois(
@@ -1047,16 +1073,26 @@ export function App() {
         lat = activeTrip.centerLat;
       }
 
-      const displayName = targetTerminal
-        ? `${targetAirportName} ${targetTerminal}`
-        : targetAirportName;
-      const flightMemo =
-        direction === 'outbound'
-          ? `去程航班 ${flight.flightNo} (${flight.airline}) ${flight.depTime || ''} ${flight.depAirport}${flight.depTerminal || ''} → ${flight.arrTime || ''} 抵达`
-          : `返程航班 ${flight.flightNo} (${flight.airline}) ${flight.depTime || ''} 起飞 → ${flight.arrTime || ''} 抵达 ${flight.arrAirport}${flight.arrTerminal || ''}`;
+      const displayName =
+        !isTrain && targetTerminal
+          ? `${targetAirportName} ${targetTerminal}`
+          : targetAirportName;
+      const daySuffix =
+        flight.arriveDayDiff && flight.arriveDayDiff > 0
+          ? `(+${flight.arriveDayDiff}天)`
+          : '';
+      const seatPart = flight.seatInfo ? ` · ${flight.seatInfo}` : '';
+      const gatePart = flight.depTerminal ? `(${flight.depTerminal})` : '';
+      const flightMemo = isTrain
+        ? direction === 'outbound'
+          ? `去程${flight.airline || '火车'} ${flight.flightNo} ${flight.depTime || ''} ${flight.depAirport}${gatePart} → ${flight.arrTime || ''}${daySuffix} 抵达${seatPart}`
+          : `返程${flight.airline || '火车'} ${flight.flightNo} ${flight.depTime || ''} 发车${gatePart} → ${flight.arrTime || ''}${daySuffix} 抵达 ${flight.arrAirport}${seatPart}`
+        : direction === 'outbound'
+        ? `去程航班 ${flight.flightNo} (${flight.airline}) ${flight.depTime || ''} ${flight.depAirport}${flight.depTerminal || ''} → ${flight.arrTime || ''} 抵达`
+        : `返程航班 ${flight.flightNo} (${flight.airline}) ${flight.depTime || ''} 起飞 → ${flight.arrTime || ''} 抵达 ${flight.arrAirport}${flight.arrTerminal || ''}`;
 
       airportPlace = {
-        id: `p_airport_${Date.now()}_${direction}`,
+        id: `p_${isTrain ? 'station' : 'airport'}_${Date.now()}_${direction}`,
         name: displayName,
         category: 'transport_hub',
         priority: 'confirmed',
@@ -1064,7 +1100,7 @@ export function App() {
         lat,
         address,
         district: targetCity,
-        visitMinutes: 30,
+        visitMinutes: isTrain ? 15 : 30,
         cost: 0,
         bookingRequired: false,
         bookingNote: '',
@@ -1088,7 +1124,7 @@ export function App() {
           ? `${flight.arrTime} 抵达`
           : '抵达'
         : flight.depTime
-        ? `${flight.depTime} 起飞`
+        ? `${flight.depTime} ${isTrain ? '发车' : '起飞'}`
         : '返程';
 
     let nextStops = [...targetDay.stops];
@@ -1774,12 +1810,24 @@ export function App() {
             type="button"
             onClick={() => setShowFlightModal(true)}
             className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 flex items-center gap-1.5 transition cursor-pointer"
-            title="设置行程出发城市、输入航班号识别出发到达时间"
+            title="设置行程出发城市、往返机票或火车票时刻"
           >
-            <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600" />
+            {isTrainTransport(
+              activeTrip.outboundFlight || activeTrip.returnFlight
+            ) ? (
+              <TrainFront className="w-3.5 h-3.5 text-violet-600" />
+            ) : (
+              <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600" />
+            )}
             <span>{activeTrip.departureCity || '上海'}出发</span>
             {activeTrip.outboundFlight?.flightNo && (
-              <span className="hidden xl:inline text-[11px] px-1.5 py-0.2 rounded bg-sky-600 text-white font-mono">
+              <span
+                className={`hidden xl:inline text-[11px] px-1.5 py-0.2 rounded text-white font-mono ${
+                  isTrainTransport(activeTrip.outboundFlight)
+                    ? 'bg-violet-600'
+                    : 'bg-sky-600'
+                }`}
+              >
                 {activeTrip.outboundFlight.flightNo}
               </span>
             )}
