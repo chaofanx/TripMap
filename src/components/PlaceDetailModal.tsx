@@ -11,6 +11,7 @@ import {
 import type { PlaceCategory, PlaceItem, PlacePriority } from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
 import { uploadGuideImage } from '../services/mapService';
+import { Glass } from '@/components/glass/glass';
 
 interface PlaceDetailModalProps {
   place: PlaceItem | null;
@@ -104,10 +105,13 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   return (
     <div
       onPaste={handlePaste}
-      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4"
     >
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-900 text-white shrink-0">
+      <Glass
+        intensity="thick"
+        className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900/90 to-slate-800/88 text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="text-xl">{meta.emoji}</span>
             <h2 className="text-base font-bold">
@@ -437,7 +441,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 rounded-xl cursor-pointer"
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl cursor-pointer transition"
             >
               取消
             </button>
@@ -454,7 +458,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </Glass>
 
       {previewImg && (
         <div

@@ -43,6 +43,7 @@ import {
   getTripCities,
 } from '../utils/geo';
 import { TripMapCanvas } from './TripMapCanvas';
+import { Glass } from '@/components/glass/glass';
 
 interface MobileTripViewerProps {
   trip: TripPlan;
@@ -70,10 +71,10 @@ const BigTransportReadCard: React.FC<{
   const isTrain = isTrainTransport(info);
   return (
     <div
-      className={`rounded-xl border p-3 space-y-1.5 ${
+      className={`rounded-xl border p-3 space-y-1.5 backdrop-blur-sm ${
         isTrain
-          ? 'bg-violet-50/60 border-violet-200'
-          : 'bg-sky-50/60 border-sky-200'
+          ? 'bg-violet-50/75 border-violet-200/80'
+          : 'bg-sky-50/75 border-sky-200/80'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -331,14 +332,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   };
 
   return (
-    <div className="h-dvh w-screen flex flex-col bg-slate-100 overflow-hidden">
-      {/* Compact Mobile Header */}
-      <header className="bg-white border-b border-slate-200 px-3 h-13 flex items-center justify-between gap-2 shrink-0 z-[1000] safe-pt relative">
+    <div className="h-dvh w-screen flex flex-col tripmap-ambient-bg overflow-hidden">
+      {/* Compact Mobile Frosted Header */}
+      <header className="glass-liquid px-3 h-14 flex items-center justify-between gap-2 shrink-0 z-[1000] safe-pt relative rounded-none border-x-0 border-t-0">
         <button
           type="button"
           onClick={onBackHome}
           aria-label="返回行程主页"
-          className="w-9 h-9 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
+          className="w-9 h-9 rounded-xl bg-white/65 active:bg-white/90 border border-white/80 text-slate-700 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs"
         >
           <Home className="w-4 h-4 text-orange-600" />
         </button>
@@ -347,22 +348,22 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         <button
           type="button"
           onClick={() => setShowTripMenu((v) => !v)}
-          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-50 active:bg-slate-100 border border-slate-200/80 flex items-center justify-between gap-1.5 text-left cursor-pointer"
+          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white/60 active:bg-white/85 border border-white/80 flex items-center justify-between gap-1.5 text-left cursor-pointer"
         >
           <div className="min-w-0">
             <div className="text-xs font-extrabold text-slate-900 truncate leading-tight">
               {trip.name}
             </div>
-            <div className="text-[10px] text-slate-500 truncate leading-tight mt-0.5">
+            <div className="text-[10px] text-slate-600 truncate leading-tight mt-0.5">
               📍 {citiesLabel} · {trip.days.length}天
             </div>
           </div>
           {trips.length > 1 && (
-            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+            <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
           )}
         </button>
 
-        <span className="px-2 py-1 rounded-lg bg-orange-50 border border-orange-200/80 text-orange-700 text-[10px] font-bold shrink-0">
+        <span className="px-2 py-1 rounded-lg bg-orange-500/12 border border-orange-500/25 text-orange-800 text-[10px] font-bold shrink-0">
           路书
         </span>
 
@@ -373,8 +374,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               className="fixed inset-0 z-[1100] bg-slate-900/25"
               onClick={() => setShowTripMenu(false)}
             />
-            <div className="absolute left-3 right-3 top-14 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-[1200] max-h-[60dvh] overflow-y-auto space-y-1">
-              <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-bold text-slate-400">
+            <Glass
+              intensity="thick"
+              className="absolute left-3 right-3 top-15 rounded-2xl p-2 z-[1200] max-h-[60dvh] overflow-y-auto space-y-1"
+            >
+              <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-bold text-slate-500">
                 <span>切换行程 ({trips.length})</span>
                 <button
                   type="button"
@@ -397,18 +401,18 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   }}
                   className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition cursor-pointer ${
                     t.id === trip.id
-                      ? 'bg-orange-50 text-orange-900 font-bold'
-                      : 'active:bg-slate-50 text-slate-700'
+                      ? 'bg-orange-500/12 text-orange-900 font-bold'
+                      : 'active:bg-white/60 text-slate-700'
                   }`}
                 >
                   <div className="truncate">{t.name}</div>
-                  <div className="text-[10px] text-slate-400 font-normal mt-0.5">
+                  <div className="text-[10px] text-slate-500 font-normal mt-0.5">
                     📍 {formatTripCitiesLabel(getTripCities(t))} · {t.days.length}天 ·{' '}
                     {t.places.length}处收藏
                   </div>
                 </button>
               ))}
-            </div>
+            </Glass>
           </>
         )}
       </header>
@@ -436,16 +440,16 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
         {/* TAB 1: DAILY SCHEDULE (READ-ONLY TIMELINE) */}
         {activeTab === 'schedule' && (
-          <div className="absolute inset-0 z-10 flex flex-col bg-slate-100">
+          <div className="absolute inset-0 z-10 flex flex-col tripmap-ambient-bg">
             {/* Day Filter Bar */}
-            <div className="px-3 py-2 bg-white border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            <div className="px-3 py-2 bg-white/55 backdrop-blur-md border-b border-white/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
               <button
                 type="button"
                 onClick={() => onChangeFocusedDay('all')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
                   focusedDayId === 'all'
                     ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600'
+                    : 'bg-white/65 border border-white/80 text-slate-700'
                 }`}
               >
                 全部 ({trip.days.length}天)
@@ -460,7 +464,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     onClick={() => onChangeFocusedDay(d.id)}
                     className="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer border"
                     style={{
-                      backgroundColor: active ? d.color : '#fff',
+                      backgroundColor: active ? d.color : 'rgba(255,255,255,0.72)',
                       color: active ? '#fff' : d.color,
                       borderColor: d.color,
                     }}
@@ -472,14 +476,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             </div>
 
             {/* Scrollable Schedule Content */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
+            <div className="flex-1 overflow-y-auto p-3 space-y-3.5 pb-20">
               {/* Round-Trip Big Transport Summary Card */}
               {(trip.outboundFlight || trip.returnFlight) && (
-                <div className="bg-white rounded-2xl border border-sky-200/90 shadow-2xs overflow-hidden">
+                <Glass intensity="regular" className="rounded-2xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowBigTransport((v) => !v)}
-                    className="w-full text-left bg-gradient-to-r from-sky-50 to-indigo-50 px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full text-left bg-gradient-to-r from-sky-50/70 to-indigo-50/70 px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="text-xs font-extrabold text-sky-950 flex items-center gap-1.5">
@@ -539,7 +543,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       )}
                     </div>
                   )}
-                </div>
+                </Glass>
               )}
 
               {/* Day Cards */}
@@ -579,9 +583,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 );
 
                 return (
-                  <section
+                  <Glass
                     key={day.id}
-                    className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden"
+                    intensity="regular"
+                    className="rounded-2xl overflow-hidden"
                   >
                     {/* Day Colored Header */}
                     <div
@@ -699,7 +704,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           return (
                             <React.Fragment key={stop.id}>
                               {/* Stop Card */}
-                              <div className="rounded-xl border border-slate-200/90 bg-white p-3 space-y-2 shadow-2xs">
+                              <div className="rounded-xl border border-white/80 bg-white/70 p-3 space-y-2 shadow-2xs">
                                 <div
                                   onClick={() => setDetailPlace(place)}
                                   className="flex items-start gap-2.5 cursor-pointer"
@@ -839,17 +844,17 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
                     {/* Day Note Footer */}
                     {day.dayNote && (
-                      <div className="px-3.5 py-2.5 bg-amber-50/60 border-t border-amber-100 text-xs text-amber-950">
+                      <div className="px-3.5 py-2.5 bg-amber-50/70 border-t border-amber-200/50 text-xs text-amber-950">
                         📝 {day.dayNote}
                       </div>
                     )}
-                  </section>
+                  </Glass>
                 );
               })}
 
               {/* Collapsible Unscheduled / Backup Places Pool */}
               {unscheduledPlaces.length > 0 && (
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+                <Glass intensity="regular" className="rounded-2xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowUnscheduled((v) => !v)}
@@ -914,10 +919,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       })}
                     </div>
                   )}
-                </div>
+                </Glass>
               )}
 
-              <div className="text-center text-[11px] text-slate-400 py-2">
+              <div className="text-center text-[11px] text-slate-500 py-2">
                 手机端为只读随身路书 · 如需编辑路线请在电脑端打开
               </div>
             </div>
@@ -926,9 +931,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
         {/* TAB 3: HOTELS & BUDGET (READ-ONLY) */}
         {activeTab === 'info' && (
-          <div className="absolute inset-0 z-10 overflow-y-auto bg-slate-100 p-3 space-y-3.5">
+          <div className="absolute inset-0 z-10 overflow-y-auto tripmap-ambient-bg p-3 space-y-3.5 pb-20">
             {/* Budget Summary Hero Card */}
-            <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-sm space-y-2.5">
+            <div className="bg-gradient-to-br from-emerald-600/95 to-teal-700/95 backdrop-blur-md border border-white/30 text-white rounded-2xl p-4 shadow-md space-y-2.5">
               <div className="flex items-center justify-between text-xs text-emerald-100">
                 <span className="font-semibold">行程预估固定开销</span>
                 <span className="inline-flex items-center gap-1 bg-white/15 px-2.5 py-0.5 rounded-full font-bold text-white">
@@ -951,7 +956,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             </div>
 
             {/* Hotels Overview */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
+            <Glass intensity="regular" className="rounded-2xl p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                   <BedDouble className="w-4 h-4 text-violet-600" />
@@ -1062,10 +1067,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   })}
                 </div>
               )}
-            </div>
+            </Glass>
 
             {/* Expense Breakdown Cards */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
+            <Glass intensity="regular" className="rounded-2xl p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                 <span>🏨 住宿开销（按晚累计）</span>
                 <span className="text-violet-700">
@@ -1078,16 +1083,16 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 budgetSummary.hotelLines.map((l, i) => (
                   <div
                     key={i}
-                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-100"
+                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/6"
                   >
                     <span className="truncate pr-2">{l.label}</span>
                     <span className="font-semibold shrink-0">¥{l.amount}</span>
                   </div>
                 ))
               )}
-            </div>
+            </Glass>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
+            <Glass intensity="regular" className="rounded-2xl p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                 <span>🚕 交通与大交通开销</span>
                 <span className="text-blue-700">
@@ -1100,16 +1105,16 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 budgetSummary.transportLines.map((l, i) => (
                   <div
                     key={i}
-                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-100"
+                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/6"
                   >
                     <span className="truncate pr-2">{l.label}</span>
                     <span className="font-semibold shrink-0">¥{l.amount}</span>
                   </div>
                 ))
               )}
-            </div>
+            </Glass>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
+            <Glass intensity="regular" className="rounded-2xl p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                 <span>🎫 门票与餐饮预算</span>
                 <span className="text-orange-700">
@@ -1122,62 +1127,74 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 budgetSummary.ticketLines.map((l, i) => (
                   <div
                     key={i}
-                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-100"
+                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/6"
                   >
                     <span className="truncate pr-2">{l.label}</span>
                     <span className="font-semibold shrink-0">¥{l.amount}</span>
                   </div>
                 ))
               )}
-            </div>
+            </Glass>
           </div>
         )}
       </main>
 
-      {/* Bottom Tab Bar */}
-      <nav className="shrink-0 bg-white border-t border-slate-200 grid grid-cols-3 safe-pb z-[1000]">
-        <button
-          type="button"
-          onClick={() => setActiveTab('schedule')}
-          className={`py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
-            activeTab === 'schedule' ? 'text-orange-600' : 'text-slate-500'
-          }`}
+      {/* Bottom Floating Liquid Glass Tab Bar */}
+      <div className="shrink-0 px-3 pt-1 pb-2.5 safe-pb z-[1000] pointer-events-none bg-transparent">
+        <Glass
+          variant="liquid"
+          className="pointer-events-auto rounded-2xl grid grid-cols-3 p-1"
         >
-          <CalendarDays className="w-5 h-5" />
-          <span>行程</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('schedule')}
+            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
+              activeTab === 'schedule'
+                ? 'bg-white/75 text-orange-600 shadow-2xs'
+                : 'text-slate-600'
+            }`}
+          >
+            <CalendarDays className="w-5 h-5" />
+            <span>行程</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('map')}
-          className={`py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
-            activeTab === 'map' ? 'text-orange-600' : 'text-slate-500'
-          }`}
-        >
-          <MapIcon className="w-5 h-5" />
-          <span>地图</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('map')}
+            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
+              activeTab === 'map'
+                ? 'bg-white/75 text-orange-600 shadow-2xs'
+                : 'text-slate-600'
+            }`}
+          >
+            <MapIcon className="w-5 h-5" />
+            <span>地图</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('info')}
-          className={`py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
-            activeTab === 'info' ? 'text-orange-600' : 'text-slate-500'
-          }`}
-        >
-          <Wallet className="w-5 h-5" />
-          <span>住宿与预算</span>
-        </button>
-      </nav>
+          <button
+            type="button"
+            onClick={() => setActiveTab('info')}
+            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition cursor-pointer ${
+              activeTab === 'info'
+                ? 'bg-white/75 text-orange-600 shadow-2xs'
+                : 'text-slate-600'
+            }`}
+          >
+            <Wallet className="w-5 h-5" />
+            <span>住宿与预算</span>
+          </button>
+        </Glass>
+      </div>
 
       {/* Read-Only Place Detail Bottom Sheet */}
       {detailPlace && (
         <div
-          className="fixed inset-0 z-[1800] flex items-end justify-center bg-slate-900/50 backdrop-blur-xs"
+          className="fixed inset-0 z-[1800] flex items-end justify-center bg-slate-900/35"
           onClick={() => setDetailPlace(null)}
         >
-          <div
-            className="w-full max-w-lg bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 flex flex-col max-h-[86dvh] overflow-hidden"
+          <Glass
+            intensity="thick"
+            className="w-full max-w-lg rounded-t-3xl rounded-b-none flex flex-col max-h-[86dvh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Grabber & Sheet Header */}
@@ -1345,11 +1362,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             </div>
 
             {/* Sticky Bottom Actions */}
-            <div className="p-3.5 border-t border-slate-100 bg-white flex items-center gap-2.5 shrink-0 safe-pb">
+            <div className="p-3.5 border-t border-white/60 bg-white/55 flex items-center gap-2.5 shrink-0 safe-pb">
               <button
                 type="button"
                 onClick={() => handleLocateOnMap(detailPlace.id)}
-                className="flex-1 py-3 rounded-xl bg-orange-50 active:bg-orange-100 text-orange-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-3 rounded-xl bg-orange-500/12 active:bg-orange-500/20 border border-orange-500/25 text-orange-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <MapPin className="w-4 h-4" /> 在地图定位
               </button>
@@ -1362,7 +1379,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 <Navigation className="w-4 h-4" /> 高德地图导航
               </a>
             </div>
-          </div>
+          </Glass>
         </div>
       )}
 

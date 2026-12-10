@@ -24,6 +24,7 @@ import {
   searchPoisAcrossCities,
 } from '../services/mapService';
 import { CATEGORY_META } from '../constants/ui';
+import { Glass } from '@/components/glass/glass';
 
 interface BatchImportModalProps {
   isOpen: boolean;
@@ -250,9 +251,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   ).length;
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-200 flex flex-col max-h-[88vh]">
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-rose-500 to-orange-500 text-white shrink-0">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+      <Glass
+        intensity="thick"
+        className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
+      >
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-rose-500/95 to-orange-500/95 text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-5 h-5" />
             <div>
@@ -613,7 +617,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
             </>
           )}
         </div>
-      </div>
+      </Glass>
     </div>
   );
 };

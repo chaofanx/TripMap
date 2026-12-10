@@ -17,6 +17,7 @@ import { testAmapWebServiceKey } from '../services/mapService';
 import { testFlightApiKey } from '../services/flightService';
 import { fetchLlmModels, testLlmConnection } from '../services/llmService';
 import { PlanPrefsForm } from './PlanPrefsForm';
+import { Glass } from '@/components/glass/glass';
 
 type KeyTab = 'amap' | 'flight' | 'llm';
 
@@ -203,9 +204,9 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200">
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-orange-500 to-amber-500 text-white">
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/30 p-4">
+      <Glass intensity="thick" className="rounded-3xl w-full max-w-xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-orange-500/95 to-amber-500/95 text-white">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5" />
             <h2 className="text-lg font-bold">API 数据源配置（服务端安全保存）</h2>
@@ -220,7 +221,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 gap-2 px-6 pt-4 bg-slate-50 border-b border-slate-200 pb-3">
+        <div className="grid grid-cols-3 gap-2 px-6 pt-4 bg-white/40 border-b border-white/70 pb-3">
           <button
             type="button"
             onClick={() => setTab('amap')}
@@ -622,28 +623,28 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-t border-slate-200">
-          <span className="text-xs text-slate-500">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/45 border-t border-white/70">
+          <span className="text-xs text-slate-600">
             密钥仅保存在本机 data/config.json，不会上传任何第三方
           </span>
           <div className="flex gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 rounded-xl transition cursor-pointer"
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl transition cursor-pointer"
             >
               取消
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white rounded-xl shadow-xs transition cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white rounded-xl shadow-sm transition cursor-pointer"
             >
               保存并应用
             </button>
           </div>
         </div>
-      </div>
+      </Glass>
     </div>
   );
 };

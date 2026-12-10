@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Database, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { loginWithAccessCode } from '../services/authService';
+import { Glass } from '@/components/glass/glass';
 
 interface AccessGateModalProps {
   misconfigured?: boolean;
@@ -33,9 +34,9 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
   };
 
   return (
-    <div className="min-h-dvh w-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-orange-950 p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="bg-slate-900 text-white px-7 py-6 space-y-2">
+    <div className="min-h-dvh w-screen flex items-center justify-center tripmap-ambient-bg p-4">
+      <Glass intensity="thick" className="w-full max-w-md rounded-3xl overflow-hidden">
+        <div className="bg-gradient-to-r from-slate-900/90 to-slate-800/88 text-white px-7 py-6 space-y-2 border-b border-white/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-base shadow-sm">
@@ -115,7 +116,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     if (error) setError('');
                   }}
                   placeholder="请输入访问口令..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl tripmap-glass-input text-base sm:text-sm text-slate-900"
                 />
               </div>
               {error && (
@@ -126,7 +127,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm transition"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -137,7 +138,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             </button>
           </form>
         )}
-      </div>
+      </Glass>
     </div>
   );
 };

@@ -51,6 +51,7 @@ import {
   refineDayPlan,
 } from '../services/llmService';
 import { PlanPrefsForm } from './PlanPrefsForm';
+import { Glass } from '@/components/glass/glass';
 
 /** What the App needs in order to write one day's accepted plan into the trip */
 export interface DayApplyPayload {
@@ -598,9 +599,12 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
       : '预览建议，勾选需要的改动后应用';
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
-      <div className="bg-slate-50 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-violet-600 to-indigo-600 text-white shrink-0">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+      <Glass
+        intensity="thick"
+        className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh]"
+      >
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-violet-600/95 to-indigo-600/95 text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <Bot className="w-5 h-5" />
             <div>
@@ -910,7 +914,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between px-6 py-4 bg-white border-t border-slate-200 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/50 border-t border-white/75 shrink-0">
           {stage === 'setup' && (
             <>
               <span className="text-[11px] text-slate-500">
@@ -983,7 +987,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
             </>
           )}
         </div>
-      </div>
+      </Glass>
     </div>
   );
 };

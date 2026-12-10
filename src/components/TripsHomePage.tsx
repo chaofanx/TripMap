@@ -32,6 +32,8 @@ import {
   parseImportedTripsJson,
 } from '../utils/tripImport';
 import { isLlmConfigured } from '../services/llmService';
+import { Glass } from '@/components/glass/glass';
+import { Button } from '@/components/glass/button';
 
 interface TripsHomePageProps {
   trips: TripPlan[];
@@ -156,7 +158,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   };
 
   return (
-    <div className="h-dvh w-screen bg-slate-100 flex flex-col overflow-y-auto safe-pb">
+    <div className="h-dvh w-screen tripmap-ambient-bg flex flex-col overflow-y-auto safe-pb">
       {/* Hidden shared JSON file input */}
       {!readOnly && (
         <input
@@ -168,125 +170,152 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
         />
       )}
 
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4 shrink-0 safe-pt">
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-sm sm:text-base shadow-sm shrink-0">
-            图
+      {/* Top Floating Liquid Glass Navigation Bar */}
+      <div className="sticky top-0 z-20 px-3 sm:px-6 pt-3 pb-1 shrink-0 safe-pt">
+        <Glass
+          variant="liquid"
+          className="max-w-6xl mx-auto rounded-2xl px-4 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4"
+        >
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-sm sm:text-base shadow-sm shrink-0">
+              图
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm sm:text-base text-slate-900 truncate">
+                  {readOnly ? 'TripMap · 随身路书' : 'TripMap · 行程管理主页'}
+                </span>
+                {!readOnly && (
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-800 text-[11px] font-semibold">
+                    <Database className="w-3 h-3" />
+                    Prisma Postgres
+                  </span>
+                )}
+                {!readOnly && savingDb && (
+                  <span className="text-[11px] text-amber-700 font-semibold">
+                    正在同步数据库...
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 hidden sm:block">
+                管理你的全部旅行路书，支持导入导出 JSON、地图连线规划与 A4 裁切打印
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-sm sm:text-base text-slate-900 truncate">
-                {readOnly ? 'TripMap · 随身路书' : 'TripMap · 行程管理主页'}
-              </span>
-              {!readOnly && (
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
-                  <Database className="w-3 h-3" />
-                  Prisma Postgres
-                </span>
+
+          {readOnly ? (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-orange-500/12 border border-orange-500/25 text-orange-800 text-[11px] font-bold shrink-0">
+              只读浏览
+            </span>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                shape="rounded"
+                onClick={() => fileInputRef.current?.click()}
+                className="bg-white/65 hover:bg-white/90 text-slate-800 border border-white/80 text-xs font-bold shadow-2xs cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-orange-600" />
+                导入 JSON
+              </Button>
+
+              {trips.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  shape="rounded"
+                  onClick={() => downloadAllTripsJson(trips, activeTripId)}
+                  className="hidden md:inline-flex bg-white/45 hover:bg-white/75 text-slate-700 border border-white/60 text-xs font-semibold cursor-pointer"
+                  title="将当前全部行程打包下载为一份 JSON 备份"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  导出全部备份
+                </Button>
               )}
-              {!readOnly && savingDb && (
-                <span className="text-[11px] text-amber-600 font-semibold">
-                  正在同步数据库...
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                shape="rounded"
+                onClick={onOpenKeySettings}
+                className={`text-xs font-bold border cursor-pointer ${
+                  hasAmapKey
+                    ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-900 hover:bg-emerald-500/20'
+                    : 'bg-amber-500/15 border-amber-500/30 text-amber-950 hover:bg-amber-500/25'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
+                  {hasAmapKey ? '高德已连接' : '配置高德 / AI Key'}
                 </span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                shape="rounded"
+                onClick={onCreateNewTrip}
+                className="bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white text-xs font-bold shadow-sm cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                新建行程
+              </Button>
+
+              {authEnabled && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon-sm"
+                  shape="rounded"
+                  onClick={onLockSession}
+                  title="锁定退出当前口令会话"
+                  className="bg-white/60 hover:bg-white/85 border border-white/75 text-slate-600 cursor-pointer"
+                >
+                  <Lock className="w-4 h-4" />
+                </Button>
               )}
             </div>
-            <p className="text-xs text-slate-500 hidden sm:block">
-              管理你的全部旅行路书，支持导入导出 JSON、地图连线规划与 A4 裁切打印
-            </p>
-          </div>
-        </div>
+          )}
+        </Glass>
+      </div>
 
-        {readOnly ? (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-[11px] font-bold shrink-0">
-            只读浏览
-          </span>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <Upload className="w-3.5 h-3.5 text-orange-600" />
-              导入 JSON
-            </button>
-
-            {trips.length > 0 && (
-              <button
-                type="button"
-                onClick={() => downloadAllTripsJson(trips, activeTripId)}
-                className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold hidden md:flex items-center gap-1.5 cursor-pointer"
-                title="将当前全部行程打包下载为一份 JSON 备份"
-              >
-                <Download className="w-3.5 h-3.5" />
-                导出全部备份
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onOpenKeySettings}
-              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                hasAmapKey
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-                  : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {hasAmapKey ? '高德已连接' : '配置高德 / AI Key'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCreateNewTrip}
-              className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              新建行程
-            </button>
-
-            {authEnabled && (
-              <button
-                type="button"
-                onClick={onLockSession}
-                title="锁定退出当前口令会话"
-                className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer"
-              >
-                <Lock className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        )}
-      </header>
-
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
         {/* Database Sync Error Banner */}
         {!readOnly && dbError && (
-          <div className="bg-rose-50 border border-rose-300 text-rose-900 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <Glass
+            intensity="regular"
+            tint="destructive"
+            className="rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-rose-950"
+          >
             <div className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>数据库写入失败：{dbError}</span>
             </div>
-            <button
+            <Button
               type="button"
+              size="xs"
+              shape="rounded"
               onClick={onRetrySaveDb}
-              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
             >
               重试保存
-            </button>
-          </div>
+            </Button>
+          </Glass>
         )}
 
         {/* Import Feedback Banner */}
         {importNotice && (
-          <div
-            className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs border ${
+          <Glass
+            intensity="regular"
+            className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs ${
               importNotice.ok
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
+                ? '[--glass-bg:rgba(236,253,245,0.75)] text-emerald-950'
+                : '[--glass-bg:rgba(255,241,242,0.78)] text-rose-950'
             }`}
           >
             <div className="flex items-center gap-2 font-semibold">
@@ -300,16 +329,19 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
             <button
               type="button"
               onClick={() => setImportNotice(null)}
-              className="text-slate-500 hover:text-slate-800 font-bold cursor-pointer"
+              className="text-slate-600 hover:text-slate-900 font-bold cursor-pointer"
             >
               关闭
             </button>
-          </div>
+          </Glass>
         )}
 
         {trips.length === 0 ? (
           /* Empty Database Onboarding */
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto mt-6">
+          <Glass
+            intensity="regular"
+            className="rounded-3xl p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto mt-6"
+          >
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-2xl mx-auto shadow-md">
               图
             </div>
@@ -317,7 +349,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
                 欢迎来到 TripMap 云端旅行路书
               </h1>
-              <p className="text-sm text-slate-500 max-w-md mx-auto">
+              <p className="text-sm text-slate-600 max-w-md mx-auto">
                 {readOnly
                   ? '当前云端还没有保存的行程。请在电脑端创建或导入行程后，回到手机端随时查看路线与导航。'
                   : '当前 Prisma Postgres 数据库中还没有行程。你可以导入本地导出的 JSON 行程文件，或直接新建一份多城市旅行规划。'}
@@ -327,44 +359,51 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
             {!readOnly && (
               <>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
+                  <Button
                     type="button"
+                    shape="rounded"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer"
+                    className="bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm cursor-pointer"
                   >
                     <Upload className="w-4 h-4 text-orange-400" />
                     导入已有 JSON 行程
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    shape="rounded"
                     onClick={onCreateNewTrip}
-                    className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold flex items-center gap-2 shadow-sm cursor-pointer"
+                    className="bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white text-sm font-bold shadow-sm cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     新建空白行程
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    shape="rounded"
                     onClick={onLoadDemoTrip}
-                    className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-2 cursor-pointer"
+                    className="bg-white/70 hover:bg-white/95 border border-white/80 text-slate-800 text-sm font-semibold cursor-pointer"
                   >
                     <Sparkles className="w-4 h-4 text-violet-600" />
                     加载泉州示例行程
-                  </button>
+                  </Button>
                 </div>
 
-                <div className="text-xs text-slate-400 pt-2">
-                  支持导入单个行程导出文件（<code className="bg-slate-100 px-1 rounded">*_tripmap.json</code>）以及工作区备份文件（<code className="bg-slate-100 px-1 rounded">trips.json</code>）
+                <div className="text-xs text-slate-500 pt-2">
+                  支持导入单个行程导出文件（<code className="bg-white/70 px-1.5 py-0.5 rounded border border-white/80">*_tripmap.json</code>）以及工作区备份文件（<code className="bg-white/70 px-1.5 py-0.5 rounded border border-white/80">trips.json</code>）
                 </div>
               </>
             )}
-          </div>
+          </Glass>
         ) : (
           <>
             {/* Summary + Search Filter Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-2xs">
+            <Glass
+              intensity="regular"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5"
+            >
               <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
                 <span>
                   共 <strong className="text-slate-900 text-sm">{trips.length}</strong> 个行程
@@ -387,16 +426,19 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                   placeholder="筛选行程名称或城市..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-100 focus:bg-white border border-slate-200 text-base sm:text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl tripmap-glass-input text-base sm:text-xs text-slate-800"
                 />
               </div>
-            </div>
+            </Glass>
 
             {/* Trip Cards Grid */}
             {filteredTrips.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              <Glass
+                intensity="regular"
+                className="rounded-2xl p-10 text-center text-sm text-slate-600"
+              >
                 没有匹配「{searchText}」的行程
-              </div>
+              </Glass>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {filteredTrips.map((trip) => {
@@ -412,16 +454,17 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   ).length;
 
                   return (
-                    <div
+                    <Glass
                       key={trip.id}
-                      className={`bg-white rounded-2xl border transition-all flex flex-col overflow-hidden shadow-xs hover:shadow-md ${
+                      intensity="regular"
+                      className={`rounded-2xl transition-all duration-200 flex flex-col overflow-hidden hover:-translate-y-0.5 ${
                         isActive
-                          ? 'border-orange-400 ring-2 ring-orange-100'
-                          : 'border-slate-200'
+                          ? 'ring-2 ring-orange-400/70'
+                          : ''
                       }`}
                     >
                       {/* Top Color Strip */}
-                      <div className="h-1.5 w-full flex">
+                      <div className="h-1.5 w-full flex opacity-90">
                         {trip.days.length > 0 ? (
                           trip.days.map((d) => (
                             <div
@@ -438,11 +481,11 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       <div className="p-5 flex-1 flex flex-col gap-3">
                         {/* City + Active Badge */}
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-bold truncate max-w-[200px]">
-                            <MapPin className="w-3 h-3 text-orange-500 shrink-0" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-500/12 border border-orange-500/25 text-orange-800 text-[11px] font-bold truncate max-w-[200px]">
+                            <MapPin className="w-3 h-3 text-orange-600 shrink-0" />
                             {citiesLabel}
                           </span>
-                          <span className="text-[11px] font-semibold text-slate-400 shrink-0">
+                          <span className="text-[11px] font-semibold text-slate-500 shrink-0">
                             更新于 {formatUpdatedAt(trip.updatedAt)}
                           </span>
                         </div>
@@ -463,7 +506,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               autoFocus
                               value={renameDraft}
                               onChange={(e) => setRenameDraft(e.target.value)}
-                              className="flex-1 px-2.5 py-1 rounded-lg border border-orange-400 text-sm font-bold text-slate-900 focus:outline-none"
+                              className="flex-1 px-2.5 py-1 rounded-lg tripmap-glass-input text-sm font-bold text-slate-900"
                             />
                             <button
                               type="submit"
@@ -474,7 +517,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                             <button
                               type="button"
                               onClick={() => setRenamingId(null)}
-                              className="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-white/70 text-slate-600 text-xs cursor-pointer"
                             >
                               取消
                             </button>
@@ -483,7 +526,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           <div className="flex items-start justify-between gap-2">
                             <h2
                               onClick={() => onOpenTrip(trip.id)}
-                              className="text-base font-extrabold text-slate-900 leading-snug cursor-pointer hover:text-orange-600 line-clamp-2"
+                              className="text-base font-extrabold text-slate-900 leading-snug cursor-pointer hover:text-orange-600 line-clamp-2 transition-colors"
                             >
                               {trip.name}
                             </h2>
@@ -495,7 +538,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                                   setRenameDraft(trip.name);
                                 }}
                                 title="重命名行程"
-                                className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
+                                className="p-1 text-slate-400 hover:text-slate-700 hover:bg-white/60 rounded-lg cursor-pointer shrink-0 transition"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -504,23 +547,23 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         )}
 
                         {/* Key Meta Tags */}
-                        <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 font-semibold">
+                        <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-700">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/60 border border-white/80 font-semibold">
                             <Calendar className="w-3 h-3 text-slate-500" />
                             {trip.startDate || '日期待定'} · {trip.days.length}天
                           </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/60 border border-white/80 font-semibold">
                             <Users className="w-3 h-3 text-slate-500" />
                             {trip.travelersCount || 2}人
                           </span>
                           {trip.departureCity && (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold border ${
                                 isTrainTransport(
                                   trip.outboundFlight || trip.returnFlight
                                 )
-                                  ? 'bg-violet-50 text-violet-800'
-                                  : 'bg-sky-50 text-sky-800'
+                                  ? 'bg-violet-500/10 border-violet-400/25 text-violet-900'
+                                  : 'bg-sky-500/10 border-sky-400/25 text-sky-900'
                               }`}
                             >
                               {isTrainTransport(
@@ -539,8 +582,8 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         </div>
 
                         {/* Day Preview List */}
-                        <div className="bg-slate-50 rounded-xl p-2.5 space-y-1 text-[11px] flex-1">
-                          <div className="flex items-center justify-between text-slate-500 font-semibold pb-0.5 border-b border-slate-200/70">
+                        <div className="bg-white/48 border border-white/75 rounded-xl p-2.5 space-y-1 text-[11px] flex-1">
+                          <div className="flex items-center justify-between text-slate-600 font-semibold pb-1 border-b border-slate-900/6">
                             <span>📌 收藏 {trip.places.length} 处（已排 {scheduledStops} 站）</span>
                             <span>🏨 {hotelCount} 家住宿</span>
                           </div>
@@ -559,13 +602,13 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               <span className="truncate flex-1">
                                 {d.title || '未命名'}
                               </span>
-                              <span className="text-[10px] text-slate-400 shrink-0">
+                              <span className="text-[10px] text-slate-500 shrink-0">
                                 {d.stops.length}站
                               </span>
                             </div>
                           ))}
                           {trip.days.length > 4 && (
-                            <div className="text-[10px] text-slate-400 text-right">
+                            <div className="text-[10px] text-slate-500 text-right">
                               + 还有 {trip.days.length - 4} 天...
                             </div>
                           )}
@@ -573,15 +616,17 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       </div>
 
                       {/* Card Footer Actions */}
-                      <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <button
+                      <div className="px-5 py-3 bg-white/35 border-t border-white/60 flex items-center justify-between gap-2">
+                        <Button
                           type="button"
+                          size="sm"
+                          shape="rounded"
                           onClick={() => onOpenTrip(trip.id)}
-                          className="flex-1 py-2.5 sm:py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="flex-1 bg-slate-900/92 hover:bg-slate-900 text-white text-xs font-bold shadow-xs cursor-pointer"
                         >
                           <FolderOpen className="w-3.5 h-3.5 text-orange-400" />
                           {readOnly ? '打开随身路书' : '进入地图规划'}
-                        </button>
+                        </Button>
 
                         {!readOnly && (
                           <>
@@ -589,7 +634,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               type="button"
                               onClick={() => downloadTripJson(trip)}
                               title="导出此行程的 JSON 文件"
-                              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                              className="p-2 rounded-xl border border-white/80 bg-white/65 hover:bg-white/95 text-slate-700 cursor-pointer transition"
                             >
                               <Download className="w-3.5 h-3.5" />
                             </button>
@@ -598,7 +643,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               type="button"
                               onClick={() => onDuplicateTrip(trip)}
                               title="复制一份行程方案"
-                              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                              className="p-2 rounded-xl border border-white/80 bg-white/65 hover:bg-white/95 text-slate-700 cursor-pointer transition"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
@@ -620,7 +665,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(trip.id)}
                                 title="删除行程"
-                                className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 cursor-pointer"
+                                className="p-2 rounded-xl border border-white/80 bg-white/65 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 cursor-pointer transition"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -628,7 +673,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           </>
                         )}
                       </div>
-                    </div>
+                    </Glass>
                   );
                 })}
               </div>

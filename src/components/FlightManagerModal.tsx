@@ -44,6 +44,7 @@ import {
   lookupTrainSchedule,
 } from '../services/trainService';
 import { formatDuration, getTripCities } from '../utils/geo';
+import { Glass } from '@/components/glass/glass';
 
 interface FlightManagerModalProps {
   isOpen: boolean;
@@ -988,10 +989,13 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
-      <div className="bg-slate-50 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+      <Glass
+        intensity="thick"
+        className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
+      >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-sky-600 to-indigo-600 text-white shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-sky-600/95 to-indigo-600/95 text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-1">
               <PlaneTakeoff className="w-5 h-5" />
@@ -1108,28 +1112,28 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 bg-white border-t border-slate-200 shrink-0">
-          <span className="text-xs text-slate-500">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/50 border-t border-white/75 shrink-0">
+          <span className="text-xs text-slate-600">
             往返大交通时刻与票价将自动同步到「开销账本」「AI 排程」与「导出行程单」
           </span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl cursor-pointer transition"
             >
               取消
             </button>
             <button
               type="button"
               onClick={handleSaveAndClose}
-              className="px-5 py-2 text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-xs cursor-pointer"
+              className="px-5 py-2 text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-sm cursor-pointer transition"
             >
               保存大交通安排
             </button>
           </div>
         </div>
-      </div>
+      </Glass>
     </div>
   );
 };

@@ -4,6 +4,7 @@ import { CHINA_HOT_CITIES, DAY_PALETTE } from '../utils/geo';
 import { POPULAR_DEPARTURE_CITIES } from '../data/airports';
 import type { AmapConfig, TripDay, TripPlan } from '../types/trip';
 import { searchPois } from '../services/mapService';
+import { Glass } from '@/components/glass/glass';
 
 interface NewTripModalProps {
   isOpen: boolean;
@@ -227,9 +228,9 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     cities.length + (customCityInput.trim() && cities.length < 5 ? 1 : 0);
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200">
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+      <Glass intensity="thick" className="rounded-3xl w-full max-w-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900/90 to-slate-800/88 text-white">
           <div className="flex items-center gap-2">
             <Compass className="w-5 h-5 text-orange-400" />
             <h2 className="text-lg font-bold">新建我的旅行攻略地图</h2>
@@ -476,15 +477,15 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-t border-slate-200">
-          <span className="text-xs text-slate-500 flex items-center gap-1">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/45 border-t border-white/70">
+          <span className="text-xs text-slate-600 flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-orange-500" /> 支持跨城搜点、分段高铁/打车与按城切换视野
           </span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 rounded-xl cursor-pointer"
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl cursor-pointer transition"
             >
               取消
             </button>
@@ -492,14 +493,14 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               type="button"
               disabled={creating || effectiveCount === 0}
               onClick={handleCreate}
-              className="px-5 py-2 text-sm font-semibold bg-orange-600 hover:bg-orange-700 disabled:opacity-40 text-white rounded-xl flex items-center gap-1.5 cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 disabled:opacity-40 text-white rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition"
             >
               <Plus className="w-4 h-4" />{' '}
               {creating ? '定位城市中...' : `创建行程 (${Math.min(5, effectiveCount)}城)`}
             </button>
           </div>
         </div>
-      </div>
+      </Glass>
     </div>
   );
 };

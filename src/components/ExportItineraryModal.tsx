@@ -58,6 +58,7 @@ import {
   downloadTripJson,
   parseImportedTripsJson,
 } from '../utils/tripImport';
+import { Glass } from '@/components/glass/glass';
 
 interface ExportItineraryModalProps {
   isOpen: boolean;
@@ -1258,10 +1259,13 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-        <div className="bg-slate-100 rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden border border-slate-300 flex flex-col max-h-[94vh]">
+      <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/35 p-3 sm:p-4">
+        <Glass
+          intensity="thick"
+          className="rounded-3xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh]"
+        >
           {/* Top Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 bg-slate-900 text-white shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 bg-gradient-to-r from-slate-900/92 to-slate-800/90 text-white shrink-0">
             <div className="flex items-center gap-3">
               <div>
                 <h2 className="text-base font-bold">导出便携行程单</h2>
@@ -1946,7 +1950,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               </div>
             )}
           </div>
-        </div>
+        </Glass>
       </div>
 
       {/* Dedicated Print-Only A4 Portal (rendered cleanly to body for 1:1 A4 printing / Save as PDF) */}

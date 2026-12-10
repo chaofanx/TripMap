@@ -9,6 +9,7 @@ import {
 import type { PlaceCategory, PlaceItem, TripDay } from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
 import { formatDuration } from '../utils/geo';
+import { Glass } from '@/components/glass/glass';
 
 interface PlacePoolPanelProps {
   places: PlaceItem[];
@@ -80,20 +81,23 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   };
 
   return (
-    <div className="w-[248px] shrink-0 bg-white border-r border-slate-200 flex flex-col h-full select-none">
+    <Glass
+      intensity="strong"
+      className="w-[244px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
+    >
       {/* Header */}
-      <div className="px-3.5 py-3 border-b border-slate-100 space-y-2">
+      <div className="px-3.5 py-3 border-b border-white/60 bg-white/30 space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <span className="text-sm font-extrabold text-slate-900">
               攻略候选池
             </span>
-            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-white/75 border border-white/80 text-slate-700">
               {places.length}
             </span>
           </div>
           {unscheduledCount > 0 && (
-            <span className="text-[10px] font-semibold text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded">
+            <span className="text-[10px] font-semibold text-orange-700 bg-orange-500/12 border border-orange-500/20 px-1.5 py-0.5 rounded-md">
               {unscheduledCount} 待排
             </span>
           )}
@@ -114,10 +118,10 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               key={item.key}
               type="button"
               onClick={() => setCatFilter(item.key as any)}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
                 catFilter === item.key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 hover:bg-slate-200/70 text-slate-600'
+                  ? 'bg-slate-900/90 text-white shadow-2xs'
+                  : 'bg-white/60 hover:bg-white/90 border border-white/75 text-slate-700'
               }`}
             >
               {item.label}
@@ -127,7 +131,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
       </div>
 
       {/* Tip Banner */}
-      <div className="px-3 py-1.5 bg-amber-50/70 border-b border-amber-100 text-[11px] text-amber-800">
+      <div className="px-3 py-1.5 bg-amber-500/10 border-b border-amber-500/15 text-[11px] text-amber-900">
         💡 按住卡片直接拖进右侧 <strong>Day 1/2/3</strong> 自动连线
       </div>
 
@@ -135,7 +139,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
         {filteredPlaces.length === 0 ? (
           <div className="text-center py-8 px-3 space-y-2.5">
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               {places.length === 0
                 ? '还没有收藏地点，快去顶部搜索或批量粘贴小红书攻略吧！'
                 : '该筛选分类下暂无地点'}
@@ -143,7 +147,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             <button
               type="button"
               onClick={onOpenBatchModal}
-              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/20 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" /> 粘贴攻略批量识点
             </button>
@@ -162,8 +166,8 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 onClick={() => onSelectPlace(place.id)}
                 className={`group rounded-xl p-2.5 border transition cursor-grab active:cursor-grabbing ${
                   isSelected
-                    ? 'border-orange-400 bg-orange-50/40 shadow-xs'
-                    : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-2xs'
+                    ? 'border-orange-400/80 bg-orange-50/75 shadow-sm ring-1 ring-orange-400/30'
+                    : 'border-white/80 bg-white/68 hover:bg-white/92 hover:border-white shadow-2xs'
                 }`}
               >
                 <div className="flex items-start gap-1.5">
@@ -252,11 +256,11 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
       </div>
 
       {/* Bottom Legend */}
-      <div className="p-2.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500">
+      <div className="p-2.5 border-t border-white/60 bg-white/35 flex items-center justify-between text-[11px] text-slate-600">
         <span className="inline-flex items-center gap-1">
           <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> 点击标签可切必去/备选
         </span>
       </div>
-    </div>
+    </Glass>
   );
 };
