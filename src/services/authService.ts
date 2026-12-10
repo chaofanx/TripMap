@@ -1,24 +1,43 @@
 export interface AuthStatus {
+  ok: boolean;
   required: boolean;
+  misconfigured: boolean;
   authenticated: boolean;
-  storageMode: 'postgres' | 'local';
+  storageMode: 'postgres';
+  error?: string;
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatus> {
   try {
     const resp = await fetch('/api/auth/status');
+    const data = await resp.json().catch(() => ({}));
     if (resp.ok) {
-      const data = await resp.json();
       return {
+        ok: true,
         required: Boolean(data.required),
+        misconfigured: Boolean(data.misconfigured),
         authenticated: Boolean(data.authenticated),
-        storageMode: data.storageMode === 'postgres' ? 'postgres' : 'local',
+        storageMode: 'postgres',
       };
     }
-  } catch {
-    // Fallback if offline
+    return {
+      ok: false,
+      required: false,
+      misconfigured: false,
+      authenticated: false,
+      storageMode: 'postgres',
+      error: data.message || data.error || `认证状态检查失败 (HTTP ${resp.status})`,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      required: false,
+      misconfigured: false,
+      authenticated: false,
+      storageMode: 'postgres',
+      error: e instanceof Error ? `无法连接后端服务：${e.message}` : '无法连接后端服务',
+    };
   }
-  return { required: false, authenticated: true, storageMode: 'local' };
 }
 
 export async function loginWithAccessCode(

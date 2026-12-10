@@ -12,6 +12,23 @@ export function isAuthRequired(): boolean {
   return Boolean(getConfiguredAccessCode());
 }
 
+export function isAllowUnauthenticated(): boolean {
+  return String(process.env.ALLOW_UNAUTHENTICATED || '').trim().toLowerCase() === 'true';
+}
+
+export function isProductionRuntime(): boolean {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+}
+
+/**
+ * In production / Vercel deployments, APP_ACCESS_CODE must be configured unless
+ * ALLOW_UNAUTHENTICATED=true is explicitly set.
+ */
+export function isAuthMisconfigured(): boolean {
+  if (isAuthRequired() || isAllowUnauthenticated()) return false;
+  return isProductionRuntime();
+}
+
 function getSigningKey(accessCode: string): Buffer {
   return crypto
     .createHash('sha256')
@@ -27,6 +44,7 @@ function timingSafeEqualStr(a: string, b: string): boolean {
 }
 
 export function verifyAccessCode(candidate: string): boolean {
+  if (isAuthMisconfigured()) return false;
   const expected = getConfiguredAccessCode();
   if (!expected) return true;
   return timingSafeEqualStr(String(candidate || '').trim(), expected);
@@ -76,6 +94,7 @@ function parseCookies(req: IncomingMessage): Record<string, string> {
 }
 
 export function isRequestAuthorized(req: IncomingMessage): boolean {
+  if (isAuthMisconfigured()) return false;
   const accessCode = getConfiguredAccessCode();
   if (!accessCode) return true;
   const cookies = parseCookies(req);

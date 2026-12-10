@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   clearSessionCookie,
+  isAuthMisconfigured,
   isAuthRequired,
   isRequestAuthorized,
   setSessionCookie,
@@ -81,9 +82,16 @@ function extractUpstreamError(data: any, fallback: string): string {
   return typeof msg === 'string' && msg ? msg : fallback;
 }
 
+class PayloadTooLargeError extends Error {
+  constructor(message = 'Payload too large') {
+    super(message);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
 async function readJsonBody(
   req: IncomingMessage,
-  maxBytes = 15 * 1024 * 1024
+  maxBytes = 10 * 1024 * 1024
 ): Promise<Record<string, any>> {
   const maybePreparsed = (req as { body?: unknown }).body;
   if (maybePreparsed !== undefined && maybePreparsed !== null) {
@@ -105,7 +113,7 @@ async function readJsonBody(
     req.on('data', (chunk: Buffer) => {
       total += chunk.length;
       if (total > maxBytes) {
-        reject(new Error('Payload too large'));
+        reject(new PayloadTooLargeError());
         req.destroy();
         return;
       }
@@ -336,15 +344,18 @@ export async function handleTripMapRequest(
         ok: true,
         storageMode: getStorageMode(),
         authRequired: isAuthRequired(),
+        authMisconfigured: isAuthMisconfigured(),
       });
       return true;
     }
 
     // Auth endpoints (always accessible before login)
     if (pathname === '/api/auth/status' && req.method === 'GET') {
+      const misconfigured = isAuthMisconfigured();
       sendJson(res, 200, {
         ok: true,
-        required: isAuthRequired(),
+        required: isAuthRequired() || misconfigured,
+        misconfigured,
         authenticated: isRequestAuthorized(req),
         storageMode: getStorageMode(),
       });
@@ -352,9 +363,18 @@ export async function handleTripMapRequest(
     }
 
     if (pathname === '/api/auth/login' && req.method === 'POST') {
-      const body = await readJsonBody(req);
+      if (isAuthMisconfigured()) {
+        sendJson(res, 503, {
+          ok: false,
+          authMisconfigured: true,
+          message: '生产环境尚未设置 APP_ACCESS_CODE，请先在环境变量中配置访问口令',
+        });
+        return true;
+      }
+      const body = await readJsonBody(req, 16 * 1024);
       const code = String(body.code || '');
       if (!verifyAccessCode(code)) {
+        await new Promise((r) => setTimeout(r, 350));
         sendJson(res, 401, { ok: false, message: '访问口令不正确，请重试' });
         return true;
       }
@@ -369,7 +389,16 @@ export async function handleTripMapRequest(
       return true;
     }
 
-    // Gate all data, upload, and external-API proxy routes behind APP_ACCESS_CODE when set
+    // Gate all data, upload, and external-API proxy routes behind APP_ACCESS_CODE
+    if (isAuthMisconfigured()) {
+      sendJson(res, 503, {
+        ok: false,
+        authMisconfigured: true,
+        message: '生产环境尚未设置 APP_ACCESS_CODE，已拒绝访问以保护数据与密钥',
+      });
+      return true;
+    }
+
     if (!isRequestAuthorized(req)) {
       sendJson(res, 401, {
         ok: false,
@@ -604,9 +633,9 @@ export async function handleTripMapRequest(
       }
     }
 
-    // 4. POST /api/upload (base64 dataUrl image)
+    // 4. POST /api/upload (base64 dataUrl image, max 4MB decoded)
     if (pathname === '/api/upload' && req.method === 'POST') {
-      const body = await readJsonBody(req);
+      const body = await readJsonBody(req, 6 * 1024 * 1024);
       const dataUrl = String(body.dataUrl || '');
       const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i);
       if (!match) {
@@ -616,6 +645,11 @@ export async function handleTripMapRequest(
       const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
       const mimeType = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
       const buf = Buffer.from(match[2], 'base64');
+      const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+      if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) {
+        sendJson(res, 413, { ok: false, error: '单张图片大小不能超过 4MB' });
+        return true;
+      }
       const filename = `guide_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const url = await saveUploadedImage(filename, mimeType, buf);
       sendJson(res, 200, { ok: true, url });
@@ -1311,6 +1345,14 @@ export async function handleTripMapRequest(
     sendJson(res, 404, { error: 'API route not found' });
     return true;
   } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      sendJson(res, 413, { ok: false, error: '请求体积过大' });
+      return true;
+    }
+    if (err instanceof SyntaxError) {
+      sendJson(res, 400, { ok: false, error: '请求 JSON 格式不正确' });
+      return true;
+    }
     sendJson(res, 500, {
       ok: false,
       error: err instanceof Error ? err.message : 'Internal server error',

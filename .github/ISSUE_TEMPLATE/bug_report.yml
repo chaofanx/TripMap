@@ -1,0 +1,49 @@
+name: Bug 反馈
+description: 报告应用中的异常、地图显示问题或部署错误
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！请尽量填写以下信息以便复现与排查（请勿粘贴任何 API Key、数据库连接串或访问口令）。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰描述遇到了什么问题，以及期望的正常表现。
+      placeholder: 例如：在导出 PNG 长图时控制台报错...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 如何一步步触发该问题？
+      placeholder: |
+        1. 打开行程编辑页...
+        2. 点击...
+        3. 出现报错...
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: 运行环境
+      options:
+        - Vercel 部署
+        - 本地开发 (pnpm dev)
+        - 其他自部署环境
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与设备
+      placeholder: 例如：Chrome 131 / macOS 或 Safari / iOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错信息或截图（可选）
+      description: 如有浏览器控制台或接口返回错误，可贴在此处（注意脱敏）。
+      render: shell

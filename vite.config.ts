@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       host: '127.0.0.1',
       watch: {
-        ignored: ['**/data/**', /[\\/]data[\\/]/, '**/*.tsbuildinfo'],
+        ignored: ['**/*.tsbuildinfo'],
       },
     },
   };

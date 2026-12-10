@@ -2,13 +2,34 @@
   "name": "tripmap",
   "private": true,
   "version": "1.0.0",
+  "description": "Visual travel itinerary planner for multi-city trips in China with Amap, AI route planning, hotel comparison, and PNG export",
+  "license": "AGPL-3.0-only",
+  "author": "chaofanx",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chaofanx/TripMap.git"
+  },
+  "keywords": [
+    "travel",
+    "itinerary",
+    "trip-planner",
+    "amap",
+    "react",
+    "prisma",
+    "vercel"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "packageManager": "pnpm@10.11.1",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173 --host 127.0.0.1",
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -b && vite build",
-    "preview": "vite preview --port 5173 --host 127.0.0.1"
+    "preview": "vite preview --port 5173 --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "db:push": "prisma db push"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -36,7 +57,6 @@
     "@vitejs/plugin-react": "^4.4.1",
     "prisma": "^6.19.3",
     "typescript": "~5.8.3",
-    "vercel": "^68.6.0",
     "vite": "^6.3.2"
   }
 }

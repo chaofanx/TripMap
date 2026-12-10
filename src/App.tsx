@@ -88,7 +88,7 @@ export function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [authEnabled, setAuthEnabled] = useState(false);
   const [authLocked, setAuthLocked] = useState(false);
-  const [storageMode, setStorageMode] = useState<'postgres' | 'local'>('postgres');
+  const [authMisconfigured, setAuthMisconfigured] = useState(false);
   const [dbLoadError, setDbLoadError] = useState<string | null>(null);
   const [dbSaveError, setDbSaveError] = useState<string | null>(null);
   const [savingDb, setSavingDb] = useState(false);
@@ -210,9 +210,14 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const status = await fetchAuthStatus();
+      if (!status.ok) {
+        setDbLoadError(status.error || '无法连接后端服务');
+        setAuthChecking(false);
+        return;
+      }
       setAuthEnabled(status.required);
-      setStorageMode(status.storageMode);
-      if (status.required && !status.authenticated) {
+      setAuthMisconfigured(status.misconfigured);
+      if (status.misconfigured || (status.required && !status.authenticated)) {
         setAuthLocked(true);
         setAuthChecking(false);
         return;
@@ -1228,8 +1233,9 @@ export function App() {
   if (authLocked) {
     return (
       <AccessGateModal
-        storageMode={storageMode}
+        misconfigured={authMisconfigured}
         onUnlocked={() => {
+          setAuthMisconfigured(false);
           setAuthLocked(false);
           void loadWorkspaceState();
         }}
