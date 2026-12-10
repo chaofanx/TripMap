@@ -543,16 +543,21 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     key={d.id}
                     type="button"
                     onClick={() => onChangeFocusedDay?.(d.id)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border"
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border ${
+                      active
+                        ? 'bg-slate-900/88 text-white border-slate-900/20'
+                        : 'bg-white/55 text-slate-800 border-white/70'
+                    }`}
                     style={{
-                      backgroundColor: active ? d.color : 'rgba(255,255,255,0.78)',
-                      color: active ? '#fff' : d.color,
-                      borderColor: d.color,
-                      opacity: focusedDayId === 'all' || active ? 1 : 0.78,
+                      opacity: focusedDayId === 'all' || active ? 1 : 0.72,
                     }}
                   >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: d.color }}
+                    />
                     D{d.dayNumber}
-                    <span className="opacity-80 text-[10px]">({d.stops.length})</span>
+                    <span className="opacity-70 text-[10px]">({d.stops.length})</span>
                   </button>
                 );
               })}
@@ -610,24 +615,28 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             top: `${topInsetPx > 0 ? topInsetPx : 14}px`,
           }}
         >
-          {/* Day Legend Pills */}
+          {/* Day Legend Pills (subtle color dots instead of saturated color blocks) */}
           <Glass
             variant="liquid"
             className="pointer-events-auto flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl"
           >
-            <span className="text-[11px] font-bold text-slate-600 px-1 flex items-center gap-1">
-              <Compass className="w-3.5 h-3.5 text-orange-500" /> 路线图例:
+            <span className="text-[11px] font-semibold text-slate-600 px-1 flex items-center gap-1">
+              <Compass className="w-3.5 h-3.5 text-slate-600" /> 路线
             </span>
             {trip.days.map((d) => (
               <span
                 key={d.id}
-                className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full text-white shadow-2xs"
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/55 border border-white/70 text-slate-800"
                 style={{
-                  backgroundColor: d.color,
-                  opacity: focusedDayId === 'all' || focusedDayId === d.id ? 1 : 0.4,
+                  opacity: focusedDayId === 'all' || focusedDayId === d.id ? 1 : 0.42,
                 }}
               >
-                Day {d.dayNumber} ({d.stops.length})
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: d.color }}
+                />
+                Day {d.dayNumber}
+                <span className="text-slate-500 font-normal">{d.stops.length}</span>
               </span>
             ))}
           </Glass>

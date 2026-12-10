@@ -204,57 +204,61 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/30 p-4">
+    <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/22 p-4">
       <Glass intensity="thick" className="rounded-3xl w-full max-w-xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-orange-500/95 to-amber-500/95 text-white">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
           <div className="flex items-center gap-2.5">
-            <KeyRound className="w-5 h-5" />
-            <h2 className="text-lg font-bold">API 数据源配置（服务端安全保存）</h2>
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+              <KeyRound className="w-4 h-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900">API 数据源配置</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-white/20 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Tabs */}
-        <div className="grid grid-cols-3 gap-2 px-6 pt-4 bg-white/40 border-b border-white/70 pb-3">
-          <button
-            type="button"
-            onClick={() => setTab('amap')}
-            className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              tab === 'amap'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            <Map className="w-3.5 h-3.5" /> 高德地图
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('flight')}
-            className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              tab === 'flight'
-                ? 'bg-sky-600 text-white shadow-xs'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            <Plane className="w-3.5 h-3.5" /> 航班时刻
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('llm')}
-            className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              tab === 'llm'
-                ? 'bg-violet-600 text-white shadow-xs'
-                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            <Bot className="w-3.5 h-3.5" /> LLM 模型
-          </button>
+        {/* Segmented Tabs */}
+        <div className="px-6 pt-3.5 pb-3 bg-white/20 border-b border-slate-900/[0.06]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/[0.05]">
+            <button
+              type="button"
+              onClick={() => setTab('amap')}
+              className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                tab === 'amap'
+                  ? 'bg-white/90 text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Map className="w-3.5 h-3.5" /> 高德地图
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('flight')}
+              className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                tab === 'flight'
+                  ? 'bg-white/90 text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Plane className="w-3.5 h-3.5" /> 航班时刻
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('llm')}
+              className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                tab === 'llm'
+                  ? 'bg-white/90 text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Bot className="w-3.5 h-3.5" /> LLM 模型
+            </button>
+          </div>
         </div>
 
         <div className="p-6 space-y-5 max-h-[72vh] overflow-y-auto">
@@ -638,7 +642,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white rounded-xl shadow-sm transition cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 text-white rounded-xl shadow-xs transition cursor-pointer"
             >
               保存并应用
             </button>

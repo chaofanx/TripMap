@@ -36,24 +36,24 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
   return (
     <div className="min-h-dvh w-screen flex items-center justify-center tripmap-ambient-bg p-4">
       <Glass intensity="thick" className="w-full max-w-md rounded-3xl overflow-hidden">
-        <div className="bg-gradient-to-r from-slate-900/90 to-slate-800/88 text-white px-7 py-6 space-y-2 border-b border-white/20">
+        <div className="bg-white/35 border-b border-slate-900/[0.08] px-7 py-5 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-base shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-slate-900/90 text-white flex items-center justify-center font-bold text-base shadow-xs">
                 图
               </div>
               <div>
-                <div className="font-extrabold text-base leading-tight">
+                <div className="font-bold text-base text-slate-900 leading-tight">
                   TripMap 旅行路书
                 </div>
-                <div className="text-[11px] text-slate-300">
+                <div className="text-[11px] text-slate-500">
                   单人自部署 · 行程规划工作台
                 </div>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-emerald-300 font-semibold">
-              <Database className="w-3 h-3" />
-              Prisma Postgres
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/55 border border-white/70 text-[10px] text-slate-600 font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Postgres
             </span>
           </div>
         </div>
@@ -127,7 +127,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm transition"
+              className="w-full py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-xs transition"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

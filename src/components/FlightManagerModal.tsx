@@ -989,24 +989,23 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
       <Glass
         intensity="thick"
         className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-sky-600/95 to-indigo-600/95 text-white shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1">
-              <PlaneTakeoff className="w-5 h-5" />
-              <TrainFront className="w-4 h-4 opacity-90" />
-            </div>
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+              <PlaneTakeoff className="w-4 h-4" />
+            </span>
             <div>
-              <h2 className="text-base font-bold">
-                出发城市与往返大交通（机票 / 火车票）
+              <h2 className="text-base font-bold text-slate-900">
+                出发城市与往返大交通
               </h2>
-              <p className="text-xs text-white/85">
-                {depCity || '出发地'} ⇄ {tripCities.join(' · ')} · 去/返程可独立选飞机或高铁，支持车次航班查询或粘贴购票短信秒识别
+              <p className="text-xs text-slate-500">
+                {depCity || '出发地'} ⇄ {tripCities.join(' · ')} · 支持飞机 / 高铁车次查询与短信识别
               </p>
             </div>
           </div>
@@ -1015,21 +1014,22 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             <button
               type="button"
               onClick={() => onOpenApiKeySettings('flight')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
-                hasFlightApiKey
-                  ? 'bg-emerald-500/25 text-white border border-emerald-300/50'
-                  : 'bg-white/15 hover:bg-white/25 text-white'
-              }`}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-white/55 hover:bg-white/85 border border-white/75 text-slate-700 cursor-pointer transition"
             >
-              <KeyRound className="w-3.5 h-3.5" />
-              {hasFlightApiKey ? '航班API已连' : '配免费航班Key'}
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  hasFlightApiKey ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+              {hasFlightApiKey ? '航班API已连' : '配航班Key'}
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-white/20 cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -1127,7 +1127,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             <button
               type="button"
               onClick={handleSaveAndClose}
-              className="px-5 py-2 text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-sm cursor-pointer transition"
+              className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 text-white rounded-xl shadow-xs cursor-pointer transition"
             >
               保存大交通安排
             </button>

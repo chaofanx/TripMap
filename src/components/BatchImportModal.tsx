@@ -251,27 +251,29 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   ).length;
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
       <Glass
         intensity="thick"
         className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
       >
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-rose-500/95 to-orange-500/95 text-white shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-5 h-5" />
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+              <Sparkles className="w-4 h-4" />
+            </span>
             <div>
-              <h2 className="text-lg font-bold">粘贴小红书攻略 · 批量识点落图</h2>
-              <p className="text-xs text-white/85">
-                目的地范围：{cities.join(' · ')} · 支持跨城自动归属与提取括号避坑贴士
+              <h2 className="text-base font-bold text-slate-900">粘贴攻略 · 批量识点落图</h2>
+              <p className="text-xs text-slate-500">
+                目的地范围：{cities.join(' · ')} · 自动归属城市与提取备注
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -575,7 +577,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   type="button"
                   disabled={!rawText.trim()}
                   onClick={handleExtract}
-                  className="px-5 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 disabled:opacity-40 text-white rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <Sparkles className="w-4 h-4" /> 智能提取并定位
                 </button>
@@ -610,7 +612,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 type="button"
                 disabled={matchedSelectedCount === 0 || batchSearching}
                 onClick={handleConfirmImport}
-                className="px-5 py-2 text-sm font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 disabled:opacity-40 text-white rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition"
               >
                 <Check className="w-4 h-4" /> 一键落点到地图 ({matchedSelectedCount})
               </button>

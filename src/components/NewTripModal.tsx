@@ -228,19 +228,21 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     cities.length + (customCityInput.trim() && cities.length < 5 ? 1 : 0);
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
       <Glass intensity="thick" className="rounded-3xl w-full max-w-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900/90 to-slate-800/88 text-white">
-          <div className="flex items-center gap-2">
-            <Compass className="w-5 h-5 text-orange-400" />
-            <h2 className="text-lg font-bold">新建我的旅行攻略地图</h2>
+        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+              <Compass className="w-4 h-4" />
+            </span>
+            <h2 className="text-base font-bold text-slate-900">新建旅行行程</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -493,7 +495,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               type="button"
               disabled={creating || effectiveCount === 0}
               onClick={handleCreate}
-              className="px-5 py-2 text-sm font-semibold bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 disabled:opacity-40 text-white rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition"
+              className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 disabled:opacity-40 text-white rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition"
             >
               <Plus className="w-4 h-4" />{' '}
               {creating ? '定位城市中...' : `创建行程 (${Math.min(5, effectiveCount)}城)`}

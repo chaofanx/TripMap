@@ -105,24 +105,26 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   return (
     <div
       onPaste={handlePaste}
-      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/30 p-4"
+      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
     >
       <Glass
         intensity="thick"
         className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900/90 to-slate-800/88 text-white shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="text-xl">{meta.emoji}</span>
-            <h2 className="text-base font-bold">
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-base">
+              {meta.emoji}
+            </span>
+            <h2 className="text-base font-bold text-slate-900">
               {isNew ? '添加地图标点详情' : '编辑地点攻略卡片'}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 

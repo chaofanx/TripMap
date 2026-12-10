@@ -1487,9 +1487,9 @@ export function App() {
               type="button"
               onClick={() => setViewPage('home')}
               title="返回行程管理主页"
-              className="px-2.5 py-1.5 rounded-xl bg-white/65 hover:bg-white/95 border border-white/80 text-slate-800 text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+              className="px-2.5 py-1.5 rounded-xl bg-white/45 hover:bg-white/75 border border-white/65 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition"
             >
-              <Home className="w-3.5 h-3.5 text-orange-600" />
+              <Home className="w-3.5 h-3.5 text-slate-700" />
               <span className="hidden xl:inline">主页</span>
             </button>
 
@@ -1499,8 +1499,8 @@ export function App() {
               title={showPoolColumn ? '收起候选池面板' : '展开候选池面板'}
               className={`p-1.5 rounded-xl border transition cursor-pointer ${
                 showPoolColumn
-                  ? 'bg-slate-900/88 text-white border-slate-800'
-                  : 'bg-white/60 hover:bg-white/90 text-slate-700 border-white/80'
+                  ? 'bg-slate-900/82 text-white border-slate-900/20'
+                  : 'bg-white/45 hover:bg-white/75 text-slate-700 border-white/65'
               }`}
             >
               {showPoolColumn ? (
@@ -1514,10 +1514,10 @@ export function App() {
               type="button"
               onClick={() => setShowWorkbenchColumn(!showWorkbenchColumn)}
               title={showWorkbenchColumn ? '收起排程面板（全屏看地图）' : '展开每日排程面板'}
-              className={`px-2 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+              className={`px-2 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
                 showWorkbenchColumn
-                  ? 'bg-slate-900/88 text-white border-slate-800'
-                  : 'bg-white/60 hover:bg-white/90 text-slate-700 border-white/80'
+                  ? 'bg-slate-900/82 text-white border-slate-900/20'
+                  : 'bg-white/45 hover:bg-white/75 text-slate-700 border-white/65'
               }`}
             >
               <CalendarDays className="w-3.5 h-3.5" />
@@ -1530,7 +1530,7 @@ export function App() {
               className="flex items-center gap-1.5 cursor-pointer pl-0.5"
               title="返回行程主页"
             >
-              <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 text-white flex items-center justify-center font-black text-sm shadow-2xs">
+              <div className="w-7 h-7 rounded-xl bg-slate-900/90 text-white flex items-center justify-center font-bold text-xs tracking-tight shadow-2xs">
                 图
               </div>
             </button>
@@ -1540,7 +1540,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowTripMenu(!showTripMenu)}
-                className="px-2.5 py-1.5 rounded-xl bg-white/65 hover:bg-white/95 border border-white/80 text-xs font-bold text-slate-800 flex items-center gap-1.5 max-w-[180px] cursor-pointer transition"
+                className="px-2.5 py-1.5 rounded-xl bg-white/45 hover:bg-white/75 border border-white/65 text-xs font-semibold text-slate-800 flex items-center gap-1.5 max-w-[180px] cursor-pointer transition"
               >
                 <span className="truncate">{activeTrip.name}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -1631,9 +1631,9 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowNewTripModal(true)}
-              className="px-2.5 py-1.5 rounded-xl border border-orange-400/30 bg-orange-500/12 hover:bg-orange-500/20 text-orange-800 text-xs font-bold hidden xl:inline-flex items-center gap-1 cursor-pointer transition"
+              className="px-2.5 py-1.5 rounded-xl border border-white/65 bg-white/45 hover:bg-white/75 text-slate-800 text-xs font-semibold hidden xl:inline-flex items-center gap-1 cursor-pointer transition"
             >
-              <Plus className="w-3.5 h-3.5" /> 新建
+              <Plus className="w-3.5 h-3.5 text-slate-600" /> 新建
             </button>
           </div>
 
@@ -1644,7 +1644,7 @@ export function App() {
           >
             <form
               onSubmit={handleRunSearch}
-              className="flex-1 flex items-center bg-white/70 focus-within:bg-white/95 focus-within:ring-2 focus-within:ring-orange-500/50 border border-white/85 rounded-xl px-2.5 py-1 transition shadow-2xs"
+              className="flex-1 flex items-center bg-white/50 focus-within:bg-white/85 focus-within:ring-2 focus-within:ring-slate-900/15 border border-white/70 rounded-xl px-2.5 py-1 transition"
             >
               <button
                 type="button"
@@ -1653,9 +1653,9 @@ export function App() {
                   setShowCityPopover(!showCityPopover);
                 }}
                 title="切换搜索城市视野或增删目的地城市（支持 1～5 个）"
-                className="flex items-center gap-1 pr-2 mr-2 border-r border-slate-300/80 text-xs font-bold text-slate-800 hover:text-orange-600 shrink-0 cursor-pointer"
+                className="flex items-center gap-1 pr-2 mr-2 border-r border-slate-900/10 text-xs font-semibold text-slate-800 hover:text-slate-950 shrink-0 cursor-pointer"
               >
-                <MapPin className="w-3.5 h-3.5 text-orange-500" />
+                <MapPin className="w-3.5 h-3.5 text-slate-600" />
                 <span className="max-w-[96px] truncate">
                   {searchScopeCity !== 'all'
                     ? searchScopeCity
@@ -1685,7 +1685,7 @@ export function App() {
               <button
                 type="submit"
                 disabled={searching}
-                className="px-2.5 py-1 rounded-lg bg-slate-900/92 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-slate-900/85 hover:bg-slate-900 text-white text-xs font-medium flex items-center gap-1 cursor-pointer transition"
               >
                 {searching ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1699,10 +1699,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowBatchModal(true)}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 hover:brightness-105 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+              className="px-3 py-1.5 rounded-xl bg-white/50 hover:bg-white/80 border border-white/70 text-slate-800 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>粘贴攻略批量识点</span>
+              <Sparkles className="w-3.5 h-3.5 text-slate-700" />
+              <span>粘贴攻略识点</span>
             </button>
 
             {/* Multi-City Scope & 1..5 Cities Manager Popover */}
@@ -1915,30 +1915,24 @@ export function App() {
           )}
         </div>
 
-        {/* Right Actions: Departure & Flight + AMap Key Status + Export */}
+        {/* Right Actions: Unified Restrained Frosted Pills + Single Dark Primary CTA */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setShowFlightModal(true)}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-sky-400/30 bg-sky-500/12 hover:bg-sky-500/20 text-sky-950 flex items-center gap-1.5 transition cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-white/65 bg-white/45 hover:bg-white/75 text-slate-800 flex items-center gap-1.5 transition cursor-pointer"
             title="设置行程出发城市、往返机票或火车票时刻"
           >
             {isTrainTransport(
               activeTrip.outboundFlight || activeTrip.returnFlight
             ) ? (
-              <TrainFront className="w-3.5 h-3.5 text-violet-600" />
+              <TrainFront className="w-3.5 h-3.5 text-slate-600" />
             ) : (
-              <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600" />
+              <PlaneTakeoff className="w-3.5 h-3.5 text-slate-600" />
             )}
             <span>{activeTrip.departureCity || '上海'}出发</span>
             {activeTrip.outboundFlight?.flightNo && (
-              <span
-                className={`hidden xl:inline text-[11px] px-1.5 py-0.2 rounded text-white font-mono ${
-                  isTrainTransport(activeTrip.outboundFlight)
-                    ? 'bg-violet-600'
-                    : 'bg-sky-600'
-                }`}
-              >
+              <span className="hidden xl:inline text-[11px] px-1.5 py-0.2 rounded bg-slate-900/10 text-slate-800 font-mono">
                 {activeTrip.outboundFlight.flightNo}
               </span>
             )}
@@ -1952,14 +1946,14 @@ export function App() {
               );
               setShowAiPlannerModal(true);
             }}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-bold border border-violet-400/30 bg-violet-500/12 hover:bg-violet-500/20 text-violet-950 flex items-center gap-1 transition cursor-pointer"
+            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-white/65 bg-white/45 hover:bg-white/75 text-slate-800 flex items-center gap-1 transition cursor-pointer"
             title={
               isLlmConfigured(config)
                 ? `当前模型：${config.llmModel}，点击用 AI 规划行程`
                 : '使用 AI 规划当日空白时段与交通方式'
             }
           >
-            <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+            <Sparkles className="w-3.5 h-3.5 text-slate-600" />
             <span className="hidden lg:inline">AI 规划</span>
           </button>
 
@@ -1969,27 +1963,23 @@ export function App() {
               setKeyModalInitialTab('amap');
               setShowKeyModal(true);
             }}
-            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition cursor-pointer ${
-              hasAmapKey
-                ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-950 hover:bg-emerald-500/20'
-                : 'bg-amber-500/16 border-amber-500/30 text-amber-950 hover:bg-amber-500/24'
-            }`}
+            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-white/65 bg-white/45 hover:bg-white/75 text-slate-800 flex items-center gap-1.5 transition cursor-pointer"
           >
             <span
-              className={`w-2 h-2 rounded-full ${
-                hasAmapKey ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
+              className={`w-1.5 h-1.5 rounded-full ${
+                hasAmapKey ? 'bg-emerald-500' : 'bg-amber-500'
               }`}
             />
-            <KeyRound className="w-3.5 h-3.5" />
+            <KeyRound className="w-3.5 h-3.5 text-slate-600" />
             <span className="hidden md:inline">
-              {hasAmapKey ? '高德已连接' : '配置高德Key'}
+              {hasAmapKey ? '高德已连接' : 'API 配置'}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowExportModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-900/92 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer transition"
+            className="px-3 py-1.5 rounded-xl bg-slate-900/88 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer transition"
           >
             <Share2 className="w-3.5 h-3.5" />
             <span>导出行程单</span>
@@ -2004,7 +1994,7 @@ export function App() {
                 setHydrated(false);
               }}
               title="锁定退出当前口令会话"
-              className="p-1.5 rounded-xl border border-white/80 bg-white/60 hover:bg-white/90 text-slate-600 cursor-pointer transition"
+              className="p-1.5 rounded-xl border border-white/65 bg-white/45 hover:bg-white/75 text-slate-600 cursor-pointer transition"
             >
               <Lock className="w-3.5 h-3.5" />
             </button>
