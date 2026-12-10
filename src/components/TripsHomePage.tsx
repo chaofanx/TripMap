@@ -177,7 +177,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
           className="max-w-6xl mx-auto rounded-2xl px-4 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4"
         >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-900/90 text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-xs shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl glass-btn-primary flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
               图
             </div>
             <div className="min-w-0">
@@ -209,76 +209,61 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
             </span>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
-                shape="rounded"
                 onClick={() => fileInputRef.current?.click()}
-                className="bg-white/45 hover:bg-white/75 text-slate-800 border border-white/65 text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-slate-600" />
+                <Upload className="w-3.5 h-3.5 text-[#4A6FA5]" />
                 导入 JSON
-              </Button>
+              </button>
 
               {trips.length > 0 && (
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  shape="rounded"
                   onClick={() => downloadAllTripsJson(trips, activeTripId)}
-                  className="hidden md:inline-flex bg-white/35 hover:bg-white/70 text-slate-700 border border-white/55 text-xs font-medium cursor-pointer"
+                  className="hidden md:inline-flex px-3 py-1.5 rounded-full glass-btn text-xs font-medium items-center gap-1.5 cursor-pointer"
                   title="将当前全部行程打包下载为一份 JSON 备份"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
                   全部备份
-                </Button>
+                </button>
               )}
 
-              <Button
+              <button
                 type="button"
-                variant="secondary"
-                size="sm"
-                shape="rounded"
                 onClick={onOpenKeySettings}
-                className="bg-white/45 hover:bg-white/75 border border-white/65 text-slate-800 text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    hasAmapKey ? 'bg-emerald-500' : 'bg-amber-500'
+                    hasAmapKey ? 'bg-emerald-500' : 'bg-[#B8925A]'
                   }`}
                 />
-                <KeyRound className="w-3.5 h-3.5 text-slate-600" />
+                <KeyRound className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden sm:inline">
                   {hasAmapKey ? '高德已连接' : 'API 配置'}
                 </span>
-              </Button>
+              </button>
 
-              <Button
+              <button
                 type="button"
-                variant="default"
-                size="sm"
-                shape="rounded"
                 onClick={onCreateNewTrip}
-                className="bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-semibold shadow-xs cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 新建行程
-              </Button>
+              </button>
 
               {authEnabled && (
-                <Button
+                <button
                   type="button"
-                  variant="secondary"
-                  size="icon-sm"
-                  shape="rounded"
                   onClick={onLockSession}
                   title="锁定退出当前口令会话"
-                  className="bg-white/45 hover:bg-white/75 border border-white/65 text-slate-600 cursor-pointer"
+                  className="p-2 rounded-full glass-btn text-slate-600 cursor-pointer"
                 >
                   <Lock className="w-4 h-4" />
-                </Button>
+                </button>
               )}
             </div>
           )}
@@ -595,17 +580,15 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       </div>
 
                       {/* Card Footer Actions */}
-                      <div className="px-5 py-3 bg-white/25 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
-                        <Button
+                      <div className="px-5 py-3 bg-white/22 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
+                        <button
                           type="button"
-                          size="sm"
-                          shape="rounded"
                           onClick={() => onOpenTrip(trip.id)}
-                          className="flex-1 bg-slate-900/88 hover:bg-slate-900 text-white text-xs font-semibold shadow-2xs cursor-pointer"
+                          className="flex-1 py-2 px-3 rounded-full glass-btn-active hover:!bg-[#4A6FA5]/20 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <FolderOpen className="w-3.5 h-3.5 text-slate-300" />
+                          <FolderOpen className="w-3.5 h-3.5" />
                           {readOnly ? '打开随身路书' : '进入地图规划'}
-                        </Button>
+                        </button>
 
                         {!readOnly && (
                           <>
@@ -613,7 +596,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               type="button"
                               onClick={() => downloadTripJson(trip)}
                               title="导出此行程的 JSON 文件"
-                              className="p-2 rounded-xl border border-white/65 bg-white/45 hover:bg-white/80 text-slate-700 cursor-pointer transition"
+                              className="p-2 rounded-full glass-btn text-slate-600 cursor-pointer"
                             >
                               <Download className="w-3.5 h-3.5" />
                             </button>
@@ -622,7 +605,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               type="button"
                               onClick={() => onDuplicateTrip(trip)}
                               title="复制一份行程方案"
-                              className="p-2 rounded-xl border border-white/65 bg-white/45 hover:bg-white/80 text-slate-700 cursor-pointer transition"
+                              className="p-2 rounded-full glass-btn text-slate-600 cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
                             </button>
@@ -635,7 +618,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                                   setConfirmDeleteId(null);
                                 }}
                                 onBlur={() => setConfirmDeleteId(null)}
-                                className="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-700 text-[11px] font-semibold cursor-pointer"
                               >
                                 确认删
                               </button>
@@ -644,7 +627,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(trip.id)}
                                 title="删除行程"
-                                className="p-2 rounded-xl border border-white/65 bg-white/45 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 cursor-pointer transition"
+                                className="p-2 rounded-full glass-btn text-slate-500 hover:text-rose-600 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>

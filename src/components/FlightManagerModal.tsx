@@ -1127,7 +1127,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             <button
               type="button"
               onClick={handleSaveAndClose}
-              className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 text-white rounded-xl shadow-xs cursor-pointer transition"
+              className="px-5 py-2 text-sm font-semibold glass-btn-primary rounded-full cursor-pointer"
             >
               保存大交通安排
             </button>

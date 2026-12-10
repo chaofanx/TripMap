@@ -495,7 +495,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               type="button"
               disabled={creating || effectiveCount === 0}
               onClick={handleCreate}
-              className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 disabled:opacity-40 text-white rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+              className="px-5 py-2 text-sm font-semibold glass-btn-primary disabled:opacity-40 rounded-full flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />{' '}
               {creating ? '定位城市中...' : `创建行程 (${Math.min(5, effectiveCount)}城)`}

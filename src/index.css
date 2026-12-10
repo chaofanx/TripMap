@@ -46,52 +46,114 @@ body,
 
 /* Frosted glass styling for Leaflet zoom controls */
 .leaflet-control-zoom {
-  border: 1px solid rgba(255, 255, 255, 0.68) !important;
-  border-radius: 14px !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-radius: 16px !important;
   overflow: hidden;
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
-  background: rgba(255, 255, 255, 0.44) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(190%);
-  backdrop-filter: blur(22px) saturate(190%);
+  box-shadow:
+    0 12px 30px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(30, 41, 59, 0.08) !important;
+  background: rgba(255, 255, 255, 0.38) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
 }
 .leaflet-control-zoom a {
   background: transparent !important;
-  color: #1e293b !important;
-  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+  color: #334155 !important;
+  border-bottom-color: rgba(30, 41, 59, 0.07) !important;
   width: 34px !important;
   height: 34px !important;
   line-height: 34px !important;
-  font-weight: 600 !important;
-  transition: background-color 150ms ease;
+  font-weight: 500 !important;
+  transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), color 220ms ease;
 }
 .leaflet-control-zoom a:hover {
-  background: rgba(255, 255, 255, 0.55) !important;
-  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.58) !important;
+  color: #2e4d7b !important;
 }
 
-/* Editorial, restrained architectural daylight backdrop (no candy rainbow blobs) */
+/* Soft daylight light-wells backdrop (StyleKit optical principle adapted for light mode) */
 .tripmap-ambient-bg {
-  background-color: #e4e9f0;
+  background-color: #e6ecf3;
   background-image:
-    radial-gradient(65% 58% at 14% 12%, rgba(203, 213, 225, 0.88) 0%, rgba(203, 213, 225, 0) 64%),
-    radial-gradient(60% 54% at 86% 14%, rgba(191, 219, 254, 0.58) 0%, rgba(191, 219, 254, 0) 62%),
-    radial-gradient(58% 55% at 74% 88%, rgba(226, 232, 240, 0.85) 0%, rgba(226, 232, 240, 0) 64%),
-    radial-gradient(52% 48% at 16% 86%, rgba(231, 229, 228, 0.78) 0%, rgba(231, 229, 228, 0) 62%),
-    linear-gradient(150deg, #dde4ee 0%, #eaeef4 48%, #dfe5ee 100%);
+    radial-gradient(58% 52% at 12% 10%, rgba(148, 178, 214, 0.36) 0%, rgba(148, 178, 214, 0) 64%),
+    radial-gradient(54% 50% at 88% 14%, rgba(214, 189, 152, 0.28) 0%, rgba(214, 189, 152, 0) 62%),
+    radial-gradient(56% 54% at 76% 88%, rgba(168, 194, 224, 0.34) 0%, rgba(168, 194, 224, 0) 64%),
+    radial-gradient(50% 46% at 18% 86%, rgba(203, 213, 225, 0.48) 0%, rgba(203, 213, 225, 0) 62%),
+    linear-gradient(150deg, #e0e7f0 0%, #ebf0f6 48%, #e3e9f1 100%);
   background-attachment: fixed;
+}
+
+/* Unified Soft Glass Button & Control System (no harsh black/neon color slabs) */
+.glass-btn {
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  color: #334155;
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    inset 0 -1px 0 rgba(30, 41, 59, 0.05);
+  transition: all 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.glass-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(255, 255, 255, 0.92);
+  color: #1e293b;
+  box-shadow:
+    0 6px 16px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(30, 41, 59, 0.06);
+}
+
+.glass-btn-active {
+  background: rgba(74, 111, 165, 0.13);
+  border: 1px solid rgba(74, 111, 165, 0.32);
+  color: #2c4a76;
+  box-shadow:
+    0 2px 10px rgba(74, 111, 165, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  transition: all 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.glass-btn-active:hover:not(:disabled) {
+  background: rgba(74, 111, 165, 0.18);
+  border-color: rgba(74, 111, 165, 0.42);
+}
+
+.glass-btn-primary {
+  background: linear-gradient(180deg, rgba(84, 121, 175, 0.86) 0%, rgba(65, 99, 150, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  box-shadow:
+    0 6px 18px rgba(59, 91, 140, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.18);
+  transition: all 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.glass-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(76, 113, 168, 0.92) 0%, rgba(56, 89, 138, 0.96) 100%);
+  transform: translateY(-0.5px);
+  box-shadow:
+    0 10px 24px rgba(59, 91, 140, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.glass-pill-sand {
+  background: rgba(184, 146, 90, 0.12);
+  border: 1px solid rgba(184, 146, 90, 0.28);
+  color: #7a5c2e;
 }
 
 /* Crisp glass input helper used across forms */
 .tripmap-glass-input {
-  background-color: rgba(255, 255, 255, 0.48);
-  border: 1px solid rgba(15, 23, 42, 0.1);
-  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.03);
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  background-color: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(30, 41, 59, 0.1);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
 .tripmap-glass-input:focus {
-  background-color: rgba(255, 255, 255, 0.82);
-  border-color: rgba(15, 23, 42, 0.35);
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+  background-color: rgba(255, 255, 255, 0.78);
+  border-color: rgba(74, 111, 165, 0.45);
+  box-shadow: 0 0 0 3px rgba(74, 111, 165, 0.12);
   outline: none;
 }
 
@@ -437,76 +499,76 @@ body,
   --card-foreground: oklch(0.205 0.02 256);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.205 0.02 256);
-  --primary: oklch(0.625 0.195 36);
+  --primary: oklch(0.54 0.085 248);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.945 0.008 250);
   --secondary-foreground: oklch(0.25 0.02 256);
   --muted: oklch(0.945 0.008 250);
   --muted-foreground: oklch(0.46 0.018 256);
-  --accent: oklch(0.955 0.02 45);
-  --accent-foreground: oklch(0.42 0.14 36);
-  --destructive: oklch(0.58 0.22 25);
+  --accent: oklch(0.94 0.018 248);
+  --accent-foreground: oklch(0.38 0.08 248);
+  --destructive: oklch(0.58 0.17 20);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.88 0.01 255 / 60%);
-  --input: oklch(0.86 0.012 255 / 70%);
-  --ring: oklch(0.625 0.195 36);
-  --aurora-1: oklch(0.92 0.05 55);
-  --aurora-2: oklch(0.93 0.045 230);
-  --aurora-3: oklch(0.94 0.04 300);
-  --success: oklch(0.52 0.143 150);
+  --border: oklch(0.88 0.01 255 / 55%);
+  --input: oklch(0.86 0.012 255 / 65%);
+  --ring: oklch(0.54 0.085 248);
+  --aurora-1: oklch(0.92 0.03 245);
+  --aurora-2: oklch(0.93 0.025 75);
+  --aurora-3: oklch(0.94 0.02 255);
+  --success: oklch(0.52 0.11 158);
   --success-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.8 0.16 80);
+  --warning: oklch(0.72 0.09 75);
   --warning-foreground: oklch(0.2 0.04 80);
-  --info: oklch(0.52 0.089 205);
+  --info: oklch(0.54 0.085 248);
   --info-foreground: oklch(0.99 0 0);
-  --aurora-base: oklch(0.963 0.007 286.3);
+  --aurora-base: oklch(0.95 0.008 250);
   --glass-tint: oklch(1 0 0);
-  --glass-opacity: 38%;
-  --glass-opacity-strong: 48%;
-  --glass-opacity-subtle: 22%;
-  --glass-opacity-thick: 68%;
-  --glass-blur: 24px;
-  --glass-saturate: 195%;
+  --glass-opacity: 34%;
+  --glass-opacity-strong: 44%;
+  --glass-opacity-subtle: 20%;
+  --glass-opacity-thick: 64%;
+  --glass-blur: 36px;
+  --glass-saturate: 190%;
   --glass-brightness: 103%;
-  --glass-sheen: 14%;
+  --glass-sheen: 18%;
   --glass-sheen-angle: 145deg;
-  --glass-texture: none;
-  --glass-fill-tint: oklch(0.45 0.012 260);
-  --glass-fill-opacity: 7%;
-  --glass-fill-opacity-strong: 13%;
+  --glass-texture: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
+  --glass-fill-tint: oklch(0.45 0.02 250);
+  --glass-fill-opacity: 6%;
+  --glass-fill-opacity-strong: 12%;
   --glass-thumb: oklch(1 0 0);
-  --glass-label: oklch(0.16 0.015 260);
-  --glass-clarity: 0.42;
-  --glass-label-secondary: oklch(0.38 0.012 260);
-  --glass-label-tertiary: oklch(0.54 0.01 260);
+  --glass-label: oklch(0.22 0.02 255);
+  --glass-clarity: 0.36;
+  --glass-label-secondary: oklch(0.42 0.015 255);
+  --glass-label-tertiary: oklch(0.56 0.012 255);
   --glass-ink-strength: 75%;
   --glass-label-quaternary: oklch(0.72 0.005 260);
-  --glass-separator-opacity: 9%;
+  --glass-separator-opacity: 8%;
   --glass-knob: oklch(1 0 0);
-  --glass-liquid-opacity: 40%;
+  --glass-liquid-opacity: 36%;
   --glass-liquid-clear-opacity: 10%;
   --glass-liquid-clear-dim: 35%;
-  --glass-liquid-blur: 20px;
+  --glass-liquid-blur: 30px;
   --glass-liquid-clear-blur: 4px;
-  --glass-liquid-saturate: 185%;
+  --glass-liquid-saturate: 188%;
   --glass-refraction: 14px;
   --glass-bezel: 12px;
-  --glass-depth-opacity: 10%;
+  --glass-depth-opacity: 8%;
   --glass-depth-blur: 6px;
   --glass-inactive-strength: 0.4;
   --glass-border-color: oklch(1 0 0);
-  --glass-border-opacity: 72%;
+  --glass-border-opacity: 76%;
   --glass-border-width: 1px;
-  --glass-highlight-opacity: 95%;
+  --glass-highlight-opacity: 96%;
   --glass-highlight-color: oklch(1 0 0);
   --glass-light-angle: -45deg;
-  --glass-specular: 90%;
-  --glass-edge-shade: 16%;
-  --glass-illumination: 20%;
-  --glass-shadow-color: oklch(0.18 0.02 255);
-  --glass-shadow-opacity: 10%;
-  --glass-shadow-y: 12px;
-  --glass-shadow-blur: 32px;
+  --glass-specular: 92%;
+  --glass-edge-shade: 15%;
+  --glass-illumination: 18%;
+  --glass-shadow-color: oklch(0.2 0.025 250);
+  --glass-shadow-opacity: 9%;
+  --glass-shadow-y: 14px;
+  --glass-shadow-blur: 36px;
   --glass-dim: 15%;
   --glass-shadow-over-content: 1.6;
   --glass-glow: 0%;
@@ -676,7 +738,7 @@ body,
     border-color: color-mix(in oklch, var(--glass-border-color) var(--glass-border-opacity), transparent);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
-    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
+    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 -1px 0 rgba(30, 41, 59, 0.08), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
 }
 
 @utility glass-strong {
@@ -692,7 +754,7 @@ body,
     border-color: color-mix(in oklch, var(--glass-border-color) var(--glass-border-opacity), transparent);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
-    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
+    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 -1px 0 rgba(30, 41, 59, 0.08), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
 }
 
 @utility glass-subtle {
@@ -708,7 +770,7 @@ body,
     border-color: color-mix(in oklch, var(--glass-border-color) var(--glass-border-opacity), transparent);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
-    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
+    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 -1px 0 rgba(30, 41, 59, 0.08), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
 }
 
 @utility glass-thick {
@@ -724,7 +786,7 @@ body,
     border-color: color-mix(in oklch, var(--glass-border-color) var(--glass-border-opacity), transparent);
     -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.5)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
     backdrop-filter: blur(calc(var(--glass-blur) * 1.5)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
-    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
+    box-shadow: var(--glass-elevation, 0 var(--glass-shadow-y) var(--glass-shadow-blur) color-mix(in oklch, var(--glass-shadow-color) var(--glass-shadow-opacity), transparent)), inset 0 1px 0 color-mix(in oklch, var(--glass-highlight-color) var(--glass-highlight-opacity), transparent), inset 0 -1px 0 rgba(30, 41, 59, 0.08), inset 0 0 calc(var(--glass-shadow-blur) * 0.8) color-mix(in oklch, var(--primary) var(--glass-glow), transparent);
 }
 
 @utility glass-liquid {

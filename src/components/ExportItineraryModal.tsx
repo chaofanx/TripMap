@@ -1282,7 +1282,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     type="button"
                     onClick={handleDownloadAllA4Pages}
                     disabled={exportingImg}
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 hover:bg-slate-900 text-white flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 transition"
+                    className="px-3.5 py-2 rounded-full text-xs font-semibold glass-btn-primary flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {exportingImg ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1311,7 +1311,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   type="button"
                   onClick={handleDownloadLongPng}
                   disabled={exportingImg}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 hover:bg-slate-900 text-white flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 transition"
+                  className="px-4 py-2 rounded-full text-xs font-semibold glass-btn-primary flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {exportingImg ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

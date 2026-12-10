@@ -12,6 +12,7 @@ import type { PlaceCategory, PlaceItem, PlacePriority } from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
 import { uploadGuideImage } from '../services/mapService';
 import { Glass } from '@/components/glass/glass';
+import { CategoryIcon } from '@/components/icons/TripIcons';
 
 interface PlaceDetailModalProps {
   place: PlaceItem | null;
@@ -113,8 +114,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
       >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-base">
-              {meta.emoji}
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 text-[#4A6FA5] flex items-center justify-center">
+              <CategoryIcon category={draft.category} className="w-4 h-4" />
             </span>
             <h2 className="text-base font-bold text-slate-900">
               {isNew ? '添加地图标点详情' : '编辑地点攻略卡片'}
@@ -454,7 +455,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 onSave(draft);
                 onClose();
               }}
-              className="px-5 py-2 text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-40"
+              className="px-5 py-2 text-sm font-semibold glass-btn-primary rounded-full cursor-pointer disabled:opacity-40"
             >
               保存地点卡片
             </button>

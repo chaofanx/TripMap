@@ -39,7 +39,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
         <div className="bg-white/35 border-b border-slate-900/[0.08] px-7 py-5 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-slate-900/90 text-white flex items-center justify-center font-bold text-base shadow-xs">
+              <div className="w-9 h-9 rounded-xl glass-btn-primary flex items-center justify-center font-bold text-base">
                 图
               </div>
               <div>
@@ -127,7 +127,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-xs transition"
+              className="w-full py-2.5 rounded-full glass-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

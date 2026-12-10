@@ -2,11 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  AlertCircle,
+  Banknote,
+  Clock,
   Compass,
   Eye,
   EyeOff,
   FileText,
   Layers,
+  Lightbulb,
   LocateFixed,
   MapPinPlus,
   Navigation,
@@ -17,6 +21,11 @@ import type { PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { CATEGORY_META, TRANSPORT_META } from '../constants/ui';
 import { buildCurvedArc, formatDistance, formatDuration } from '../utils/geo';
 import { Glass } from '@/components/glass/glass';
+import {
+  CategoryIcon,
+  getCategorySvgString,
+  getTransportSvgString,
+} from '@/components/icons/TripIcons';
 
 interface TripMapCanvasProps {
   trip: TripPlan;
@@ -279,19 +288,19 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         const radiusMeters = km * 1000;
         L.circle([p.lat, p.lng], {
           radius: radiusMeters,
-          color: '#7C3AED',
-          weight: 1.8,
+          color: '#4A6FA5',
+          weight: 1.6,
           dashArray: '6 5',
-          fillColor: '#8B5CF6',
+          fillColor: '#4A6FA5',
           fillOpacity: km === 1 ? 0.08 : km === 3 ? 0.05 : 0.03,
           interactive: false,
         }).addTo(group);
 
         // Place distance label at top edge of the circle (1 deg lat ~ 111.32 km)
         const edgeLat = p.lat + km / 111.32;
-        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(124,58,237,0.9);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,0.2);">🎯 ${escapeHtml(
+        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(74,111,165,0.88);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.45);color:#fff;font-size:10px;font-weight:600;padding:1.5px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(30,41,59,0.16);">${escapeHtml(
           p.name.slice(0, 6)
-        )} · ${km}km圈</div>`;
+        )} · ${km}km</div>`;
         L.marker([edgeLat, p.lng], {
           interactive: false,
           icon: L.divIcon({
@@ -374,15 +383,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             (Math.atan2(nextPt[1] - prevPt[1], nextPt[0] - prevPt[0]) * 180) /
             Math.PI;
 
-          const tMeta = TRANSPORT_META[mode];
+          const tSvg = getTransportSvgString(mode, 11);
           const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
           const badgeHtml = `
-            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:#fff;border:1.5px solid ${day.color};color:#1e293b;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,0.16);">
-              <span>${tMeta.emoji}</span>
+            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.9);backdrop-filter:blur(8px);border:1.5px solid ${day.color};color:#1e293b;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(15,23,42,0.14);">
+              <span style="color:${day.color};display:inline-flex;">${tSvg}</span>
               <span>${durText}</span>
-              <span style="display:inline-block;color:${day.color};font-size:10px;transform:rotate(${Math.round(
+              <span style="display:inline-block;color:${day.color};font-size:9px;transform:rotate(${Math.round(
             angleDeg - 90
-          )}deg);">➤</span>
+          )}deg);">▸</span>
             </div>
           `;
 
@@ -445,23 +454,22 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         ? `<span title="需提前预约" style="position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:999px;background:#EF4444;border:2px solid #fff;"></span>`
         : '';
 
+      const catSvg = getCategorySvgString(place.category, 13);
       const html = `
         <div style="transform:translate(-50%,-100%) ${scale};opacity:${opacity};display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.15s ease;">
-          <div style="position:relative;min-width:30px;height:30px;padding:0 7px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;gap:3px;box-shadow:0 4px 12px rgba(15,23,42,0.28);">
+          <div style="position:relative;min-width:28px;height:28px;padding:0 7px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 4px 12px rgba(15,23,42,0.22);">
             ${
               schedules.length > 0
-                ? `<span>${meta.emoji}</span><span>${topBadgeText}</span>`
-                : `<span>${meta.emoji}</span>`
+                ? `${catSvg}<span>${topBadgeText}</span>`
+                : catSvg
             }
             ${bookingDot}
           </div>
-          <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${pinColor};margin-top:-1px;"></div>
-          <div style="margin-top:2px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,0.95);backdrop-filter:blur(4px);color:#0f172a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:6px;border:1px solid ${
-            isSelected ? pinColor : 'rgba(148,163,184,0.45)'
-          };box-shadow:0 2px 5px rgba(15,23,42,0.12);">
-            ${place.priority === 'candidate' && schedules.length === 0 ? '🤔 ' : ''}${escapeHtml(
-        place.name
-      )}
+          <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ${pinColor};margin-top:-1px;"></div>
+          <div style="margin-top:2px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,0.88);backdrop-filter:blur(8px);color:#1e293b;font-size:11px;font-weight:600;padding:1.5px 7px;border-radius:8px;border:1px solid ${
+            isSelected ? pinColor : 'rgba(255,255,255,0.85)'
+          };box-shadow:0 2px 8px rgba(15,23,42,0.12);">
+            ${escapeHtml(place.name)}
           </div>
         </div>
       `;
@@ -647,23 +655,23 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               <button
                 type="button"
                 onClick={onTogglePickMode}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                   pickMode
-                    ? 'bg-orange-600 text-white border border-orange-500 shadow-lg ring-4 ring-orange-500/30'
+                    ? 'glass-btn-primary ring-4 ring-[#4A6FA5]/20'
                     : 'glass-liquid hover:brightness-105 text-slate-800'
                 }`}
               >
                 <MapPinPlus className="w-3.5 h-3.5" />
-                {pickMode ? '点击地图任意处落点 (ESC取消)' : '地图点击标点'}
+                {pickMode ? '点击地图落点 (ESC取消)' : '地图标点'}
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setHideCandidates(!hideCandidates)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1 cursor-pointer ${
                 hideCandidates
-                  ? 'bg-slate-900/90 text-white shadow-md border border-slate-800'
+                  ? 'glass-btn-active'
                   : 'glass-liquid hover:brightness-105 text-slate-800'
               }`}
               title="隐藏未排入日程的备选点，让主路线更清爽"
@@ -679,9 +687,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             <button
               type="button"
               onClick={() => setSatelliteMode(!satelliteMode)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
+              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
                 satelliteMode
-                  ? 'bg-slate-900/90 text-white shadow-md border border-slate-800'
+                  ? 'glass-btn-active'
                   : 'glass-liquid hover:brightness-105 text-slate-800'
               }`}
             >
@@ -692,7 +700,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             <button
               type="button"
               onClick={handleFitAll}
-              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold glass-liquid hover:brightness-105 text-slate-800 flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-full text-xs font-semibold glass-liquid hover:brightness-105 text-slate-800 flex items-center gap-1 cursor-pointer"
               title="自动缩放以看全所有地点"
             >
               <LocateFixed className="w-3.5 h-3.5" /> 看全图
@@ -732,30 +740,26 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                    CATEGORY_META[selectedPlace.category].bgLight
-                  } ${CATEGORY_META[selectedPlace.category].textDark}`}
-                >
-                  {CATEGORY_META[selectedPlace.category].emoji}{' '}
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full glass-btn-active inline-flex items-center gap-1">
+                  <CategoryIcon category={selectedPlace.category} className="w-3 h-3" />
                   {CATEGORY_META[selectedPlace.category].shortLabel}
                 </span>
                 <span
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                  className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
                     selectedPlace.priority === 'confirmed'
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-slate-100 text-slate-600'
+                      ? 'glass-pill-sand'
+                      : 'bg-white/55 border border-white/70 text-slate-500'
                   }`}
                 >
-                  {selectedPlace.priority === 'confirmed' ? '⭐ 必去/已定' : '🤔 备选'}
+                  {selectedPlace.priority === 'confirmed' ? '必去 / 已定' : '备选'}
                 </span>
                 {selectedPlace.bookingRequired && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-100 text-red-700">
-                    ⚠️ 需预约
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-700 inline-flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" /> 需预约
                   </span>
                 )}
               </div>
-              <h3 className="text-base font-bold text-slate-900 mt-1 truncate">
+              <h3 className="text-base font-bold text-slate-900 mt-1.5 truncate">
                 {selectedPlace.name}
               </h3>
               {selectedPlace.address && (
@@ -778,38 +782,47 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           {(selectedPlace.visitMinutes > 0 ||
             selectedPlace.cost > 0 ||
             selectedPlace.openingHours) && (
-            <div className="flex flex-wrap gap-2 text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg">
+            <div className="flex flex-wrap gap-3 text-[11px] text-slate-600 bg-white/45 border border-white/65 px-2.5 py-1.5 rounded-xl">
               {selectedPlace.visitMinutes > 0 && (
-                <span>⏱️ 建议玩 {formatDuration(selectedPlace.visitMinutes)}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-slate-400" />
+                  建议玩 {formatDuration(selectedPlace.visitMinutes)}
+                </span>
               )}
               {selectedPlace.cost > 0 && (
-                <span>
-                  💰 ¥{selectedPlace.cost}
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Banknote className="w-3 h-3 text-slate-400" />
+                  ¥{selectedPlace.cost}
                   {selectedPlace.category === 'hotel' ? '/晚' : '/人'}
                 </span>
               )}
               {selectedPlace.openingHours && (
-                <span>🕒 {selectedPlace.openingHours}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-slate-400" />
+                  {selectedPlace.openingHours}
+                </span>
               )}
             </div>
           )}
 
           {selectedPlace.bookingNote && (
-            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg line-clamp-2">
-              🔔 预约提示：{selectedPlace.bookingNote}
+            <div className="text-xs text-rose-800 bg-rose-500/[0.07] border border-rose-500/18 px-2.5 py-1.5 rounded-xl line-clamp-2 flex items-start gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+              <span>预约提示：{selectedPlace.bookingNote}</span>
             </div>
           )}
 
           {selectedPlace.notes && (
-            <p className="text-xs text-slate-700 leading-relaxed line-clamp-2 sm:line-clamp-3">
-              💡 {selectedPlace.notes}
+            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 sm:line-clamp-3 flex items-start gap-1.5">
+              <Lightbulb className="w-3.5 h-3.5 text-[#B8925A] shrink-0 mt-0.5" />
+              <span>{selectedPlace.notes}</span>
             </p>
           )}
 
           {!readOnly && selectedPlace.category === 'hotel' && onToggleHotelCircle && (
             <div className="flex items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] font-semibold text-violet-700">
-                距离参考圈:
+              <span className="text-[11px] font-medium text-slate-600">
+                距离参考圈
               </span>
               {[1, 3, 5].map((km) => {
                 const on = (selectedPlace.radiusCircles || []).includes(km);
@@ -818,10 +831,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     key={km}
                     type="button"
                     onClick={() => onToggleHotelCircle(selectedPlace.id, km)}
-                    className={`px-2 py-0.5 text-[11px] rounded-md border font-semibold cursor-pointer ${
-                      on
-                        ? 'bg-violet-600 text-white border-violet-600'
-                        : 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100'
+                    className={`px-2.5 py-0.5 text-[11px] rounded-full font-semibold cursor-pointer ${
+                      on ? 'glass-btn-active' : 'glass-btn'
                     }`}
                   >
                     {km}km
@@ -831,7 +842,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-900/[0.06]">
             {readOnly ? (
               <>
                 <a
@@ -840,7 +851,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex-1 px-3 py-2.5 rounded-xl text-xs font-bold bg-sky-600 active:bg-sky-700 text-white flex items-center justify-center gap-1.5 shadow-xs"
+                  className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold glass-btn-primary flex items-center justify-center gap-1.5"
                 >
                   <Navigation className="w-3.5 h-3.5" /> 高德导航
                 </a>
@@ -849,12 +860,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   <button
                     type="button"
                     onClick={() => onViewPlaceDetail(selectedPlace)}
-                    className="flex-1 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 active:bg-slate-200 text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold glass-btn flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     攻略详情
                     {selectedPlace.images.length > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-700">
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full glass-btn-active">
                         {selectedPlace.images.length}图
                       </span>
                     )}
@@ -867,10 +878,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   <button
                     type="button"
                     onClick={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
-                    className="flex-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs cursor-pointer"
-                    style={{ backgroundColor: activeTargetDay.color }}
+                    className="flex-1 px-3 py-1.5 rounded-full text-xs font-semibold glass-btn-primary flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber} 串联
+                    <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber}
                   </button>
                 )}
 
@@ -878,7 +888,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   <button
                     type="button"
                     onClick={() => onEditPlace(selectedPlace)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold glass-btn flex items-center gap-1 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" /> 编辑卡片
                   </button>
@@ -890,10 +900,10 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold glass-btn flex items-center gap-1"
                   title="唤起高德地图查看详情或导航"
                 >
-                  <Navigation className="w-3.5 h-3.5" /> 高德打开
+                  <Navigation className="w-3.5 h-3.5 text-[#4A6FA5]" /> 导航
                 </a>
               </>
             )}

@@ -926,7 +926,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 type="button"
                 disabled={!configured || selectedDays.length === 0}
                 onClick={() => void startFlow()}
-                className="px-5 py-2 text-sm font-semibold bg-slate-900/90 hover:bg-slate-900 disabled:opacity-40 text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition"
+                className="px-5 py-2 text-sm font-semibold glass-btn-primary disabled:opacity-40 rounded-full inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" /> 开始（先问我几个问题）
               </button>
