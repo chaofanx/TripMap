@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/prisma/client.ts';
 
 const globalForPrisma = globalThis as unknown as {
   __tripmapPrisma?: PrismaClient;
@@ -32,11 +33,8 @@ export function getPrisma(): PrismaClient {
         '未配置 Prisma Postgres 数据库连接（请检查 DATABASE_URL_POOLED / DATABASE_URL / POSTGRES_URL）'
       );
     }
-    globalForPrisma.__tripmapPrisma = new PrismaClient({
-      datasources: {
-        db: { url },
-      },
-    });
+    const adapter = new PrismaPg({ connectionString: url });
+    globalForPrisma.__tripmapPrisma = new PrismaClient({ adapter });
   }
   return globalForPrisma.__tripmapPrisma;
 }

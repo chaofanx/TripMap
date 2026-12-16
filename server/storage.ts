@@ -160,7 +160,7 @@ export async function saveUploadedImage(
     data: {
       id: filename,
       mimeType,
-      data: buffer,
+      data: new Uint8Array(buffer),
     },
   });
   return `/uploads/${filename}`;
