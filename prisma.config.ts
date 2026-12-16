@@ -1,9 +1,12 @@
+import fs from 'node:fs';
 import dotenv from 'dotenv';
 import { defineConfig } from 'prisma/config';
 
 // Prisma ORM v7 no longer loads .env files automatically.
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+dotenv.config({ quiet: true });
+if (fs.existsSync('.env.local')) {
+  dotenv.config({ path: '.env.local', override: true, quiet: true });
+}
 
 const databaseUrl =
   process.env.DATABASE_URL ||

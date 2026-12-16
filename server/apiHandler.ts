@@ -1,4 +1,21 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ZodType } from 'zod';
+import {
+  amapRouteQuerySchema,
+  amapSearchQuerySchema,
+  amapTestQuerySchema,
+  configSchema,
+  flightLookupQuerySchema,
+  flightTestQuerySchema,
+  formatZodIssues,
+  llmModelsSchema,
+  llmRespondSchema,
+  loginSchema,
+  regeoQuerySchema,
+  stateSchema,
+  trainLookupQuerySchema,
+  uploadSchema,
+} from './schemas.js';
 import {
   clearSessionCookie,
   isAuthMisconfigured,
@@ -131,10 +148,25 @@ function sendJson(res: ServerResponse, status: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
+function parseOr400<T>(res: ServerResponse, schema: ZodType<T>, data: unknown): T | null {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    const message = `请求参数无效：${formatZodIssues(parsed.error)}`;
+    sendJson(res, 400, { ok: false, error: message, message });
+    return null;
+  }
+  return parsed.data;
+}
+
+function queryObject(url: URL): Record<string, string> {
+  return Object.fromEntries(url.searchParams);
+}
+
 // WGS-84 to GCJ-02 helper for OSM fallback
 function wgs84ToGcj02Server(lng: number, lat: number): [number, number] {
   const PI = Math.PI;
   const AXIS = 6378245.0;
+  // biome-ignore lint/correctness/noPrecisionLoss: standard GCJ-02 offset constant
   const OFFSET = 0.00669342162296594323;
   if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) {
     return [lng, lat];
@@ -372,7 +404,9 @@ export async function handleTripMapRequest(
         return true;
       }
       const body = await readJsonBody(req, 16 * 1024);
-      const code = String(body.code || '');
+      const parsed = parseOr400(res, loginSchema, body);
+      if (!parsed) return true;
+      const code = parsed.code;
       if (!verifyAccessCode(code)) {
         await new Promise((r) => setTimeout(r, 350));
         sendJson(res, 401, { ok: false, message: '访问口令不正确，请重试' });
@@ -439,10 +473,12 @@ export async function handleTripMapRequest(
 
     // 2. POST /api/state
     if (pathname === '/api/state' && req.method === 'POST') {
-      const body = await readJsonBody(req);
+      const rawBody = await readJsonBody(req);
+      const body = parseOr400(res, stateSchema, rawBody);
+      if (!body) return true;
       await saveTripsState({
-        trips: Array.isArray(body.trips) ? body.trips : [],
-        activeTripId: String(body.activeTripId || ''),
+        trips: body.trips as Record<string, any>[],
+        activeTripId: body.activeTripId,
       });
       sendJson(res, 200, { ok: true });
       return true;
@@ -450,7 +486,9 @@ export async function handleTripMapRequest(
 
     // 3. POST /api/config (merge: omitted fields preserve stored values)
     if (pathname === '/api/config' && req.method === 'POST') {
-      const body = await readJsonBody(req);
+      const rawBody = await readJsonBody(req);
+      const body = parseOr400(res, configSchema, rawBody);
+      if (!body) return true;
       const prev = await loadStoredConfig();
       const nextConfig: StoredConfig = {
         ...prev,
@@ -462,12 +500,12 @@ export async function handleTripMapRequest(
         llmBaseUrl: normalizeBaseUrl(body.llmBaseUrl ?? prev.llmBaseUrl ?? ''),
         llmModel: String(body.llmModel ?? prev.llmModel ?? '').trim(),
       };
-      if (body.planPrefs && typeof body.planPrefs === 'object') {
+      if (body.planPrefs) {
         nextConfig.planPrefs = body.planPrefs;
       }
       if (body.clearLlmApiKey) {
         nextConfig.llmApiKey = '';
-      } else if (typeof body.llmApiKey === 'string' && body.llmApiKey.trim()) {
+      } else if (body.llmApiKey && body.llmApiKey.trim()) {
         nextConfig.llmApiKey = body.llmApiKey.trim();
       }
       await saveStoredConfig(nextConfig);
@@ -477,7 +515,9 @@ export async function handleTripMapRequest(
 
     // 3.1 POST /api/llm/models -> GET {base}/models
     if (pathname === '/api/llm/models' && req.method === 'POST') {
-      const body = await readJsonBody(req);
+      const rawBody = await readJsonBody(req);
+      const body = parseOr400(res, llmModelsSchema, rawBody);
+      if (!body) return true;
       const saved = await loadStoredConfig();
       const baseUrl = normalizeBaseUrl(body.baseUrl || saved.llmBaseUrl || '');
       const apiKey = String(body.apiKey || saved.llmApiKey || '').trim();
@@ -538,7 +578,9 @@ export async function handleTripMapRequest(
 
     // 3.2 POST /api/llm/respond -> POST {base}/responses
     if (pathname === '/api/llm/respond' && req.method === 'POST') {
-      const body = await readJsonBody(req);
+      const rawBody = await readJsonBody(req);
+      const body = parseOr400(res, llmRespondSchema, rawBody);
+      if (!body) return true;
       const saved = await loadStoredConfig();
       const baseUrl = normalizeBaseUrl(body.baseUrl || saved.llmBaseUrl || '');
       const apiKey = String(body.apiKey || saved.llmApiKey || '').trim();
@@ -635,8 +677,10 @@ export async function handleTripMapRequest(
 
     // 4. POST /api/upload (base64 dataUrl image, max 4MB decoded)
     if (pathname === '/api/upload' && req.method === 'POST') {
-      const body = await readJsonBody(req, 6 * 1024 * 1024);
-      const dataUrl = String(body.dataUrl || '');
+      const rawBody = await readJsonBody(req, 6 * 1024 * 1024);
+      const body = parseOr400(res, uploadSchema, rawBody);
+      if (!body) return true;
+      const dataUrl = body.dataUrl;
       const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i);
       if (!match) {
         sendJson(res, 400, { ok: false, error: '仅支持 PNG/JPG/WebP/GIF 图片' });
@@ -660,8 +704,10 @@ export async function handleTripMapRequest(
 
     // 4.5 GET /api/flight/test
     if (pathname === '/api/flight/test' && req.method === 'GET') {
-      const provider = parsedUrl.searchParams.get('provider') || 'airlabs';
-      const testKey = (parsedUrl.searchParams.get('key') || '').trim();
+      const query = parseOr400(res, flightTestQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
+      const provider = query.provider;
+      const testKey = query.key;
       if (!testKey) {
         sendJson(res, 400, { ok: false, message: '请先填入航班 API Key' });
         return true;
@@ -719,10 +765,9 @@ export async function handleTripMapRequest(
 
     // 4.6 GET /api/flight/lookup?flightNo=MU5655&date=2027-01-01
     if (pathname === '/api/flight/lookup' && req.method === 'GET') {
-      const rawFlightNo = (parsedUrl.searchParams.get('flightNo') || '')
-        .trim()
-        .toUpperCase()
-        .replace(/\s+/g, '');
+      const query = parseOr400(res, flightLookupQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
+      const rawFlightNo = query.flightNo.toUpperCase().replace(/\s+/g, '');
       if (!rawFlightNo) {
         sendJson(res, 400, { ok: false, reason: 'empty_flight_no' });
         return true;
@@ -847,8 +892,9 @@ export async function handleTripMapRequest(
 
     // 4.7 GET /api/train/lookup?trainNo=G1654&date=2027-01-01&depCity=上海&arrCity=泉州&depLoc=...&arrLoc=...
     if (pathname === '/api/train/lookup' && req.method === 'GET') {
-      const rawTrainNo = (parsedUrl.searchParams.get('trainNo') || '')
-        .trim()
+      const query = parseOr400(res, trainLookupQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
+      const rawTrainNo = query.trainNo
         .toUpperCase()
         .replace(/\s+/g, '')
         .replace(/次$/, '');
@@ -859,12 +905,12 @@ export async function handleTripMapRequest(
 
       const todayIso = formatBeijingIsoDate(0);
       const tomorrowIso = formatBeijingIsoDate(1);
-      const reqDateRaw = (parsedUrl.searchParams.get('date') || '').trim();
+      const reqDateRaw = query.date;
       const reqDate = /^\d{4}-\d{2}-\d{2}$/.test(reqDateRaw) ? reqDateRaw : tomorrowIso;
-      const depCity = (parsedUrl.searchParams.get('depCity') || '').trim();
-      const arrCity = (parsedUrl.searchParams.get('arrCity') || '').trim();
-      const depLoc = (parsedUrl.searchParams.get('depLoc') || '').trim();
-      const arrLoc = (parsedUrl.searchParams.get('arrLoc') || '').trim();
+      const depCity = query.depCity;
+      const arrCity = query.arrCity;
+      const depLoc = query.depLoc;
+      const arrLoc = query.arrLoc;
 
       const cacheKey = `${rawTrainNo}_${reqDate}`;
       const cached = trainLookupCache.get(cacheKey);
@@ -883,7 +929,7 @@ export async function handleTripMapRequest(
       }
 
       let unreachable = false;
-      let firstTry = await query12306TrainOnce(rawTrainNo, queryDate);
+      const firstTry = await query12306TrainOnce(rawTrainNo, queryDate);
       unreachable = firstTry.unreachable;
       let found12306 = firstTry.result;
 
@@ -1021,6 +1067,8 @@ export async function handleTripMapRequest(
 
     // 5. GET /api/amap/test
     if (pathname === '/api/amap/test' && req.method === 'GET') {
+      const query = parseOr400(res, amapTestQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
       if (!wsKey) {
         sendJson(res, 400, { ok: false, error: '请先输入高德 Web服务 Key' });
         return true;
@@ -1051,9 +1099,11 @@ export async function handleTripMapRequest(
 
     // 6. GET /api/amap/search
     if (pathname === '/api/amap/search' && req.method === 'GET') {
-      const keywords = (parsedUrl.searchParams.get('keywords') || '').trim();
-      const city = (parsedUrl.searchParams.get('city') || '').trim();
-      const citylimit = parsedUrl.searchParams.get('citylimit') === 'true';
+      const query = parseOr400(res, amapSearchQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
+      const keywords = query.keywords;
+      const city = query.city;
+      const citylimit = query.citylimit;
       if (!keywords) {
         sendJson(res, 200, { ok: true, items: [] });
         return true;
@@ -1157,12 +1207,10 @@ export async function handleTripMapRequest(
 
     // 7. GET /api/amap/regeo
     if (pathname === '/api/amap/regeo' && req.method === 'GET') {
-      const lng = Number(parsedUrl.searchParams.get('lng'));
-      const lat = Number(parsedUrl.searchParams.get('lat'));
-      if (Number.isNaN(lng) || Number.isNaN(lat)) {
-        sendJson(res, 400, { ok: false });
-        return true;
-      }
+      const query = parseOr400(res, regeoQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
+      const lng = query.lng;
+      const lat = query.lat;
       if (wsKey) {
         const url = `https://restapi.amap.com/v3/geocode/regeo?key=${encodeURIComponent(
           wsKey
@@ -1195,10 +1243,12 @@ export async function handleTripMapRequest(
 
     // 8. GET /api/amap/route
     if (pathname === '/api/amap/route' && req.method === 'GET') {
-      const mode = parsedUrl.searchParams.get('mode') || 'taxi';
-      const origin = parsedUrl.searchParams.get('origin') || '';
-      const destination = parsedUrl.searchParams.get('destination') || '';
-      const city = parsedUrl.searchParams.get('city') || '北京';
+      const query = parseOr400(res, amapRouteQuerySchema, queryObject(parsedUrl));
+      if (!query) return true;
+      const mode = query.mode;
+      const origin = query.origin;
+      const destination = query.destination;
+      const city = query.city;
 
       if (!wsKey || !origin || !destination) {
         sendJson(res, 200, { ok: false, reason: 'no_key' });

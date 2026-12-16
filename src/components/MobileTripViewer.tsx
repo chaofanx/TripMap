@@ -188,7 +188,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
   const scheduledPlaceIds = useMemo(() => {
     const ids = new Set<string>();
-    trip.days.forEach((d) => d.stops.forEach((s) => ids.add(s.placeId)));
+    trip.days.forEach((d) => {
+      d.stops.forEach((s) => {
+        ids.add(s.placeId);
+      });
+    });
     return ids;
   }, [trip.days]);
 

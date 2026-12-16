@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { Calendar, Compass, MapPin, PlaneTakeoff, Plus, Sparkles, X } from 'lucide-react';
 import { CHINA_HOT_CITIES, DAY_PALETTE } from '../utils/geo';
 import { POPULAR_DEPARTURE_CITIES } from '../data/airports';
@@ -72,7 +73,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     if (!raw) return;
     // Allow user to paste multiple cities separated by space/comma/顿号
     const parts = raw
-      .split(/[\s,，、/→\-]+/)
+      .split(/[\s,，、/→-]+/)
       .map((s) => s.trim())
       .filter(Boolean);
 
@@ -129,11 +130,11 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
 
   const handleCreate = async () => {
     // If user typed in input box without clicking "+添加", auto-include it!
-    let finalCities = [...cities];
+    const finalCities = [...cities];
     if (customCityInput.trim() && finalCities.length < 5) {
       const extra = customCityInput
         .trim()
-        .split(/[\s,，、/→\-]+/)
+        .split(/[\s,，、/→-]+/)
         .map((s) => s.trim())
         .filter(Boolean);
       for (const item of extra) {

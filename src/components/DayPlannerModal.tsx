@@ -38,15 +38,15 @@ import {
 import { searchPoisAcrossCities } from '../services/mapService';
 import {
   cleanHHmm,
-  DayPlanResult,
+  type DayPlanResult,
   formatSlot,
   generatePlanningQuestions,
   hhmmToMinutes,
   isLlmConfigured,
-  PlanAnswer,
-  PlanChatTurn,
-  PlanItem,
-  PlanQuestion,
+  type PlanAnswer,
+  type PlanChatTurn,
+  type PlanItem,
+  type PlanQuestion,
   planOneDay,
   refineDayPlan,
 } from '../services/llmService';
@@ -279,7 +279,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     const answerList = collectAnswers();
     const exclude = new Set<string>();
     Object.entries(runs).forEach(([id, r]) => {
-      if (id !== day.id) r.plan?.items.forEach((i) => i.placeId && exclude.add(i.placeId));
+      if (id !== day.id) r.plan?.items.forEach((i) => { if (i.placeId) exclude.add(i.placeId); });
     });
     setRuns((p) => ({ ...p, [day.id]: { status: 'running', resolved: {} } }));
     const r = await runOneDay(day, answerList, exclude);
@@ -301,7 +301,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     const history = chats[day.id] || [];
     const exclude = new Set<string>();
     Object.entries(runs).forEach(([id, r]) => {
-      if (id !== day.id) r.plan?.items.forEach((i) => i.placeId && exclude.add(i.placeId));
+      if (id !== day.id) r.plan?.items.forEach((i) => { if (i.placeId) exclude.add(i.placeId); });
     });
 
     setRefining(true);
@@ -1195,7 +1195,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                   next.kind === 'existing' ? day.stops.find((x) => x.id === next.stopId) : undefined;
                 const bStart =
                   next.startTime ||
-                  (nextStop && Boolean(nextStop.timeSlot?.trim()) && !nextStop.aiPlanned
+                  (nextStop && nextStop.timeSlot?.trim() && !nextStop.aiPlanned
                     ? firstTimeIn(nextStop.timeSlot)
                     : null);
                 if (a && b && aEnd && bStart) {

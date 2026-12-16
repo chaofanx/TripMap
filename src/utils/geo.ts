@@ -2,6 +2,7 @@ import type { PlaceCategory, TransportMode } from '../types/trip';
 
 const PI = Math.PI;
 const AXIS = 6378245.0;
+// biome-ignore lint/correctness/noPrecisionLoss: standard GCJ-02 offset constant
 const OFFSET = 0.00669342162296594323;
 
 function outOfChina(lng: number, lat: number): boolean {

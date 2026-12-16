@@ -34,7 +34,9 @@ export function allocateToolbarCommands(commands: readonly ToolbarLayoutCommand[
     return mainWidth + pinnedWidth + (mainWidth && pinnedWidth ? size(groupGap) : 0) <= size(availableWidth)
   }
   const admitted = new Set<string>()
-  if (!always && fits(auto, false)) auto.forEach(c => admitted.add(c.id))
+  if (!always && fits(auto, false)) auto.forEach(c => {
+    admitted.add(c.id)
+  })
   else {
     // Stable sort breaks equal priorities by authored order, even on older consumers.
     const ranked = auto.map((command, index) => ({ command, index })).sort((a, b) => (b.command.priority ?? 0) - (a.command.priority ?? 0) || a.index - b.index)

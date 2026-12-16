@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { AlertTriangle, Database, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { loginWithAccessCode } from '../services/authService';
 import { Glass } from '@/components/glass/glass';

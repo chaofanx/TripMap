@@ -933,7 +933,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       if (d.stayHotelId && placeById[d.stayHotelId]) {
         hotelSum += placeById[d.stayHotelId].cost || 0;
       }
-      d.stops.forEach((s) => visited.add(s.placeId));
+      d.stops.forEach((s) => { visited.add(s.placeId); });
       for (let i = 0; i < d.stops.length - 1; i++) {
         const seg = d.segments[`${d.stops[i].id}__${d.stops[i + 1].id}`];
         if (seg?.cost) {

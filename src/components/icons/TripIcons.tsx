@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { PlaceCategory, TransportMode } from '@/types/trip';
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {

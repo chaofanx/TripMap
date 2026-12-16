@@ -212,7 +212,7 @@ function ToolbarCommands({ commands, overflowLabel = "More actions", className, 
     update()
     const observer = new ResizeObserver(update)
     observer.observe(el)
-    el.querySelectorAll<HTMLElement>("[data-measure-id], [data-measure-overflow]").forEach(item => observer.observe(item))
+    el.querySelectorAll<HTMLElement>("[data-measure-id], [data-measure-overflow]").forEach(item => { observer.observe(item) })
     return () => observer.disconnect()
   }, [commands])
   const layout = allocateToolbarCommands(commands.map(command => ({ ...command, width: geometry.widths[command.id] ?? 0 })), geometry.width, geometry)

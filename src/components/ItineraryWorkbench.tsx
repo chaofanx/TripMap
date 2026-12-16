@@ -260,9 +260,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
     // Unique non-hotel places visited across days for ticket/food cost
     const visitedPlaceIds = new Set<string>();
-    trip.days.forEach((d) =>
-      d.stops.forEach((s) => visitedPlaceIds.add(s.placeId))
-    );
+    trip.days.forEach((d) => {
+      d.stops.forEach((s) => {
+        visitedPlaceIds.add(s.placeId);
+      });
+    });
     let ticketFoodTotal = 0;
     const ticketLines: Array<{ label: string; amount: number }> = [];
     visitedPlaceIds.forEach((pid) => {

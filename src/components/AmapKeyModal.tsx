@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
@@ -6,7 +7,7 @@ import {
   ExternalLink,
   KeyRound,
   Loader2,
-  Map,
+  Map as MapIcon,
   Plane,
   ShieldCheck,
   X,
@@ -234,7 +235,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Map className="w-3.5 h-3.5" /> 高德地图
+              <MapIcon className="w-3.5 h-3.5" /> 高德地图
             </button>
             <button
               type="button"

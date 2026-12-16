@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -54,19 +55,8 @@ import {
   formatTripCitiesLabel,
   getTripCities,
 } from './utils/geo';
-import { TripMapCanvas } from './components/TripMapCanvas';
-import { PlacePoolPanel } from './components/PlacePoolPanel';
-import { ItineraryWorkbench } from './components/ItineraryWorkbench';
-import { AmapKeyModal } from './components/AmapKeyModal';
-import { BatchImportModal } from './components/BatchImportModal';
-import { PlaceDetailModal } from './components/PlaceDetailModal';
-import { NewTripModal } from './components/NewTripModal';
-import { ExportItineraryModal } from './components/ExportItineraryModal';
-import { FlightManagerModal } from './components/FlightManagerModal';
-import { DayPlannerModal, type DayApplyPayload } from './components/DayPlannerModal';
+import type { DayApplyPayload } from './components/DayPlannerModal';
 import { AccessGateModal } from './components/AccessGateModal';
-import { TripsHomePage } from './components/TripsHomePage';
-import { MobileTripViewer } from './components/MobileTripViewer';
 import { useViewport } from './hooks/useViewport';
 import { isLlmConfigured } from './services/llmService';
 import { fetchAuthStatus, logoutAccessCode } from './services/authService';
@@ -76,12 +66,61 @@ import {
   stripStationSuffix,
 } from './data/trainStations';
 import { parseImportedTripsJson } from './utils/tripImport';
+import { matchPath, useLocation, useNavigate } from 'react-router';
+
+// Heavy views and modals are split into async chunks so the initial bundle stays small.
+const TripMapCanvas = lazy(() =>
+  import('./components/TripMapCanvas').then((m) => ({ default: m.TripMapCanvas }))
+);
+const PlacePoolPanel = lazy(() =>
+  import('./components/PlacePoolPanel').then((m) => ({ default: m.PlacePoolPanel }))
+);
+const ItineraryWorkbench = lazy(() =>
+  import('./components/ItineraryWorkbench').then((m) => ({ default: m.ItineraryWorkbench }))
+);
+const AmapKeyModal = lazy(() =>
+  import('./components/AmapKeyModal').then((m) => ({ default: m.AmapKeyModal }))
+);
+const BatchImportModal = lazy(() =>
+  import('./components/BatchImportModal').then((m) => ({ default: m.BatchImportModal }))
+);
+const PlaceDetailModal = lazy(() =>
+  import('./components/PlaceDetailModal').then((m) => ({ default: m.PlaceDetailModal }))
+);
+const NewTripModal = lazy(() =>
+  import('./components/NewTripModal').then((m) => ({ default: m.NewTripModal }))
+);
+const ExportItineraryModal = lazy(() =>
+  import('./components/ExportItineraryModal').then((m) => ({ default: m.ExportItineraryModal }))
+);
+const FlightManagerModal = lazy(() =>
+  import('./components/FlightManagerModal').then((m) => ({ default: m.FlightManagerModal }))
+);
+const DayPlannerModal = lazy(() =>
+  import('./components/DayPlannerModal').then((m) => ({ default: m.DayPlannerModal }))
+);
+const TripsHomePage = lazy(() =>
+  import('./components/TripsHomePage').then((m) => ({ default: m.TripsHomePage }))
+);
+const MobileTripViewer = lazy(() =>
+  import('./components/MobileTripViewer').then((m) => ({ default: m.MobileTripViewer }))
+);
+
+const lazyFallback = (
+  <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
+    <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+    <span className="text-sm font-semibold">正在加载…</span>
+  </div>
+);
 
 export function App() {
   const { isMobile, isTablet } = useViewport();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const routeTripId = matchPath('/trip/:tripId', location.pathname)?.params.tripId ?? null;
+  const viewPage: 'home' | 'editor' = routeTripId ? 'editor' : 'home';
   const [trips, setTrips] = useState<TripPlan[]>([]);
   const [activeTripId, setActiveTripId] = useState<string>('');
-  const [viewPage, setViewPage] = useState<'home' | 'editor'>('home');
   const [config, setConfig] = useState<AmapConfig>({
     amapWebServiceKey: '',
     amapJsKey: '',
@@ -250,6 +289,19 @@ export function App() {
     }
   }, [isTablet]);
 
+  // Keep the URL and active trip in sync (`/trip/:tripId` is shareable / deep-linkable)
+  useEffect(() => {
+    if (!hydrated || !routeTripId) return;
+    const exists = trips.some((t) => t.id === routeTripId);
+    if (!exists) {
+      navigate('/', { replace: true });
+      return;
+    }
+    if (activeTripId !== routeTripId) {
+      setActiveTripId(routeTripId);
+    }
+  }, [hydrated, routeTripId, trips, activeTripId, navigate]);
+
   // Auto-save whenever trips or activeTripId actually changes (DB only; skipped in mobile read-only mode)
   useEffect(() => {
     if (!hydrated || isMobile) return;
@@ -291,10 +343,13 @@ export function App() {
     return () => document.removeEventListener('mousedown', onClickDoc);
   }, []);
 
-  const activeTrip = useMemo(
-    () => trips.find((t) => t.id === activeTripId) || trips[0] || null,
-    [trips, activeTripId]
-  );
+  const routeTrip = routeTripId
+    ? trips.find((t) => t.id === routeTripId) || null
+    : null;
+  const activeTrip = useMemo(() => {
+    if (viewPage === 'editor' && routeTripId) return routeTrip;
+    return trips.find((t) => t.id === activeTripId) || trips[0] || null;
+  }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
 
   const tripCities = useMemo(
     () => (activeTrip ? getTripCities(activeTrip) : ['北京']),
@@ -1201,7 +1256,7 @@ export function App() {
     setFocusedDayId('all');
     setSelectedPlaceId(null);
     if (openEditor) {
-      setViewPage('editor');
+      navigate(`/trip/${encodeURIComponent(imported[0].id)}`);
     }
   };
 
@@ -1312,7 +1367,7 @@ export function App() {
           setSearchScopeCity('all');
           setFocusedDayId(newTrip.days[0]?.id || 'all');
           setSelectedPlaceId(null);
-          setViewPage('editor');
+          navigate(`/trip/${encodeURIComponent(newTrip.id)}`);
         }}
       />
     </>
@@ -1320,7 +1375,7 @@ export function App() {
 
   if (viewPage === 'home' || !activeTrip) {
     return (
-      <>
+      <Suspense fallback={lazyFallback}>
         <TripsHomePage
           trips={trips}
           activeTripId={activeTripId}
@@ -1334,7 +1389,7 @@ export function App() {
             setActiveTripId(tripId);
             setFocusedDayId('all');
             setSelectedPlaceId(null);
-            setViewPage('editor');
+            navigate(`/trip/${encodeURIComponent(tripId)}`);
           }}
           onCreateNewTrip={() => setShowNewTripModal(true)}
           onImportTrips={(imported) => handleImportTripsList(imported, false)}
@@ -1382,26 +1437,29 @@ export function App() {
           }}
         />
         {!isMobile && sharedModals}
-      </>
+      </Suspense>
     );
   }
 
   if (isMobile) {
     return (
-      <MobileTripViewer
+      <Suspense fallback={lazyFallback}>
+        <MobileTripViewer
         trip={activeTrip}
         trips={trips}
         focusedDayId={focusedDayId}
         selectedPlaceId={selectedPlaceId}
-        onBackHome={() => setViewPage('home')}
+        onBackHome={() => navigate('/')}
         onSwitchTrip={(tripId) => {
           setActiveTripId(tripId);
           setFocusedDayId('all');
           setSelectedPlaceId(null);
+          navigate(`/trip/${encodeURIComponent(tripId)}`);
         }}
         onChangeFocusedDay={setFocusedDayId}
         onSelectPlace={setSelectedPlaceId}
-      />
+        />
+      </Suspense>
     );
   }
 
@@ -1418,7 +1476,8 @@ export function App() {
   const mapTopInsetPx = dbSaveError ? 114 : 76;
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-slate-200">
+    <Suspense fallback={lazyFallback}>
+      <div className="relative h-dvh w-screen overflow-hidden bg-slate-200">
       <input
         ref={headerImportInputRef}
         type="file"
@@ -1486,7 +1545,7 @@ export function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setViewPage('home')}
+              onClick={() => navigate('/')}
               title="返回行程管理主页"
               className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
@@ -1523,7 +1582,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setViewPage('home')}
+              onClick={() => navigate('/')}
               className="flex items-center gap-1.5 cursor-pointer pl-0.5"
               title="返回行程主页"
             >
@@ -1554,7 +1613,7 @@ export function App() {
                       type="button"
                       onClick={() => {
                         setShowTripMenu(false);
-                        setViewPage('home');
+                        navigate('/');
                       }}
                       className="text-orange-600 hover:underline cursor-pointer"
                     >
@@ -1574,6 +1633,7 @@ export function App() {
                         setFocusedDayId('all');
                         setSelectedPlaceId(null);
                         setShowTripMenu(false);
+                        navigate(`/trip/${encodeURIComponent(t.id)}`);
                       }}
                     >
                       <div className="truncate pr-2">
@@ -1591,7 +1651,13 @@ export function App() {
                             const next = trips.filter((x) => x.id !== t.id);
                             setTrips(next);
                             if (activeTrip.id === t.id) {
-                              setActiveTripId(next[0].id);
+                              const fallback = next[0];
+                              setActiveTripId(fallback?.id || '');
+                              if (fallback) {
+                                navigate(`/trip/${encodeURIComponent(fallback.id)}`);
+                              } else {
+                                navigate('/');
+                              }
                             }
                           }}
                           className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
@@ -2206,7 +2272,8 @@ export function App() {
           handleImportTripsList(imported, true);
         }}
       />
-    </div>
+      </div>
+    </Suspense>
   );
 }
 export default App;

@@ -569,7 +569,7 @@ export function extractPlaceNamesFromGuideText(
     // Strip common prefixes like "Day1 潮州：", "1.", "📍", "必吃美食："
     line = line
       .replace(
-        /^(?:[📍🏨🍜🍲☕📸📷✈️🚄👉✅⭐🔥💡📌🎯•·\-*]+|\d+[.、)）]|[①②③④⑤⑥⑦⑧⑨⑩])\s*/g,
+        /^(?:(?:\p{Extended_Pictographic}\uFE0F?|[•·\-*])+|\d+[.、)）]|[①②③④⑤⑥⑦⑧⑨⑩])\s*/gu,
         ''
       )
       .replace(
@@ -582,7 +582,7 @@ export function extractPlaceNamesFromGuideText(
 
     // Split by arrows,顿号, commas, slashes, "或者", semicolons, numbered bullets inline
     const segments = line.split(
-      /\s*(?:->|—>|→|➡|➡️|➜|~>|—|、|，|,|；|;|\||\/|\s+或者\s+|\s+或\s+|\s+\d+[.、)）]\s*|\s+[📍🏨🍜📸👉]\s*)\s*/
+      /\s*(?:->|—>|→|➡|➡️|➜|~>|—|、|，|,|；|;|\||\/|\s+或者\s+|\s+或\s+|\s+\d+[.、)）]\s*|\s+[📍🏨🍜📸👉]\s*)\s*/u
     );
 
     for (let seg of segments) {
@@ -608,8 +608,8 @@ export function extractPlaceNamesFromGuideText(
 
       // Clean leading/trailing emojis or bullets
       seg = seg
-        .replace(/^[📍🏨🍜🍲☕📸📷✈️🚄👉✅⭐🔥💡📌🎯•·\-*\d.、①②③④⑤⑥⑦⑧⑨⑩\s]+/, '')
-        .replace(/[！!。~～🔥✨❤️]+$/, '')
+        .replace(/^(?:\p{Extended_Pictographic}\uFE0F?|[•·\-*\d.、①②③④⑤⑥⑦⑧⑨⑩\s])+/u, '')
+        .replace(/(?:\p{Extended_Pictographic}\uFE0F?|[！!。~～])+$/u, '')
         .trim();
 
       if (seg.length < 2 || seg.length > 20) continue;

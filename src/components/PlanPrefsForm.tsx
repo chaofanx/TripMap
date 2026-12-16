@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { PlanPrefs } from '../types/trip';
 
 interface PlanPrefsFormProps {
@@ -10,6 +10,33 @@ interface PlanPrefsFormProps {
 const inputCls =
   'px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-500';
 
+const TimeRange: React.FC<{
+  label: string;
+  a: 'dayStart' | 'lunchStart' | 'dinnerStart';
+  b: 'dayEnd' | 'lunchEnd' | 'dinnerEnd';
+  value: PlanPrefs;
+  onChange: (next: PlanPrefs) => void;
+}> = ({ label, a, b, value, onChange }) => (
+  <div className="flex items-center gap-1.5">
+    <span className="w-14 shrink-0 text-[11px] font-semibold text-slate-600">
+      {label}
+    </span>
+    <input
+      type="time"
+      value={value[a]}
+      onChange={(e) => onChange({ ...value, [a]: e.target.value })}
+      className={inputCls}
+    />
+    <span className="text-slate-400 text-xs">至</span>
+    <input
+      type="time"
+      value={value[b]}
+      onChange={(e) => onChange({ ...value, [b]: e.target.value })}
+      className={inputCls}
+    />
+  </div>
+);
+
 export const PlanPrefsForm: React.FC<PlanPrefsFormProps> = ({
   value,
   onChange,
@@ -18,43 +45,14 @@ export const PlanPrefsForm: React.FC<PlanPrefsFormProps> = ({
   const set = <K extends keyof PlanPrefs>(k: K, v: PlanPrefs[K]) =>
     onChange({ ...value, [k]: v });
 
-  const TimeRange = ({
-    label,
-    a,
-    b,
-  }: {
-    label: string;
-    a: 'dayStart' | 'lunchStart' | 'dinnerStart';
-    b: 'dayEnd' | 'lunchEnd' | 'dinnerEnd';
-  }) => (
-    <div className="flex items-center gap-1.5">
-      <span className="w-14 shrink-0 text-[11px] font-semibold text-slate-600">
-        {label}
-      </span>
-      <input
-        type="time"
-        value={value[a]}
-        onChange={(e) => set(a, e.target.value)}
-        className={inputCls}
-      />
-      <span className="text-slate-400 text-xs">至</span>
-      <input
-        type="time"
-        value={value[b]}
-        onChange={(e) => set(b, e.target.value)}
-        className={inputCls}
-      />
-    </div>
-  );
-
   return (
     <div className="space-y-2.5">
       <div
         className={`grid gap-2 ${compact ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}
       >
-        <TimeRange label="每天活动" a="dayStart" b="dayEnd" />
-        <TimeRange label="午餐时段" a="lunchStart" b="lunchEnd" />
-        <TimeRange label="晚餐时段" a="dinnerStart" b="dinnerEnd" />
+        <TimeRange label="每天活动" a="dayStart" b="dayEnd" value={value} onChange={onChange} />
+        <TimeRange label="午餐时段" a="lunchStart" b="lunchEnd" value={value} onChange={onChange} />
+        <TimeRange label="晚餐时段" a="dinnerStart" b="dinnerEnd" value={value} onChange={onChange} />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

@@ -12,6 +12,10 @@
     {
       "source": "/uploads/(.*)",
       "destination": "/api/index?__route=/uploads/$1"
+    },
+    {
+      "source": "/((?!api/|uploads/).*)",
+      "destination": "/index.html"
     }
   ]
 }
