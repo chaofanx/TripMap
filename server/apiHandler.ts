@@ -16,6 +16,7 @@ import {
   trainLookupQuerySchema,
   uploadSchema,
 } from './schemas.js';
+import { checkRateLimit } from './rateLimit.js';
 import {
   clearSessionCookie,
   isAuthMisconfigured,
@@ -160,6 +161,25 @@ function parseOr400<T>(res: ServerResponse, schema: ZodType<T>, data: unknown): 
 
 function queryObject(url: URL): Record<string, string> {
   return Object.fromEntries(url.searchParams);
+}
+
+function enforceRateLimit(
+  req: IncomingMessage,
+  res: ServerResponse,
+  name: string,
+  limit: number,
+  windowMs: number
+): boolean {
+  const result = checkRateLimit(req, name, limit, windowMs);
+  res.setHeader('X-RateLimit-Limit', String(result.limit));
+  res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+  if (!result.allowed) {
+    res.setHeader('Retry-After', String(result.retryAfterSeconds));
+    const message = `请求过于频繁，请 ${result.retryAfterSeconds} 秒后再试`;
+    sendJson(res, 429, { ok: false, error: message, message });
+    return false;
+  }
+  return true;
 }
 
 // WGS-84 to GCJ-02 helper for OSM fallback
@@ -370,6 +390,14 @@ export async function handleTripMapRequest(
   }
 
   try {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(self), payment=()'
+    );
+
     // Public health endpoint
     if (pathname === '/api/health' && req.method === 'GET') {
       sendJson(res, 200, {
@@ -395,6 +423,7 @@ export async function handleTripMapRequest(
     }
 
     if (pathname === '/api/auth/login' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'auth-login', 10, 5 * 60_000)) return true;
       if (isAuthMisconfigured()) {
         sendJson(res, 503, {
           ok: false,
@@ -473,6 +502,7 @@ export async function handleTripMapRequest(
 
     // 2. POST /api/state
     if (pathname === '/api/state' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'state-save', 240, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, stateSchema, rawBody);
       if (!body) return true;
@@ -486,6 +516,7 @@ export async function handleTripMapRequest(
 
     // 3. POST /api/config (merge: omitted fields preserve stored values)
     if (pathname === '/api/config' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'config-save', 60, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, configSchema, rawBody);
       if (!body) return true;
@@ -515,6 +546,7 @@ export async function handleTripMapRequest(
 
     // 3.1 POST /api/llm/models -> GET {base}/models
     if (pathname === '/api/llm/models' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, llmModelsSchema, rawBody);
       if (!body) return true;
@@ -578,6 +610,7 @@ export async function handleTripMapRequest(
 
     // 3.2 POST /api/llm/respond -> POST {base}/responses
     if (pathname === '/api/llm/respond' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, llmRespondSchema, rawBody);
       if (!body) return true;
@@ -677,6 +710,7 @@ export async function handleTripMapRequest(
 
     // 4. POST /api/upload (base64 dataUrl image, max 4MB decoded)
     if (pathname === '/api/upload' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'upload', 30, 60_000)) return true;
       const rawBody = await readJsonBody(req, 6 * 1024 * 1024);
       const body = parseOr400(res, uploadSchema, rawBody);
       if (!body) return true;
@@ -701,6 +735,7 @@ export async function handleTripMapRequest(
     }
 
     const storedCfg = await loadStoredConfig();
+    if (!enforceRateLimit(req, res, 'external-api', 240, 60_000)) return true;
 
     // 4.5 GET /api/flight/test
     if (pathname === '/api/flight/test' && req.method === 'GET') {
