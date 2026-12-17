@@ -2,11 +2,15 @@
 
 [English](./README.md) | [简体中文](./README.zh.md)
 
+![TripMap Banner](./docs/images/hero.jpg)
+
 A web app for travel in mainland China (single-city or multi-city trips) that turns travel guides into visual map itineraries. It supports 1–5 destination cities, AMap (GCJ-02) markers with route estimates, side-by-side hotel comparison, flight/high-speed rail info, optional AI-assisted planning, and PNG export of daily itineraries.
 
 > **Scope**: Designed for **self-hosted invite-only circles** (multi-user accounts with per-user isolated trips + shared site-wide map/AI keys managed by admins). Supports **Passkeys (Face ID / Touch ID / Windows Hello)**, **GitHub / Google OAuth**, password fallback, and one-time invite/recovery links.
 
 ## Features
+
+![TripMap Map Workspace Overview](./docs/images/overview.jpg)
 
 - **Multi-city trips (1–5 cities)**: Plan an in-depth single-city trip or a cross-city itinerary (e.g. Chaoshan, Southern Fujian, Northeast China, Northwestern Yunnan). Supports parallel POI search across cities, per-city map view switching, and cross-city high-speed rail / flight arcs.
 - **Drag-and-drop scheduling with auto lines**: Candidate pool + day-by-day schedule (Day 1 / Day 2 ...). Reordering recalculates distance and travel time between adjacent stops (driving/taxi, transit, walking, high-speed rail/flight), plus a daily sightseeing-vs-commute intensity hint to keep your pace realistic.
