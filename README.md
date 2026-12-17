@@ -1,109 +1,111 @@
-# TripMap · 旅行攻略地图排程助手
+# TripMap · Travel Guide to Map Itinerary Planner
 
-面向中国大陆旅行（单城游 / 多城联游）的「攻略转地图可视化排程」Web 应用。支持 1～5 个目的地城市联游、高德 GCJ-02 地图标点与路线估算、酒店同屏对比、航班/高铁信息关联、AI 辅助排程以及每日行程长图导出。
+[English](./README.md) | [简体中文](./README.zh.md)
 
-> **定位说明**：当前版本面向**单人自部署**（单个工作区 + 访问口令保护），适合部署在自己的 Vercel + PostgreSQL 上个人或同行伙伴共用。
+A web app for travel in mainland China (single-city or multi-city trips) that turns travel guides into visual map itineraries. It supports 1–5 destination cities, AMap (GCJ-02) markers with route estimates, side-by-side hotel comparison, flight/high-speed rail info, optional AI-assisted planning, and PNG export of daily itineraries.
 
-## 核心功能
+> **Scope**: This version is designed for **single-user self-hosting** (one workspace protected by an access code). It is meant to be deployed on your own Vercel + PostgreSQL for personal use or shared with travel companions.
 
-- **多城市联游（1～5 城）**：支持单城深度游或跨城联游（如潮汕、闽南、东北、滇西北等），支持多城并行 POI 搜索、按城切换地图视野以及跨城高铁 / 飞机弧线连线。
-- **拖拽排程与自动连线**：候选地点池 + 按天日程表（Day 1 / Day 2 ...）拖拽排序，自动计算相邻节点间的距离与耗时（驾车/打车、公交地铁、步行、高铁/飞机），并给出每日游玩与通勤强度的“防特种兵”提示。
-- **攻略批量识点**：粘贴单城或跨城攻略文本，批量提取地名并按城市上下文定位；支持景点、酒店、机场车站、美食、拍照点 5 类图标及「必去 / 备选」状态。
-- **住宿同屏对比与开销统计**：支持多家备选酒店同屏开启 1km / 3km / 5km 距离参考圈对比位置，记录连住/换酒店与行李寄存备注，一键设为当日出发/返回点，并汇总住宿、交通、门票大致预算。
-- **航班与高铁查询**：支持航班号时刻查询（可选 AirLabs / Aviationstack）与车次查询，关联到行程首尾或跨城节点。
-- **AI 智能排程（可选）**：接入兼容 OpenAI Responses API 的大模型服务，根据偏好自动生成或优化每日路线。
-- **导出与移动端浏览**：支持导出清爽的每日行程单长图（PNG）、Markdown 文本与 JSON 备份/导入；移动端自动切换为只读行程查看视图。
+## Features
 
-## 技术栈
+- **Multi-city trips (1–5 cities)**: Plan an in-depth single-city trip or a cross-city itinerary (e.g. Chaoshan, Southern Fujian, Northeast China, Northwestern Yunnan). Supports parallel POI search across cities, per-city map view switching, and cross-city high-speed rail / flight arcs.
+- **Drag-and-drop scheduling with auto lines**: Candidate pool + day-by-day schedule (Day 1 / Day 2 ...). Reordering recalculates distance and travel time between adjacent stops (driving/taxi, transit, walking, high-speed rail/flight), plus a daily sightseeing-vs-commute intensity hint to keep your pace realistic.
+- **Bulk place extraction from guides**: Paste single-city or cross-city guide text to extract place names in bulk and geocode them using city context. Includes 5 icon categories (attraction, hotel, airport/station, food, photo spot) and "must-go / backup" status.
+- **Hotel comparison and budget**: Compare multiple candidate hotels on the same map with 1km / 3km / 5km distance rings, record multi-night stays, hotel switches and luggage storage notes, set a hotel as the day's start/end point in one click, and estimate accommodation, transport and ticket budgets.
+- **Flight and train lookup**: Look up flight schedules by flight number (optional AirLabs / Aviationstack) and train numbers, and attach them to trip start/end or cross-city stops.
+- **AI-assisted planning (optional)**: Connect an LLM service compatible with the OpenAI Responses API to generate or optimize daily routes based on your preferences.
+- **Export and mobile view**: Export a clean daily itinerary as a long PNG image, Markdown text, or JSON backup/import. On mobile devices the app switches to a read-only itinerary view.
 
-- **前端**：React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Zod + Leaflet（高德瓦片 / JS API）+ `html-to-image`
-- **后端**：共享 Node HTTP 处理层（同时挂载于 Vite 开发中间件与 Vercel Serverless Function `api/index.ts`），Zod 校验请求并内置按 IP 速率限制
-- **数据库**：PostgreSQL + Prisma 7（`prisma-client` 生成器 + `@prisma/adapter-pg`，存储行程、系统配置与上传截图）
-- **代码质量**：TypeScript + Biome（lint，`biome.json`）
+## Tech Stack
 
-## 快速开始（本地开发）
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Zod + Leaflet (AMap tiles / JS API) + `html-to-image`
+- **Backend**: Shared Node HTTP handler layer (mounted both as Vite dev middleware and as the Vercel Serverless Function `api/index.ts`), with Zod request validation and built-in IP-based rate limiting
+- **Database**: PostgreSQL + Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), storing trips, system config and uploaded screenshots
+- **Code quality**: TypeScript + Biome (lint, `biome.json`)
 
-### 环境要求
+## Quick Start (Local Development)
 
-- Node.js `^20.19.0` 或 `>=22.12.0`（Vite 8 / Prisma 7 的要求）
-- `pnpm`（项目声明为 `pnpm@10.11.1`）
-- 一个 PostgreSQL 数据库（可使用本地 PostgreSQL、Prisma Postgres、Neon 或 Supabase）
+### Requirements
 
-### 1. 安装依赖
+- Node.js `^20.19.0` or `>=22.12.0` (required by Vite 8 / Prisma 7)
+- `pnpm` (declared as `pnpm@10.11.1`)
+- A PostgreSQL database (local PostgreSQL, Prisma Postgres, Neon or Supabase)
+
+### 1. Install dependencies
 
 ```bash
 pnpm install
 ```
 
-### 2. 配置环境变量
+### 2. Configure environment variables
 
-复制 `.env.example` 为 `.env.local` 并填入数据库连接串与访问口令：
+Copy `.env.example` to `.env.local` and fill in your database connection string and access code:
 
 ```bash
 cp .env.example .env.local
 ```
 
-环境变量说明：
+Environment variables:
 
-| 变量名 | 必填 | 说明 |
+| Variable | Required | Description |
 | --- | --- | --- |
-| `DATABASE_URL` | 是 | PostgreSQL 连接字符串 |
-| `DATABASE_URL_POOLED` | 否 | 连接池 URL（Serverless 环境优先使用） |
-| `APP_ACCESS_CODE` | 生产环境必填 | 全站访问口令，用于保护行程数据、上传图片及后端保存的第三方 API Key |
-| `ALLOW_UNAUTHENTICATED` | 否 | 设为 `true` 时允许在生产环境不设 `APP_ACCESS_CODE` 启动（不建议公开部署使用） |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `DATABASE_URL_POOLED` | No | Pooled connection URL (preferred in serverless environments) |
+| `APP_ACCESS_CODE` | Required in production | Site-wide access code protecting trip data, uploaded images and third-party API keys stored on the server |
+| `ALLOW_UNAUTHENTICATED` | No | Set to `true` to allow production startup without `APP_ACCESS_CODE` (not recommended for public deployments) |
 
-### 3. 初始化数据库表结构
+### 3. Initialize database schema
 
 ```bash
 pnpm db:push
 ```
 
-### 4. 启动开发服务器
+### 4. Start the dev server
 
 ```bash
 pnpm dev
 ```
 
-浏览器访问 `http://127.0.0.1:5173` 即可使用。
+Open `http://127.0.0.1:5173` in your browser.
 
-## 部署到 Vercel
+## Deploy to Vercel
 
-1. 将本仓库 Fork 或导入到 Vercel。
-2. 在 Vercel 项目中绑定或填入 PostgreSQL 数据库连接变量（`DATABASE_URL` / `DATABASE_URL_POOLED`）。
-3. **务必设置环境变量 `APP_ACCESS_CODE`**（使用强口令）。生产环境下若未配置 `APP_ACCESS_CODE`，所有数据与接口默认拒绝访问。
-4. 构建命令使用默认 `pnpm build`（会自动执行 `prisma generate && tsc -b && vite build`）。
-5. 部署前或在本地指向生产数据库执行一次表结构同步：
+1. Fork or import this repository into Vercel.
+2. Bind or fill in the PostgreSQL connection variables (`DATABASE_URL` / `DATABASE_URL_POOLED`) in the Vercel project.
+3. **Make sure to set `APP_ACCESS_CODE`** (use a strong passphrase). Without it, all data and APIs are denied in production by default.
+4. Use the default build command `pnpm build` (runs `prisma generate && tsc -b && vite build`).
+5. Sync the schema once before deployment, or locally against the production database:
 
    ```bash
    pnpm db:push
    ```
 
-## 应用内 API Key 配置（可选但推荐）
+## In-App API Key Settings (Optional but Recommended)
 
-进入应用右上角 **「API 数据源」**，按需配置以下密钥（均保存在你自己的数据库中）：
+Open **"API 数据源"** (API Data Sources) at the top right of the app and configure the keys you need (all stored in your own database):
 
-- **高德地图（推荐）**：
-  - **Web 服务 Key**：用于服务端高德 POI 精准搜索、逆地理编码及驾车/步行/公交路线耗时计算（未配置时搜索会回退到 OpenStreetMap Nominatim）。
-  - **Web 端 JS API Key + 安全密钥**（可选）：用于在浏览器端兜底高德 JS SDK 搜索与定位。
-- **LLM 模型（可选）**：填写兼容 OpenAI Responses API（`/v1/models`、`/v1/responses`）的 `base_url`、`api_key` 与模型名称，开启 AI 行程规划。`api_key` 仅保留在后端数据库，不会明文返回前端。
-- **航班查询（可选）**：填写 AirLabs 或 Aviationstack 免费 API Key，用于输入航班号自动获取起降时间与航站楼。
+- **AMap (recommended)**:
+  - **Web Service Key**: used server-side for accurate AMap POI search, reverse geocoding and driving/walking/transit route estimates (falls back to OpenStreetMap Nominatim if not configured).
+  - **Web JS API Key + Security Key** (optional): used as a browser-side fallback for AMap JS SDK search and geolocation.
+- **LLM (optional)**: Fill in the `base_url`, `api_key` and model name of an OpenAI Responses API-compatible service (`/v1/models`, `/v1/responses`) to enable AI planning. The `api_key` is stored only in the backend database and never returned in plain text to the frontend.
+- **Flight lookup (optional)**: Fill in an AirLabs or Aviationstack free API key to fetch arrival/departure times and terminals from a flight number.
 
-## 安全提示
+## Security Notes
 
-- 本项目为单人自部署架构，所有行程与配置保存在同一工作区下。
-- 请务必设置高强度的 `APP_ACCESS_CODE`，切勿将 `.env` / `.env.local` 提交到版本库。
-- 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张限制 4MB。
-- 后端对登录、LLM、上传、保存配置及第三方 API 代理等接口实施按 IP 固定窗口限流（见 `server/rateLimit.ts`），并由 `vercel.json` 与 API 响应统一设置 CSP、HSTS、X-Frame-Options、X-Content-Type-Options 等安全响应头。
+- This project uses a single-user self-hosted architecture; all trips and settings live under one workspace.
+- Always set a strong `APP_ACCESS_CODE`, and never commit `.env` / `.env.local` to version control.
+- The image upload endpoint (`/api/upload`) stores images in the `UploadedFile` PostgreSQL table, with a 4MB limit per image.
+- The backend applies per-IP fixed-window rate limiting to login, LLM, upload, config save and third-party API proxy endpoints (see `server/rateLimit.ts`), and `vercel.json` plus API responses set CSP, HSTS, X-Frame-Options, X-Content-Type-Options and other security headers.
 
-## 常用脚本
+## Scripts
 
 ```bash
-pnpm dev        # 启动本地开发服务（含 API 中间件）
-pnpm build      # 生成 Prisma Client、类型检查并构建前端产物
-pnpm typecheck  # 仅执行 TypeScript 类型检查
-pnpm lint       # 使用 Biome 检查代码（biome lint .）
-pnpm lint:fix   # 自动修复可修复的 lint 问题
-pnpm db:push    # 同步 Prisma Schema 到 PostgreSQL
+pnpm dev        # Start local dev server (with API middleware)
+pnpm build      # Generate Prisma Client, type-check and build frontend bundle
+pnpm typecheck  # TypeScript type-check only
+pnpm lint       # Lint code with Biome (biome lint .)
+pnpm lint:fix   # Auto-fix fixable lint issues
+pnpm db:push    # Sync Prisma schema to PostgreSQL
 ```
 
 ## License
