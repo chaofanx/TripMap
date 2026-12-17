@@ -4,7 +4,7 @@
 
 A web app for travel in mainland China (single-city or multi-city trips) that turns travel guides into visual map itineraries. It supports 1–5 destination cities, AMap (GCJ-02) markers with route estimates, side-by-side hotel comparison, flight/high-speed rail info, optional AI-assisted planning, and PNG export of daily itineraries.
 
-> **Scope**: This version is designed for **single-user self-hosting** (one workspace protected by an access code). It is meant to be deployed on your own Vercel + PostgreSQL for personal use or shared with travel companions.
+> **Scope**: Designed for **self-hosted invite-only circles** (multi-user accounts with per-user isolated trips + shared site-wide map/AI keys managed by admins). Supports **Passkeys (Face ID / Touch ID / Windows Hello)**, **GitHub / Google OAuth**, password fallback, and one-time invite/recovery links.
 
 ## Features
 
@@ -51,8 +51,12 @@ Environment variables:
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `DATABASE_URL_POOLED` | No | Pooled connection URL (preferred in serverless environments) |
-| `APP_ACCESS_CODE` | Required in production | Site-wide access code protecting trip data, uploaded images and third-party API keys stored on the server |
-| `ALLOW_UNAUTHENTICATED` | No | Set to `true` to allow production startup without `APP_ACCESS_CODE` (not recommended for public deployments) |
+| `APP_ACCESS_CODE` | Required in production (first setup) | Initial setup secret verified once when creating the first admin account (prevents strangers from claiming a fresh deployment) |
+| `APP_ORIGIN` | No | Canonical public origin (e.g. `https://tripmap.example.com`) used for OAuth callbacks and Passkey checks (auto-detected if omitted) |
+| `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_NAME` | No | Passkey Relying Party domain and display name (auto-derived from `APP_ORIGIN` / host if omitted) |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No | Enables GitHub OAuth sign-in / linking (callback: `{APP_ORIGIN}/api/auth/oauth/github/callback`) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Enables Google OAuth sign-in / linking (callback: `{APP_ORIGIN}/api/auth/oauth/google/callback`) |
+| `ALLOW_UNAUTHENTICATED` | No | Set to `true` to allow first-time admin setup in production without `APP_ACCESS_CODE` (not recommended for public deployments) |
 
 ### 3. Initialize database schema
 
@@ -92,8 +96,9 @@ Open **"API 数据源"** (API Data Sources) at the top right of the app and conf
 
 ## Security Notes
 
-- This project uses a single-user self-hosted architecture; all trips and settings live under one workspace.
-- Always set a strong `APP_ACCESS_CODE`, and never commit `.env` / `.env.local` to version control.
+- This project uses an **invite-only account system**: the first visitor initializes the admin account (automatically adopting any legacy `default` workspace trips), and then generates one-time invite links for friends. Trips are isolated per account while AMap/flight/LLM keys are configured once by admins and shared safely (non-admins cannot view or edit backend API keys).
+- Supports **Passkeys (WebAuthn)**, **GitHub / Google OAuth**, password fallback, and admin-issued 24-hour one-time recovery links for forgotten passwords.
+- Always set a strong `APP_ACCESS_CODE` before first production setup, and never commit `.env` / `.env.local` to version control.
 - The image upload endpoint (`/api/upload`) stores images in the `UploadedFile` PostgreSQL table, with a 4MB limit per image.
 - The backend applies per-IP fixed-window rate limiting to login, LLM, upload, config save and third-party API proxy endpoints (see `server/rateLimit.ts`), and `vercel.json` plus API responses set CSP, HSTS, X-Frame-Options, X-Content-Type-Options and other security headers.
 

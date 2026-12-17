@@ -195,7 +195,7 @@ export async function searchPois(
   if (!q) return { items: [], source: 'empty' };
 
   // 1. If WebService Key is configured (or try server proxy which also handles OSM fallback)
-  if (config.amapWebServiceKey || !config.amapJsKey) {
+  if (config.amapWebServiceKey || config.amapWebServiceConfigured || !config.amapJsKey) {
     try {
       const url = `/api/amap/search?keywords=${encodeURIComponent(
         q
@@ -450,7 +450,7 @@ export async function computeRouteSegment(
   }
 
   // Try AMap WebService route
-  if (config.amapWebServiceKey) {
+  if (config.amapWebServiceKey || config.amapWebServiceConfigured) {
     try {
       const origin = `${p1.lng.toFixed(6)},${p1.lat.toFixed(6)}`;
       const destination = `${p2.lng.toFixed(6)},${p2.lat.toFixed(6)}`;

@@ -7,9 +7,103 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id            String              @id
+  passkeyUserId String              @unique
+  username      String              @unique
+  displayName   String
+  avatarUrl     String              @default("")
+  role          String              @default("member")
+  passwordHash  String?
+  disabled      Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  sessions      UserSession[]
+  passkeys      PasskeyCredential[]
+  oauthAccounts OAuthAccount[]
+  invites       InviteToken[]       @relation("InviteCreator")
+}
+
+model UserSession {
+  id         String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String   @default("")
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasskeyCredential {
+  id         String    @id
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes
+  counter    BigInt    @default(0)
+  deviceType String    @default("multiDevice")
+  backedUp   Boolean   @default(false)
+  aaguid     String    @default("00000000-0000-0000-0000-000000000000")
+  name       String    @default("通行密钥")
+  transports Json      @default("[]")
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+model OAuthAccount {
+  id                String   @id
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+  providerEmail     String   @default("")
+  providerName      String   @default("")
+  avatarUrl         String   @default("")
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model InviteToken {
+  id           String    @id
+  code         String    @unique
+  kind         String    @default("invite")
+  label        String    @default("")
+  role         String    @default("member")
+  createdById  String
+  createdBy    User      @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  targetUserId String?
+  usedById     String?
+  usedAt       DateTime?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([createdById])
+  @@index([expiresAt])
+}
+
+model AuthChallenge {
+  id        String   @id
+  kind      String
+  challenge String
+  userId    String?
+  metadata  Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model WorkspaceState {
   id           String   @id @default("default")
   activeTripId String   @default("")
+  planPrefs    Json?
   updatedAt    DateTime @updatedAt
 }
 
@@ -45,8 +139,9 @@ model AppConfig {
 }
 
 model UploadedFile {
-  id        String   @id
-  mimeType  String
-  data      Bytes
-  createdAt DateTime @default(now())
+  id           String   @id
+  mimeType     String
+  data         Bytes
+  uploadedById String?
+  createdAt    DateTime @default(now())
 }

@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss(), tripMapApiPlugin()],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
       },

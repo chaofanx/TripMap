@@ -986,7 +986,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
   };
 
   const hasFlightApiKey = Boolean(
-    config.airlabsApiKey || config.aviationstackKey
+    config.flightApiConfigured || config.airlabsApiKey || config.aviationstackKey
   );
 
   return (

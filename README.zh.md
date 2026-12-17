@@ -4,7 +4,7 @@
 
 面向中国大陆旅行（单城游 / 多城联游）的「攻略转地图可视化排程」Web 应用。支持 1～5 个目的地城市联游、高德 GCJ-02 地图标点与路线估算、酒店同屏对比、航班/高铁信息关联、AI 辅助排程以及每日行程长图导出。
 
-> **定位说明**：当前版本面向**单人自部署**（单个工作区 + 访问口令保护），适合部署在自己的 Vercel + PostgreSQL 上个人或同行伙伴共用。
+> **定位说明**：面向**自部署熟人小圈子**（邀请制多账号体系 + 行程按人隔离 + 地图/AI 密钥管理员统一共享），适合部署在自己的 Vercel + PostgreSQL 上，支持 **Passkey（面容/指纹）**、**GitHub / Google 第三方登录** 与 **一次性邀请/找回链接**。
 
 ## 核心功能
 
@@ -51,8 +51,12 @@ cp .env.example .env.local
 | --- | --- | --- |
 | `DATABASE_URL` | 是 | PostgreSQL 连接字符串 |
 | `DATABASE_URL_POOLED` | 否 | 连接池 URL（Serverless 环境优先使用） |
-| `APP_ACCESS_CODE` | 生产环境必填 | 全站访问口令，用于保护行程数据、上传图片及后端保存的第三方 API Key |
-| `ALLOW_UNAUTHENTICATED` | 否 | 设为 `true` 时允许在生产环境不设 `APP_ACCESS_CODE` 启动（不建议公开部署使用） |
+| `APP_ACCESS_CODE` | 首次初始化必填（生产） | 仅在首次创建管理员账号时用于校验部署者身份，防陌生人抢注；初始化后日常登录不再使用口令 |
+| `APP_ORIGIN` | 否 | 站点规范访问地址（如 `https://tripmap.example.com`），用于 OAuth 回调与 Passkey 校验（缺省时自动识别） |
+| `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_NAME` | 否 | 通行密钥（Passkey）域名与显示名（缺省时自动使用站点域名） |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 否 | 配置后自动开启 GitHub 一键登录/绑定（回调地址：`{APP_ORIGIN}/api/auth/oauth/github/callback`） |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 否 | 配置后自动开启 Google 一键登录/绑定（回调地址：`{APP_ORIGIN}/api/auth/oauth/google/callback`） |
+| `ALLOW_UNAUTHENTICATED` | 否 | 设为 `true` 时允许生产环境在无 `APP_ACCESS_CODE` 下完成首次管理员初始化（不建议公开部署使用） |
 
 ### 3. 初始化数据库表结构
 
@@ -92,8 +96,9 @@ pnpm dev
 
 ## 安全提示
 
-- 本项目为单人自部署架构，所有行程与配置保存在同一工作区下。
-- 请务必设置高强度的 `APP_ACCESS_CODE`，切勿将 `.env` / `.env.local` 提交到版本库。
+- 本项目采用**熟人邀请制账号体系**：首次访问创建管理员账号（自动接管原有 `default` 工作区历史行程），之后由管理员在右上角账号菜单中生成一次性邀请链接发给熟人；成员之间行程数据隔离，高德/航班/AI 密钥由管理员统一配置共享（普通成员不可查看或修改后端密钥）。
+- 支持 **Passkey（面容/指纹）**、**GitHub / Google OAuth** 与 **密码兜底**，并支持管理员为忘记密码的成员一键发送 24 小时一次性快捷登录链接。
+- 生产环境在首次初始化管理员前需设置高强度 `APP_ACCESS_CODE`，切勿将 `.env` / `.env.local` 提交到版本库。
 - 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张限制 4MB。
 - 后端对登录、LLM、上传、保存配置及第三方 API 代理等接口实施按 IP 固定窗口限流（见 `server/rateLimit.ts`），并由 `vercel.json` 与 API 响应统一设置 CSP、HSTS、X-Frame-Options、X-Content-Type-Options 等安全响应头。
 

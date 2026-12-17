@@ -10,7 +10,6 @@ import {
   formatZodIssues,
   llmModelsSchema,
   llmRespondSchema,
-  loginSchema,
   regeoQuerySchema,
   stateSchema,
   trainLookupQuerySchema,
@@ -18,32 +17,60 @@ import {
 } from './schemas.js';
 import { checkRateLimit } from './rateLimit.js';
 import {
-  clearSessionCookie,
-  isAuthMisconfigured,
-  isAuthRequired,
-  isRequestAuthorized,
-  setSessionCookie,
-  verifyAccessCode,
+  getAuthBootstrapState,
+  getSessionContext,
 } from './auth.js';
+import {
+  handleProtectedAccountRoutes,
+  handlePublicAuthRoutes,
+} from './authRoutes.js';
 import {
   getStorageMode,
   loadSavedTrips,
   loadStoredConfig,
   loadUploadedImage,
+  loadUserPlanPrefs,
   saveStoredConfig,
   saveTripsState,
   saveUploadedImage,
+  saveUserPlanPrefs,
   type StoredConfig,
 } from './storage.js';
 
-/** Never send the LLM api key back to the page: report only whether it is set + last 4 chars */
-function sanitizeConfigForClient(cfg: StoredConfig) {
+/** Never send the LLM api key back to the page; hide all server-side API keys from non-admin members. */
+function sanitizeConfigForClient(
+  cfg: StoredConfig,
+  isAdmin: boolean,
+  userPlanPrefs?: Record<string, any>
+) {
   const { llmApiKey, ...rest } = cfg;
   const key = typeof llmApiKey === 'string' ? llmApiKey : '';
+  const planPrefs = userPlanPrefs ?? cfg.planPrefs;
+  if (!isAdmin) {
+    return {
+      amapWebServiceKey: '',
+      amapWebServiceConfigured: Boolean(cfg.amapWebServiceKey),
+      amapJsKey: cfg.amapJsKey || '',
+      amapSecurityCode: cfg.amapSecurityCode || '',
+      airlabsApiKey: '',
+      aviationstackKey: '',
+      flightApiConfigured: Boolean(cfg.airlabsApiKey || cfg.aviationstackKey),
+      llmBaseUrl: cfg.llmBaseUrl ? 'shared' : '',
+      llmModel: cfg.llmModel || '',
+      llmApiKeyConfigured: Boolean(key),
+      llmApiKeyHint: '',
+      planPrefs,
+      sharedByAdmin: true,
+    };
+  }
   return {
     ...rest,
+    amapWebServiceConfigured: Boolean(cfg.amapWebServiceKey),
+    flightApiConfigured: Boolean(cfg.airlabsApiKey || cfg.aviationstackKey),
     llmApiKeyConfigured: Boolean(key),
     llmApiKeyHint: key ? `••••${key.slice(-4)}` : '',
+    planPrefs,
+    sharedByAdmin: false,
   };
 }
 
@@ -400,75 +427,71 @@ export async function handleTripMapRequest(
 
     // Public health endpoint
     if (pathname === '/api/health' && req.method === 'GET') {
+      const bootstrap = await getAuthBootstrapState();
       sendJson(res, 200, {
         ok: true,
         storageMode: getStorageMode(),
-        authRequired: isAuthRequired(),
-        authMisconfigured: isAuthMisconfigured(),
+        needsSetup: bootstrap.needsSetup,
+        authMisconfigured: bootstrap.misconfigured,
       });
       return true;
     }
 
-    // Auth endpoints (always accessible before login)
-    if (pathname === '/api/auth/status' && req.method === 'GET') {
-      const misconfigured = isAuthMisconfigured();
-      sendJson(res, 200, {
-        ok: true,
-        required: isAuthRequired() || misconfigured,
-        misconfigured,
-        authenticated: isRequestAuthorized(req),
-        storageMode: getStorageMode(),
-      });
-      return true;
+    const routeHelpers = {
+      readJsonBody,
+      sendJson,
+      parseOr400,
+      enforceRateLimit,
+    };
+
+    // Public auth endpoints (status, setup, login, logout, invite, passkey, OAuth)
+    if (pathname.startsWith('/api/auth/')) {
+      const handled = await handlePublicAuthRoutes(
+        req,
+        res,
+        pathname,
+        parsedUrl,
+        routeHelpers
+      );
+      if (handled) return true;
     }
 
-    if (pathname === '/api/auth/login' && req.method === 'POST') {
-      if (!enforceRateLimit(req, res, 'auth-login', 10, 5 * 60_000)) return true;
-      if (isAuthMisconfigured()) {
+    // Require valid user session for all data, account, upload, and external-API proxy routes
+    const authCtx = await getSessionContext(req);
+    if (!authCtx) {
+      const bootstrap = await getAuthBootstrapState();
+      if (bootstrap.misconfigured) {
         sendJson(res, 503, {
           ok: false,
           authMisconfigured: true,
-          message: '生产环境尚未设置 APP_ACCESS_CODE，请先在环境变量中配置访问口令',
+          message: '生产环境尚未设置 APP_ACCESS_CODE，已拒绝访问以保护数据与密钥',
         });
         return true;
       }
-      const body = await readJsonBody(req, 16 * 1024);
-      const parsed = parseOr400(res, loginSchema, body);
-      if (!parsed) return true;
-      const code = parsed.code;
-      if (!verifyAccessCode(code)) {
-        await new Promise((r) => setTimeout(r, 350));
-        sendJson(res, 401, { ok: false, message: '访问口令不正确，请重试' });
-        return true;
-      }
-      setSessionCookie(req, res);
-      sendJson(res, 200, { ok: true });
-      return true;
-    }
-
-    if (pathname === '/api/auth/logout' && req.method === 'POST') {
-      clearSessionCookie(req, res);
-      sendJson(res, 200, { ok: true });
-      return true;
-    }
-
-    // Gate all data, upload, and external-API proxy routes behind APP_ACCESS_CODE
-    if (isAuthMisconfigured()) {
-      sendJson(res, 503, {
-        ok: false,
-        authMisconfigured: true,
-        message: '生产环境尚未设置 APP_ACCESS_CODE，已拒绝访问以保护数据与密钥',
-      });
-      return true;
-    }
-
-    if (!isRequestAuthorized(req)) {
       sendJson(res, 401, {
         ok: false,
         authRequired: true,
-        message: '需要验证访问口令后才能访问',
+        needsSetup: bootstrap.needsSetup,
+        message: bootstrap.needsSetup
+          ? '请先创建管理员账号以完成站点初始化'
+          : '请先登录账号后再访问',
       });
       return true;
+    }
+
+    const currentUser = authCtx.user;
+    const isAdmin = currentUser.role === 'admin';
+
+    // Authenticated account & admin management routes
+    if (pathname.startsWith('/api/account/') || pathname.startsWith('/api/admin/')) {
+      const handled = await handleProtectedAccountRoutes(
+        req,
+        res,
+        pathname,
+        authCtx,
+        routeHelpers
+      );
+      if (handled) return true;
     }
 
     // Serve uploaded screenshots from /uploads/*
@@ -487,26 +510,27 @@ export async function handleTripMapRequest(
       return true;
     }
 
-    // 1. GET /api/state
+    // 1. GET /api/state (per-user trips + shared site config)
     if (pathname === '/api/state' && req.method === 'GET') {
-      const [savedTrips, config] = await Promise.all([
-        loadSavedTrips(),
+      const [savedTrips, config, userPlanPrefs] = await Promise.all([
+        loadSavedTrips(currentUser.id),
         loadStoredConfig(),
+        loadUserPlanPrefs(currentUser.id),
       ]);
       sendJson(res, 200, {
         savedTrips,
-        config: sanitizeConfigForClient(config),
+        config: sanitizeConfigForClient(config, isAdmin, userPlanPrefs),
       });
       return true;
     }
 
-    // 2. POST /api/state
+    // 2. POST /api/state (per-user trips)
     if (pathname === '/api/state' && req.method === 'POST') {
       if (!enforceRateLimit(req, res, 'state-save', 240, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, stateSchema, rawBody);
       if (!body) return true;
-      await saveTripsState({
+      await saveTripsState(currentUser.id, {
         trips: body.trips as Record<string, any>[],
         activeTripId: body.activeTripId,
       });
@@ -514,12 +538,47 @@ export async function handleTripMapRequest(
       return true;
     }
 
-    // 3. POST /api/config (merge: omitted fields preserve stored values)
+    // 3. POST /api/config (admins edit shared keys; members may only save personal planPrefs)
     if (pathname === '/api/config' && req.method === 'POST') {
       if (!enforceRateLimit(req, res, 'config-save', 60, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, configSchema, rawBody);
       if (!body) return true;
+
+      const touchesSharedKeys =
+        body.amapWebServiceKey !== undefined ||
+        body.amapJsKey !== undefined ||
+        body.amapSecurityCode !== undefined ||
+        body.airlabsApiKey !== undefined ||
+        body.aviationstackKey !== undefined ||
+        body.llmBaseUrl !== undefined ||
+        body.llmModel !== undefined ||
+        body.llmApiKey !== undefined ||
+        body.clearLlmApiKey !== undefined;
+
+      if (!isAdmin) {
+        if (touchesSharedKeys && !body.planPrefs) {
+          sendJson(res, 403, {
+            ok: false,
+            error: '仅管理员可修改站点共享 API 密钥配置',
+            message: '仅管理员可修改站点共享 API 密钥配置',
+          });
+          return true;
+        }
+        if (body.planPrefs) {
+          await saveUserPlanPrefs(currentUser.id, body.planPrefs);
+        }
+        const [savedCfg, userPrefs] = await Promise.all([
+          loadStoredConfig(),
+          loadUserPlanPrefs(currentUser.id),
+        ]);
+        sendJson(res, 200, {
+          ok: true,
+          config: sanitizeConfigForClient(savedCfg, false, userPrefs),
+        });
+        return true;
+      }
+
       const prev = await loadStoredConfig();
       const nextConfig: StoredConfig = {
         ...prev,
@@ -533,6 +592,7 @@ export async function handleTripMapRequest(
       };
       if (body.planPrefs) {
         nextConfig.planPrefs = body.planPrefs;
+        await saveUserPlanPrefs(currentUser.id, body.planPrefs);
       }
       if (body.clearLlmApiKey) {
         nextConfig.llmApiKey = '';
@@ -540,12 +600,20 @@ export async function handleTripMapRequest(
         nextConfig.llmApiKey = body.llmApiKey.trim();
       }
       await saveStoredConfig(nextConfig);
-      sendJson(res, 200, { ok: true, config: sanitizeConfigForClient(nextConfig) });
+      const userPrefs = await loadUserPlanPrefs(currentUser.id);
+      sendJson(res, 200, {
+        ok: true,
+        config: sanitizeConfigForClient(nextConfig, true, userPrefs),
+      });
       return true;
     }
 
-    // 3.1 POST /api/llm/models -> GET {base}/models
+    // 3.1 POST /api/llm/models -> GET {base}/models (admin only)
     if (pathname === '/api/llm/models' && req.method === 'POST') {
+      if (!isAdmin) {
+        sendJson(res, 403, { ok: false, message: '仅管理员可测试与配置 LLM 模型' });
+        return true;
+      }
       if (!enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return true;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, llmModelsSchema, rawBody);
@@ -615,9 +683,11 @@ export async function handleTripMapRequest(
       const body = parseOr400(res, llmRespondSchema, rawBody);
       if (!body) return true;
       const saved = await loadStoredConfig();
-      const baseUrl = normalizeBaseUrl(body.baseUrl || saved.llmBaseUrl || '');
-      const apiKey = String(body.apiKey || saved.llmApiKey || '').trim();
-      const model = String(body.model || saved.llmModel || '').trim();
+      const baseUrl = normalizeBaseUrl(
+        (isAdmin ? body.baseUrl : '') || saved.llmBaseUrl || ''
+      );
+      const apiKey = String((isAdmin ? body.apiKey : '') || saved.llmApiKey || '').trim();
+      const model = String((isAdmin ? body.model : '') || saved.llmModel || '').trim();
       if (!baseUrl || !apiKey || !model) {
         sendJson(res, 200, {
           ok: false,
@@ -729,7 +799,7 @@ export async function handleTripMapRequest(
         return true;
       }
       const filename = `guide_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const url = await saveUploadedImage(filename, mimeType, buf);
+      const url = await saveUploadedImage(filename, mimeType, buf, currentUser.id);
       sendJson(res, 200, { ok: true, url });
       return true;
     }
@@ -737,8 +807,12 @@ export async function handleTripMapRequest(
     const storedCfg = await loadStoredConfig();
     if (!enforceRateLimit(req, res, 'external-api', 240, 60_000)) return true;
 
-    // 4.5 GET /api/flight/test
+    // 4.5 GET /api/flight/test (admin only)
     if (pathname === '/api/flight/test' && req.method === 'GET') {
+      if (!isAdmin) {
+        sendJson(res, 403, { ok: false, message: '仅管理员可测试航班 API Key' });
+        return true;
+      }
       const query = parseOr400(res, flightTestQuerySchema, queryObject(parsedUrl));
       if (!query) return true;
       const provider = query.provider;
@@ -922,7 +996,7 @@ export async function handleTripMapRequest(
       return true;
     }
 
-    const queryKey = parsedUrl.searchParams.get('key')?.trim();
+    const queryKey = isAdmin ? parsedUrl.searchParams.get('key')?.trim() : '';
     const wsKey = queryKey || storedCfg.amapWebServiceKey;
 
     // 4.7 GET /api/train/lookup?trainNo=G1654&date=2027-01-01&depCity=上海&arrCity=泉州&depLoc=...&arrLoc=...
@@ -1100,8 +1174,12 @@ export async function handleTripMapRequest(
       return true;
     }
 
-    // 5. GET /api/amap/test
+    // 5. GET /api/amap/test (admin only)
     if (pathname === '/api/amap/test' && req.method === 'GET') {
+      if (!isAdmin) {
+        sendJson(res, 403, { ok: false, error: '仅管理员可测试高德 API Key' });
+        return true;
+      }
       const query = parseOr400(res, amapTestQuerySchema, queryObject(parsedUrl));
       if (!query) return true;
       if (!wsKey) {

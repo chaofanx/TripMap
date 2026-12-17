@@ -5,11 +5,10 @@ import {
   Calendar,
   Check,
   Copy,
-  Database,
+  Crown,
   Download,
   FolderOpen,
   KeyRound,
-  Lock,
   MapPin,
   Pencil,
   PlaneTakeoff,
@@ -19,6 +18,7 @@ import {
   TrainFront,
   Trash2,
   Upload,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import {
@@ -26,6 +26,7 @@ import {
   type AmapConfig,
   type TripPlan,
 } from '../types/trip';
+import type { AuthUser } from '../services/authService';
 import { formatTripCitiesLabel, getTripCities } from '../utils/geo';
 import {
   downloadAllTripsJson,
@@ -40,7 +41,7 @@ interface TripsHomePageProps {
   trips: TripPlan[];
   activeTripId: string;
   config: AmapConfig;
-  authEnabled: boolean;
+  currentUser: AuthUser | null;
   savingDb: boolean;
   dbError: string | null;
   readOnly?: boolean;
@@ -53,7 +54,7 @@ interface TripsHomePageProps {
   onDeleteTrip: (tripId: string) => void;
   onLoadDemoTrip: () => void;
   onOpenKeySettings: () => void;
-  onLockSession: () => void;
+  onOpenAccountSettings: (tab?: 'profile' | 'admin') => void;
 }
 
 function formatUpdatedAt(ts?: number): string {
@@ -74,7 +75,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   trips,
   activeTripId,
   config,
-  authEnabled,
+  currentUser,
   savingDb,
   dbError,
   readOnly = false,
@@ -87,7 +88,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   onDeleteTrip,
   onLoadDemoTrip,
   onOpenKeySettings,
-  onLockSession,
+  onOpenAccountSettings,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [searchText, setSearchText] = useState('');
@@ -99,8 +100,11 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const hasAmapKey = Boolean(config.amapWebServiceKey || config.amapJsKey);
+  const hasAmapKey = Boolean(
+    config.amapWebServiceConfigured || config.amapWebServiceKey || config.amapJsKey
+  );
   const hasLlm = isLlmConfigured(config);
+  const isAdmin = currentUser?.role === 'admin';
 
   const filteredTrips = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -205,9 +209,32 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
           </div>
 
           {readOnly ? (
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/50 border border-white/65 text-slate-700 text-[11px] font-semibold shrink-0">
-              只读浏览
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/50 border border-white/65 text-slate-700 text-[11px] font-semibold">
+                只读浏览
+              </span>
+              {currentUser && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAccountSettings('profile')}
+                  title="账号与登录设置"
+                  className="pl-1 pr-2.5 py-1 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {currentUser.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.displayName}
+                      className="w-5 h-5 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full bg-[#4A6FA5] text-white text-[10px] font-bold flex items-center justify-center">
+                      {currentUser.displayName.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="max-w-[72px] truncate">{currentUser.displayName}</span>
+                </button>
+              )}
+            </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -243,9 +270,21 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 />
                 <KeyRound className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden sm:inline">
-                  {hasAmapKey ? '高德已连接' : 'API 配置'}
+                  {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
                 </span>
               </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAccountSettings('admin')}
+                  title="生成邀请链接、管理熟人成员"
+                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full glass-btn text-xs font-semibold items-center gap-1.5 cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  邀请熟人
+                </button>
+              )}
 
               <button
                 type="button"
@@ -256,14 +295,28 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 新建行程
               </button>
 
-              {authEnabled && (
+              {currentUser && (
                 <button
                   type="button"
-                  onClick={onLockSession}
-                  title="锁定退出当前口令会话"
-                  className="p-2 rounded-full glass-btn text-slate-600 cursor-pointer"
+                  onClick={() => onOpenAccountSettings('profile')}
+                  title={`${currentUser.displayName} (@${currentUser.username}) · 账号与通行密钥设置`}
+                  className="pl-1.5 pr-3 py-1 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Lock className="w-4 h-4" />
+                  {currentUser.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.displayName}
+                      className="w-6 h-6 rounded-full object-cover border border-white/80"
+                    />
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-[#4A6FA5] text-white text-[11px] font-bold flex items-center justify-center">
+                      {currentUser.displayName.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden md:inline max-w-[88px] truncate text-slate-800">
+                    {currentUser.displayName}
+                  </span>
+                  {isAdmin && <Crown className="w-3 h-3 text-amber-600 hidden lg:inline" />}
                 </button>
               )}
             </div>

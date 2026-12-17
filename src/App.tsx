@@ -8,7 +8,6 @@ import {
   Home,
   KeyRound,
   Loader2,
-  Lock,
   MapPin,
   PanelLeftClose,
   PanelLeftOpen,
@@ -59,7 +58,13 @@ import type { DayApplyPayload } from './components/DayPlannerModal';
 import { AccessGateModal } from './components/AccessGateModal';
 import { useViewport } from './hooks/useViewport';
 import { isLlmConfigured } from './services/llmService';
-import { fetchAuthStatus, logoutAccessCode } from './services/authService';
+import {
+  fetchAuthStatus,
+  formatAuthErrorCode,
+  logoutSession,
+  type AuthUser,
+  type OAuthProvider,
+} from './services/authService';
 import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
 import {
   findTrainStationByName,
@@ -105,6 +110,9 @@ const TripsHomePage = lazy(() =>
 const MobileTripViewer = lazy(() =>
   import('./components/MobileTripViewer').then((m) => ({ default: m.MobileTripViewer }))
 );
+const AccountModal = lazy(() =>
+  import('./components/AccountModal').then((m) => ({ default: m.AccountModal }))
+);
 
 const lazyFallback = (
   <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
@@ -118,6 +126,8 @@ export function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const routeTripId = matchPath('/trip/:tripId', location.pathname)?.params.tripId ?? null;
+  const routeInviteCode =
+    matchPath('/invite/:inviteCode', location.pathname)?.params.inviteCode ?? null;
   const viewPage: 'home' | 'editor' = routeTripId ? 'editor' : 'home';
   const [trips, setTrips] = useState<TripPlan[]>([]);
   const [activeTripId, setActiveTripId] = useState<string>('');
@@ -128,9 +138,16 @@ export function App() {
   });
   const [hydrated, setHydrated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
-  const [authEnabled, setAuthEnabled] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [setupRequiresAccessCode, setSetupRequiresAccessCode] = useState(false);
+  const [legacyTripCount, setLegacyTripCount] = useState(0);
+  const [oauthProviders, setOAuthProviders] = useState<OAuthProvider[]>([]);
   const [authLocked, setAuthLocked] = useState(false);
   const [authMisconfigured, setAuthMisconfigured] = useState(false);
+  const [authGateError, setAuthGateError] = useState('');
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [accountModalTab, setAccountModalTab] = useState<'profile' | 'admin'>('profile');
   const [dbLoadError, setDbLoadError] = useState<string | null>(null);
   const [dbSaveError, setDbSaveError] = useState<string | null>(null);
   const [savingDb, setSavingDb] = useState(false);
@@ -183,7 +200,7 @@ export function App() {
     setDbLoadError(null);
     const res = await loadInitialState();
     if (res.authRequired) {
-      setAuthEnabled(true);
+      setCurrentUser(null);
       setAuthLocked(true);
       setHydrated(false);
       return;
@@ -249,24 +266,45 @@ export function App() {
     []
   );
 
-  // Check access gate + load saved state on mount
+  // Check account session + load saved state on mount
   useEffect(() => {
     void (async () => {
+      const searchParams = new URLSearchParams(window.location.search);
+      const errParam = searchParams.get('authError');
+      const linkedParam = searchParams.get('linked');
+      const welcomeParam = searchParams.get('welcome');
+      if (errParam) {
+        setAuthGateError(formatAuthErrorCode(errParam));
+      }
+      if (errParam || linkedParam || welcomeParam) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+
       const status = await fetchAuthStatus();
       if (!status.ok) {
         setDbLoadError(status.error || '无法连接后端服务');
         setAuthChecking(false);
         return;
       }
-      setAuthEnabled(status.required);
+      setNeedsSetup(status.needsSetup);
+      setSetupRequiresAccessCode(status.setupRequiresAccessCode);
+      setLegacyTripCount(status.legacyTripCount);
+      setOAuthProviders(status.oauthProviders);
       setAuthMisconfigured(status.misconfigured);
-      if (status.misconfigured || (status.required && !status.authenticated)) {
+
+      if (status.misconfigured || !status.authenticated || !status.user) {
+        setCurrentUser(null);
         setAuthLocked(true);
         setAuthChecking(false);
         return;
       }
+      setCurrentUser(status.user);
       setAuthLocked(false);
       setAuthChecking(false);
+      if (linkedParam) {
+        setAccountModalTab('profile');
+        setShowAccountModal(true);
+      }
       await loadWorkspaceState();
     })();
   }, [loadWorkspaceState]);
@@ -274,7 +312,7 @@ export function App() {
   // Listen for 401 session-expired events from API helpers
   useEffect(() => {
     const onAuthRequired = () => {
-      setAuthEnabled(true);
+      setCurrentUser(null);
       setAuthLocked(true);
       setHydrated(false);
     };
@@ -366,7 +404,9 @@ export function App() {
     }
   }, [tripCities, searchScopeCity]);
 
-  const hasAmapKey = Boolean(config.amapWebServiceKey || config.amapJsKey);
+  const hasAmapKey = Boolean(
+    config.amapWebServiceConfigured || config.amapWebServiceKey || config.amapJsKey
+  );
 
   const updateActiveTrip = useCallback(
     (updater: (prev: TripPlan) => TripPlan) => {
@@ -1280,23 +1320,50 @@ export function App() {
     e.target.value = '';
   };
 
+  const handleSignOut = async () => {
+    await logoutSession();
+    setShowAccountModal(false);
+    setCurrentUser(null);
+    setTrips([]);
+    setActiveTripId('');
+    setAuthLocked(true);
+    setHydrated(false);
+    navigate('/', { replace: true });
+  };
+
   if (authChecking) {
     return (
       <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
-        <span className="text-sm font-semibold">正在检查访问权限...</span>
+        <span className="text-sm font-semibold">正在检查登录状态...</span>
       </div>
     );
   }
 
-  if (authLocked) {
+  // Visiting /invite/:code while logged out (or even while logged in to switch/accept) shows the invite gate
+  if (authLocked || routeInviteCode) {
     return (
       <AccessGateModal
         misconfigured={authMisconfigured}
-        onUnlocked={() => {
+        needsSetup={needsSetup}
+        setupRequiresAccessCode={setupRequiresAccessCode}
+        legacyTripCount={legacyTripCount}
+        oauthProviders={oauthProviders}
+        inviteCode={routeInviteCode}
+        initialError={authGateError}
+        onUnlocked={(user) => {
+          setCurrentUser(user);
+          setNeedsSetup(false);
           setAuthMisconfigured(false);
+          setAuthGateError('');
           setAuthLocked(false);
+          if (routeInviteCode) {
+            navigate('/', { replace: true });
+          }
           void loadWorkspaceState();
+        }}
+        onExitInvite={() => {
+          navigate('/', { replace: true });
         }}
       />
     );
@@ -1344,12 +1411,27 @@ export function App() {
     );
   }
 
+  const isAdmin = currentUser?.role === 'admin';
+
+  const accountModalNode = currentUser ? (
+    <AccountModal
+      isOpen={showAccountModal}
+      user={currentUser}
+      oauthProviders={oauthProviders}
+      initialTab={accountModalTab}
+      onClose={() => setShowAccountModal(false)}
+      onUserUpdated={(nextUser) => setCurrentUser(nextUser)}
+      onLogout={handleSignOut}
+    />
+  ) : null;
+
   const sharedModals = (
     <>
       <AmapKeyModal
         isOpen={showKeyModal}
         initialTab={keyModalInitialTab}
         config={config}
+        readOnly={!isAdmin}
         onClose={() => setShowKeyModal(false)}
         onSave={async (nextCfg) => {
           const saved = await saveAmapConfig(nextCfg);
@@ -1370,6 +1452,8 @@ export function App() {
           navigate(`/trip/${encodeURIComponent(newTrip.id)}`);
         }}
       />
+
+      {accountModalNode}
     </>
   );
 
@@ -1380,7 +1464,7 @@ export function App() {
           trips={trips}
           activeTripId={activeTripId}
           config={config}
-          authEnabled={authEnabled}
+          currentUser={currentUser}
           savingDb={savingDb}
           dbError={dbSaveError}
           readOnly={isMobile}
@@ -1430,13 +1514,12 @@ export function App() {
             setKeyModalInitialTab('amap');
             setShowKeyModal(true);
           }}
-          onLockSession={async () => {
-            await logoutAccessCode();
-            setAuthLocked(true);
-            setHydrated(false);
+          onOpenAccountSettings={(tab = 'profile') => {
+            setAccountModalTab(tab);
+            setShowAccountModal(true);
           }}
         />
-        {!isMobile && sharedModals}
+        {isMobile ? accountModalNode : sharedModals}
       </Suspense>
     );
   }
@@ -2035,7 +2118,7 @@ export function App() {
             />
             <KeyRound className="w-3.5 h-3.5 text-slate-500" />
             <span className="hidden md:inline">
-              {hasAmapKey ? '高德已连接' : 'API 配置'}
+              {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
             </span>
           </button>
 
@@ -2048,18 +2131,30 @@ export function App() {
             <span>导出行程单</span>
           </button>
 
-          {authEnabled && (
+          {currentUser && (
             <button
               type="button"
-              onClick={async () => {
-                await logoutAccessCode();
-                setAuthLocked(true);
-                setHydrated(false);
+              onClick={() => {
+                setAccountModalTab('profile');
+                setShowAccountModal(true);
               }}
-              title="锁定退出当前口令会话"
-              className="p-1.5 rounded-full glass-btn text-slate-600 cursor-pointer"
+              title={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
+              className="pl-1 pr-2.5 py-1 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <Lock className="w-3.5 h-3.5" />
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.displayName}
+                  className="w-5 h-5 rounded-full object-cover border border-white/80"
+                />
+              ) : (
+                <span className="w-5 h-5 rounded-full bg-[#4A6FA5] text-white text-[10px] font-bold flex items-center justify-center">
+                  {currentUser.displayName.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="hidden 2xl:inline max-w-[76px] truncate text-slate-800">
+                {currentUser.displayName}
+              </span>
             </button>
           )}
         </div>

@@ -20,8 +20,59 @@ export const stateSchema = z.object({
   activeTripId: z.string().max(200).optional().default(''),
 });
 
-export const loginSchema = z.object({
-  code: z.string().max(512).optional().default(''),
+export const setupAdminSchema = z.object({
+  accessCode: z.string().max(512).optional().default(''),
+  username: z.string().trim().min(2, '登录名至少 2 个字符').max(40, '登录名最多 40 个字符'),
+  displayName: z.string().trim().min(1, '请输入显示昵称').max(40, '昵称最多 40 个字符'),
+  password: z.string().min(6, '密码至少 6 位').max(128, '密码过长'),
+});
+
+export const passwordLoginSchema = z.object({
+  username: z.string().trim().min(1, '请输入登录名').max(100),
+  password: z.string().min(1, '请输入密码').max(128),
+});
+
+export const acceptInviteSchema = z.object({
+  displayName: z.string().trim().max(40).optional().default(''),
+  username: z.string().trim().max(40).optional().default(''),
+  password: z.string().max(128).optional().default(''),
+});
+
+export const invitePasskeyOptionsSchema = z.object({
+  inviteCode: z.string().trim().min(1).max(200),
+  displayName: z.string().trim().min(1, '请输入昵称').max(40, '昵称最多 40 个字符'),
+  username: z.string().trim().min(2, '登录名至少 2 个字符').max(40, '登录名最多 40 个字符'),
+});
+
+export const passkeyRegisterOptionsSchema = z.object({
+  promotion: z.boolean().optional().default(false),
+});
+
+export const passkeyRenameSchema = z.object({
+  name: z.string().trim().min(1, '名称不能为空').max(60, '名称最多 60 个字符'),
+});
+
+export const updateProfileSchema = z.object({
+  displayName: z.string().trim().min(1, '昵称不能为空').max(40, '昵称最多 40 个字符'),
+  username: z.string().trim().min(2, '登录名至少 2 个字符').max(40, '登录名最多 40 个字符'),
+});
+
+export const updatePasswordSchema = z.object({
+  currentPassword: z.string().max(128).optional().default(''),
+  newPassword: z.string().min(6, '新密码至少 6 位').max(128, '密码过长'),
+});
+
+export const createInviteSchema = z.object({
+  kind: z.enum(['invite', 'recovery']).optional().default('invite'),
+  label: z.string().trim().max(60).optional().default(''),
+  role: z.enum(['member', 'admin']).optional().default('member'),
+  targetUserId: z.string().trim().max(100).optional(),
+  expiresHours: z.coerce.number().int().min(1).max(24 * 30).optional().default(24 * 7),
+});
+
+export const adminUpdateUserSchema = z.object({
+  role: z.enum(['member', 'admin']).optional(),
+  disabled: z.boolean().optional(),
 });
 
 export const configSchema = z.object({

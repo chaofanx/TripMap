@@ -233,8 +233,10 @@ export const DEFAULT_PLAN_PREFS: PlanPrefs = {
 };
 
 export interface AmapConfig {
-  /** Primary recommended: 高德 Web服务 Key (1 key only) */
+  /** Primary recommended: 高德 Web服务 Key (1 key only; hidden from non-admin members) */
   amapWebServiceKey: string;
+  /** True when the server has a configured Amap WebService Key (even if hidden from non-admins) */
+  amapWebServiceConfigured?: boolean;
   /** Optional fallback: 高德 Web端 (JS API) Key + 安全密钥 */
   amapJsKey: string;
   amapSecurityCode: string;
@@ -242,6 +244,10 @@ export interface AmapConfig {
   airlabsApiKey?: string;
   /** Optional free flight schedule API key (Aviationstack free 100/month) */
   aviationstackKey?: string;
+  /** True when the server has a configured flight API key (even if hidden from non-admins) */
+  flightApiConfigured?: boolean;
+  /** True when keys are shared from admin and current user is read-only for API keys */
+  sharedByAdmin?: boolean;
   /** OpenAI Responses compatible endpoint, e.g. https://api.openai.com/v1 */
   llmBaseUrl?: string;
   /** Selected model id */

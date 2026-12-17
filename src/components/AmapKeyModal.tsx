@@ -26,6 +26,7 @@ interface AmapKeyModalProps {
   isOpen: boolean;
   initialTab?: KeyTab;
   config: AmapConfig;
+  readOnly?: boolean;
   onClose: () => void;
   onSave: (cfg: AmapConfig) => Promise<void>;
 }
@@ -34,6 +35,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
   isOpen,
   initialTab = 'amap',
   config,
+  readOnly = false,
   onClose,
   onSave,
 }) => {
@@ -185,6 +187,14 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
   const handleSave = async () => {
     try {
+      if (readOnly) {
+        await onSave({
+          ...config,
+          planPrefs,
+        });
+        onClose();
+        return;
+      }
       await onSave({
         amapWebServiceKey: wsKey.trim(),
         amapJsKey: jsKey.trim(),
@@ -203,6 +213,112 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       alert(err instanceof Error ? err.message : '保存配置到数据库失败');
     }
   };
+
+  if (readOnly) {
+    const amapReady = Boolean(
+      config.amapWebServiceConfigured || config.amapWebServiceKey || config.amapJsKey
+    );
+    const flightReady = Boolean(
+      config.flightApiConfigured || config.airlabsApiKey || config.aviationstackKey
+    );
+    const llmReady = Boolean(config.llmApiKeyConfigured && config.llmModel);
+
+    return (
+      <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/22 p-4">
+        <Glass intensity="thick" className="rounded-3xl w-full max-w-xl overflow-hidden">
+          <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+                <KeyRound className="w-4 h-4" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">共享数据源与偏好</h2>
+                <p className="text-[11px] text-slate-500">
+                  地图、航班与 AI 密钥由管理员统一配置共享
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <MapIcon className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  高德地图
+                </div>
+                <div
+                  className={`text-[11px] font-semibold ${
+                    amapReady ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {amapReady ? '已连接共享服务' : '未配置（基础搜索）'}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <Bot className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  AI 排程
+                </div>
+                <div
+                  className={`text-[11px] font-semibold truncate ${
+                    llmReady ? 'text-emerald-700' : 'text-slate-500'
+                  }`}
+                  title={config.llmModel || ''}
+                >
+                  {llmReady ? `已就绪 · ${config.llmModel}` : '管理员暂未开启'}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <Plane className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  航班查询
+                </div>
+                <div
+                  className={`text-[11px] font-semibold ${
+                    flightReady ? 'text-emerald-700' : 'text-slate-500'
+                  }`}
+                >
+                  {flightReady ? '已连接共享服务' : '未配置（支持手动/粘贴）'}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/45 border border-white/75 p-4 space-y-2.5">
+              <div className="text-xs font-bold text-slate-800">我的 AI 排程默认偏好</div>
+              <PlanPrefsForm value={planPrefs} onChange={setPlanPrefs} />
+            </div>
+          </div>
+
+          <div className="px-6 py-3.5 bg-white/30 border-t border-slate-900/[0.08] flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-1.5 rounded-full glass-btn text-xs font-semibold text-slate-700 cursor-pointer"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              className="px-4 py-1.5 rounded-full glass-btn-primary text-xs font-semibold cursor-pointer"
+            >
+              保存我的偏好
+            </button>
+          </div>
+        </Glass>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/22 p-4">
