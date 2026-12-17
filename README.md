@@ -16,15 +16,16 @@
 
 ## 技术栈
 
-- **前端**：React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + Leaflet（高德瓦片 / JS API）+ `html-to-image`
-- **后端**：共享 Node HTTP 处理层（同时挂载于 Vite 开发中间件与 Vercel Serverless Function `api/index.ts`）
-- **数据库**：PostgreSQL + Prisma 6（存储行程、系统配置与上传截图）
+- **前端**：React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Zod + Leaflet（高德瓦片 / JS API）+ `html-to-image`
+- **后端**：共享 Node HTTP 处理层（同时挂载于 Vite 开发中间件与 Vercel Serverless Function `api/index.ts`），Zod 校验请求并内置按 IP 速率限制
+- **数据库**：PostgreSQL + Prisma 7（`prisma-client` 生成器 + `@prisma/adapter-pg`，存储行程、系统配置与上传截图）
+- **代码质量**：TypeScript + Biome（lint，`biome.json`）
 
 ## 快速开始（本地开发）
 
 ### 环境要求
 
-- Node.js `>= 20`（推荐 Node 20 LTS 或 22 LTS）
+- Node.js `^20.19.0` 或 `>=22.12.0`（Vite 8 / Prisma 7 的要求）
 - `pnpm`（项目声明为 `pnpm@10.11.1`）
 - 一个 PostgreSQL 数据库（可使用本地 PostgreSQL、Prisma Postgres、Neon 或 Supabase）
 
@@ -92,6 +93,7 @@ pnpm dev
 - 本项目为单人自部署架构，所有行程与配置保存在同一工作区下。
 - 请务必设置高强度的 `APP_ACCESS_CODE`，切勿将 `.env` / `.env.local` 提交到版本库。
 - 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张限制 4MB。
+- 后端对登录、LLM、上传、保存配置及第三方 API 代理等接口实施按 IP 固定窗口限流（见 `server/rateLimit.ts`），并由 `vercel.json` 与 API 响应统一设置 CSP、HSTS、X-Frame-Options、X-Content-Type-Options 等安全响应头。
 
 ## 常用脚本
 
@@ -99,6 +101,8 @@ pnpm dev
 pnpm dev        # 启动本地开发服务（含 API 中间件）
 pnpm build      # 生成 Prisma Client、类型检查并构建前端产物
 pnpm typecheck  # 仅执行 TypeScript 类型检查
+pnpm lint       # 使用 Biome 检查代码（biome lint .）
+pnpm lint:fix   # 自动修复可修复的 lint 问题
 pnpm db:push    # 同步 Prisma Schema 到 PostgreSQL
 ```
 
