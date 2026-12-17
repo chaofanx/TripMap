@@ -34,8 +34,10 @@ import {
   type SearchPoiResult,
   type TransportMode,
   type TripDay,
+  type TripExpense,
   type TripPlan,
 } from './types/trip';
+import type { ExpensePrefill } from './utils/expense';
 import { createSampleQuanzhouTrip } from './data/sampleTrip';
 import {
   computeRouteSegment,
@@ -112,6 +114,11 @@ const MobileTripViewer = lazy(() =>
 );
 const AccountModal = lazy(() =>
   import('./components/AccountModal').then((m) => ({ default: m.AccountModal }))
+);
+const ExpenseFormModal = lazy(() =>
+  import('./components/ExpenseFormModal').then((m) => ({
+    default: m.ExpenseFormModal,
+  }))
 );
 
 const lazyFallback = (
@@ -192,6 +199,10 @@ export function App() {
   const [editingPlaceState, setEditingPlaceState] = useState<{
     place: PlaceItem;
     isNew: boolean;
+  } | null>(null);
+  const [expenseModalState, setExpenseModalState] = useState<{
+    expense: TripExpense | null;
+    prefill?: ExpensePrefill | null;
   } | null>(null);
   const lastPersistedSnapshotRef = useRef<string>('');
 
@@ -1524,24 +1535,62 @@ export function App() {
     );
   }
 
+  const expenseModalNode = expenseModalState ? (
+    <Suspense fallback={null}>
+      <ExpenseFormModal
+        isOpen
+        expense={expenseModalState.expense}
+        prefill={expenseModalState.prefill}
+        days={activeTrip.days}
+        places={activeTrip.places}
+        onClose={() => setExpenseModalState(null)}
+        onSave={(saved) =>
+          updateActiveTrip((prev) => {
+            const list = prev.expenses || [];
+            const exists = list.some((x) => x.id === saved.id);
+            return {
+              ...prev,
+              expenses: exists
+                ? list.map((x) => (x.id === saved.id ? saved : x))
+                : [saved, ...list],
+            };
+          })
+        }
+        onDelete={(expenseId) =>
+          updateActiveTrip((prev) => ({
+            ...prev,
+            expenses: (prev.expenses || []).filter((x) => x.id !== expenseId),
+          }))
+        }
+      />
+    </Suspense>
+  ) : null;
+
   if (isMobile) {
     return (
       <Suspense fallback={lazyFallback}>
         <MobileTripViewer
-        trip={activeTrip}
-        trips={trips}
-        focusedDayId={focusedDayId}
-        selectedPlaceId={selectedPlaceId}
-        onBackHome={() => navigate('/')}
-        onSwitchTrip={(tripId) => {
-          setActiveTripId(tripId);
-          setFocusedDayId('all');
-          setSelectedPlaceId(null);
-          navigate(`/trip/${encodeURIComponent(tripId)}`);
-        }}
-        onChangeFocusedDay={setFocusedDayId}
-        onSelectPlace={setSelectedPlaceId}
+          trip={activeTrip}
+          trips={trips}
+          focusedDayId={focusedDayId}
+          selectedPlaceId={selectedPlaceId}
+          onBackHome={() => navigate('/')}
+          onSwitchTrip={(tripId) => {
+            setActiveTripId(tripId);
+            setFocusedDayId('all');
+            setSelectedPlaceId(null);
+            navigate(`/trip/${encodeURIComponent(tripId)}`);
+          }}
+          onChangeFocusedDay={setFocusedDayId}
+          onSelectPlace={setSelectedPlaceId}
+          onOpenAddExpense={(prefill) =>
+            setExpenseModalState({ expense: null, prefill: prefill || null })
+          }
+          onOpenEditExpense={(expense) =>
+            setExpenseModalState({ expense, prefill: null })
+          }
         />
+        {expenseModalNode}
       </Suspense>
     );
   }
@@ -2290,6 +2339,12 @@ export function App() {
                 setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
                 setShowAiPlannerModal(true);
               }}
+              onOpenAddExpense={(prefill) =>
+                setExpenseModalState({ expense: null, prefill: prefill || null })
+              }
+              onOpenEditExpense={(expense) =>
+                setExpenseModalState({ expense, prefill: null })
+              }
             />
           </div>
         )}
@@ -2367,6 +2422,8 @@ export function App() {
           handleImportTripsList(imported, true);
         }}
       />
+
+      {expenseModalNode}
       </div>
     </Suspense>
   );

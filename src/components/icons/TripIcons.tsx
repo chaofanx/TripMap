@@ -1,5 +1,6 @@
 import type React from 'react';
-import type { PlaceCategory, TransportMode } from '@/types/trip';
+import { Gamepad2, Package, ShoppingBag, Ticket } from 'lucide-react';
+import type { ExpenseCategory, PlaceCategory, TransportMode } from '@/types/trip';
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {
   className?: string;
@@ -148,6 +149,40 @@ export const TransportIcon: React.FC<{ mode: TransportMode; className?: string }
       return <FlightIcon className={className} />;
     default:
       return <TaxiIcon className={className} />;
+  }
+};
+
+/** 统一账单分类线性图标组件（支持「其他」分类自定义 emoji） */
+export const ExpenseCategoryIcon: React.FC<{
+  category: ExpenseCategory;
+  customIcon?: string;
+  className?: string;
+}> = ({ category, customIcon, className = 'w-4 h-4' }) => {
+  if (category === 'other' && customIcon) {
+    return (
+      <span
+        className="leading-none select-none text-[15px]"
+        aria-hidden="true"
+      >
+        {customIcon}
+      </span>
+    );
+  }
+  switch (category) {
+    case 'food':
+      return <FoodIcon className={className} />;
+    case 'transport':
+      return <TaxiIcon className={className} />;
+    case 'hotel':
+      return <HotelIcon className={className} />;
+    case 'ticket':
+      return <Ticket className={className} />;
+    case 'entertainment':
+      return <Gamepad2 className={className} />;
+    case 'shopping':
+      return <ShoppingBag className={className} />;
+    default:
+      return <Package className={className} />;
   }
 };
 

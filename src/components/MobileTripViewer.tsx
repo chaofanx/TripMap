@@ -21,16 +21,13 @@ import {
   PlaneTakeoff,
   Sparkles,
   StickyNote,
-  Ticket,
   TrainFront,
-  Users,
   Wallet,
   X,
 } from 'lucide-react';
 import {
   CategoryIcon,
   HotelIcon,
-  TaxiIcon,
   TransportIcon,
 } from '@/components/icons/TripIcons';
 import {
@@ -40,8 +37,11 @@ import {
   isTrainTransport,
   type FlightInfo,
   type PlaceItem,
+  type TripExpense,
   type TripPlan,
 } from '../types/trip';
+import { ExpenseLedgerPanel } from './ExpenseLedgerPanel';
+import type { ExpensePrefill } from '../utils/expense';
 import {
   assessDayWorkload,
   CATEGORY_META,
@@ -66,6 +66,8 @@ interface MobileTripViewerProps {
   onSwitchTrip: (tripId: string) => void;
   onChangeFocusedDay: (dayId: string) => void;
   onSelectPlace: (placeId: string | null) => void;
+  onOpenAddExpense: (prefill?: ExpensePrefill) => void;
+  onOpenEditExpense: (expense: TripExpense) => void;
 }
 
 type MobileTab = 'schedule' | 'map' | 'info';
@@ -167,6 +169,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   onSwitchTrip,
   onChangeFocusedDay,
   onSelectPlace,
+  onOpenAddExpense,
+  onOpenEditExpense,
 }) => {
   const [activeTab, setActiveTab] = useState<MobileTab>('schedule');
   const [showTripMenu, setShowTripMenu] = useState(false);
@@ -250,88 +254,6 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     }
     return metrics;
   }, [hotels, coreSpots]);
-
-  const budgetSummary = useMemo(() => {
-    const n = Math.max(1, trip.travelersCount || 1);
-    let hotelTotal = 0;
-    const hotelLines: Array<{ label: string; amount: number }> = [];
-
-    trip.days.forEach((d) => {
-      if (d.stayHotelId && placeById[d.stayHotelId]) {
-        const h = placeById[d.stayHotelId];
-        const price = h.cost || 0;
-        hotelTotal += price;
-        hotelLines.push({
-          label: `Day ${d.dayNumber} 晚 · ${h.name}`,
-          amount: price,
-        });
-      }
-    });
-
-    let transportGroupTotal = 0;
-    const transportLines: Array<{ label: string; amount: number }> = [];
-    if (trip.outboundFlight?.cost) {
-      const fTotal = trip.outboundFlight.cost * n;
-      transportGroupTotal += fTotal;
-      transportLines.push({
-        label: `${getTransportEmoji(trip.outboundFlight)} 去程 ${
-          trip.outboundFlight.flightNo || getTransportTypeLabel(trip.outboundFlight)
-        } (¥${trip.outboundFlight.cost}×${n}人)`,
-        amount: fTotal,
-      });
-    }
-    if (trip.returnFlight?.cost) {
-      const fTotal = trip.returnFlight.cost * n;
-      transportGroupTotal += fTotal;
-      transportLines.push({
-        label: `${isTrainTransport(trip.returnFlight) ? '🚄' : '🛬'} 返程 ${
-          trip.returnFlight.flightNo || getTransportTypeLabel(trip.returnFlight)
-        } (¥${trip.returnFlight.cost}×${n}人)`,
-        amount: fTotal,
-      });
-    }
-
-    trip.days.forEach((d) => {
-      let dayTrans = 0;
-      for (let i = 0; i < d.stops.length - 1; i++) {
-        const seg = d.segments[`${d.stops[i].id}__${d.stops[i + 1].id}`];
-        if (!seg || !seg.cost) continue;
-        dayTrans += seg.mode === 'taxi' ? seg.cost : seg.cost * n;
-      }
-      if (dayTrans > 0) {
-        transportGroupTotal += dayTrans;
-        transportLines.push({
-          label: `Day ${d.dayNumber} 交通合计`,
-          amount: dayTrans,
-        });
-      }
-    });
-
-    let ticketFoodTotal = 0;
-    const ticketLines: Array<{ label: string; amount: number }> = [];
-    scheduledPlaceIds.forEach((pid) => {
-      const p = placeById[pid];
-      if (!p || p.category === 'hotel' || !p.cost) return;
-      const itemTotal = p.cost * n;
-      ticketFoodTotal += itemTotal;
-      ticketLines.push({
-        label: `${p.name} (¥${p.cost}×${n}人)`,
-        amount: itemTotal,
-      });
-    });
-
-    const grandTotal = hotelTotal + transportGroupTotal + ticketFoodTotal;
-    return {
-      hotelTotal,
-      hotelLines,
-      transportGroupTotal,
-      transportLines,
-      ticketFoodTotal,
-      ticketLines,
-      grandTotal,
-      perPerson: Math.round(grandTotal / n),
-    };
-  }, [trip, placeById, scheduledPlaceIds]);
 
   const visibleDays =
     focusedDayId === 'all'
@@ -950,37 +872,22 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               )}
 
               <div className="text-center text-[11px] text-slate-500 py-2">
-                手机端为只读随身路书 · 如需编辑路线请在电脑端打开
+                行程路线为随身只读 · 「账本与住宿」支持随时记账
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 3: HOTELS & BUDGET (READ-ONLY) */}
+        {/* TAB 3: EXPENSE LEDGER & HOTELS */}
         {activeTab === 'info' && (
           <div className="absolute inset-0 z-10 overflow-y-auto tripmap-ambient-bg p-3 space-y-3.5 pb-20">
-            {/* Budget Summary Hero Card (Soft Translucent Mist-Blue & Sand Glass) */}
-            <div className="bg-gradient-to-br from-[#4A6FA5]/16 via-white/55 to-[#B8925A]/12 backdrop-blur-xl border border-white/75 text-slate-900 rounded-2xl p-4 shadow-[0_8px_24px_rgba(30,41,59,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-slate-600">
-                <span className="font-medium">行程预估固定开销</span>
-                <span className="inline-flex items-center gap-1 bg-white/55 border border-white/75 px-2.5 py-0.5 rounded-full font-semibold text-slate-700">
-                  <Users className="w-3 h-3 text-[#4A6FA5]" /> {trip.travelersCount || 1} 人同行
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <div>
-                  <div className="text-2xl font-bold tracking-tight tabular-nums text-slate-900">
-                    ¥{budgetSummary.perPerson.toLocaleString()}
-                    <span className="text-xs font-normal text-slate-500 ml-1">
-                      / 人均
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                    团队总计 ¥{budgetSummary.grandTotal.toLocaleString()}
-                  </div>
-                </div>
-              </div>
-            </div>
+            <ExpenseLedgerPanel
+              trip={trip}
+              placeById={placeById}
+              onOpenAddExpense={onOpenAddExpense}
+              onOpenEditExpense={onOpenEditExpense}
+              onSelectPlace={(pid) => handleLocateOnMap(pid, 'all')}
+            />
 
             {/* Hotels Overview */}
             <Glass intensity="default" className="rounded-2xl p-3.5 space-y-2.5">
@@ -1095,79 +1002,6 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 </div>
               )}
             </Glass>
-
-            {/* Expense Breakdown Cards */}
-            <Glass intensity="default" className="rounded-2xl p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-                <span className="inline-flex items-center gap-1.5">
-                  <HotelIcon className="w-3.5 h-3.5 text-[#4A6FA5]" /> 住宿开销（按晚累计）
-                </span>
-                <span className="text-[#2E4D7B] tabular-nums">
-                  ¥{budgetSummary.hotelTotal.toLocaleString()}
-                </span>
-              </div>
-              {budgetSummary.hotelLines.length === 0 ? (
-                <p className="text-[11px] text-slate-400">暂无住宿费用记录</p>
-              ) : (
-                budgetSummary.hotelLines.map((l, i) => (
-                  <div
-                    key={i}
-                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/6"
-                  >
-                    <span className="truncate pr-2">{l.label}</span>
-                    <span className="font-semibold shrink-0 tabular-nums">¥{l.amount}</span>
-                  </div>
-                ))
-              )}
-            </Glass>
-
-            <Glass intensity="default" className="rounded-2xl p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-                <span className="inline-flex items-center gap-1.5">
-                  <TaxiIcon className="w-3.5 h-3.5 text-[#4A6FA5]" /> 交通与大交通开销
-                </span>
-                <span className="text-[#2E4D7B] tabular-nums">
-                  ¥{budgetSummary.transportGroupTotal.toLocaleString()}
-                </span>
-              </div>
-              {budgetSummary.transportLines.length === 0 ? (
-                <p className="text-[11px] text-slate-400">暂无交通费用记录</p>
-              ) : (
-                budgetSummary.transportLines.map((l, i) => (
-                  <div
-                    key={i}
-                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/6"
-                  >
-                    <span className="truncate pr-2">{l.label}</span>
-                    <span className="font-semibold shrink-0 tabular-nums">¥{l.amount}</span>
-                  </div>
-                ))
-              )}
-            </Glass>
-
-            <Glass intensity="default" className="rounded-2xl p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-                <span className="inline-flex items-center gap-1.5">
-                  <Ticket className="w-3.5 h-3.5 text-[#4A6FA5]" /> 门票与餐饮预算
-                </span>
-                <span className="text-[#2E4D7B] tabular-nums">
-                  ¥{budgetSummary.ticketFoodTotal.toLocaleString()}
-                </span>
-              </div>
-              {budgetSummary.ticketLines.length === 0 ? (
-                <p className="text-[11px] text-slate-400">暂无门票与餐饮费用记录</p>
-              ) : (
-                budgetSummary.ticketLines.map((l, i) => (
-                  <div
-                    key={i}
-                    className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/6"
-                  >
-                    <span className="truncate pr-2">{l.label}</span>
-                    <span className="font-semibold shrink-0">¥{l.amount}</span>
-                  </div>
-                ))
-              )}
-            </Glass>
           </div>
         )}
       </main>
@@ -1214,7 +1048,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             }`}
           >
             <Wallet className="w-5 h-5" />
-            <span>住宿与预算</span>
+            <span>账本与住宿</span>
           </button>
         </Glass>
       </div>

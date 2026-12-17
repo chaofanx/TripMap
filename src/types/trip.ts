@@ -184,6 +184,35 @@ export function getTransportTypeLabel(
   return isTrainTransport(info) ? '火车' : '航班';
 }
 
+export type ExpenseCategory =
+  | 'food'
+  | 'transport'
+  | 'hotel'
+  | 'ticket'
+  | 'entertainment'
+  | 'shopping'
+  | 'other';
+
+export interface TripExpense {
+  id: string;
+  category: ExpenseCategory;
+  /** Optional custom emoji icon when category === 'other' */
+  customIcon?: string;
+  /** Expense amount in RMB (CNY), positive number rounded to 2 decimal places */
+  amount: number;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:mm */
+  time: string;
+  /** Optional linked TripDay id */
+  dayId?: string;
+  /** Optional linked PlaceItem id */
+  placeId?: string;
+  /** Optional description or memo */
+  note?: string;
+  createdAt: number;
+}
+
 export interface TripPlan {
   id: string;
   name: string;
@@ -204,6 +233,8 @@ export interface TripPlan {
   startDate: string;
   places: PlaceItem[];
   days: TripDay[];
+  /** Custom recorded actual expenses (RMB) */
+  expenses?: TripExpense[];
   updatedAt: number;
 }
 

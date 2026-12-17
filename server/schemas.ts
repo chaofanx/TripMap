@@ -13,6 +13,7 @@ const tripSchema = z.looseObject({
   travelersCount: z.number().optional(),
   days: z.array(z.unknown()).max(1000).optional(),
   places: z.array(z.unknown()).max(10000).optional(),
+  expenses: z.array(z.unknown()).max(10000).optional(),
 });
 
 export const stateSchema = z.object({

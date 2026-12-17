@@ -24,17 +24,14 @@ import {
   Sparkles,
   StickyNote,
   Sun,
-  Ticket,
   TrainFront,
   Trash2,
-  Users,
   Wallet,
 } from 'lucide-react';
 import {
   CategoryIcon,
   FlightIcon,
   HotelIcon,
-  TaxiIcon,
   TransportIcon,
   BulletTrainIcon,
 } from '@/components/icons/TripIcons';
@@ -48,8 +45,15 @@ import {
   type RouteSegment,
   type TransportMode,
   type TripDay,
+  type TripExpense,
   type TripPlan,
 } from '../types/trip';
+import { ExpenseLedgerPanel } from './ExpenseLedgerPanel';
+import {
+  calcExpenseCategoryStats,
+  formatMoney,
+  type ExpensePrefill,
+} from '../utils/expense';
 import { lookupFlightSchedule } from '../services/flightService';
 import { lookupTrainSchedule } from '../services/trainService';
 import {
@@ -111,6 +115,8 @@ interface ItineraryWorkbenchProps {
   config: AmapConfig;
   onOpenFlightManager: () => void;
   onOpenAiPlanner: (dayId?: string) => void;
+  onOpenAddExpense: (prefill?: ExpensePrefill) => void;
+  onOpenEditExpense: (expense: TripExpense) => void;
 }
 
 export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
@@ -137,6 +143,8 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   config,
   onOpenFlightManager,
   onOpenAiPlanner,
+  onOpenAddExpense,
+  onOpenEditExpense,
 }) => {
   const [activeTab, setActiveTab] = useState<'days' | 'hotels' | 'budget'>('days');
   const [expandedSegKey, setExpandedSegKey] = useState<string | null>(null);
@@ -199,97 +207,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
     return metrics;
   }, [hotels, coreSpots]);
 
-  // Budget calculation
-  const budgetSummary = useMemo(() => {
-    const n = Math.max(1, trip.travelersCount || 1);
-    let hotelTotal = 0;
-    const hotelLines: Array<{ label: string; amount: number }> = [];
-
-    trip.days.forEach((d) => {
-      if (d.stayHotelId && placeById[d.stayHotelId]) {
-        const h = placeById[d.stayHotelId];
-        const price = h.cost || 0;
-        hotelTotal += price;
-        hotelLines.push({
-          label: `Day ${d.dayNumber} 晚 · ${h.name}`,
-          amount: price,
-        });
-      }
-    });
-
-    let transportGroupTotal = 0;
-    const transportLines: Array<{ label: string; amount: number }> = [];
-    if (trip.outboundFlight?.cost) {
-      const fTotal = trip.outboundFlight.cost * n;
-      transportGroupTotal += fTotal;
-      transportLines.push({
-        label: `去程 ${
-          trip.outboundFlight.flightNo || getTransportTypeLabel(trip.outboundFlight)
-        } (¥${trip.outboundFlight.cost}×${n}人)`,
-        amount: fTotal,
-      });
-    }
-    if (trip.returnFlight?.cost) {
-      const fTotal = trip.returnFlight.cost * n;
-      transportGroupTotal += fTotal;
-      transportLines.push({
-        label: `返程 ${
-          trip.returnFlight.flightNo || getTransportTypeLabel(trip.returnFlight)
-        } (¥${trip.returnFlight.cost}×${n}人)`,
-        amount: fTotal,
-      });
-    }
-    trip.days.forEach((d) => {
-      let dayTrans = 0;
-      for (let i = 0; i < d.stops.length - 1; i++) {
-        const seg = d.segments[`${d.stops[i].id}__${d.stops[i + 1].id}`];
-        if (!seg || !seg.cost) continue;
-        // Taxi is shared by car; train/flight/transit is per person
-        const legTotal =
-          seg.mode === 'taxi' ? seg.cost : seg.cost * n;
-        dayTrans += legTotal;
-      }
-      if (dayTrans > 0) {
-        transportGroupTotal += dayTrans;
-        transportLines.push({
-          label: `Day ${d.dayNumber} 交通合计`,
-          amount: dayTrans,
-        });
-      }
-    });
-
-    // Unique non-hotel places visited across days for ticket/food cost
-    const visitedPlaceIds = new Set<string>();
-    trip.days.forEach((d) => {
-      d.stops.forEach((s) => {
-        visitedPlaceIds.add(s.placeId);
-      });
-    });
-    let ticketFoodTotal = 0;
-    const ticketLines: Array<{ label: string; amount: number }> = [];
-    visitedPlaceIds.forEach((pid) => {
-      const p = placeById[pid];
-      if (!p || p.category === 'hotel' || !p.cost) return;
-      const itemTotal = p.cost * n;
-      ticketFoodTotal += itemTotal;
-      ticketLines.push({
-        label: `${p.name} (¥${p.cost}×${n}人)`,
-        amount: itemTotal,
-      });
-    });
-
-    const grandTotal = hotelTotal + transportGroupTotal + ticketFoodTotal;
-    return {
-      hotelTotal,
-      hotelLines,
-      transportGroupTotal,
-      transportLines,
-      ticketFoodTotal,
-      ticketLines,
-      grandTotal,
-      perPerson: Math.round(grandTotal / n),
-    };
-  }, [trip, placeById]);
+  // Actual recorded expenses total (for top segmented tab badge)
+  const actualExpenseTotal = useMemo(
+    () => calcExpenseCategoryStats(trip.expenses || []).total,
+    [trip.expenses]
+  );
 
   const visibleDays =
     focusedDayId === 'all'
@@ -362,14 +284,19 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('budget')}
+            title="行程账本与预算预估"
             className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
               activeTab === 'budget'
                 ? 'glass-btn-active'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
             }`}
           >
-            <Wallet className="w-3.5 h-3.5" />
-            ¥{budgetSummary.perPerson}/人
+            <Wallet className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate tabular-nums">
+              {actualExpenseTotal > 0
+                ? `¥${formatMoney(actualExpenseTotal)}`
+                : '账本'}
+            </span>
           </button>
         </div>
       </div>
@@ -1321,126 +1248,18 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
         </div>
       )}
 
-      {/* TAB 3: FIXED EXPENSE / BUDGET TRACKER */}
+      {/* TAB 3: EXPENSE LEDGER & BUDGET ESTIMATE */}
       {activeTab === 'budget' && (
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-          {/* Summary Hero Card (Soft Translucent Mist-Blue & Sand Glass, No Dark Block) */}
-          <div className="bg-gradient-to-br from-[#4A6FA5]/16 via-white/52 to-[#B8925A]/12 border border-white/75 shadow-[0_8px_24px_rgba(30,41,59,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] text-slate-900 rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-600 font-medium">
-                行程预估总开销
-              </span>
-              <div className="flex items-center gap-1.5 bg-white/55 border border-white/75 px-2.5 py-1 rounded-full text-xs text-slate-700">
-                <Users className="w-3.5 h-3.5 text-[#4A6FA5]" />
-                <span>同行</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={trip.travelersCount}
-                  onChange={(e) =>
-                    onUpdateTravelersCount(Math.max(1, Number(e.target.value) || 1))
-                  }
-                  className="w-9 text-center font-semibold bg-white/70 rounded-md px-1 text-slate-900 focus:outline-none"
-                />
-                <span>人</span>
-              </div>
-            </div>
-
-            <div className="flex items-baseline justify-between">
-              <div>
-                <div className="text-2xl font-bold tracking-tight text-[#1E293B] tabular-nums">
-                  ¥{budgetSummary.perPerson.toLocaleString()}
-                  <span className="text-xs font-normal text-slate-500 ml-1">
-                    / 人均
-                  </span>
-                </div>
-                <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                  团队总计 ¥{budgetSummary.grandTotal.toLocaleString()}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Breakdown Sections */}
-          <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-              <span className="inline-flex items-center gap-1.5">
-                <HotelIcon className="w-3.5 h-3.5 text-[#4A6FA5]" />
-                住宿开销（按晚累计）
-              </span>
-              <span className="text-[#2E4D7B] tabular-nums">¥{budgetSummary.hotelTotal}</span>
-            </div>
-            {budgetSummary.hotelLines.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
-                暂未指定每晚入住酒店或未填写每晚房价
-              </p>
-            ) : (
-              budgetSummary.hotelLines.map((l, i) => (
-                <div
-                  key={i}
-                  className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/[0.06]"
-                >
-                  <span className="truncate pr-2">{l.label}</span>
-                  <span className="font-semibold shrink-0 tabular-nums">¥{l.amount}</span>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-              <span className="inline-flex items-center gap-1.5">
-                <TaxiIcon className="w-3.5 h-3.5 text-[#4A6FA5]" />
-                交通连线开销
-              </span>
-              <span className="text-[#2E4D7B] tabular-nums">
-                ¥{budgetSummary.transportGroupTotal}
-              </span>
-            </div>
-            {budgetSummary.transportLines.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
-                点击每日路线连线上的耗时可展开填写机票/高铁/打车费
-              </p>
-            ) : (
-              budgetSummary.transportLines.map((l, i) => (
-                <div
-                  key={i}
-                  className="flex justify-between text-xs text-slate-600 pt-1.5 border-t border-slate-900/[0.06]"
-                >
-                  <span>{l.label}</span>
-                  <span className="font-semibold tabular-nums">¥{l.amount}</span>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-              <span className="inline-flex items-center gap-1.5">
-                <Ticket className="w-3.5 h-3.5 text-[#4A6FA5]" />
-                门票与美食预算
-              </span>
-              <span className="text-[#2E4D7B] tabular-nums">
-                ¥{budgetSummary.ticketFoodTotal}
-              </span>
-            </div>
-            {budgetSummary.ticketLines.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
-                在地点详情卡片填写门票或人均餐饮后自动汇总
-              </p>
-            ) : (
-              budgetSummary.ticketLines.map((l, i) => (
-                <div
-                  key={i}
-                  className="flex justify-between text-xs text-slate-600 pt-1 border-t border-slate-900/6"
-                >
-                  <span className="truncate pr-2">{l.label}</span>
-                  <span className="font-semibold shrink-0">¥{l.amount}</span>
-                </div>
-              ))
-            )}
-          </div>
+        <div className="flex-1 overflow-y-auto p-3.5">
+          <ExpenseLedgerPanel
+            trip={trip}
+            placeById={placeById}
+            editableTravelers
+            onUpdateTravelersCount={onUpdateTravelersCount}
+            onOpenAddExpense={onOpenAddExpense}
+            onOpenEditExpense={onOpenEditExpense}
+            onSelectPlace={onSelectPlace}
+          />
         </div>
       )}
     </Glass>
