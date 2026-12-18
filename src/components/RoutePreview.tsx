@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AmapConfig, PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { computeRouteSegment } from '../services/mapService';
-import { insertOptions, scheduleWarnings, type RouteOption } from '../utils/routePreview';
+import { insertOptions, optimizeDay, scheduleWarnings, type RouteLookup, type RouteOption } from '../utils/routePreview';
 import { TripMapCanvas } from './TripMapCanvas';
 
 interface Props {
   trip: TripPlan;
   config: AmapConfig;
-  place: PlaceItem;
+  place?: PlaceItem;
   day: TripDay;
   onClose: () => void;
   onApply: (day: TripDay) => void;
@@ -37,15 +37,23 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
     return () => node?.close();
   }, []);
 
+  const order = (d: TripDay) => d.stops.map(s => places[s.placeId]?.name).join(' → ');
+
   async function compare() {
     setMessage('');
     setLoading(true);
     setOriginal(false);
     setIndex(0);
     try {
+      const lookup: RouteLookup = (a, b, mode) => computeRouteSegment(a, b, mode, trip.city, config);
+      if (!place) {
+        const result = await optimizeDay(source, places, lookup);
+        if (typeof result === 'string') setMessage(result);
+        else setOptions([result]);
+        return;
+      }
       const result = await insertOptions(source, places,
-        { id: 'st_' + crypto.randomUUID(), placeId: place.id },
-        (a, b, mode) => computeRouteSegment(a, b, mode, trip.city, config));
+        { id: 'st_' + crypto.randomUUID(), placeId: place.id }, lookup);
       setOptions(result);
       if (!result.length) setMessage(source.stops.length < 2
         ? '当天不足两站，请在候选池直接追加。'
@@ -61,7 +69,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
     <dialog ref={dialog} onCancel={onClose} aria-label="路线预览"
       className="m-auto w-[min(94vw,960px)] max-h-[90dvh] overflow-auto rounded-3xl bg-slate-50 p-5 text-sm text-slate-800 shadow-xl backdrop:bg-slate-900/35">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto font-bold text-base">顺路插入 · {place.name}</h2>
+        <h2 className="mr-auto font-bold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
         <select aria-label="选择日期" className="rounded-lg border bg-white p-2" value={dayId}
           disabled={loading} onChange={e => {
             setDayId(e.target.value);
@@ -71,9 +79,12 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
           {trip.days.map(d => <option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</option>)}
         </select>
         {!selected && <button type="button" className="rounded-xl bg-[#2E4D7B] px-4 py-2 text-white"
-          disabled={loading} onClick={compare}>{loading ? '正在复核…' : '比较位置'}</button>}
+          disabled={loading} onClick={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</button>}
         <button type="button" className="px-2 py-2" onClick={onClose}>取消</button>
       </div>
+      {!place && <p className="mb-3 text-xs text-slate-500">固定首尾酒店、机场车站、手填时段、已锁定站点和受保护路段。仅调整站序。
+        {selected && source.stops.some(s => s.aiPlanned && s.timeSlot?.trim()) && '请复核调整后的 AI 时段。'}
+      </p>}
       {message && <p role="status">{message}</p>}
       {selected && (
         <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
@@ -84,7 +95,8 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
                 className="block w-full text-left rounded-2xl border border-slate-200 bg-white p-3 aria-pressed:border-blue-500 aria-pressed:bg-blue-50">
                 <strong>{option.label}</strong>
                 <span className="block mt-1 text-xs leading-5">
-                  通勤 {signed(option.delta)} · 停留 {signed(place.visitMinutes)} · 共 {signed(option.delta + place.visitMinutes)}
+                  {place ? <>通勤 {signed(option.delta)} · 停留 {signed(place.visitMinutes)} · 共 {signed(option.delta + place.visitMinutes)}</>
+                    : <>原路线 · {order(source)}<br />建议 · {order(option.day)}</>}
                   {option.estimated && '（估算）'}
                 </span>
               </button>
@@ -93,7 +105,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
               {scheduleWarnings(selected.day, places).join('\n')}
             </p>
             <button type="button" onClick={() => onApply(selected.day)}
-              className="rounded-xl bg-[#2E4D7B] px-4 py-2 font-semibold text-white">确认插入</button>
+              className="rounded-xl bg-[#2E4D7B] px-4 py-2 font-semibold text-white">{place ? '确认插入' : '应用优化'}</button>
           </div>
           <div>
             <button type="button" className="mb-2 text-xs text-blue-800" onClick={() => setOriginal(!original)}>

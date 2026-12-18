@@ -71,6 +71,7 @@ export interface DayStop {
   timeSlot?: string;
   /** Optional stop-specific memo */
   stopMemo?: string;
+  locked?: boolean;
   /** Per-day override of how long to stay here (minutes); falls back to place.visitMinutes */
   stayMinutes?: number;
   /** True when timeSlot / stayMinutes / stopMemo were filled by the AI day planner (so a re-plan may replace them) */

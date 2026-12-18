@@ -84,6 +84,10 @@ export function calcStraightDistanceMeters(
   return Math.round(R * c);
 }
 
+export function defaultTransportMode(straightMeters: number): TransportMode {
+  return straightMeters > 850000 ? 'flight' : straightMeters > 55000 ? 'train' : 'taxi';
+}
+
 /** Estimate realistic road distance, duration, and taxi cost when AMap routing isn't used */
 export function estimateFallbackSegment(
   lng1: number,

@@ -1,5 +1,5 @@
 import { getStopMinutes, type DayStop, type PlaceItem, type RouteSegment, type TransportMode, type TripDay } from '../types/trip.ts';
-import { calcStraightDistanceMeters } from './geo.ts';
+import { calcStraightDistanceMeters, defaultTransportMode } from './geo.ts';
 
 export type RouteLookup = (a: PlaceItem, b: PlaceItem, mode: TransportMode) => Promise<RouteSegment>;
 export interface RouteOption {
@@ -95,4 +95,96 @@ export function scheduleWarnings(day: TripDay, places: Record<string, PlaceItem>
     }
   });
   return messages;
+}
+
+/** All fixed stops keep their absolute index. Protected links pin both endpoints. */
+export function optimizedOrder(day: TripDay, places: Record<string, PlaceItem>) {
+  const stops = [...day.stops];
+  const dist = (a?: DayStop, b?: DayStop) =>
+    a && b ? distance(places[a.placeId], places[b.placeId]) : 0;
+  const fixed = new Set<number>();
+  stops.forEach((stop, i) => {
+    const type = places[stop.placeId]?.category;
+    if (stop.locked || type === 'transport_hub' || (!stop.aiPlanned && stop.timeSlot?.trim()) ||
+        (type === 'hotel' && (i === 0 || i === stops.length - 1))) fixed.add(i);
+    const next = stops[i + 1];
+    if (!next) return;
+    const segment = day.segments[edge(stop, next)];
+    if (protectedLeg(segment) || (!segment && dist(stop, next) > 55000)) {
+      fixed.add(i);
+      fixed.add(i + 1);
+    }
+  });
+
+  let start = 0;
+  for (let end = 0; end <= stops.length; end++) {
+    if (end < stops.length && !fixed.has(end)) continue;
+    // Greedy seed, followed by 2-opt including both boundary links.
+    for (let i = start; i < end; i++) {
+      let best = i;
+      for (let j = i + 1; j < end; j++) {
+        if (dist(stops[i - 1], stops[j]) < dist(stops[i - 1], stops[best])) best = j;
+      }
+      [stops[i], stops[best]] = [stops[best], stops[i]];
+    }
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = start; i < end; i++) {
+        for (let j = i + 1; j < end; j++) {
+          const prev = stops[i - 1];
+          const next = stops[j + 1];
+          if (dist(prev, stops[j]) + dist(stops[i], next) <
+              dist(prev, stops[i]) + dist(stops[j], next) - 0.01) {
+            stops.splice(i, j - i + 1, ...stops.slice(i, j + 1).reverse());
+            changed = true;
+          }
+        }
+      }
+    }
+    start = end + 1;
+  }
+  return stops;
+}
+
+export async function optimizeDay(day: TripDay, places: Record<string, PlaceItem>, lookup: RouteLookup) {
+  if (day.stops.some(stop => !places[stop.placeId])) {
+    return '当天有地点已失效，请先移除或补全对应站点再优化。';
+  }
+  const stops = optimizedOrder(day, places);
+  if (stops.every((s, i) => s === day.stops[i])) return '固定站之间没有可改善的顺序。';
+  const segments: Record<string, RouteSegment> = {};
+  const original: Record<string, RouteSegment> = {};
+  const resolve = (a: DayStop, b: DayStop, mode?: TransportMode) => {
+    const from = places[a.placeId];
+    const to = places[b.placeId];
+    return lookup(from, to, mode ?? defaultTransportMode(distance(from, to)));
+  };
+  let before = 0;
+  let after = 0;
+  let estimated = false;
+  for (let i = 1; i < stops.length; i++) {
+    const a = day.stops[i - 1];
+    const b = day.stops[i];
+    const key = edge(a, b);
+    const old = day.segments[key] || await resolve(a, b);
+    original[key] = old;
+    before += old.durationMinutes;
+    estimated ||= !old.isRealRoute;
+  }
+  for (let i = 1; i < stops.length; i++) {
+    const from = stops[i - 1];
+    const to = stops[i];
+    const key = edge(from, to);
+    // Reverse journeys keep their mode but need a fresh directional lookup.
+    const leg = original[key] || await resolve(from, to, original[edge(to, from)]?.mode);
+    segments[key] = leg;
+    after += leg.durationMinutes;
+    estimated ||= !leg.isRealRoute;
+  }
+  if (after >= before) return '复核后通勤没有缩短，保留原路线。' + (estimated ? '（含估算）' : '');
+  return {
+    day: { ...day, stops, segments }, estimated, delta: after - before,
+    label: `通勤 ${before} → ${after} 分钟 · 节省 ${before - after} 分钟`,
+  };
 }

@@ -78,7 +78,7 @@ interface ItineraryWorkbenchProps {
   onDeleteDay: (dayId: string) => void;
   onUpdateDayMeta: (
     dayId: string,
-    patch: Partial<Pick<TripDay, 'title' | 'date' | 'stayHotelId' | 'luggageNote' | 'dayNote'>>
+    patch: Partial<Pick<TripDay, 'title' | 'date' | 'stayHotelId' | 'luggageNote' | 'dayNote' | 'stops'>>
   ) => void;
   onDropItemToDay: (
     payload:
@@ -114,6 +114,7 @@ interface ItineraryWorkbenchProps {
   onUpdateTravelersCount: (count: number) => void;
   config: AmapConfig;
   onOpenFlightManager: () => void;
+  onOptimize: (day: TripDay) => void;
   onOpenAiPlanner: (dayId?: string) => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
   onOpenEditExpense: (expense: TripExpense) => void;
@@ -142,6 +143,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   onUpdateTravelersCount,
   config,
   onOpenFlightManager,
+  onOptimize,
   onOpenAiPlanner,
   onOpenAddExpense,
   onOpenEditExpense,
@@ -501,6 +503,8 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      <button type="button" className="rounded-md bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-900 cursor-pointer"
+                        onClick={() => onOptimize(day)}>优化路线</button>
                       <button
                         type="button"
                         onClick={() => onOpenAiPlanner(day.id)}
@@ -742,6 +746,15 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-2.5 mt-1 text-[11px] text-slate-500">
+                                    <button type="button" aria-pressed={!!stop.locked}
+                                      className="cursor-pointer text-slate-500 aria-pressed:text-blue-800"
+                                      title="锁定这次到访的顺序，仅用于路线优化"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        onUpdateDayMeta(day.id, {
+                                          stops: day.stops.map(s => s === stop ? { ...s, locked: !stop.locked } : s),
+                                        });
+                                      }}>{stop.locked ? '已锁定' : '锁定'}</button>
                                     {getStopMinutes(stop, place) > 0 && (
                                       <span className="inline-flex items-center gap-1">
                                         <Clock className="w-3 h-3 text-slate-400" />

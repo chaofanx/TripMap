@@ -44,3 +44,41 @@ test('late only with known start, includes stay and travel', () => {
   route.stops[0].timeSlot = '上午';
   assert.deepEqual(scheduleWarnings(route, places), []);
 });
+
+import { optimizeDay, optimizedOrder } from '../src/utils/routePreview.ts';
+
+test('fixed boundaries and protected directions survive optimization', async () => {
+  const stops = [0, 2, 1, 3, 5, 4].map(i => ({ ...day.stops[i] }));
+  stops[0].locked = true;
+  stops[1].aiPlanned = true;
+  stops[1].timeSlot = '上午';
+  const segments = { '0__2': leg, '2__1': leg, '1__3': leg,
+    '3__5': { ...leg, cost: 18, transportNote: '保留' }, '5__4': leg };
+  const source = { stops, segments };
+  const option = await optimizeDay(source, places, async () => ({ ...leg, durationMinutes: 5 }));
+  assert.deepEqual(option.day.stops.map(s => s.id), ['0','1','2','3','5','4']);
+  assert.equal(option.day.stops[2].timeSlot, '上午');
+  assert.equal(option.day.segments['3__5'], segments['3__5']);
+  assert.equal(option.delta, -21);
+  assert.match(await optimizeDay(source, places, async () => leg), /没有缩短/);
+  stops[1].aiPlanned = false;
+  assert.deepEqual(optimizedOrder(source, places), stops);
+});
+
+test('optimization uses the visit pair, not the old position, for each mode', async () => {
+  const stops = [0,2,1,3,4].map(i => ({ ...day.stops[i], locked: i === 0 || i === 4 }));
+  const taxi = { ...leg, mode: 'taxi' };
+  const segments = { '0__2': taxi, '2__1': { ...leg, mode: 'transit' }, '1__3': leg, '3__4': taxi };
+  const calls = [];
+  const option = await optimizeDay({ stops, segments }, places, async (from, to, mode) => {
+    calls.push([from.id, to.id, mode]);
+    return { ...leg, mode, durationMinutes: mode === 'walk' ? 60 : 5 };
+  });
+  assert.deepEqual(calls, [['0','1','taxi'], ['1','2','transit'], ['2','3','taxi']]);
+  assert.equal(option.day.segments['3__4'], taxi);
+  assert.equal(option.delta, -21);
+});
+
+test('missing places stop optimization before requesting routes', async () => {
+  assert.match(await optimizeDay(day, { ...places, 1: undefined }, assert.fail), /地点已失效/);
+});

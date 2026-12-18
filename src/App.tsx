@@ -51,6 +51,7 @@ import {
 import { CATEGORY_META } from './constants/ui';
 import {
   calcStraightDistanceMeters,
+  defaultTransportMode,
   CHINA_HOT_CITIES,
   DAY_PALETTE,
   formatTripCitiesLabel,
@@ -402,7 +403,7 @@ export function App() {
   }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
 
   const [preview, setPreview] = useState<{
-    trip: TripPlan; day: TripDay; place: PlaceItem;
+    trip: TripPlan; day: TripDay; place?: PlaceItem;
   } | null>(null);
   const [undo, setUndo] = useState<{
     before: TripDay; after: TripDay; places: PlaceItem[];
@@ -471,13 +472,7 @@ export function App() {
           p2.lng,
           p2.lat
         );
-        const defaultMode: TransportMode =
-          straightM > 850000
-            ? 'flight'
-            : straightM > 55000
-            ? 'train'
-            : 'taxi';
-        const mode = existing?.mode || defaultMode;
+        const mode = existing?.mode || defaultTransportMode(straightM);
         nextSegs[key] = await computeRouteSegment(
           p1,
           p2,
@@ -915,8 +910,7 @@ export function App() {
           nextSegments[key] = existing;
         } else if (p1 && p2) {
           const straightM = calcStraightDistanceMeters(p1.lng, p1.lat, p2.lng, p2.lat);
-          const defaultMode: TransportMode =
-            straightM > 850000 ? 'flight' : straightM > 55000 ? 'train' : 'taxi';
+          const defaultMode = defaultTransportMode(straightM);
           nextSegments[key] = await computeRouteSegment(
             p1,
             p2,
@@ -2303,6 +2297,7 @@ export function App() {
               onChangeFocusedDay={setFocusedDayId}
               onSelectPlace={(pid) => setSelectedPlaceId(pid)}
               onEditPlace={(place) => setEditingPlaceState({ place, isNew: false })}
+              onOptimize={day => setPreview({ trip: activeTrip, day })}
               onAddDay={handleAddDay}
               onDeleteDay={handleDeleteDay}
               onUpdateDayMeta={(dayId, patch) =>
