@@ -1,0 +1,33 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { PrismaClient } from './generated/prisma/client';
+import type { ExpenseChange } from './schemas';
+
+// Mobile only sends a single change. Merge into the latest trip without replacing the workspace.
+export async function saveExpenseChange(
+  records: PrismaClient['tripRecord'], workspaceId: string, { tripId, previous, expense }: ExpenseChange
+) {
+  const where = { id: tripId, workspaceId };
+  const row = await records.findFirst({ where, select: { data: true, updatedAt: true } });
+  const trip = row?.data;
+  if (!row || !trip || typeof trip !== 'object' || Array.isArray(trip)) return null;
+  const expenses = trip.expenses ?? [];
+  if (!Array.isArray(expenses)) return null;
+  const id = previous?.id ?? expense?.id;
+  const index = expenses.findIndex(item =>
+    item && typeof item === 'object' && !Array.isArray(item) && item.id === id);
+  const current = expenses[index] ?? null;
+  // A lost response can lead to a retry after the first write succeeded.
+  if (isDeepStrictEqual(current, expense)) return trip;
+  if (!isDeepStrictEqual(current, previous)) return null;
+  const next = [...expenses];
+  if (!expense) next.splice(index, 1);
+  else if (index < 0) next.unshift(expense);
+  else next[index] = expense;
+  if (next.length > 10000) return null;
+  const data = { ...trip, expenses: next, updatedAt: Date.now() };
+  const result = await records.updateMany({
+    where: { ...where, updatedAt: row.updatedAt },
+    data: { data },
+  });
+  return result.count === 1 ? data : null;
+}

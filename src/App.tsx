@@ -39,6 +39,7 @@ import {
 } from './types/trip';
 import { normalizeAlternatives } from './utils/alternatives';
 import type { ExpensePrefill } from './utils/expense';
+import { persistExpense } from './services/expenseService';
 import { createSampleQuanzhouTrip } from './data/sampleTrip';
 import {
   computeRouteSegment,
@@ -235,6 +236,7 @@ export function App() {
       trips: loadedTrips,
       activeTripId: initActiveId,
     });
+    setFocusedDayId('all');
     setTrips(loadedTrips.map(normalizeAlternatives));
     setActiveTripId(initActiveId);
     setDbSaveError(null);
@@ -326,6 +328,7 @@ export function App() {
   // Listen for 401 session-expired events from API helpers
   useEffect(() => {
     const onAuthRequired = () => {
+      setExpenseModalState(null);
       setCurrentUser(null);
       setAuthLocked(true);
       setHydrated(false);
@@ -1547,9 +1550,16 @@ export function App() {
         days={activeTrip.days}
         places={activeTrip.places}
         onClose={() => setExpenseModalState(null)}
-        onSave={(saved) =>
+        onCommit={async (saved) => {
+          const previous = expenseModalState.expense;
+          if (isMobile) {
+            const trip = await persistExpense(activeTrip.id, previous, saved);
+            setTrips(list => list.map(t => t === activeTrip ? normalizeAlternatives(trip) : t));
+            return;
+          }
           updateActiveTrip((prev) => {
             const list = prev.expenses || [];
+            if (!saved) return { ...prev, expenses: list.filter(x => x.id !== previous?.id) };
             const exists = list.some((x) => x.id === saved.id);
             return {
               ...prev,
@@ -1557,14 +1567,8 @@ export function App() {
                 ? list.map((x) => (x.id === saved.id ? saved : x))
                 : [saved, ...list],
             };
-          })
-        }
-        onDelete={(expenseId) =>
-          updateActiveTrip((prev) => ({
-            ...prev,
-            expenses: (prev.expenses || []).filter((x) => x.id !== expenseId),
-          }))
-        }
+          });
+        }}
       />
     </Suspense>
   ) : null;
@@ -1573,6 +1577,8 @@ export function App() {
     return (
       <Suspense fallback={lazyFallback}>
         <MobileTripViewer
+          key={JSON.stringify([currentUser?.id, activeTrip.id])}
+          userId={currentUser?.id || ''}
           trip={activeTrip}
           trips={trips}
           focusedDayId={focusedDayId}

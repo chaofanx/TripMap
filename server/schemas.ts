@@ -21,6 +21,27 @@ export const stateSchema = z.object({
   activeTripId: z.string().max(200).optional().default(''),
 });
 
+const expenseId = z.string().min(1).max(200);
+export const expenseChangeSchema = z.object({
+  tripId: z.string().min(1).max(200),
+  previous: z.looseObject({ id: expenseId }).nullable(),
+  expense: z.object({
+    id: expenseId,
+    category: z.enum(['food', 'transport', 'hotel', 'ticket', 'entertainment', 'shopping', 'other']),
+    amount: z.number().positive().max(9999999),
+    date: z.iso.date(),
+    time: z.iso.time({ precision: -1 }),
+    createdAt: z.number(),
+    customIcon: shortText.optional(),
+    dayId: shortText.optional(),
+    placeId: shortText.optional(),
+    note: shortText.optional(),
+  }).nullable(),
+}).refine(({ previous, expense }) =>
+  previous ? !expense || previous.id === expense.id : !!expense, '账目编号无效');
+
+export type ExpenseChange = z.infer<typeof expenseChangeSchema>;
+
 export const setupAdminSchema = z.object({
   accessCode: z.string().max(512).optional().default(''),
   username: z.string().trim().min(2, '登录名至少 2 个字符').max(40, '登录名最多 40 个字符'),

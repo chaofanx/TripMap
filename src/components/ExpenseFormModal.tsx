@@ -34,8 +34,7 @@ export interface ExpenseFormModalProps {
   days: TripDay[];
   places: PlaceItem[];
   onClose: () => void;
-  onSave: (expense: TripExpense) => void;
-  onDelete?: (expenseId: string) => void;
+  onCommit: (expense: TripExpense | null) => Promise<void>;
 }
 
 export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
@@ -45,8 +44,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   days,
   places,
   onClose,
-  onSave,
-  onDelete,
+  onCommit,
 }) => {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -63,6 +61,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const [note, setNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [draft] = useState(() => ({
+    id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: Date.now(),
+  }));
 
   const isEditing = Boolean(expense);
   const todayStr = getTodayDateStr();
@@ -156,7 +159,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     };
     const handlePointerUp = (e: PointerEvent) => {
       if (!needsFallback) return;
-      if (pressedOutside && isOutside(e)) {
+      if (!saving && pressedOutside && isOutside(e)) {
         dialog.close();
       }
       pressedOutside = false;
@@ -174,7 +177,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
         dialog.removeEventListener('pointerup', handlePointerUp);
       }
     };
-  }, [onClose]);
+  }, [onClose, saving]);
 
   const handleAmountChange = (raw: string) => {
     // Allow digits and a single decimal point with up to 2 fractional digits
@@ -203,6 +206,20 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     }
   };
 
+  const commit = async (next: TripExpense | null) => {
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      await onCommit(next);
+      onClose();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : '账目保存失败，请重试。');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numeric = Number.parseFloat(amountText);
@@ -218,9 +235,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     }
 
     const saved: TripExpense = {
-      id:
-        expense?.id ||
-        `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: expense?.id || draft.id,
       category,
       customIcon: category === 'other' && customIcon ? customIcon : undefined,
       amount: roundMoney(numeric),
@@ -229,11 +244,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       dayId: dayId || undefined,
       placeId: placeId || undefined,
       note: note.trim() || undefined,
-      createdAt: expense?.createdAt || Date.now(),
+      createdAt: expense?.createdAt || draft.createdAt,
     };
 
-    onSave(saved);
-    onClose();
+    void commit(saved);
   };
 
   const activeCatMeta = EXPENSE_CATEGORY_META[category];
@@ -242,7 +256,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      onCancel={e => { if (saving) e.preventDefault(); }}
+      {...({ closedby: saving ? 'none' : 'any' } as Record<string, string>)}
       className="tripmap-dialog"
     >
       <div ref={cardRef} className="w-full">
@@ -287,6 +302,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               aria-label="关闭记账窗口"
               className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
             >
@@ -299,7 +315,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             onSubmit={handleSubmit}
             className="flex flex-col flex-1 min-h-0"
           >
-            <div className="p-5 space-y-4 overflow-y-auto flex-1">
+            <div inert={saving} className="p-5 space-y-4 overflow-y-auto flex-1">
               {/* Amount Input */}
               <div className="space-y-1.5">
                 <label
@@ -324,9 +340,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     className="w-full text-3xl font-bold tracking-tight text-slate-900 bg-transparent placeholder:text-slate-300 focus:outline-none tabular-nums"
                   />
                 </div>
-                {errorMsg && (
-                  <p className="text-xs text-rose-600 font-medium">{errorMsg}</p>
-                )}
               </div>
 
               {/* Category Grid */}
@@ -559,7 +572,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               </div>
 
               {/* Delete section (editing mode only, inline confirm without shifting buttons) */}
-              {isEditing && expense && onDelete && (
+              {isEditing && expense && (
                 <div className="pt-2 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
                   <span
                     className={`text-xs font-medium text-rose-600 transition-opacity ${
@@ -574,10 +587,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                       <>
                         <button
                           type="button"
-                          onClick={() => {
-                            onDelete(expense.id);
-                            onClose();
-                          }}
+                          onClick={() => void commit(null)}
                           className="px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition"
                         >
                           确认删除
@@ -606,9 +616,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             </div>
 
             {/* Footer Actions */}
+            {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-rose-600 font-medium">{errorMsg}</p>}
             <div className="px-5 py-3.5 bg-white/35 border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0 safe-pb">
               <button
                 type="button"
+                disabled={saving}
                 onClick={onClose}
                 className="flex-1 py-2.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
               >
@@ -616,9 +628,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               </button>
               <button
                 type="submit"
+                disabled={saving}
                 className="flex-[1.6] py-2.5 rounded-full glass-btn-primary text-xs font-semibold cursor-pointer"
               >
-                {isEditing ? '保存修改' : '记一笔'}
+                {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}
               </button>
             </div>
           </form>

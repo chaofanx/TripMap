@@ -55,9 +55,12 @@ import {
   getTripCities,
 } from '../utils/geo';
 import { TripMapCanvas } from './TripMapCanvas';
+import { NextStopCard } from './NextStopCard';
+import { beijingTime } from '../utils/nextStop';
 import { Glass } from '@/components/glass/glass';
 
 interface MobileTripViewerProps {
+  userId: string;
   trip: TripPlan;
   trips: TripPlan[];
   focusedDayId: string;
@@ -161,17 +164,40 @@ const BigTransportReadCard: React.FC<{
 };
 
 export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
+  userId,
   trip,
   trips,
-  focusedDayId,
+  focusedDayId: initialFocus,
   selectedPlaceId,
   onBackHome,
   onSwitchTrip,
-  onChangeFocusedDay,
+  onChangeFocusedDay: changeFocus,
   onSelectPlace,
   onOpenAddExpense,
   onOpenEditExpense,
 }) => {
+  const focusKey = 'tripmap:day:' + JSON.stringify([userId, trip.id]);
+  const [focusedDayId, setFocusedDayId] = useState(() => {
+    if (trip.days.some(d => d.id === initialFocus)) return initialFocus;
+    try {
+      const saved = JSON.parse(localStorage.getItem(focusKey) || 'null');
+      if (saved?.date === beijingTime(Date.now()).today) {
+        return trip.days.find(d => d.id === saved.id)?.id || 'all';
+      }
+    } catch {
+      // Day filters still work without storage.
+    }
+    return 'all';
+  });
+  const onChangeFocusedDay = (id: string) => {
+    setFocusedDayId(id);
+    changeFocus(id);
+    try {
+      localStorage.setItem(focusKey, JSON.stringify({ id, date: beijingTime(Date.now()).today }));
+    } catch {
+      // Keep the filter for this session.
+    }
+  };
   const [activeTab, setActiveTab] = useState<MobileTab>('schedule');
   const [showTripMenu, setShowTripMenu] = useState(false);
   const [showBigTransport, setShowBigTransport] = useState(false);
@@ -415,6 +441,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
             {/* Scrollable Schedule Content */}
             <div className="flex-1 overflow-y-auto p-3 space-y-3.5 pb-20">
+              <NextStopCard userId={userId} trip={trip} places={placeById}
+                focusedDayId={focusedDayId} navigationUrl={buildAmapNavUrl} />
               {/* Round-Trip Big Transport Summary Card */}
               {(trip.outboundFlight || trip.returnFlight) && (
                 <Glass intensity="default" className="rounded-2xl overflow-hidden">

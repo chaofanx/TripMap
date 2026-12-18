@@ -5,6 +5,7 @@ import {
   amapSearchQuerySchema,
   amapTestQuerySchema,
   configSchema,
+  expenseChangeSchema,
   flightLookupQuerySchema,
   flightTestQuerySchema,
   formatZodIssues,
@@ -16,6 +17,8 @@ import {
   uploadSchema,
 } from './schemas.js';
 import { checkRateLimit } from './rateLimit.js';
+import { saveExpenseChange } from './expenseChange.js';
+import { getPrisma } from './prismaClient.js';
 import {
   getAuthBootstrapState,
   getSessionContext,
@@ -535,6 +538,16 @@ export async function handleTripMapRequest(
         activeTripId: body.activeTripId,
       });
       sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    if (pathname === '/api/expense' && req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'expense-save', 120, 60_000)) return true;
+      const change = parseOr400(res, expenseChangeSchema, await readJsonBody(req));
+      if (!change) return true;
+      const trip = await saveExpenseChange(getPrisma().tripRecord, currentUser.id, change);
+      if (trip) sendJson(res, 200, { ok: true, trip });
+      else sendJson(res, 409, { error: '账本已变化或已达上限，请刷新行程后核对。' });
       return true;
     }
 
