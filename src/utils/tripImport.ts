@@ -1,4 +1,5 @@
 import type { TripPlan } from '../types/trip';
+import { normalizeAlternatives } from './alternatives.ts';
 
 /**
  * Parse TripMap JSON exports of any supported shape:
@@ -70,7 +71,7 @@ export function parseImportedTripsJson(
         ? [String(raw.city)]
         : ['未指定'];
 
-    return {
+    return normalizeAlternatives({
       ...(raw as TripPlan),
       id: finalId,
       name: String(raw.name || `导入行程 ${idx + 1}`),
@@ -78,7 +79,7 @@ export function parseImportedTripsJson(
       cities,
       travelersCount: Math.max(1, Number(raw.travelersCount) || 2),
       updatedAt: now,
-    };
+    });
   });
 }
 

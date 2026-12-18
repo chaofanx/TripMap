@@ -415,18 +415,22 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (!group) return;
     group.clearLayers();
 
+    const alternatives = new Set(trip.days
+      .filter(day => focusedDayId === 'all' || focusedDayId === day.id)
+      .flatMap(day => day.alternativeIds || []));
     trip.places.forEach((place) => {
       const schedules = placeScheduleBadges[place.id] || [];
       const isUnscheduledCandidate =
         schedules.length === 0 && place.priority === 'candidate';
-      if (hideCandidates && isUnscheduledCandidate) return;
+      if (hideCandidates && isUnscheduledCandidate && !alternatives.has(place.id)) return;
 
       const focusedMatches =
         focusedDayId === 'all'
           ? schedules
           : schedules.filter((s) => s.dayId === focusedDayId);
 
-      const dimmed =
+      const backup = alternatives.has(place.id) && !focusedMatches.length;
+      const dimmed = backup ||
         focusedDayId !== 'all' &&
         schedules.length > 0 &&
         focusedMatches.length === 0;
@@ -434,13 +438,13 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       const isSelected = selectedPlaceId === place.id;
       const meta = CATEGORY_META[place.category];
 
-      const primaryBadge = focusedMatches[0] || schedules[0];
+      const primaryBadge = backup ? undefined : focusedMatches[0] || schedules[0];
       const pinColor = primaryBadge ? primaryBadge.color : meta.color;
 
-      let topBadgeText = meta.emoji;
+      let topBadgeText = backup ? '备' : meta.emoji;
       if (focusedDayId !== 'all' && focusedMatches.length > 0) {
         topBadgeText = focusedMatches.map((m) => m.order).join(',');
-      } else if (schedules.length > 0) {
+      } else if (!backup && schedules.length > 0) {
         topBadgeText = `D${schedules[0].dayNumber}·${schedules[0].order}`;
       }
 
@@ -493,6 +497,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     });
   }, [
     trip.places,
+    trip.days,
     placeScheduleBadges,
     focusedDayId,
     selectedPlaceId,

@@ -49,6 +49,7 @@ import {
   type TripPlan,
 } from '../types/trip';
 import { ExpenseLedgerPanel } from './ExpenseLedgerPanel';
+import { promotionIndex } from '../utils/routePreview';
 import {
   calcExpenseCategoryStats,
   formatMoney,
@@ -78,7 +79,7 @@ interface ItineraryWorkbenchProps {
   onDeleteDay: (dayId: string) => void;
   onUpdateDayMeta: (
     dayId: string,
-    patch: Partial<Pick<TripDay, 'title' | 'date' | 'stayHotelId' | 'luggageNote' | 'dayNote' | 'stops'>>
+    patch: Partial<Pick<TripDay, 'title' | 'date' | 'stayHotelId' | 'luggageNote' | 'dayNote' | 'stops' | 'alternativeIds'>>
   ) => void;
   onDropItemToDay: (
     payload:
@@ -114,6 +115,7 @@ interface ItineraryWorkbenchProps {
   onUpdateTravelersCount: (count: number) => void;
   config: AmapConfig;
   onOpenFlightManager: () => void;
+  onInsert: (place: PlaceItem, day: TripDay) => void;
   onOptimize: (day: TripDay) => void;
   onOpenAiPlanner: (dayId?: string) => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
@@ -143,6 +145,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   onUpdateTravelersCount,
   config,
   onOpenFlightManager,
+  onInsert,
   onOptimize,
   onOpenAiPlanner,
   onOpenAddExpense,
@@ -438,6 +441,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           {/* Days Scrollable Container */}
           <div className="flex-1 overflow-y-auto p-3 space-y-4">
             {visibleDays.map((day) => {
+              const promoteAt = promotionIndex(day, placeById);
               const dayIdx = trip.days.findIndex((x) => x.id === day.id);
               const prevDay = dayIdx > 0 ? trip.days[dayIdx - 1] : null;
               const prevHotel = prevDay?.stayHotelId
@@ -1078,6 +1082,38 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       })
                     )}
                   </div>
+
+                  <section className="mx-3 mb-3 rounded-xl border border-dashed border-slate-300 bg-white/40 p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="shrink-0 text-slate-600">当天备选 · {day.alternativeIds?.length || 0}</strong>
+                      <select className="min-w-0 max-w-[60%] rounded-lg bg-white/80 p-1 text-[11px]"
+                        aria-label={`D${day.dayNumber} 添加备选`} value=""
+                        onChange={e => onUpdateDayMeta(day.id, {
+                          alternativeIds: [...(day.alternativeIds || []), e.target.value],
+                        })}>
+                        <option disabled value="">从候选池添加</option>
+                        {trip.places.filter(p => !day.stops.some(s => s.placeId === p.id) &&
+                          !day.alternativeIds?.includes(p.id)).map(p =>
+                          <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                    </div>
+                    {Boolean(day.alternativeIds?.length) && promoteAt === null && (
+                      <p className="mt-2 text-amber-800">返程酒店前的路段不可拆分，已保留备选。可用「顺路插入」查看其他位置。</p>
+                    )}
+                    {day.alternativeIds?.map(id => (
+                      <div key={id} className="mt-2 flex items-center gap-2 text-[11px] text-[#2E4D7B]">
+                        <button type="button" className="min-w-0 flex-1 truncate text-left font-semibold"
+                          onClick={() => onSelectPlace(id)}>{placeById[id]?.name}</button>
+                        <button type="button" disabled={promoteAt === null} className="disabled:opacity-50"
+                          onClick={() => {
+                            if (promoteAt !== null) onDropItemToDay({ type: 'pool_place', placeId: id }, day.id, promoteAt);
+                          }}>转正式</button>
+                        <button type="button" onClick={() => onInsert(placeById[id], day)}>顺路插入</button>
+                        <button type="button" className="text-slate-500" onClick={() =>
+                          onUpdateDayMeta(day.id, { alternativeIds: day.alternativeIds?.filter(x => x !== id) })}>移除</button>
+                      </div>
+                    ))}
+                  </section>
 
                   {/* Day Footer Memo */}
                   <div className="px-3.5 py-2 bg-white/20 border-t border-slate-900/[0.06] flex items-center gap-1.5">

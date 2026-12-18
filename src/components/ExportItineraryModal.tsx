@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toPng } from 'html-to-image';
+import { alternativeNames, bookingPlaces } from '../utils/alternatives';
 import {
   AlertCircle,
   BedDouble,
@@ -532,8 +533,7 @@ const DayStopColumnView: React.FC<{
 
       {dayNote && dayNote.trim() && (
         <div className="mt-1.5 pt-1 border-t border-slate-200/80 text-[9.5px] text-slate-700 leading-[1.3] break-words">
-          📌 <span className="font-semibold">今日备忘：</span>
-          {dayNote.trim()}
+          <span className="whitespace-pre-line">{dayNote}</span>
         </div>
       )}
     </div>
@@ -646,9 +646,9 @@ const DayCardView: React.FC<
             <div className="text-[10.5px] text-slate-400 italic pt-1">
               自由活动 / 暂未排点
             </div>
-            {card.showDayNote && day.dayNote?.trim() && (
+            {card.showDayNote && (
               <div className="pt-1.5 border-t border-slate-200/80 text-[9.5px] text-slate-700">
-                📌 今日备忘：{day.dayNote.trim()}
+                <span className="whitespace-pre-line">{card.footer}</span>
               </div>
             )}
           </div>
@@ -664,7 +664,7 @@ const DayCardView: React.FC<
                 incomingLabel={card.partIndex > 0 ? '接上卡' : null}
                 dayNote={
                   card.showDayNote && card.rightStops.length === 0
-                    ? day.dayNote
+                    ? card.footer
                     : null
                 }
               />
@@ -678,7 +678,7 @@ const DayCardView: React.FC<
                   detailMode={detailMode}
                   showCost={showCost}
                   incomingLabel="接左栏"
-                  dayNote={card.showDayNote ? day.dayNote : null}
+                  dayNote={card.showDayNote ? card.footer : null}
                 />
               )}
             </div>
@@ -692,7 +692,7 @@ const DayCardView: React.FC<
               detailMode={detailMode}
               showCost={showCost}
               incomingLabel={card.partIndex > 0 ? '接上卡' : null}
-              dayNote={card.showDayNote ? day.dayNote : null}
+              dayNote={card.showDayNote ? card.footer : null}
             />
           </div>
         )}
@@ -911,13 +911,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     [trip.places]
   );
 
-  const bookingAlerts = useMemo(
-    () =>
-      trip.places.filter(
-        (p) => p.bookingRequired || Boolean(p.bookingNote?.trim())
-      ),
-    [trip.places]
-  );
+  const bookingAlerts = useMemo(() => bookingPlaces(trip), [trip]);
 
   // Compute total per-person cost
   const totalSummary = useMemo(() => {
@@ -1091,6 +1085,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
           }
         }
       });
+      const names = alternativeNames(d, placeById);
+      if (names) lines.push('', '**当天备选** · ' + names);
       lines.push('');
     });
 
@@ -1936,6 +1932,11 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                           {day.dayNote && (
                             <div className="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600">
                               📌 今日备忘：{day.dayNote}
+                            </div>
+                          )}
+                          {!!day.alternativeIds?.length && (
+                            <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                              当天备选 · {alternativeNames(day, placeById)}
                             </div>
                           )}
                         </div>

@@ -37,6 +37,7 @@ import {
   type TripExpense,
   type TripPlan,
 } from './types/trip';
+import { normalizeAlternatives } from './utils/alternatives';
 import type { ExpensePrefill } from './utils/expense';
 import { createSampleQuanzhouTrip } from './data/sampleTrip';
 import {
@@ -234,7 +235,7 @@ export function App() {
       trips: loadedTrips,
       activeTripId: initActiveId,
     });
-    setTrips(loadedTrips);
+    setTrips(loadedTrips.map(normalizeAlternatives));
     setActiveTripId(initActiveId);
     setDbSaveError(null);
     setHydrated(true);
@@ -432,7 +433,7 @@ export function App() {
     (updater: (prev: TripPlan) => TripPlan) => {
       setTrips((prevTrips) =>
         prevTrips.map((t) =>
-          t.id === activeTripId ? { ...updater(t), updatedAt: Date.now() } : t
+          t.id === activeTripId ? { ...normalizeAlternatives(updater(t)), updatedAt: Date.now() } : t
         )
       );
     },
@@ -2297,6 +2298,7 @@ export function App() {
               onChangeFocusedDay={setFocusedDayId}
               onSelectPlace={(pid) => setSelectedPlaceId(pid)}
               onEditPlace={(place) => setEditingPlaceState({ place, isNew: false })}
+              onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
               onOptimize={day => setPreview({ trip: activeTrip, day })}
               onAddDay={handleAddDay}
               onDeleteDay={handleDeleteDay}

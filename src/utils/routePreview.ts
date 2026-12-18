@@ -23,6 +23,17 @@ function protectedLeg(segment?: RouteSegment) {
     (segment.costUserSet ?? Boolean(segment.cost)));
 }
 
+export function promotionIndex(day: TripDay, places: Record<string, PlaceItem>) {
+  const last = day.stops.at(-1);
+  const prev = day.stops.at(-2);
+  // A lone hotel is the departure point, not a return leg.
+  if (!prev || !last || places[last.placeId]?.category !== 'hotel') return day.stops.length;
+  const leg = day.segments[edge(prev, last)];
+  const from = places[prev.placeId];
+  if (!from || protectedLeg(leg) || (!leg && distance(from, places[last.placeId]) > 55000)) return null;
+  return day.stops.length - 1;
+}
+
 export async function insertOptions(
   day: TripDay, places: Record<string, PlaceItem>, stop: DayStop, lookup: RouteLookup
 ): Promise<RouteOption[]> {
@@ -48,7 +59,7 @@ export async function insertOptions(
     segments[edge(left, stop)] = first;
     segments[edge(stop, right)] = second;
     return {
-      day: { ...day, stops, segments },
+      day: { ...day, stops, segments, alternativeIds: day.alternativeIds?.filter(id => id !== stop.placeId) },
       label: `${index + 1}. ${a.name} → ${via.name} → ${b.name}`,
       delta: first.durationMinutes + second.durationMinutes - before.durationMinutes,
       estimated: !before.isRealRoute || !first.isRealRoute || !second.isRealRoute,

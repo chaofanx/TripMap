@@ -193,6 +193,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   const scheduledPlaceIds = useMemo(() => {
     const ids = new Set<string>();
     trip.days.forEach((d) => {
+      d.alternativeIds?.forEach(id => { ids.add(id); });
       d.stops.forEach((s) => {
         ids.add(s.placeId);
       });
@@ -791,6 +792,15 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       )}
                     </div>
 
+                    {!!day.alternativeIds?.length && (
+                      <details className="border-t border-slate-200 bg-white/40 px-4 py-3 text-xs text-slate-700">
+                        <summary className="font-semibold">当天备选 · {day.alternativeIds.length}</summary>
+                        {day.alternativeIds.map(id => (
+                          <button type="button" key={id} className="block w-full pt-3 text-left text-blue-900"
+                            onClick={() => setDetailPlace(placeById[id])}>{placeById[id]?.name}</button>
+                        ))}
+                      </details>
+                    )}
                     {/* Day Note Footer */}
                     {day.dayNote && (
                       <div className="px-3.5 py-2.5 bg-amber-50/70 border-t border-amber-200/50 text-xs text-amber-950">

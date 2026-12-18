@@ -244,6 +244,9 @@ export function buildDayContext(
 
   // Candidate pool: places not scheduled anywhere, not hotels / hubs
   const scheduled = new Set(trip.days.flatMap((d) => d.stops.map((s) => s.placeId)));
+  for (const d of trip.days) {
+    for (const id of d.alternativeIds || []) scheduled.add(id);
+  }
   const dayPlaces = day.stops
     .map((s) => placeById.get(s.placeId))
     .filter((p): p is PlaceItem => Boolean(p));

@@ -5,7 +5,8 @@ import {
   type RouteSegment,
   type TripDay,
   type TripPlan,
-} from '../types/trip';
+} from '../types/trip.ts';
+import { alternativeNames } from './alternatives.ts';
 
 export type CardSpan = 'quarter' | 'wide';
 export type CardSizeOverride = 'auto' | CardSpan;
@@ -59,6 +60,7 @@ export interface DayCardData {
   kind: 'day';
   cardKey: string;
   day: TripDay;
+  footer: string;
   span: CardSpan;
   autoSpan: CardSpan;
   partIndex: number;
@@ -299,8 +301,13 @@ function buildDayCards(
   };
 
   const quarterEntries = buildEntries(quarterChars);
-  const dayNoteQuarterH = day.dayNote?.trim()
-    ? estimateLines(day.dayNote, quarterChars - 2) * 14 + 16
+  const names = alternativeNames(day, placeById);
+  const footer = [
+    day.dayNote?.trim() && '📌 今日备忘 · ' + day.dayNote.trim(),
+    names && '当天备选 · ' + names,
+  ].filter(Boolean).join('\n');
+  const dayNoteQuarterH = footer
+    ? estimateLines(footer, quarterChars - 2) * 14 + 16
     : 0;
   const totalQuarterH =
     quarterEntries.reduce((sum, e) => sum + e.estimatedHeight, 0) +
@@ -315,9 +322,9 @@ function buildDayCards(
 
   const entries =
     effectiveSpan === 'wide' ? buildEntries(wideColChars) : quarterEntries;
-  const dayNoteH = day.dayNote?.trim()
+  const dayNoteH = footer
     ? estimateLines(
-        day.dayNote,
+        footer,
         (effectiveSpan === 'wide' ? wideColChars : quarterChars) - 2
       ) *
         14 +
@@ -338,7 +345,8 @@ function buildDayCards(
       transitMinutes,
       leftStops: [],
       rightStops: [],
-      showDayNote: Boolean(day.dayNote?.trim()),
+      footer,
+      showDayNote: Boolean(footer),
     };
     return {
       cards: [singleCard],
@@ -392,7 +400,7 @@ function buildDayCards(
     }
 
     // Check if dayNote fits on the last part; if still tiny or fits, keep on last part
-    if (rawParts.length > 0 && day.dayNote?.trim()) {
+    if (rawParts.length > 0 && footer) {
       rawParts[rawParts.length - 1].showDayNote = true;
     }
   } else {
@@ -445,7 +453,7 @@ function buildDayCards(
       rawParts.push({
         leftStops: balanced.left,
         rightStops: balanced.right,
-        showDayNote: isLastPart && Boolean(day.dayNote?.trim()),
+        showDayNote: isLastPart && Boolean(footer),
       });
       partIdx += 1;
     }
@@ -465,6 +473,7 @@ function buildDayCards(
     transitMinutes,
     leftStops: part.leftStops,
     rightStops: part.rightStops,
+    footer,
     showDayNote: part.showDayNote,
   }));
 

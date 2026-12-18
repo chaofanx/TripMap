@@ -100,6 +100,7 @@ export interface TripDay {
   color: string;
   /** Ordered stops visited on this day */
   stops: DayStop[];
+  alternativeIds?: string[];
   /** Segments keyed by `${fromStopId}__${toStopId}` */
   segments: Record<string, RouteSegment>;
   /** PlaceId of the confirmed hotel staying tonight (null if none / last day return) */
