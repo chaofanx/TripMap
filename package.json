@@ -29,6 +29,7 @@
     "build": "prisma generate && tsc -b && vite build",
     "preview": "vite preview --port 5173 --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
     "lint": "biome lint .",
     "lint:fix": "biome lint . --write",
     "db:push": "prisma db push"

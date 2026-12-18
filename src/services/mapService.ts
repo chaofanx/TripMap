@@ -432,11 +432,17 @@ export async function computeRouteSegment(
   prevSegment?: Partial<RouteSegment>
 ): Promise<RouteSegment> {
   const fallback = estimateFallbackSegment(p1.lng, p1.lat, p2.lng, p2.lat, mode);
+  const provenance = {
+    modeUserSet: prevSegment?.modeUserSet,
+    costUserSet: prevSegment?.costUserSet ?? Boolean(prevSegment?.cost),
+    aiPlanned: prevSegment?.aiPlanned,
+  };
 
   // Train and Flight always use curved arc + fallback/manual time
   if (mode === 'train' || mode === 'flight') {
     return {
       mode,
+      ...provenance,
       distanceMeters: fallback.distanceMeters,
       durationMinutes: prevSegment?.customDuration
         ? prevSegment.durationMinutes || fallback.durationMinutes
@@ -463,13 +469,14 @@ export async function computeRouteSegment(
         const data = await resp.json();
         if (data.ok) {
           const nextCost =
-            prevSegment?.cost && prevSegment.cost > 0
-              ? prevSegment.cost
+            prevSegment?.costUserSet || (prevSegment?.cost && prevSegment.cost > 0)
+              ? prevSegment.cost ?? 0
               : mode === 'taxi' && data.estimatedTaxiCost
               ? data.estimatedTaxiCost
               : data.cost || 0;
           return {
             mode,
+            ...provenance,
             distanceMeters: data.distanceMeters || fallback.distanceMeters,
             durationMinutes: prevSegment?.customDuration
               ? prevSegment.durationMinutes || data.durationMinutes
@@ -480,7 +487,7 @@ export async function computeRouteSegment(
             transportNote: prevSegment?.transportNote || '',
             autoSummary: data.autoSummary || fallback.autoSummary,
             polyline: Array.isArray(data.polyline) && data.polyline.length > 1 ? data.polyline : undefined,
-            isRealRoute: true,
+            isRealRoute: Boolean(data.durationMinutes && data.distanceMeters),
           };
         }
       }
@@ -491,14 +498,15 @@ export async function computeRouteSegment(
 
   return {
     mode,
+    ...provenance,
     distanceMeters: fallback.distanceMeters,
     durationMinutes: prevSegment?.customDuration
       ? prevSegment.durationMinutes || fallback.durationMinutes
       : fallback.durationMinutes,
     customDuration: prevSegment?.customDuration,
     cost:
-      prevSegment?.cost !== undefined && prevSegment.cost > 0
-        ? prevSegment.cost
+      prevSegment?.costUserSet || (prevSegment?.cost !== undefined && prevSegment.cost > 0)
+        ? prevSegment.cost ?? 0
         : mode === 'taxi'
         ? fallback.estimatedTaxiCost || 0
         : 0,

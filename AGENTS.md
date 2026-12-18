@@ -15,7 +15,7 @@ pnpm db:push    # 同步 Prisma schema 到数据库
 
 - 包管理器为 `pnpm`（`packageManager: pnpm@10.11.1`），Node 需 `^20.19.0` 或 `>=22.12.0`。
 - 改动后至少运行 `pnpm typecheck`、`pnpm lint` 与 `pnpm build` 验证。
-- 没有自动化测试套件；不要凭空声称跑过测试。
+- `pnpm test` 运行 `tests/*.test.mjs` 中的回归测试，需使用支持直接加载 TypeScript 的 Node（如 22.18+）。
 
 ## 项目结构
 

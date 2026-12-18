@@ -21,6 +21,7 @@ interface PlacePoolPanelProps {
   onSelectPlace: (placeId: string) => void;
   onEditPlace: (place: PlaceItem) => void;
   onTogglePriority: (placeId: string) => void;
+  onInsert: (place: PlaceItem, day: TripDay) => void;
   onAddPlaceToDay: (placeId: string, dayId: string) => void;
   onOpenBatchModal: () => void;
 }
@@ -33,6 +34,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   onSelectPlace,
   onEditPlace,
   onTogglePriority,
+  onInsert,
   onAddPlaceToDay,
   onOpenBatchModal,
 }) => {
@@ -237,6 +239,10 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     <Pencil className="w-3 h-3" /> 详情
                   </button>
 
+                  {targetDay && (
+                    <button type="button" className="text-[11px] font-semibold text-[#2E4D7B] cursor-pointer"
+                      onClick={e => { e.stopPropagation(); onInsert(place, targetDay); }}>顺路插入</button>
+                  )}
                   {targetDay && (
                     <button
                       type="button"

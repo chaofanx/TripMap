@@ -76,6 +76,7 @@ import { parseImportedTripsJson } from './utils/tripImport';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 
 // Heavy views and modals are split into async chunks so the initial bundle stays small.
+const RoutePreview = lazy(() => import('./components/RoutePreview'));
 const TripMapCanvas = lazy(() =>
   import('./components/TripMapCanvas').then((m) => ({ default: m.TripMapCanvas }))
 );
@@ -399,6 +400,13 @@ export function App() {
     if (viewPage === 'editor' && routeTripId) return routeTrip;
     return trips.find((t) => t.id === activeTripId) || trips[0] || null;
   }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
+
+  const [preview, setPreview] = useState<{
+    trip: TripPlan; day: TripDay; place: PlaceItem;
+  } | null>(null);
+  const [undo, setUndo] = useState<{
+    before: TripDay; after: TripDay; places: PlaceItem[];
+  } | null>(null);
 
   const tripCities = useMemo(
     () => (activeTrip ? getTripCities(activeTrip) : ['北京']),
@@ -1618,6 +1626,32 @@ export function App() {
         className="hidden"
       />
 
+      {preview && preview.trip === activeTrip && (
+        <Suspense fallback={null}>
+          <RoutePreview trip={activeTrip} config={config} day={preview.day} place={preview.place}
+            onClose={() => setPreview(null)}
+            onApply={after => {
+              const before = activeTrip.days.find(d => d.id === after.id);
+              if (!before) return;
+              updateActiveTrip(prev => prev !== activeTrip ? prev : {
+                ...prev, days: prev.days.map(d => d === before ? after : d),
+              });
+              setUndo({ before, after, places: activeTrip.places });
+              setPreview(null);
+              setFocusedDayId(after.id);
+            }} />
+        </Suspense>
+      )}
+      {undo && activeTrip.places === undo.places && activeTrip.days.includes(undo.after) && (
+        <button type="button" className="absolute bottom-5 right-5 z-[800] rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
+          onClick={() => {
+            updateActiveTrip(prev => prev.places !== undo.places ? prev : {
+              ...prev, days: prev.days.map(d => d === undo.after ? undo.before : d),
+            });
+            setUndo(null);
+          }}>撤销 D{undo.after.dayNumber} 路线调整</button>
+      )}
+
       {/* FULL-BLEED INTERACTIVE MAP CANVAS AS LIVE BACKDROP */}
       <div className="absolute inset-0 z-0">
         <TripMapCanvas
@@ -2254,6 +2288,7 @@ export function App() {
                   ),
                 }))
               }
+              onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
               onAddPlaceToDay={handleQuickAddPlaceToDay}
               onOpenBatchModal={() => setShowBatchModal(true)}
             />

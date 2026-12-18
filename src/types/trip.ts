@@ -57,6 +57,8 @@ export interface RouteSegment {
   isRealRoute?: boolean;
   /** True once the user picked the transport mode by hand (AI planner must not override) */
   modeUserSet?: boolean;
+  /** Undefined on legacy segments with unknown cost provenance. */
+  costUserSet?: boolean;
   /** True when mode/note were filled by the AI day planner */
   aiPlanned?: boolean;
 }

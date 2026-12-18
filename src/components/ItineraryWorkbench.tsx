@@ -944,6 +944,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                             placeholder="0"
                                             onChange={(e) =>
                                               onUpdateSegmentPatch(day.id, segKey, {
+                                                costUserSet: true,
                                                 cost: Math.max(
                                                   0,
                                                   Number(e.target.value) || 0
