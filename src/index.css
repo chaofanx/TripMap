@@ -44,7 +44,20 @@ body,
   display: none !important;
 }
 
-/* Frosted glass styling for Leaflet zoom controls */
+/* Avoid re-filtering live map tiles under the toolbar, panels and dialogs.
+   Keep the existing rim, gradient and shadows with a near-opaque fill. */
+.tripmap-workspace :is([data-slot="glass"], .glass-liquid) {
+  --glass-bg: color-mix(in srgb, var(--glass-tint) 91%, #b6c9e0 6%);
+  --glass-texture: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.tripmap-workspace .glass-thick {
+  --glass-bg: color-mix(in srgb, var(--glass-tint) 92%, #b6c9e0);
+}
+
+/* Leaflet zoom controls */
 .leaflet-control-zoom {
   border: 1px solid rgba(255, 255, 255, 0.72) !important;
   border-radius: 16px !important;
@@ -53,9 +66,7 @@ body,
     0 12px 30px rgba(15, 23, 42, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
     inset 0 -1px 0 rgba(30, 41, 59, 0.08) !important;
-  background: rgba(255, 255, 255, 0.38) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  backdrop-filter: blur(28px) saturate(190%);
+  background: rgba(248, 250, 252, 0.96) !important;
 }
 .leaflet-control-zoom a {
   background: transparent !important;

@@ -120,6 +120,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       center: [trip.centerLat, trip.centerLng],
       zoom: trip.zoom || 12,
       zoomControl: false,
+      fadeAnimation: false,
       attributionControl: false,
     });
 
@@ -144,39 +145,6 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       mapRef.current = null;
     };
   }, []);
-
-  // Switch AMap Street vs Satellite tiles (GCJ-02 native)
-  useEffect(() => {
-    const group = baseLayerRef.current;
-    if (!group) return;
-    group.clearLayers();
-
-    if (!satelliteMode) {
-      L.tileLayer(
-        'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
-        {
-          subdomains: ['1', '2', '3', '4'],
-          maxZoom: 19,
-        }
-      ).addTo(group);
-    } else {
-      L.tileLayer(
-        'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
-        {
-          subdomains: ['1', '2', '3', '4'],
-          maxZoom: 18,
-        }
-      ).addTo(group);
-      // Road & label overlay on satellite
-      L.tileLayer(
-        'https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}',
-        {
-          subdomains: ['1', '2', '3', '4'],
-          maxZoom: 18,
-        }
-      ).addTo(group);
-    }
-  }, [satelliteMode]);
 
   // Handle map click for custom point picking or right-click
   useEffect(() => {
@@ -250,6 +218,39 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     }
   }, [focusedDayId, trip.id]);
 
+  // Attach tiles after fitting the initial view to avoid fetching a second grid.
+  useEffect(() => {
+    const group = baseLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    if (!satelliteMode) {
+      L.tileLayer(
+        'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+        {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 19,
+        }
+      ).addTo(group);
+    } else {
+      L.tileLayer(
+        'https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}',
+        {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 18,
+        }
+      ).addTo(group);
+      // Road & label overlay on satellite
+      L.tileLayer(
+        'https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}',
+        {
+          subdomains: ['1', '2', '3', '4'],
+          maxZoom: 18,
+        }
+      ).addTo(group);
+    }
+  }, [satelliteMode]);
+
   // Pan (and zoom in if too zoomed out) smoothly when user selects a place
   useEffect(() => {
     const map = mapRef.current;
@@ -299,7 +300,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
         // Place distance label at top edge of the circle (1 deg lat ~ 111.32 km)
         const edgeLat = p.lat + km / 111.32;
-        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(74,111,165,0.88);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.45);color:#fff;font-size:10px;font-weight:600;padding:1.5px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(30,41,59,0.16);">${escapeHtml(
+        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(74,111,165,0.96);border:1px solid rgba(255,255,255,0.45);color:#fff;font-size:10px;font-weight:600;padding:1.5px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(30,41,59,0.16);">${escapeHtml(
           p.name.slice(0, 6)
         )} · ${km}km</div>`;
         L.marker([edgeLat, p.lng], {
@@ -387,7 +388,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           const tSvg = getTransportSvgString(mode, 11);
           const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
           const badgeHtml = `
-            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.9);backdrop-filter:blur(8px);border:1.5px solid ${day.color};color:#1e293b;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(15,23,42,0.14);">
+            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.96);border:1.5px solid ${day.color};color:#1e293b;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(15,23,42,0.14);">
               <span style="color:${day.color};display:inline-flex;">${tSvg}</span>
               <span>${durText}</span>
               <span style="display:inline-block;color:${day.color};font-size:9px;transform:rotate(${Math.round(
@@ -471,7 +472,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             ${bookingDot}
           </div>
           <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ${pinColor};margin-top:-1px;"></div>
-          <div style="margin-top:2px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,0.88);backdrop-filter:blur(8px);color:#1e293b;font-size:11px;font-weight:600;padding:1.5px 7px;border-radius:8px;border:1px solid ${
+          <div style="margin-top:2px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,0.96);color:#1e293b;font-size:11px;font-weight:600;padding:1.5px 7px;border-radius:8px;border:1px solid ${
             isSelected ? pinColor : 'rgba(255,255,255,0.85)'
           };box-shadow:0 2px 8px rgba(15,23,42,0.12);">
             ${escapeHtml(place.name)}

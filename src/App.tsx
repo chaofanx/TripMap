@@ -1618,7 +1618,7 @@ export function App() {
 
   return (
     <Suspense fallback={lazyFallback}>
-      <div className="relative h-dvh w-screen overflow-hidden bg-slate-200">
+      <div className="tripmap-workspace relative h-dvh w-screen overflow-hidden bg-slate-200">
       <input
         ref={headerImportInputRef}
         type="file"
