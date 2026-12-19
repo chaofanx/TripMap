@@ -391,7 +391,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
   };
 
   return (
-    <div className="min-h-dvh w-screen flex items-center justify-center tripmap-ambient-bg p-4">
+    <div className="min-h-dvh w-full flex items-center justify-center tripmap-ambient-bg p-4">
       <Glass intensity="thick" className="w-full max-w-md rounded-3xl overflow-hidden">
         {/* Shared Brand Header */}
         <div className="bg-white/35 border-b border-slate-900/[0.08] px-7 py-5">

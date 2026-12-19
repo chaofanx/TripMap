@@ -512,7 +512,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
     map.fitBounds(bounds, {
       paddingTopLeft: [leftInsetPx + 40, topInsetPx + 56],
-      paddingBottomRight: [48, 56],
+      paddingBottomRight: [48, readOnly ? 124 : 56],
       maxZoom: 15,
     });
   };
@@ -735,7 +735,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           intensity="thick"
           className={`absolute z-[600] rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-[left] duration-200 ${
             readOnly
-              ? 'bottom-3 left-3 right-3 max-w-md mx-auto'
+              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto'
               : 'bottom-4 right-14 sm:right-auto sm:w-[400px]'
           }`}
           style={
@@ -922,7 +922,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       {!selectedPlace && (
         <Glass
           variant="liquid"
-          className="absolute bottom-3 z-[400] text-[11px] text-slate-700 px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200"
+          className={`absolute z-[400] text-[11px] text-slate-700 px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
+            readOnly
+              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
+              : 'bottom-3'
+          }`}
           style={{
             left: `${!readOnly && leftInsetPx > 0 ? leftInsetPx + 14 : 12}px`,
           }}

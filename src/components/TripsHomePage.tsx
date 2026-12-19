@@ -163,7 +163,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   };
 
   return (
-    <div className="h-dvh w-screen tripmap-ambient-bg flex flex-col overflow-y-auto safe-pb">
+    <div className="min-h-dvh w-full tripmap-ambient-bg flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
       {/* Hidden shared JSON file input */}
       {!readOnly && (
         <input
@@ -176,7 +176,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
       )}
 
       {/* Top Floating Liquid Glass Navigation Bar */}
-      <div className="sticky top-0 z-20 px-3 sm:px-6 pt-3 pb-1 shrink-0 safe-pt">
+      <div className="sticky top-0 z-20 px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-1 shrink-0">
         <Glass
           variant="liquid"
           className="max-w-6xl mx-auto rounded-2xl px-4 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4"

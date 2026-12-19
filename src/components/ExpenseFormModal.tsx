@@ -617,7 +617,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
             {/* Footer Actions */}
             {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-rose-600 font-medium">{errorMsg}</p>}
-            <div className="px-5 py-3.5 bg-white/35 border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0 safe-pb">
+            <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 disabled={saving}
