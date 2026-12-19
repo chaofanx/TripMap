@@ -231,8 +231,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const handleAddPasskey = async () => {
     setAddingPasskey(true);
     setNotice(null);
-    // Management panel allows both platform authenticators and external security keys (promotion = false)
-    const res = await registerNewPasskey(false);
+    const res = await registerNewPasskey();
     setAddingPasskey(false);
     if (res.ok) {
       if (res.credentials) setPasskeys(res.credentials);
@@ -607,7 +606,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               <div className="text-xs font-bold text-slate-800">{label}</div>
                               <div className="text-[11px] text-slate-500 truncate">
                                 {account
-                                  ? `已绑定：${account.providerName || account.providerEmail || '已连接'}`
+                                  ? '已绑定'
                                   : '尚未绑定'}
                               </div>
                             </div>

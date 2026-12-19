@@ -285,7 +285,7 @@ export async function loginWithPasskeyButton(
 }
 
 /** Register a new passkey for the currently signed-in user */
-export async function registerNewPasskey(promotion = false): Promise<{
+export async function registerNewPasskey(): Promise<{
   ok: boolean;
   passkey?: PasskeyCredentialItem;
   credentials?: PasskeyCredentialItem[];
@@ -298,7 +298,7 @@ export async function registerNewPasskey(promotion = false): Promise<{
     return { ok: false, message: '当前浏览器不支持创建通行密钥' };
   }
 
-  const optResult = await api.post<PasskeyOptionsResponse>('/api/account/passkeys/register/options', { promotion });
+  const optResult = await api.post<PasskeyOptionsResponse>('/api/account/passkeys/register/options');
   const optData = optResult.data;
   if (!optResult.ok || !optData.ok || !optData.options) {
     return {

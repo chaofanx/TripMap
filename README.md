@@ -81,7 +81,7 @@ Open `http://127.0.0.1:5173` in your browser.
 
 1. Fork or import this repository into Vercel.
 2. Bind or fill in the PostgreSQL connection variables (`DATABASE_URL` / `DATABASE_URL_POOLED`) in the Vercel project.
-3. Set `APP_ACCESS_CODE`, `BETTER_AUTH_SECRET` and `APP_ORIGIN`. Before upgrading, confirm admin password access, back up the database, and review the changes from `pnpm db:push`. Existing sessions expire. First password login upgrades the credential while retaining the workspace. Update OAuth callbacks as listed above and link social accounts and passkeys again in settings. New users must redeem an invitation before linking social accounts.
+3. Set `APP_ACCESS_CODE`, `BETTER_AUTH_SECRET` and `APP_ORIGIN`. When upgrading from legacy authentication, back up the database and use transitional release `6f83390` to sign in with passwords and relink social accounts and passkeys. Confirm all users can sign in through Better Auth before deploying this version and syncing the database. This version removes legacy auth tables and the old password field.
 4. Use the default build command `pnpm build` (runs `prisma generate && tsc -b && vite build`).
 5. Sync the schema once before deployment, or locally against the production database:
 

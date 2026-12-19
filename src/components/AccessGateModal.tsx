@@ -330,7 +330,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
     if (!promotedUser) return;
     setPromotingPasskey(true);
     setError('');
-    const res = await registerNewPasskey(true);
+    const res = await registerNewPasskey();
     setPromotingPasskey(false);
     if (res.ok) {
       onUnlocked(res.user || promotedUser);

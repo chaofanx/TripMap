@@ -1,4 +1,3 @@
-import { scryptSync } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -96,14 +95,11 @@ test('Hono and Better Auth enforce invite-only login and workspace access', asyn
   await request('/api/auth/login', 200, { ...admin, password: 'changed-password' });
   await request('/api/auth/logout', 200, {});
 
-  const salt = Buffer.from('legacy-test-salt');
-  const digest = scryptSync(admin.password, salt, 64);
-  const legacy = await prisma.user.create({ data: {
-    id: 'old-admin', username: 'previous', displayName: 'Previous', passkeyUserId: 'old-key',
-    passwordHash: ['scrypt', salt.toString('base64url'), digest.toString('base64url')].join('$'),
-  } });
-  const upgraded = await request('/api/auth/login', 200, { ...admin, username: legacy.username });
-  assert.equal(upgraded.user.id, legacy.id);
-  assert.equal((await prisma.user.findUnique({ where: { id: legacy.id } })).passwordHash, null);
-  assert.equal(await prisma.account.count({ where: { userId: legacy.id, providerId: 'credential' } }), 1);
+  await request('/api/auth/login', 401, admin);
+  const login = await request('/api/auth/login', 200, { ...admin, password: 'changed-password' });
+  assert.equal(login.user.id, user.id);
+  assert.equal(login.user.hasPassword, true);
+  assert.deepEqual(login.user.oauthAccounts, []);
+  assert.equal(await prisma.account.count({ where: { userId: user.id, providerId: 'credential' } }), 1);
+  await request('/api/account/password', 401, { currentPassword: 'wrong-password', newPassword: 'another-password' }, 'PUT');
 });

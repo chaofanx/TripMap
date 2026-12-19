@@ -14,8 +14,6 @@ export interface AuthUser {
   passkeyCount: number;
   oauthAccounts: Array<{
     provider: string;
-    providerEmail: string;
-    providerName: string;
   }>;
   createdAt: string;
 }
@@ -43,7 +41,6 @@ export interface InviteInfo {
   expiresAt?: string;
   targetDisplayName?: string;
   targetUsername?: string;
-  oauthProviders?: OAuthProvider[];
   message?: string;
 }
 
@@ -114,7 +111,6 @@ interface InviteResponse {
   expiresAt?: string;
   targetDisplayName?: string;
   targetUsername?: string;
-  oauthProviders?: OAuthProvider[];
 }
 
 interface CurrentAccountResponse {
@@ -235,7 +231,6 @@ export async function fetchInviteInfo(code: string): Promise<InviteInfo> {
       expiresAt: data.expiresAt,
       targetDisplayName: data.targetDisplayName,
       targetUsername: data.targetUsername,
-      oauthProviders: Array.isArray(data.oauthProviders) ? data.oauthProviders : [],
     };
   }
   return {
@@ -431,25 +426,4 @@ export function getOAuthStartUrl(
 ): string {
   const params = new URLSearchParams({ mode });
   return `/api/auth/oauth/${provider}/start?${params.toString()}`;
-}
-
-export function formatAuthErrorCode(code: string | null): string {
-  if (!code) return '';
-  const map: Record<string, string> = {
-    oauth_failed: '第三方认证失败，请先用密码登录并在账号设置中绑定第三方账号',
-    oauth_not_configured: '该第三方登录尚未在环境变量中配置',
-    oauth_cancelled: '已取消第三方登录授权',
-    oauth_state_mismatch: '第三方登录安全校验未通过，请重试',
-    oauth_expired: '第三方登录已过期，请重新发起',
-    oauth_exchange_failed: '连接第三方登录服务失败，请检查网络或稍后再试',
-    oauth_profile_invalid: '未能从第三方平台获取到有效账号信息',
-    oauth_not_linked: '该第三方账号尚未加入本站点：请联系管理员获取邀请链接，或先登录后在账号设置中绑定',
-    oauth_already_bound_other: '该第三方账号已绑定到其他成员账号',
-    account_disabled: '该账号已被管理员停用',
-    invalid_invite: '邀请链接无效、已使用或已过期',
-    invalid_setup_code: '初始部署口令（APP_ACCESS_CODE）不正确',
-    already_initialized: '站点已完成管理员初始化，请直接登录',
-    login_required: '请先登录后再绑定第三方账号',
-  };
-  return map[code] || `登录失败：${code}`;
 }

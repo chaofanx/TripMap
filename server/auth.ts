@@ -21,8 +21,6 @@ export interface AuthUserDTO {
   passkeyCount: number;
   oauthAccounts: Array<{
     provider: string;
-    providerEmail: string;
-    providerName: string;
   }>;
   createdAt: string;
 }
@@ -102,24 +100,6 @@ export function generatePasskeyUserId(): string {
   return crypto.randomBytes(32).toString('base64url');
 }
 
-export function verifyPassword(password: string, storedHash: string | null | undefined): Promise<boolean> {
-  if (!storedHash) return Promise.resolve(false);
-  const parts = storedHash.split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return Promise.resolve(false);
-  const [, saltB64, hashB64] = parts;
-  const salt = Buffer.from(saltB64, 'base64url');
-  const expected = Buffer.from(hashB64, 'base64url');
-  return new Promise((resolve) => {
-    crypto.scrypt(password, salt, expected.length, (err, derived) => {
-      if (err || derived.length !== expected.length) {
-        resolve(false);
-        return;
-      }
-      resolve(crypto.timingSafeEqual(derived, expected));
-    });
-  });
-}
-
 export function normalizeUsername(raw: string): string {
   return String(raw || '')
     .trim()
@@ -171,7 +151,6 @@ export function serializeUser(row: {
   displayName: string;
   avatarUrl: string;
   role: string;
-  passwordHash: string | null;
   createdAt: Date;
   _count?: { passkeys?: number };
   accounts: Array<{ providerId: string }>;
@@ -184,11 +163,9 @@ export function serializeUser(row: {
     avatarUrl: row.avatarUrl || '',
     role: row.role === 'admin' ? 'admin' : 'member',
     passkeyCount: row._count?.passkeys ?? 0,
-    hasPassword: Boolean(row.passwordHash) || row.accounts.some(a => a.providerId === 'credential'),
+    hasPassword: row.accounts.some(a => a.providerId === 'credential'),
     oauthAccounts: row.accounts.filter(a => a.providerId !== 'credential').map(a => ({
       provider: a.providerId,
-      providerEmail: '',
-      providerName: '',
     })),
     createdAt: row.createdAt.toISOString(),
   };
@@ -261,7 +238,7 @@ export async function getAuthBootstrapState(): Promise<{
 export async function createInitialAdminUser(input: {
   username: string;
   displayName: string;
-  passwordHash: string;
+  credentialHash: string;
   avatarUrl?: string;
 }): Promise<AuthUserDTO> {
   const prisma = getPrisma();
@@ -279,7 +256,7 @@ export async function createInitialAdminUser(input: {
         avatarUrl: input.avatarUrl || '',
         role: 'admin',
         email: internalEmail(userId),
-        accounts: { create: { providerId: 'credential', accountId: userId, password: input.passwordHash } },
+        accounts: { create: { providerId: 'credential', accountId: userId, password: input.credentialHash } },
       },
     });
     await tx.tripRecord.updateMany({

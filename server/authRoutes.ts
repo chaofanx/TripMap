@@ -9,7 +9,6 @@ import {
   adminUpdateUserSchema,
   createInviteSchema,
   invitePasskeyOptionsSchema,
-  passkeyRegisterOptionsSchema,
   passkeyRenameSchema,
   passwordLoginSchema,
   oauthModeSchema,
@@ -31,7 +30,6 @@ import {
   loadUserDtoById,
   normalizeUsername,
   revokeAllUserSessions,
-  verifyPassword,
   verifySetupAccessCode,
   type AuthenticatedContext,
 } from './auth.js';
@@ -124,11 +122,11 @@ export async function handlePublicAuthRoutes(
       return true;
     }
 
-    const passwordHash = await hashPassword(body.password);
+    const credentialHash = await hashPassword(body.password);
     const admin = await createInitialAdminUser({
       username,
       displayName: body.displayName,
-      passwordHash,
+      credentialHash,
     });
     await createUserSession(req, res, admin.id);
     sendJson(res, 200, { ok: true, user: admin, migratedTrips: bootstrap.legacyTripCount });
@@ -144,18 +142,10 @@ export async function handlePublicAuthRoutes(
 
     const username = normalizeUsername(body.username);
     const prisma = getPrisma();
-    const userRow = await prisma.user.findUnique({ where: { username } });
-
-    // Upgrade a legacy password only after successful verification, keeping the workspace ID.
-    if (userRow?.passwordHash && !userRow.disabled && await verifyPassword(body.password, userRow.passwordHash)) {
-      await prisma.user.update({
-        where: { id: userRow.id, passwordHash: userRow.passwordHash },
-        data: {
-          email: internalEmail(userRow.id), passwordHash: null,
-          accounts: { create: { providerId: 'credential', accountId: userRow.id, password: await hashPassword(body.password) } },
-        },
-      });
-    }
+    const userRow = await prisma.user.findUnique({
+      where: { username },
+      select: { id: true, disabled: true },
+    });
     const response = await getAuth(req).api.signInEmail({
       ...requestOptions(req),
       body: { email: internalEmail(userRow?.id ?? 'missing'), password: body.password },
@@ -214,7 +204,6 @@ export async function handlePublicAuthRoutes(
       expiresAt: invite.expiresAt.toISOString(),
       targetDisplayName,
       targetUsername,
-      oauthProviders: getConfiguredOAuthProviders(),
     });
     return true;
   }
@@ -285,7 +274,7 @@ export async function handlePublicAuthRoutes(
 
     const userId = generateUserId();
     const passkeyUserId = generatePasskeyUserId();
-    const passwordHash = await hashPassword(body.password);
+    const credentialHash = await hashPassword(body.password);
 
     await prisma.$transaction([
       prisma.user.create({
@@ -296,7 +285,7 @@ export async function handlePublicAuthRoutes(
           displayName,
           role: invite.role === 'admin' ? 'admin' : 'member',
           email: internalEmail(userId),
-          accounts: { create: { providerId: 'credential', accountId: userId, password: passwordHash } },
+          accounts: { create: { providerId: 'credential', accountId: userId, password: credentialHash } },
         },
       }),
       prisma.inviteToken.update({
@@ -483,18 +472,16 @@ export async function handleProtectedAccountRoutes(
     const body = parseOr400(res, updatePasswordSchema, rawBody);
     if (!body) return true;
 
-    const row = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { passwordHash: true, accounts: { where: { providerId: 'credential' }, select: { password: true } } },
+    const credential = await prisma.account.findUnique({
+      where: { userId_providerId: { userId: user.id, providerId: 'credential' } },
+      select: { password: true },
     });
-    const hash = row?.accounts[0]?.password;
-    if (hash || row?.passwordHash) {
+    if (credential?.password) {
       if (!body.currentPassword) {
         sendJson(res, 400, { ok: false, message: '请输入当前密码' });
         return true;
       }
-      const ok = hash ? await verifyCredential({ password: body.currentPassword, hash })
-        : await verifyPassword(body.currentPassword, row?.passwordHash);
+      const ok = await verifyCredential({ password: body.currentPassword, hash: credential.password });
       if (!ok) {
         sendJson(res, 401, { ok: false, message: '当前密码不正确' });
         return true;
@@ -505,7 +492,6 @@ export async function handleProtectedAccountRoutes(
     await prisma.user.update({
       where: { id: user.id },
       data: {
-        passwordHash: null,
         accounts: { upsert: {
           where: { userId_providerId: { userId: user.id, providerId: 'credential' } },
           create: { providerId: 'credential', accountId: user.id, password: nextHash },
@@ -533,9 +519,7 @@ export async function handleProtectedAccountRoutes(
 
   // POST /api/account/passkeys/register/options
   if (pathname === '/api/account/passkeys/register/options' && req.method === 'POST') {
-    const rawBody = await readJsonBody(req, 16 * 1024);
-    const body = parseOr400(res, passkeyRegisterOptionsSchema, rawBody);
-    if (!body) return true;
+    await readJsonBody(req, 16 * 1024);
     const response = await getAuth(req).api.generatePasskeyRegistrationOptions(requestOptions(req));
     forwardCookies(res, response);
     if (!response.ok) {
@@ -711,7 +695,7 @@ export async function handleProtectedAccountRoutes(
           avatarUrl: u.avatarUrl,
           role: u.role === 'admin' ? 'admin' : 'member',
           disabled: u.disabled,
-          hasPassword: Boolean(u.passwordHash) || u.accounts.some(a => a.providerId === 'credential'),
+          hasPassword: u.accounts.some(a => a.providerId === 'credential'),
           passkeyCount: u._count.passkeys,
           oauthProviders: u.accounts.map(a => a.providerId).filter(p => p !== 'credential'),
           tripCount: tripCountMap.get(u.id) || 0,

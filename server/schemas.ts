@@ -73,10 +73,6 @@ export const invitePasskeyOptionsSchema = z.object({
   username: z.string().trim().min(2, '登录名至少 2 个字符').max(40, '登录名最多 40 个字符'),
 });
 
-export const passkeyRegisterOptionsSchema = z.object({
-  promotion: z.boolean().optional().default(false),
-});
-
 export const passkeyRenameSchema = z.object({
   name: z.string().trim().min(1, '名称不能为空').max(60, '名称最多 60 个字符'),
 });

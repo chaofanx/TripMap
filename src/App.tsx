@@ -79,7 +79,6 @@ import { useViewport } from './hooks/useViewport';
 import { isLlmConfigured } from './services/llmService';
 import {
   fetchAuthStatus,
-  formatAuthErrorCode,
   logoutSession,
 } from './services/authService';
 import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
@@ -326,11 +325,10 @@ export function App() {
       const searchParams = new URLSearchParams(window.location.search);
       const errParam = searchParams.get('authError');
       const linkedParam = searchParams.get('linked');
-      const welcomeParam = searchParams.get('welcome');
       if (errParam) {
-        setAuthGateError(formatAuthErrorCode(errParam));
+        setAuthGateError('第三方认证失败，请先用密码登录并在账号设置中绑定第三方账号');
       }
-      if (errParam || linkedParam || welcomeParam) {
+      if (errParam || linkedParam) {
         window.history.replaceState({}, '', window.location.pathname);
       }
 

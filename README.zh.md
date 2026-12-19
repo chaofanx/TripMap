@@ -81,7 +81,7 @@ pnpm dev
 
 1. 将本仓库 Fork 或导入到 Vercel。
 2. 在 Vercel 项目中绑定或填入 PostgreSQL 数据库连接变量（`DATABASE_URL` / `DATABASE_URL_POOLED`）。
-3. 设置 `APP_ACCESS_CODE`、`BETTER_AUTH_SECRET` 和 `APP_ORIGIN`。升级前确认管理员可使用密码登录，备份数据库后执行 `pnpm db:push`，先核对差异。旧会话失效，首次密码登录会将密码凭据转入 Better Auth，保留用户名和工作区。请更新上表中的 OAuth 回调地址，登录后在账号设置重新绑定第三方账号和通行密钥。新用户需先通过邀请加入，第三方账号仅用于绑定后登录。
+3. 设置 `APP_ACCESS_CODE`、`BETTER_AUTH_SECRET` 和 `APP_ORIGIN`。从旧认证版本升级时，先备份数据库，在过渡版本 `6f83390` 完成密码登录并重新绑定第三方账号和通行密钥。确认所有用户均可通过 Better Auth 登录后，再部署当前版本并同步数据库。当前版本会移除旧认证表和旧密码字段。
 4. 构建命令使用默认 `pnpm build`（会自动执行 `prisma generate && tsc -b && vite build`）。
 5. 部署前或在本地指向生产数据库执行一次表结构同步：
 
