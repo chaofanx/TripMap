@@ -7,7 +7,7 @@ import { EllipsisIcon } from "lucide-react"
 import { GlassGroup } from "@/components/glass/glass-group"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/glass/dropdown-menu"
 import { useScrollMinimized, useScrollOverContent } from "@/components/glass/scroll-edge"
-import { useGlassPointer } from "@/hooks/use-glass-pointer"
+import { useGlassPointer } from "@/hooks/useGlassPointer"
 
 /**
  * A floating toolbar on the control layer: groups of buttons that share one liquid

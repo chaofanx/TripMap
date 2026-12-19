@@ -4,7 +4,7 @@ import * as React from "react"
 import { cn } from "@/lib/glass-cn"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
-import { slidingIndicatorClass, useSlidingIndicator } from "@/hooks/use-sliding-indicator"
+import { slidingIndicatorClass, useSlidingIndicator } from "@/hooks/useSlidingIndicator"
 
 type SegmentedControlProps = Omit<
   React.ComponentProps<typeof ToggleGroupPrimitive.Root>,

@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/glass-cn"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
-import { slidingIndicatorClass, useSlidingIndicator } from "@/hooks/use-sliding-indicator"
+import { slidingIndicatorClass, useSlidingIndicator } from "@/hooks/useSlidingIndicator"
 
 function Tabs({ className, orientation = "horizontal", ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
   return (

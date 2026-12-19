@@ -2,7 +2,7 @@ import type * as React from "react"
 import { cn } from "@/lib/glass-cn"
 import { Slot } from "radix-ui"
 
-import { slidingIndicatorClass, useSlidingIndicator } from "@/hooks/use-sliding-indicator"
+import { slidingIndicatorClass, useSlidingIndicator } from "@/hooks/useSlidingIndicator"
 
 const SELECTED = '[data-slot="glass-group-item"]:is([data-state="on"], [aria-pressed="true"], [aria-current="page"], [aria-selected="true"])'
 
