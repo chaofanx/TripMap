@@ -56,10 +56,29 @@ import {
 } from '../utils/geo';
 import { TripMapCanvas } from './TripMapCanvas';
 import { NextStopCard } from './NextStopCard';
-import { beijingTime } from '../utils/nextStop';
+import { tripPhase } from '../utils/tripPhase';
+import { calcExpenseCategoryStats } from '../utils/expense';
+import { searchPoisAcrossCities } from '../services/mapService';
+import type { AmapConfig, DayStop, SearchPoiResult, TripDay } from '../types/trip';
 import { Glass } from '@/components/glass/glass';
 
 interface MobileTripViewerProps {
+  today: string;
+  config: AmapConfig;
+  saving: boolean;
+  saveNotice: React.ReactNode;
+  onPick: (lng: number, lat: number) => void;
+  onBatch: () => void;
+  onPlan: (id: string) => void;
+  onAddDay: () => void;
+  onDate: (id: string, date: string) => void;
+  onAdd: (poi: SearchPoiResult, dayId: string | null) => Promise<void>;
+  onSchedule: (id: string, dayId: string) => Promise<void>;
+  onEditPlace: (place: PlaceItem) => void;
+  onMove: (id: string, index: number, delta: -1 | 1) => Promise<void>;
+  onTransfer: (id: string, stopId: string, day: TripDay) => Promise<void>;
+  onRemove: (dayId: string, id: string) => Promise<void>;
+  onPatch: (dayId: string, id: string, patch: Pick<DayStop, 'stayMinutes' | 'locked'>) => void;
   userId: string;
   trip: TripPlan;
   trips: TripPlan[];
@@ -73,7 +92,7 @@ interface MobileTripViewerProps {
   onOpenEditExpense: (expense: TripExpense) => void;
 }
 
-type MobileTab = 'schedule' | 'map' | 'info';
+type MobileTab = 'schedule' | 'map' | 'pool' | 'info';
 
 function buildAmapNavUrl(place: Pick<PlaceItem, 'lng' | 'lat' | 'name'>): string {
   return `https://uri.amap.com/marker?position=${place.lng},${
@@ -164,6 +183,8 @@ const BigTransportReadCard: React.FC<{
 };
 
 export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
+  today, config, saving, saveNotice, onPick, onBatch, onPlan, onAddDay, onDate,
+  onAdd, onSchedule, onEditPlace, onMove, onTransfer, onRemove, onPatch,
   userId,
   trip,
   trips,
@@ -176,32 +197,27 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   onOpenAddExpense,
   onOpenEditExpense,
 }) => {
-  const focusKey = 'tripmap:day:' + JSON.stringify([userId, trip.id]);
-  const [focusedDayId, setFocusedDayId] = useState(() => {
-    if (trip.days.some(d => d.id === initialFocus)) return initialFocus;
-    try {
-      const saved = JSON.parse(localStorage.getItem(focusKey) || 'null');
-      if (saved?.date === beijingTime(Date.now()).today) {
-        return trip.days.find(d => d.id === saved.id)?.id || 'all';
-      }
-    } catch {
-      // Day filters still work without storage.
-    }
-    return 'all';
-  });
+  const phase = tripPhase(trip.days, today);
+  const current = phase.current;
+  const [focusedDayId, setFocusedDayId] = useState(() =>
+    current?.id || (trip.days.some(d => d.id === initialFocus) ? initialFocus : 'all'));
+  const [preview, setPreview] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [editId, setEditId] = useState('');
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchPoiResult[]>([]);
+  const [notice, setNotice] = useState('');
+  const [searching, setSearching] = useState(false);
+  const target = trip.days.find(d => d.id === focusedDayId) || current || trip.days[0];
   const onChangeFocusedDay = (id: string) => {
     setFocusedDayId(id);
     changeFocus(id);
-    try {
-      localStorage.setItem(focusKey, JSON.stringify({ id, date: beijingTime(Date.now()).today }));
-    } catch {
-      // Keep the filter for this session.
-    }
+    setEditId('');
   };
   const [activeTab, setActiveTab] = useState<MobileTab>('schedule');
+  const scheduleRef = React.useRef<HTMLDivElement>(null);
   const [showTripMenu, setShowTripMenu] = useState(false);
   const [showBigTransport, setShowBigTransport] = useState(false);
-  const [showUnscheduled, setShowUnscheduled] = useState(false);
   const [detailPlace, setDetailPlace] = useState<PlaceItem | null>(null);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
 
@@ -219,7 +235,6 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   const scheduledPlaceIds = useMemo(() => {
     const ids = new Set<string>();
     trip.days.forEach((d) => {
-      d.alternativeIds?.forEach(id => { ids.add(id); });
       d.stops.forEach((s) => {
         ids.add(s.placeId);
       });
@@ -293,6 +308,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     }
     onSelectPlace(placeId);
     setDetailPlace(null);
+    setPicking(false);
     setActiveTab('map');
   };
 
@@ -329,7 +345,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         </button>
 
         <span className="px-2 py-1 rounded-lg bg-white/50 border border-white/65 text-slate-700 text-[10px] font-semibold shrink-0">
-          路书
+          {phase.label}{saving && ' · 同步中'}
         </span>
 
         {/* Trip Switcher Dropdown */}
@@ -382,6 +398,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         )}
       </header>
 
+      {saveNotice}
       {/* Main Tab Viewport */}
       <main className="flex-1 min-h-0 relative overflow-hidden">
         {/* Keep Map Mounted underneath so Leaflet dimensions & panTo stay instant */}
@@ -396,14 +413,25 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             trip={trip}
             focusedDayId={focusedDayId}
             selectedPlaceId={selectedPlaceId}
-            readOnly
+            mobileLayout
+            pickMode={picking && activeTab === 'map'}
+            onMapPickPoint={(lng, lat) => {
+              setPicking(false);
+              onPick(lng, lat);
+            }}
             onChangeFocusedDay={onChangeFocusedDay}
             onSelectPlace={onSelectPlace}
             onViewPlaceDetail={(p) => setDetailPlace(p)}
           />
         </div>
 
-        {/* TAB 1: DAILY SCHEDULE (READ-ONLY TIMELINE) */}
+        {activeTab === 'map' && (
+          <button type="button" className="absolute top-16 left-3 z-30 rounded-full bg-slate-900 text-white px-4 py-2.5 text-xs font-bold shadow"
+            onClick={() => { onSelectPlace(null); setPicking(!picking); }}>
+            {picking ? '轻点地图选址 · 取消' : '＋ 地图选点'}
+          </button>
+        )}
+        {/* Daily schedule */}
         {activeTab === 'schedule' && (
           <div className="absolute inset-0 z-10 flex flex-col tripmap-ambient-bg">
             {/* Day Filter Bar */}
@@ -433,16 +461,40 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: d.color }}
                     />
-                    Day {d.dayNumber}
+                    D{d.dayNumber} {current?.id === d.id ? '今天' : d.date?.slice(5)}
                   </button>
                 );
               })}
             </div>
 
+            <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold overflow-x-auto shrink-0 whitespace-nowrap">
+              {current && (focusedDayId !== current.id || preview) && (
+                <button type="button" className="glass-btn-active rounded-full py-2.5 px-3" onClick={() => {
+                  scheduleRef.current?.scrollTo({ top: 0 });
+                  onChangeFocusedDay(current.id);
+                  setPreview(false);
+                }}>回到今天</button>
+              )}
+              <button type="button" className="glass-btn-primary rounded-full py-2.5 px-3" onClick={() => setActiveTab('pool')}>
+                ＋ {current && current.id === focusedDayId ? '临时加站' : '添加地点'}
+              </button>
+              {target && <button type="button" className="glass-btn rounded-full py-2.5 px-3" onClick={() => onPlan(target.id)}>AI 排程</button>}
+              {!current && target && <button type="button" className="glass-btn rounded-full py-2.5 px-3" onClick={() => {
+                if (!preview) onChangeFocusedDay(target.id);
+                setPreview(!preview);
+              }}>{preview ? '返回安排' : '预览路书'}</button>}
+              <button type="button" className="glass-btn rounded-full py-2.5 px-3" onClick={onAddDay}>增加一天</button>
+            </div>
             {/* Scrollable Schedule Content */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3.5 pb-20">
-              <NextStopCard userId={userId} trip={trip} places={placeById}
-                focusedDayId={focusedDayId} navigationUrl={buildAmapNavUrl} />
+            <div key={focusedDayId} ref={scheduleRef} className="flex-1 overflow-y-auto p-3 space-y-3.5 pb-20">
+              {phase.kind === 'review' && !preview && (
+                <button type="button" onClick={() => setActiveTab('info')} className="w-full glass-btn rounded-2xl p-4 text-left text-sm font-semibold">
+                  路线回顾 · {trip.days.length} 天 {trip.days.reduce((n, d) => n + d.stops.length, 0)} 站
+                  <span className="block mt-1 text-sky-800">实际开销 ¥{calcExpenseCategoryStats(trip.expenses || []).total.toFixed(2)} · 查看账本 →</span>
+                </button>
+              )}
+              {(current || preview) && <NextStopCard userId={userId} trip={trip} places={placeById}
+                focusedDayId={target?.id || focusedDayId} preview={preview || target?.id !== current?.id} navigationUrl={buildAmapNavUrl} />}
               {/* Round-Trip Big Transport Summary Card */}
               {(trip.outboundFlight || trip.returnFlight) && (
                 <Glass intensity="default" className="rounded-2xl overflow-hidden">
@@ -568,11 +620,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           {day.title || '当日行程'}
                         </span>
                       </div>
-                      {day.date && (
-                        <span className="text-[11px] text-slate-500 font-medium shrink-0">
-                          {day.date}
-                        </span>
-                      )}
+                      <input type="date" aria-label={'第' + day.dayNumber + '天日期'} value={day.date || ''}
+                        className="rounded-lg bg-white/70 text-xs px-2 py-1.5 w-32 text-slate-700"
+                        onChange={e => onDate(day.id, e.target.value)} />
                     </div>
 
                     {/* Quiet Workload Meter */}
@@ -696,7 +746,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       )}
                                       <h3 className="text-sm font-semibold text-slate-900 leading-snug inline-flex items-center gap-1.5">
                                         <CategoryIcon category={place.category} className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
-                                        <span>{place.name}</span>
+                                        <span>{place.name}{stop.locked && ' · 已锁定'}</span>
                                       </h3>
                                     </div>
 
@@ -754,8 +804,44 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   </div>
                                 </div>
 
+                                {editId === stop.id && (
+                                  <div className="rounded-xl bg-white/75 p-3 space-y-3 text-xs">
+                                    <div className="flex gap-2">
+                                      <button type="button" className="glass-btn flex-1 rounded-lg py-2 disabled:opacity-40" disabled={!idx}
+                                        onClick={() => void onMove(day.id, idx, -1)}>↑ 上移</button>
+                                      <button type="button" className="glass-btn flex-1 rounded-lg py-2 disabled:opacity-40" disabled={!nextStop}
+                                        onClick={() => void onMove(day.id, idx, 1)}>↓ 下移</button>
+                                      <button type="button" className="glass-btn flex-1 rounded-lg py-2" onClick={() => onPatch(day.id, stop.id, { locked: !stop.locked })}>
+                                        {stop.locked ? '取消锁定' : '锁定站点'}
+                                      </button>
+                                    </div>
+                                    <form className="flex gap-2 items-center" onSubmit={e => {
+                                      e.preventDefault();
+                                      onPatch(day.id, stop.id, { stayMinutes: Number(new FormData(e.currentTarget).get('minutes')) });
+                                      setEditId('');
+                                    }}>
+                                      <label>停留 <input name="minutes" type="number" required min={0} max={1440} defaultValue={mins}
+                                        className="w-20 rounded-lg bg-white border border-slate-200 p-2" /> 分钟</label>
+                                      <button type="submit" className="ml-auto glass-btn-active rounded-lg px-3 py-2">保存</button>
+                                    </form>
+                                    <div className="flex gap-2 items-center justify-between">
+                                      <select aria-label="移到另一天" value="" className="glass-btn rounded-lg p-2" onChange={e => {
+                                        const dest = trip.days.find(d => d.id === e.target.value);
+                                        if (dest) void onTransfer(day.id, stop.id, dest);
+                                        setEditId('');
+                                      }}>
+                                        <option value="" disabled>移到另一天</option>
+                                        {trip.days.filter(d => d !== day).map(d => <option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</option>)}
+                                      </select>
+                                      <button type="button" className="py-2 text-rose-700" onClick={() => void onRemove(day.id, stop.id)}>移回候选</button>
+                                    </div>
+                                  </div>
+                                )}
                                 {/* Thumb-friendly Action Strip */}
-                                <div className="flex items-center gap-2 pt-2 border-t border-slate-900/[0.06]">
+                                <div className="flex items-center gap-1 pt-2 border-t border-slate-900/[0.06] whitespace-nowrap">
+                                  <button type="button" className="text-xs font-bold text-sky-900 p-2" onClick={() => setEditId(editId === stop.id ? '' : stop.id)}>
+                                    {editId === stop.id ? '收起' : '调整'}
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => setDetailPlace(place)}
@@ -839,80 +925,74 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 );
               })}
 
-              {/* Collapsible Unscheduled / Backup Places Pool */}
-              {unscheduledPlaces.length > 0 && (
-                <Glass intensity="regular" className="rounded-2xl overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setShowUnscheduled((v) => !v)}
-                    className="w-full px-4 py-3 flex items-center justify-between text-left cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Bookmark className="w-4 h-4 text-orange-500" />
-                      <span className="text-xs font-extrabold text-slate-800">
-                        备选 / 未排入日程的收藏点 ({unscheduledPlaces.length})
-                      </span>
-                    </div>
-                    {showUnscheduled ? (
-                      <ChevronUp className="w-4 h-4 text-slate-400" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4 text-slate-400" />
-                    )}
-                  </button>
-
-                  {showUnscheduled && (
-                    <div className="px-3 pb-3 pt-1 border-t border-slate-100 space-y-2">
-                      {unscheduledPlaces.map((place) => {
-                        const meta = CATEGORY_META[place.category];
-                        return (
-                          <div
-                            key={place.id}
-                            className="rounded-xl border border-slate-200/80 p-2.5 flex items-center justify-between gap-2 bg-slate-50/50"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setDetailPlace(place)}
-                              className="min-w-0 flex-1 text-left cursor-pointer"
-                            >
-                              <div className="text-xs font-bold text-slate-900 truncate">
-                                {meta.emoji} {place.name}
-                              </div>
-                              <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                                {place.priority === 'confirmed' ? '⭐必去' : '🤔备选'}
-                                {place.notes ? ` · ${place.notes}` : place.address ? ` · ${place.address}` : ''}
-                              </div>
-                            </button>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => handleLocateOnMap(place.id, 'all')}
-                                className="p-2 rounded-lg bg-white border border-slate-200 text-orange-600 cursor-pointer"
-                                aria-label="地图定位"
-                              >
-                                <MapPin className="w-3.5 h-3.5" />
-                              </button>
-                              <a
-                                href={buildAmapNavUrl(place)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="p-2 rounded-lg bg-sky-600 text-white"
-                                aria-label="高德导航"
-                              >
-                                <Navigation className="w-3.5 h-3.5" />
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </Glass>
-              )}
-
-              <div className="text-center text-[11px] text-slate-500 py-2">
-                行程路线为随身只读 · 「账本与住宿」支持随时记账
-              </div>
             </div>
+          </div>
+        )}
+
+        {activeTab === 'pool' && (
+          <div className="absolute inset-0 z-10 overflow-y-auto tripmap-ambient-bg p-3 space-y-3 text-xs">
+            <Glass className="rounded-2xl p-3 space-y-3">
+              <form className="flex gap-2" onSubmit={async e => {
+                e.preventDefault();
+                if (!query.trim() || searching) return;
+                setSearching(true);
+                setResults([]);
+                setNotice('');
+                try {
+                  const res = await searchPoisAcrossCities(query.trim(), tripCities, config, false);
+                  setResults(res.items);
+                  setNotice(res.notice || (res.items.length ? '' : '没有找到地点，请换个关键词。'));
+                } catch {
+                  setNotice('搜索失败，请重试。');
+                } finally {
+                  setSearching(false);
+                }
+              }}>
+                <input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="搜索地点"
+                  placeholder={'搜索地点 · ' + citiesLabel} className="min-w-0 flex-1 bg-white/70 rounded-xl p-3 text-sm" />
+                <button type="submit" disabled={searching} className="glass-btn-primary px-4 rounded-xl font-semibold">{searching ? '搜索中' : '搜索'}</button>
+              </form>
+              <div className="flex gap-2 items-center flex-wrap">
+                <button type="button" className="glass-btn py-2 px-3 rounded-lg" onClick={onBatch}>批量导入攻略</button>
+                <button type="button" className="glass-btn py-2 px-3 rounded-lg" onClick={() => { setPicking(true); setActiveTab('map'); }}>地图选点</button>
+                {target ? <select aria-label="加入哪一天" className="ml-auto font-bold p-2 rounded-lg bg-white/75" value={target.id}
+                  onChange={e => onChangeFocusedDay(e.target.value)}>
+                  {trip.days.map(d => <option key={d.id} value={d.id}>D{d.dayNumber} {d.date?.slice(5)}</option>)}
+                </select> : <button type="button" onClick={onAddDay}>增加一天</button>}
+              </div>
+              {notice && <p role="status">{notice}</p>}
+              {results.map((poi, index) => (
+                <div key={poi.name + index} className="flex gap-2 items-center border-t border-white/70 pt-3">
+                  <div className="flex-1 min-w-0"><b>{poi.name}</b><p className="truncate text-slate-500">{poi.address}</p></div>
+                  <button type="button" className="glass-btn px-2 py-2 rounded-lg" onClick={async () => {
+                    await onAdd(poi, null);
+                    setResults(items => items.filter(x => x !== poi));
+                    setNotice('已收藏 ' + poi.name);
+                  }}>收藏</button>
+                  {target && <button type="button" className="glass-btn-active px-2 py-2 rounded-lg" onClick={async () => {
+                    await onAdd(poi, target.id);
+                    onChangeFocusedDay(target.id);
+                    setActiveTab('schedule');
+                  }}>加入 D{target.dayNumber}</button>}
+                </div>
+              ))}
+            </Glass>
+            <h2 className="font-bold text-slate-700 px-1">候选池 · {unscheduledPlaces.length} 处未安排</h2>
+            {unscheduledPlaces.length === 0 && <p className="p-4 text-center text-slate-500">搜索收藏地点，或从行程中移回候选。</p>}
+            {unscheduledPlaces.map(place => (
+              <Glass className="rounded-xl p-3 flex items-center gap-2" key={place.id}>
+                <button type="button" className="flex-1 min-w-0 text-left" onClick={() => setDetailPlace(place)}>
+                  <b>{CATEGORY_META[place.category].emoji} {place.name}</b>
+                  <p className="truncate text-slate-500">{place.address || place.notes}</p>
+                </button>
+                <button type="button" className="py-2 px-1" onClick={() => handleLocateOnMap(place.id, 'all')}>定位</button>
+                {target && <button type="button" className="glass-btn-active px-3 py-2 rounded-lg" onClick={async () => {
+                  await onSchedule(place.id, target.id);
+                  onChangeFocusedDay(target.id);
+                  setActiveTab('schedule');
+                }}>加入 D{target.dayNumber}</button>}
+              </Glass>
+            ))}
           </div>
         )}
 
@@ -1048,7 +1128,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       <div className="shrink-0 px-3 pt-1 pb-2.5 safe-pb z-[1000] pointer-events-none bg-transparent">
         <Glass
           variant="liquid"
-          className="pointer-events-auto rounded-2xl grid grid-cols-3 p-1"
+          className="pointer-events-auto rounded-2xl grid grid-cols-4 p-1"
         >
           <button
             type="button"
@@ -1065,7 +1145,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('map')}
+            onClick={() => { setPicking(false); setActiveTab('map'); }}
             className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
               activeTab === 'map'
                 ? 'bg-white/75 text-slate-900 shadow-2xs'
@@ -1076,6 +1156,12 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             <span>地图</span>
           </button>
 
+          <button type="button" onClick={() => setActiveTab('pool')}
+            className={'py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ' +
+              (activeTab === 'pool' ? 'bg-white/75 text-slate-900 shadow-2xs' : 'text-slate-500')}>
+            <Bookmark className="w-5 h-5" />
+            <span>候选池</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('info')}
@@ -1086,12 +1172,12 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             }`}
           >
             <Wallet className="w-5 h-5" />
-            <span>账本与住宿</span>
+            <span>账本</span>
           </button>
         </Glass>
       </div>
 
-      {/* Read-Only Place Detail Bottom Sheet */}
+      {/* Place detail bottom sheet */}
       {detailPlace && (
         <div
           className="fixed inset-0 z-[1800] flex items-end justify-center bg-slate-900/35"
@@ -1102,6 +1188,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             className="w-full max-w-lg rounded-t-3xl rounded-b-none flex flex-col max-h-[86dvh] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
+            <button type="button" className="pt-3 text-xs text-sky-800 font-bold" onClick={() => {
+              onEditPlace(detailPlace);
+              setDetailPlace(null);
+            }}>编辑地点</button>
             {/* Grabber & Sheet Header */}
             <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 shrink-0">
               <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2.5" />

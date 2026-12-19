@@ -16,10 +16,21 @@ const tripSchema = z.looseObject({
   expenses: z.array(z.unknown()).max(10000).optional(),
 });
 
+const version = z.number().int().positive().max(8640000000000000);
 export const stateSchema = z.object({
-  trips: z.array(tripSchema).max(500),
-  activeTripId: z.string().max(200).optional().default(''),
-});
+  changes: z.array(z.object({
+    trip: tripSchema,
+    version: version.nullable(),
+    sortOrder: z.number().int().min(0).max(499),
+  })).max(500),
+  removed: z.array(z.object({ id: z.string().min(1).max(200), version })).max(500),
+  activeTripId: z.string().max(200),
+}).refine(({ changes, removed }) => {
+  const ids = [...changes.map(c => c.trip.id), ...removed.map(r => r.id)];
+  return ids.length > 0 && new Set(ids).size === ids.length;
+}, '请提交不同的行程编号及版本');
+
+export type TripChanges = z.infer<typeof stateSchema>;
 
 const expenseId = z.string().min(1).max(200);
 export const expenseChangeSchema = z.object({

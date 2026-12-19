@@ -29,7 +29,7 @@ export async function loadInitialState(): Promise<{
   ok: boolean;
   authRequired?: boolean;
   error?: string;
-  savedTrips: { trips: TripPlan[]; activeTripId: string } | null;
+  savedTrips: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
   config: AmapConfig;
 }> {
   try {
@@ -67,10 +67,12 @@ export async function loadInitialState(): Promise<{
 }
 
 export async function persistTripsState(
-  trips: TripPlan[],
-  activeTripId: string
-): Promise<{ ok: boolean; error?: string; authRequired?: boolean }> {
-  const payload = { trips, activeTripId };
+  payload: {
+    changes: { trip: TripPlan; version: number | null; sortOrder: number }[];
+    removed: { id: string; version: number }[];
+    activeTripId: string;
+  }
+): Promise<{ ok: boolean; versions?: Record<string, number>; conflict?: boolean; error?: string; authRequired?: boolean }> {
   try {
     const resp = await fetch('/api/state', {
       method: 'POST',
@@ -82,13 +84,14 @@ export async function persistTripsState(
       return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
     }
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || data.ok === false) {
+    if (!resp.ok || !data.ok || !data.versions) {
       return {
         ok: false,
+        conflict: resp.status === 409,
         error: data.error || data.message || `保存行程到数据库失败 (HTTP ${resp.status})`,
       };
     }
-    return { ok: true };
+    return { ok: true, versions: data.versions };
   } catch (e) {
     return {
       ok: false,

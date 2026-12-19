@@ -396,7 +396,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         className="w-4 h-4 accent-rose-600 rounded cursor-pointer"
                       />
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         <input
                           type="text"
                           value={row.queryName}
@@ -493,7 +493,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         <option value="candidate">🤔 备选</option>
                       </select>
 
-                      <div className="flex-1 min-w-[190px]">
+                      <div className="flex-1 min-w-[80%] sm:min-w-[190px]">
                         {row.searching ? (
                           <span className="text-xs text-slate-400 inline-flex items-center gap-1">
                             <Loader2 className="w-3.5 h-3.5 animate-spin" /> 搜索坐标中...
@@ -586,7 +586,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setStep('paste')}
@@ -598,7 +598,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 <select
                   value={assignDayId}
                   onChange={(e) => setAssignDayId(e.target.value)}
-                  className="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800"
+                  className="max-w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800"
                 >
                   <option value="pool">📥 先放入「待定候选池」（推荐，看图后再排天）</option>
                   {days.map((d) => (

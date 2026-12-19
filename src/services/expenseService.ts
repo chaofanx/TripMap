@@ -2,7 +2,7 @@ import type { TripExpense, TripPlan } from '../types/trip';
 
 export async function persistExpense(
   tripId: string, previous: TripExpense | null, expense: TripExpense | null
-): Promise<TripPlan> {
+): Promise<{ trip: TripPlan; previousVersion: number; version: number }> {
   const response = await fetch('/api/expense', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -18,5 +18,5 @@ export async function persistExpense(
   if (!response.ok || !data?.ok || data.trip?.id !== tripId) {
     throw new Error(data?.error || '无法确认账目是否已保存，请重试。');
   }
-  return data.trip;
+  return data;
 }

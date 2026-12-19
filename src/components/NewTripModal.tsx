@@ -31,9 +31,9 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
   const [departureCity, setDepartureCity] = useState('上海');
   const [cities, setCities] = useState<string[]>(['成都']);
   const [customCityInput, setCustomCityInput] = useState('');
-  const [tripName, setTripName] = useState('元旦成都 3天2晚行程');
+  const [tripName, setTripName] = useState('成都 3天2晚行程');
   const [titleManuallyEdited, setTitleManuallyEdited] = useState(false);
-  const [startDate, setStartDate] = useState('2027-01-01');
+  const [startDate, setStartDate] = useState('');
   const [daysCount, setDaysCount] = useState(3);
   const [travelers, setTravelers] = useState(2);
   const [creating, setCreating] = useState(false);
@@ -42,9 +42,9 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
   if (!isOpen) return null;
 
   const buildAutoTitle = (nextCities: string[], days: number) => {
-    if (nextCities.length === 0) return `元旦旅行 ${days}天行程`;
+    if (nextCities.length === 0) return `旅行 ${days}天行程`;
     const joined = nextCities.join('·');
-    return `元旦${joined} ${days}天${Math.max(1, days - 1)}晚行程`;
+    return `${joined} ${days}天${Math.max(1, days - 1)}晚行程`;
   };
 
   const syncCities = (nextCities: string[]) => {
@@ -110,7 +110,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
   const addDaysToDate = (base: string, offset: number): string => {
     const d = new Date(base);
     if (Number.isNaN(d.getTime())) return '';
-    d.setDate(d.getDate() + offset);
+    d.setUTCDate(d.getUTCDate() + offset);
     return d.toISOString().slice(0, 10);
   };
 
@@ -230,7 +230,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
-      <Glass intensity="thick" className="rounded-3xl w-full max-w-2xl overflow-hidden">
+      <Glass intensity="thick" className="rounded-3xl w-full max-w-2xl overflow-hidden max-h-[95dvh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
@@ -424,7 +424,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" /> 出发日期
@@ -480,7 +480,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 bg-white/45 border-t border-white/70">
+        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 bg-white/45 border-t border-white/70">
           <span className="text-xs text-slate-600 flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-orange-500" /> 支持跨城搜点、分段高铁/打车与按城切换视野
           </span>

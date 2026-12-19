@@ -112,7 +112,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
               当前为{original ? '原路线' : '建议路线'} · 切换对比
             </button>
             <div className="h-[45vh] min-h-72 overflow-hidden rounded-2xl">
-              <TripMapCanvas readOnly selectedPlaceId={null} onSelectPlace={() => {}}
+              <TripMapCanvas mobileLayout selectedPlaceId={null} onSelectPlace={() => {}}
                 focusedDayId={dayId} trip={{ ...trip, days: [shown], places: trip.places.filter(p => visible.has(p.id)) }} />
             </div>
           </div>

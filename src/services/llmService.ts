@@ -1,3 +1,4 @@
+import { protectedStopIds } from '../utils/planning.ts';
 import type {
   AmapConfig,
   PlaceCategory,
@@ -6,9 +7,9 @@ import type {
   TransportMode,
   TripDay,
   TripPlan,
-} from '../types/trip';
-import { getStopMinutes, isTrainTransport } from '../types/trip';
-import { calcStraightDistanceMeters, estimateFallbackSegment } from '../utils/geo';
+} from '../types/trip.ts';
+import { getStopMinutes, isTrainTransport } from '../types/trip.ts';
+import { calcStraightDistanceMeters, estimateFallbackSegment } from '../utils/geo.ts';
 
 /* -------------------------------------------------------------------------- */
 /*  Connection helpers (all calls go through the local proxy: /api/llm/*)     */
@@ -204,7 +205,8 @@ export function buildDayContext(
       ...(p ? brief(p) : { placeId: s.placeId, name: '未知地点' }),
       stayMinutes: p ? getStopMinutes(s, p) : 60,
       currentTimeSlot: s.timeSlot || '',
-      timeSlotLocked: Boolean(s.timeSlot?.trim()) && !s.aiPlanned,
+      protectedStop: Boolean(s.locked),
+      timeSlotLocked: Boolean(s.locked || (s.timeSlot?.trim() && !s.aiPlanned)),
       currentMemo: s.stopMemo || '',
     };
   });
@@ -445,7 +447,7 @@ const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，只�
 
 硬规则：
 1. 已有站点的相对顺序不能改，也不能凭空重排。
-2. timeSlotLocked 为 true 的站点，时间由用户定好了：它的 startTime/endTime 输出 null，其他站点的时间必须围绕它安排。
+2. protectedStop 为 true 的站点已到达或已锁定，不得移除、修改或在它之前加站。timeSlotLocked 为 true 的站点，时间由用户定好了：它的 startTime/endTime 输出 null，其他站点的时间必须围绕它安排。
 3. 其余每个站点给出 startTime / endTime（24 小时制 HH:mm）和 stayMinutes（合理的停留分钟数，结合景点类型与用户节奏偏好）。
 4. 对 modeLocked 为 false 的相邻站点，在 modeToNext 选择交通方式：taxi / transit / walk / train / flight，依据距离、durationMinutesByMode、用户交通偏好；modeLocked 为 true 的保持 currentMode。noteToNext 只写有把握的短说明（≤20 字），不确定的地铁线路号、车次、航班号不要编造，留空即可。
 5. 时间可行：下一站 startTime ≥ 上一站 endTime + 所选交通方式耗时（参考 durationMinutesByMode），并留 5-10 分钟缓冲。整天落在用户的每天开始/结束时间内（航班约束优先）。
@@ -529,10 +531,11 @@ export function normalizeDayPlan(
     [ctx.startHotel?.placeId, ctx.endHotel?.placeId].filter((x): x is string => Boolean(x))
   );
 
+  const fixed = protectedStopIds(day);
   const removedMap = new Map<string, string>();
   if (Array.isArray(raw?.removed)) {
     for (const r of raw.removed) {
-      if (r && stopIds.has(r.ref)) removedMap.set(r.ref, String(r.reason || '').trim());
+      if (r && stopIds.has(r.ref) && !fixed.has(r.ref)) removedMap.set(r.ref, String(r.reason || '').trim());
     }
   }
 
@@ -560,12 +563,13 @@ export function normalizeDayPlan(
     if (t.kind === 'existing' || (stopIds.has(t.ref) && t.kind !== 'pool' && t.kind !== 'search')) {
       if (!stopIds.has(t.ref) || seenExisting.has(t.ref) || removedMap.has(t.ref)) continue;
       seenExisting.add(t.ref);
-      const locked = lockedStops.has(t.ref);
+      const locked = fixed.has(t.ref) || lockedStops.has(t.ref);
       llmOrder.push({
         ...base,
         key: t.ref,
         kind: 'existing',
         stopId: t.ref,
+        ...(fixed.has(t.ref) ? { stayMinutes: null, memo: '', reason: '已到达或锁定，保留原安排', modeToNext: null } : {}),
         startTime: locked ? null : base.startTime,
         endTime: locked ? null : base.endTime,
       });
@@ -648,13 +652,21 @@ export function normalizeDayPlan(
     items.push(...anchoredToRemoved);
   }
 
+  // Discard additions in the protected part of the route before showing the preview.
+  let protectedAhead = fixed.size;
+  for (let i = 0; i < items.length && protectedAhead; i++) {
+    const item = items[i];
+    if (item.kind !== 'existing') items.splice(i--, 1);
+    else if (item.stopId && fixed.has(item.stopId)) protectedAhead--;
+  }
+
   // Locked transport modes must not change
   for (let i = 0; i < items.length - 1; i++) {
     const a = items[i];
     const b = items[i + 1];
     if (a.kind === 'existing' && b.kind === 'existing' && a.stopId && b.stopId) {
       const seg = lockedSeg.get(`${a.stopId}__${b.stopId}`);
-      if (seg?.modeLocked) a.modeToNext = null;
+      if (seg?.modeLocked || fixed.has(b.stopId)) a.modeToNext = null;
     }
   }
 

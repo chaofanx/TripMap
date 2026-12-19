@@ -7,6 +7,7 @@ import { type DayProgress, nextStopDay, progressKey, readProgress, recommendStop
 import { Glass } from './glass/glass';
 
 interface Props {
+  preview?: boolean;
   userId: string;
   trip: TripPlan;
   focusedDayId: string;
@@ -14,7 +15,7 @@ interface Props {
   navigationUrl: (place: PlaceItem) => string;
 }
 
-export function NextStopCard({ userId, trip, focusedDayId, places, navigationUrl }: Props) {
+export function NextStopCard({ preview, userId, trip, focusedDayId, places, navigationUrl }: Props) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
@@ -27,11 +28,12 @@ export function NextStopCard({ userId, trip, focusedDayId, places, navigationUrl
     </Glass>
   );
   const storageKey = progressKey(userId, trip.id, day.id);
-  return <DayCard key={storageKey} storageKey={storageKey} day={day}
+  return <DayCard preview={preview} key={storageKey} storageKey={storageKey} day={day}
     places={places} now={now} navigationUrl={navigationUrl} />;
 }
 
-function DayCard({ storageKey, day, now, places, navigationUrl }: {
+function DayCard({ preview, storageKey, day, now, places, navigationUrl }: {
+  preview?: boolean;
   storageKey: string;
   day: TripDay;
   now: number;
@@ -60,9 +62,9 @@ function DayCard({ storageKey, day, now, places, navigationUrl }: {
   return (
     <Glass intensity="regular" className="rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
       <div className="flex items-center gap-2">
-        <strong className="mr-auto text-[#2E4D7B]">下一站 · D{day.dayNumber} {day.date}</strong>
+        <strong className="mr-auto text-[#2E4D7B]">{preview ? '路书预览' : '下一站'} · D{day.dayNumber} {day.date}</strong>
         <span>本机 {done}/{day.stops.length}</span>
-        <button type="button" className="py-1 font-semibold" onClick={() => save({ arrived: [] })}>重置</button>
+        {!preview && <button type="button" className="py-1 font-semibold" onClick={() => save({ arrived: [] })}>重置</button>}
       </div>
       {stop ? (
         <>
@@ -87,8 +89,8 @@ function DayCard({ storageKey, day, now, places, navigationUrl }: {
               href={navigationUrl(place)} target="_blank" rel="noreferrer">
               <Navigation className="h-3.5 w-3.5" /> 高德导航
             </a>}
-            <button type="button" className="glass-btn-active flex-1 rounded-full py-2.5 font-semibold"
-              onClick={() => save({ arrived: [...progress.arrived, stop.id] })}>标记已到达</button>
+            {!preview && <button type="button" className="glass-btn-active flex-1 rounded-full py-2.5 font-semibold"
+              onClick={() => save({ arrived: [...progress.arrived, stop.id] })}>标记已到达</button>}
           </div>
         </>
       ) : <p>{day.stops.length ? '当天行程已完成' : '当天暂无正式安排'}</p>}
