@@ -1,0 +1,87 @@
+export const fake = {
+  savedTrips: null,
+  config: {
+    amapWebServiceKey: '',
+    amapJsKey: '',
+    amapSecurityCode: '',
+    airlabsApiKey: '',
+    aviationstackKey: '',
+    llmBaseUrl: '',
+    llmApiKey: '',
+    llmModel: '',
+  },
+  prefs: undefined,
+  versions: { trip_1: 123 },
+  lastSavedState: null,
+  lastSavedConfig: null,
+  lastSavedPrefs: null,
+  uploaded: null,
+  savedUploadResult: '/uploads/guide_test.png',
+  uploadedImage: null,
+  expenseResult: null,
+  lastExpense: null,
+};
+
+export function resetFake() {
+  fake.savedTrips = null;
+  fake.config = {
+    amapWebServiceKey: '',
+    amapJsKey: '',
+    amapSecurityCode: '',
+    airlabsApiKey: '',
+    aviationstackKey: '',
+    llmBaseUrl: '',
+    llmApiKey: '',
+    llmModel: '',
+  };
+  fake.prefs = undefined;
+  fake.versions = { trip_1: 123 };
+  fake.lastSavedState = null;
+  fake.lastSavedConfig = null;
+  fake.lastSavedPrefs = null;
+  fake.uploaded = null;
+  fake.savedUploadResult = '/uploads/guide_test.png';
+  fake.uploadedImage = null;
+  fake.expenseResult = null;
+  fake.lastExpense = null;
+}
+
+export async function loadSavedTrips() {
+  return fake.savedTrips;
+}
+
+export async function loadStoredConfig() {
+  return { ...fake.config };
+}
+
+export async function loadUserPlanPrefs() {
+  return fake.prefs;
+}
+
+export async function saveStoredConfig(next) {
+  fake.lastSavedConfig = { ...next };
+  fake.config = { ...next };
+}
+
+export async function saveUserPlanPrefs(workspaceId, prefs) {
+  fake.lastSavedPrefs = { workspaceId, prefs };
+  fake.prefs = prefs;
+}
+
+export async function saveTripsState(workspaceId, payload) {
+  fake.lastSavedState = { workspaceId, payload };
+  return fake.versions;
+}
+
+export async function saveUploadedImage(filename, mimeType, data, workspaceId) {
+  fake.uploaded = { filename, mimeType, size: data.length, workspaceId };
+  return fake.savedUploadResult;
+}
+
+export async function loadUploadedImage() {
+  return fake.uploadedImage;
+}
+
+export function getPrisma() {
+  return { tripRecord: {} };
+}
