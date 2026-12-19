@@ -1,10 +1,11 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Award,
   Banknote,
   BedDouble,
   Bookmark,
+  CalendarCheck2,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -13,7 +14,10 @@ import {
   FileText,
   Home,
   Image as ImageIcon,
+  LayoutGrid,
   Lightbulb,
+  ListChecks,
+  Loader2,
   Luggage,
   Map as MapIcon,
   MapPin,
@@ -37,10 +41,15 @@ import {
   isTrainTransport,
   type FlightInfo,
   type PlaceItem,
+  type RouteSegment,
+  type TripBookingItem,
+  type TripChecklistGroup,
   type TripExpense,
   type TripPlan,
+  type TripSettlement,
+  type TripTransportLeg,
+  type TripTraveler,
 } from '../types/trip';
-import { ExpenseLedgerPanel } from './ExpenseLedgerPanel';
 import type { ExpensePrefill } from '../utils/expense';
 import {
   assessDayWorkload,
@@ -62,11 +71,27 @@ import { searchPoisAcrossCities } from '../services/mapService';
 import type { AmapConfig, DayStop, SearchPoiResult, TripDay } from '../types/trip';
 import { Glass } from '@/components/glass/glass';
 
+const CostsView = lazy(() =>
+  import('./CostsView').then((m) => ({ default: m.CostsView }))
+);
+const TransportsView = lazy(() =>
+  import('./TransportsView').then((m) => ({ default: m.TransportsView }))
+);
+const BookingsView = lazy(() =>
+  import('./BookingsView').then((m) => ({ default: m.BookingsView }))
+);
+const ListsView = lazy(() =>
+  import('./ListsView').then((m) => ({ default: m.ListsView }))
+);
+
 interface MobileTripViewerProps {
   today: string;
   config: AmapConfig;
   saving: boolean;
   saveNotice: React.ReactNode;
+  hasAmapKey: boolean;
+  refreshingRoutes: boolean;
+  currentUser?: { id: string; displayName: string } | null;
   onPick: (lng: number, lat: number) => void;
   onBatch: () => void;
   onPlan: (id: string) => void;
@@ -79,6 +104,15 @@ interface MobileTripViewerProps {
   onTransfer: (id: string, stopId: string, day: TripDay) => Promise<void>;
   onRemove: (dayId: string, id: string) => Promise<void>;
   onPatch: (dayId: string, id: string, patch: Pick<DayStop, 'stayMinutes' | 'locked'>) => void;
+  onUpdateTravelers: (travelers: TripTraveler[], travelersCount: number) => void;
+  onAddSettlement: (settlement: TripSettlement) => void;
+  onRemoveSettlement: (settlementId: string) => void;
+  onOpenFlightManager: () => void;
+  onSaveExtraTransports: (legs: TripTransportLeg[]) => void;
+  onUpdateSegmentPatch: (dayId: string, segKey: string, patch: Partial<RouteSegment>) => void;
+  onRefreshAllRealRoutes: () => void;
+  onSaveBookings: (bookings: TripBookingItem[]) => void;
+  onSaveChecklists: (groups: TripChecklistGroup[]) => void;
   userId: string;
   trip: TripPlan;
   trips: TripPlan[];
@@ -92,7 +126,8 @@ interface MobileTripViewerProps {
   onOpenEditExpense: (expense: TripExpense) => void;
 }
 
-type MobileTab = 'schedule' | 'map' | 'pool' | 'info';
+type MobileTab = 'schedule' | 'map' | 'pool' | 'costs' | 'more';
+type MobileMoreSection = 'transports' | 'bookings' | 'lists' | 'hotels';
 
 function buildAmapNavUrl(place: Pick<PlaceItem, 'lng' | 'lat' | 'name'>): string {
   return `https://uri.amap.com/marker?position=${place.lng},${
@@ -183,8 +218,12 @@ const BigTransportReadCard: React.FC<{
 };
 
 export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
-  today, config, saving, saveNotice, onPick, onBatch, onPlan, onAddDay, onDate,
+  today, config, saving, saveNotice, hasAmapKey, refreshingRoutes, currentUser,
+  onPick, onBatch, onPlan, onAddDay, onDate,
   onAdd, onSchedule, onEditPlace, onMove, onTransfer, onRemove, onPatch,
+  onUpdateTravelers, onAddSettlement, onRemoveSettlement,
+  onOpenFlightManager, onSaveExtraTransports, onUpdateSegmentPatch,
+  onRefreshAllRealRoutes, onSaveBookings, onSaveChecklists,
   userId,
   trip,
   trips,
@@ -214,7 +253,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   const [notice, setNotice] = useState('');
   const [searching, setSearching] = useState(false);
   const target = trip.days.find(d => d.id === focusedDayId) || current || trip.days[0];
-  const tabScrollRef = useRef({ schedule: 0, pool: 0, info: 0 });
+  const tabScrollRef = useRef({ schedule: 0, pool: 0, costs: 0, more: 0 });
   const onChangeFocusedDay = (id: string) => {
     if (id !== focusedDayId) tabScrollRef.current.schedule = 0;
     setFocusedDayId(id);
@@ -222,6 +261,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     setEditId('');
   };
   const [activeTab, setActiveTab] = useState<MobileTab>('schedule');
+  const [moreSection, setMoreSection] = useState<MobileMoreSection>('transports');
   const [mapMounted, setMapMounted] = useState(false);
   const [showTripMenu, setShowTripMenu] = useState(false);
   const [showBigTransport, setShowBigTransport] = useState(false);
@@ -525,7 +565,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             </div>
             <div key={focusedDayId} className="p-3 space-y-3.5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
               {phase.kind === 'review' && !preview && (
-                <button type="button" onClick={() => handleSwitchTab('info')} className="w-full glass-btn rounded-2xl p-4 text-left text-sm font-semibold">
+                <button type="button" onClick={() => handleSwitchTab('costs')} className="w-full glass-btn rounded-2xl p-4 text-left text-sm font-semibold">
                   路线回顾 · {trip.days.length} 天 {trip.days.reduce((n, d) => n + d.stops.length, 0)} 站
                   <span className="block mt-1 text-sky-800">实际开销 ¥{calcExpenseCategoryStats(trip.expenses || []).total.toFixed(2)} · 查看账本 →</span>
                 </button>
@@ -1033,130 +1073,243 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           </div>
         )}
 
-        {/* Expense ledger & hotels */}
-        {activeTab === 'info' && (
-          <div className="p-3 space-y-3.5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-            <ExpenseLedgerPanel
-              trip={trip}
-              placeById={placeById}
-              onOpenAddExpense={onOpenAddExpense}
-              onOpenEditExpense={onOpenEditExpense}
-              onSelectPlace={(pid) => handleLocateOnMap(pid, 'all')}
-            />
+        {/* Costs & Smart Split Tab */}
+        {activeTab === 'costs' && (
+          <div className="pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+            <Suspense
+              fallback={
+                <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#4A6FA5]" />
+                  正在加载费用页…
+                </div>
+              }
+            >
+              <CostsView
+                trip={trip}
+                currentUser={currentUser}
+                onUpdateTravelers={onUpdateTravelers}
+                onAddSettlement={onAddSettlement}
+                onRemoveSettlement={onRemoveSettlement}
+                onOpenAddExpense={onOpenAddExpense}
+                onOpenEditExpense={onOpenEditExpense}
+                onSelectPlace={(pid) => handleLocateOnMap(pid, 'all')}
+              />
+            </Suspense>
+          </div>
+        )}
 
-            {/* Hotels Overview */}
-            <Glass intensity="default" className="rounded-2xl p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <HotelIcon className="w-4 h-4 text-[#4A6FA5]" />
-                  住宿安排与候选酒店 ({hotels.length})
-                </h2>
-              </div>
+        {/* More Vertical Modules: Transports / Bookings / Lists / Hotels */}
+        {activeTab === 'more' && (
+          <div className="pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+            <div className="px-3 pt-3">
+              <Glass
+                variant="liquid"
+                className="rounded-2xl p-1 grid grid-cols-4 gap-1"
+              >
+                {(
+                  [
+                    {
+                      id: 'transports',
+                      label: '交通',
+                      icon: <PlaneTakeoff className="w-3.5 h-3.5" />,
+                    },
+                    {
+                      id: 'bookings',
+                      label: '预订',
+                      icon: <CalendarCheck2 className="w-3.5 h-3.5" />,
+                    },
+                    {
+                      id: 'lists',
+                      label: '清单',
+                      icon: <ListChecks className="w-3.5 h-3.5" />,
+                    },
+                    {
+                      id: 'hotels',
+                      label: '住宿',
+                      icon: <BedDouble className="w-3.5 h-3.5" />,
+                    },
+                  ] as const
+                ).map((item) => {
+                  const active = moreSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setMoreSection(item.id)}
+                      className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white shadow-xs'
+                          : 'text-slate-600 hover:bg-white/60'
+                      }`}
+                    >
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </Glass>
+            </div>
 
-              {hotels.length === 0 ? (
-                <p className="text-xs text-slate-400">暂无保存的酒店信息</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {hotels.map((h) => {
-                    const m = hotelMetrics[h.id];
-                    const assignedDays = trip.days.filter(
-                      (d) => d.stayHotelId === h.id
-                    );
-                    return (
-                      <div
-                        key={h.id}
-                        className={`rounded-xl border p-3 space-y-2 ${
-                          assignedDays.length > 0
-                            ? 'border-[#4A6FA5]/30 bg-white/58'
-                            : 'border-white/65 bg-white/40'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span
-                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                  assignedDays.length > 0
-                                    ? 'glass-btn-active'
-                                    : 'bg-white/55 border border-white/70 text-slate-500'
-                                }`}
-                              >
-                                {assignedDays.length > 0
-                                  ? `已定 ${assignedDays
-                                      .map((d) => `D${d.dayNumber}`)
-                                      .join('/')}`
-                                  : '备选酒店'}
-                              </span>
-                              {m?.isBest && (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full glass-pill-sand inline-flex items-center gap-1">
-                                  <Award className="w-3 h-3" /> 距景点最近
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-sm font-semibold text-slate-900 mt-1">
-                              {h.name}
-                            </div>
-                            {h.address && (
-                              <div className="text-[11px] text-slate-500 mt-0.5">
-                                {h.address}
+            <Suspense
+              fallback={
+                <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#4A6FA5]" />
+                  正在加载…
+                </div>
+              }
+            >
+              {moreSection === 'transports' && (
+                <TransportsView
+                  trip={trip}
+                  hasAmapKey={hasAmapKey}
+                  refreshingRoutes={refreshingRoutes}
+                  onOpenFlightManager={onOpenFlightManager}
+                  onSaveExtraTransports={onSaveExtraTransports}
+                  onUpdateSegmentPatch={onUpdateSegmentPatch}
+                  onRefreshAllRealRoutes={onRefreshAllRealRoutes}
+                  onOpenAddExpense={onOpenAddExpense}
+                  onJumpToDay={(dayId) => {
+                    onChangeFocusedDay(dayId);
+                    handleSwitchTab('schedule');
+                  }}
+                />
+              )}
+
+              {moreSection === 'bookings' && (
+                <BookingsView
+                  trip={trip}
+                  onSaveBookings={onSaveBookings}
+                  onEditPlace={onEditPlace}
+                  onOpenFlightManager={onOpenFlightManager}
+                  onOpenAddExpense={onOpenAddExpense}
+                  onSelectPlaceOnMap={(pid) => handleLocateOnMap(pid, 'all')}
+                />
+              )}
+
+              {moreSection === 'lists' && (
+                <ListsView
+                  trip={trip}
+                  onSaveChecklists={onSaveChecklists}
+                />
+              )}
+
+              {moreSection === 'hotels' && (
+                <div className="p-3">
+                  <Glass intensity="default" className="rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <HotelIcon className="w-4 h-4 text-[#4A6FA5]" />
+                        住宿安排与候选酒店 ({hotels.length})
+                      </h2>
+                    </div>
+
+                    {hotels.length === 0 ? (
+                      <p className="text-xs text-slate-400">暂无保存的酒店信息</p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {hotels.map((h) => {
+                          const m = hotelMetrics[h.id];
+                          const assignedDays = trip.days.filter(
+                            (d) => d.stayHotelId === h.id
+                          );
+                          return (
+                            <div
+                              key={h.id}
+                              className={`rounded-xl border p-3 space-y-2 ${
+                                assignedDays.length > 0
+                                  ? 'border-[#4A6FA5]/30 bg-white/58'
+                                  : 'border-white/65 bg-white/40'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span
+                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                        assignedDays.length > 0
+                                          ? 'glass-btn-active'
+                                          : 'bg-white/55 border border-white/70 text-slate-500'
+                                      }`}
+                                    >
+                                      {assignedDays.length > 0
+                                        ? `已定 ${assignedDays
+                                            .map((d) => `D${d.dayNumber}`)
+                                            .join('/')}`
+                                        : '备选酒店'}
+                                    </span>
+                                    {m?.isBest && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full glass-pill-sand inline-flex items-center gap-1">
+                                        <Award className="w-3 h-3" /> 距景点最近
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-sm font-semibold text-slate-900 mt-1">
+                                    {h.name}
+                                  </div>
+                                  {h.address && (
+                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                      {h.address}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <div className="text-sm font-bold text-[#2E4D7B] tabular-nums">
+                                    {h.cost ? `¥${h.cost}` : '待定'}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">每晚</div>
+                                </div>
                               </div>
-                            )}
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className="text-sm font-bold text-[#2E4D7B] tabular-nums">
-                              {h.cost ? `¥${h.cost}` : '待定'}
+
+                              {coreSpots.length > 0 && m && (
+                                <div className="flex items-center justify-between text-[11px] text-slate-600 bg-white/45 rounded-lg px-2.5 py-1.5 border border-white/65">
+                                  <span>
+                                    距必去点平均{' '}
+                                    <strong className="text-slate-800 tabular-nums">
+                                      {formatDistance(m.avgMeters)}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    3km 内{' '}
+                                    <strong className="text-[#2E4D7B] tabular-nums">
+                                      {m.within3km}/{coreSpots.length}
+                                    </strong>
+                                  </span>
+                                </div>
+                              )}
+
+                              <div className="flex items-center gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailPlace(h)}
+                                  className="flex-1 py-1.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
+                                >
+                                  详情
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleLocateOnMap(h.id, 'all')}
+                                  className="flex-1 py-1.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
+                                >
+                                  看位置
+                                </button>
+                                <a
+                                  href={buildAmapNavUrl(h)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="flex-1 py-1.5 rounded-full glass-btn-active text-xs font-semibold text-center"
+                                >
+                                  高德导航
+                                </a>
+                              </div>
                             </div>
-                            <div className="text-[10px] text-slate-400">每晚</div>
-                          </div>
-                        </div>
-
-                        {coreSpots.length > 0 && m && (
-                          <div className="flex items-center justify-between text-[11px] text-slate-600 bg-white/45 rounded-lg px-2.5 py-1.5 border border-white/65">
-                            <span>
-                              距必去点平均{' '}
-                              <strong className="text-slate-800 tabular-nums">
-                                {formatDistance(m.avgMeters)}
-                              </strong>
-                            </span>
-                            <span>
-                              3km 内{' '}
-                              <strong className="text-[#2E4D7B] tabular-nums">
-                                {m.within3km}/{coreSpots.length}
-                              </strong>
-                            </span>
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setDetailPlace(h)}
-                            className="flex-1 py-1.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
-                          >
-                            详情
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleLocateOnMap(h.id, 'all')}
-                            className="flex-1 py-1.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
-                          >
-                            看位置
-                          </button>
-                          <a
-                            href={buildAmapNavUrl(h)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex-1 py-1.5 rounded-full glass-btn-active text-xs font-semibold text-center"
-                          >
-                            高德导航
-                          </a>
-                        </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
+                    )}
+                  </Glass>
                 </div>
               )}
-            </Glass>
+            </Suspense>
           </div>
         )}
       </main>
@@ -1177,7 +1330,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       <div className="fixed inset-x-0 bottom-[calc(0.625rem+env(safe-area-inset-bottom,0px))] px-3 z-[1000] pointer-events-none bg-transparent">
         <Glass
           variant="liquid"
-          className="pointer-events-auto rounded-2xl grid grid-cols-4 p-1"
+          className="pointer-events-auto rounded-2xl grid grid-cols-5 p-1"
         >
           <button
             type="button"
@@ -1205,23 +1358,43 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             <span>地图</span>
           </button>
 
-          <button type="button" onClick={() => handleSwitchTab('pool')}
-            className={'py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ' +
-              (activeTab === 'pool' ? 'bg-white/75 text-slate-900 shadow-2xs' : 'text-slate-500')}>
+          <button
+            type="button"
+            onClick={() => handleSwitchTab('pool')}
+            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
+              activeTab === 'pool'
+                ? 'bg-white/75 text-slate-900 shadow-2xs'
+                : 'text-slate-500'
+            }`}
+          >
             <Bookmark className="w-5 h-5" />
             <span>候选池</span>
           </button>
+
           <button
             type="button"
-            onClick={() => handleSwitchTab('info')}
+            onClick={() => handleSwitchTab('costs')}
             className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'info'
+              activeTab === 'costs'
                 ? 'bg-white/75 text-slate-900 shadow-2xs'
                 : 'text-slate-500'
             }`}
           >
             <Wallet className="w-5 h-5" />
-            <span>账本</span>
+            <span>费用</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSwitchTab('more')}
+            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
+              activeTab === 'more'
+                ? 'bg-white/75 text-slate-900 shadow-2xs'
+                : 'text-slate-500'
+            }`}
+          >
+            <LayoutGrid className="w-5 h-5" />
+            <span>更多</span>
           </button>
         </Glass>
       </div>

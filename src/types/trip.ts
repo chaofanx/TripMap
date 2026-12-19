@@ -197,6 +197,32 @@ export type ExpenseCategory =
   | 'shopping'
   | 'other';
 
+export type TripWorkspaceTab =
+  | 'plan'
+  | 'transports'
+  | 'bookings'
+  | 'lists'
+  | 'costs';
+
+export interface TripTraveler {
+  id: string;
+  name: string;
+  /** Soft accent hex color for avatar pill */
+  color: string;
+  /** Optional linked workspace User id */
+  userId?: string;
+}
+
+export type ExpenseSplitMode = 'equal' | 'exact' | 'shares' | 'personal';
+
+export interface ExpenseSplitEntry {
+  travelerId: string;
+  /** Allocated share in RMB (CNY), rounded to 2 decimal places */
+  amount: number;
+  /** Optional weight/share count when splitMode === 'shares' */
+  share?: number;
+}
+
 export interface TripExpense {
   id: string;
   category: ExpenseCategory;
@@ -214,7 +240,99 @@ export interface TripExpense {
   placeId?: string;
   /** Optional description or memo */
   note?: string;
+  /** Optional traveler id who paid for this expense */
+  paidBy?: string;
+  /** Optional split strategy across travelers */
+  splitMode?: ExpenseSplitMode;
+  /** Optional per-traveler split breakdown */
+  splits?: ExpenseSplitEntry[];
   createdAt: number;
+}
+
+export interface TripSettlement {
+  id: string;
+  /** Traveler id who transfers money */
+  fromId: string;
+  /** Traveler id who receives money */
+  toId: string;
+  /** Settled amount in RMB (CNY) */
+  amount: number;
+  settledAt: number;
+  note?: string;
+}
+
+export type ExtraTransportKind =
+  | 'flight'
+  | 'train'
+  | 'car'
+  | 'bus'
+  | 'ferry'
+  | 'other';
+
+export interface TripTransportLeg {
+  id: string;
+  kind: ExtraTransportKind;
+  title: string;
+  carrier?: string;
+  code?: string;
+  date: string;
+  depTime?: string;
+  arrTime?: string;
+  arriveDayDiff?: number;
+  depLocation: string;
+  arrLocation: string;
+  durationMinutes?: number;
+  cost?: number;
+  bookingRef?: string;
+  seatInfo?: string;
+  dayId?: string;
+  note?: string;
+  createdAt: number;
+}
+
+export type BookingCategory =
+  | 'hotel'
+  | 'ticket'
+  | 'restaurant'
+  | 'transport'
+  | 'activity'
+  | 'other';
+
+export type BookingStatus = 'pending' | 'booked' | 'cancelled';
+
+export interface TripBookingItem {
+  id: string;
+  title: string;
+  category: BookingCategory;
+  status: BookingStatus;
+  date?: string;
+  time?: string;
+  endDate?: string;
+  confirmationNo?: string;
+  provider?: string;
+  cost?: number;
+  url?: string;
+  note?: string;
+  images?: string[];
+  placeId?: string;
+  dayId?: string;
+  createdAt: number;
+}
+
+export interface TripChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+  assigneeId?: string;
+  quantity?: string;
+  note?: string;
+}
+
+export interface TripChecklistGroup {
+  id: string;
+  title: string;
+  icon?: string;
+  items: TripChecklistItem[];
 }
 
 export interface TripPlan {
@@ -234,11 +352,21 @@ export interface TripPlan {
   centerLat: number;
   zoom: number;
   travelersCount: number;
+  /** Named travelers participating in the trip (used by per-person expenses & checklists) */
+  travelers?: TripTraveler[];
   startDate: string;
   places: PlaceItem[];
   days: TripDay[];
   /** Custom recorded actual expenses (RMB) */
   expenses?: TripExpense[];
+  /** Recorded settlement transfers between travelers */
+  settlements?: TripSettlement[];
+  /** Extra inter-city or custom transport legs beyond outbound/return */
+  extraTransports?: TripTransportLeg[];
+  /** Dedicated reservation / booking records */
+  bookings?: TripBookingItem[];
+  /** Multi-group trip checklists (packing, pre-trip todos, shopping, etc.) */
+  checklists?: TripChecklistGroup[];
   updatedAt: number;
 }
 

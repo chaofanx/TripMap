@@ -119,6 +119,86 @@ const tripDaySchema = z.looseObject({
   dayNote: z.string().max(5000).default(''),
 });
 
+const expenseSplitModeSchema = z.enum(['equal', 'exact', 'shares', 'personal']);
+
+const expenseSplitEntrySchema = z.looseObject({
+  travelerId: z.string().min(1).max(200),
+  amount: z.number().min(0).max(10000000).default(0),
+  share: z.number().min(0).max(100000).optional(),
+});
+
+const travelerSchema = z.looseObject({
+  id: z.string().min(1).max(200),
+  name: z.string().max(100).default(''),
+  color: z.string().max(40).default('#4A6FA5'),
+  userId: z.string().max(200).optional(),
+});
+
+const settlementSchema = z.looseObject({
+  id: z.string().min(1).max(200),
+  fromId: z.string().min(1).max(200),
+  toId: z.string().min(1).max(200),
+  amount: z.number().min(0).max(10000000).default(0),
+  settledAt: z.number().default(0),
+  note: z.string().max(500).optional(),
+});
+
+const extraTransportSchema = z.looseObject({
+  id: z.string().min(1).max(200),
+  kind: z.enum(['flight', 'train', 'car', 'bus', 'ferry', 'other']).default('train'),
+  title: z.string().max(300).default(''),
+  carrier: z.string().max(200).optional(),
+  code: z.string().max(100).optional(),
+  date: z.string().max(100).default(''),
+  depTime: z.string().max(20).optional(),
+  arrTime: z.string().max(20).optional(),
+  arriveDayDiff: z.number().int().min(0).max(30).optional(),
+  depLocation: z.string().max(300).default(''),
+  arrLocation: z.string().max(300).default(''),
+  durationMinutes: z.number().min(0).max(100000).optional(),
+  cost: z.number().min(0).max(10000000).optional(),
+  bookingRef: z.string().max(200).optional(),
+  seatInfo: z.string().max(200).optional(),
+  dayId: z.string().max(200).optional(),
+  note: z.string().max(2000).optional(),
+  createdAt: z.number().default(0),
+});
+
+const bookingItemSchema = z.looseObject({
+  id: z.string().min(1).max(200),
+  title: z.string().max(300).default(''),
+  category: z.enum(['hotel', 'ticket', 'restaurant', 'transport', 'activity', 'other']).default('other'),
+  status: z.enum(['pending', 'booked', 'cancelled']).default('pending'),
+  date: z.string().max(100).optional(),
+  time: z.string().max(20).optional(),
+  endDate: z.string().max(100).optional(),
+  confirmationNo: z.string().max(200).optional(),
+  provider: z.string().max(200).optional(),
+  cost: z.number().min(0).max(10000000).optional(),
+  url: z.string().max(2048).optional(),
+  note: z.string().max(5000).optional(),
+  images: z.array(z.string().max(2048)).max(50).optional(),
+  placeId: z.string().max(200).optional(),
+  dayId: z.string().max(200).optional(),
+  createdAt: z.number().default(0),
+});
+
+const checklistItemSchema = z.looseObject({
+  id: z.string().min(1).max(200),
+  text: z.string().max(500).default(''),
+  done: z.boolean().default(false),
+  assigneeId: z.string().max(200).optional(),
+  quantity: z.string().max(100).optional(),
+  note: z.string().max(1000).optional(),
+});
+
+const checklistGroupSchema = z.looseObject({
+  id: z.string().min(1).max(200),
+  title: z.string().max(200).default(''),
+  icon: z.string().max(40).optional(),
+  items: z.array(checklistItemSchema).max(500).default([]),
+});
+
 const expenseSchema = z.looseObject({
   id: z.string().min(1).max(200),
   category: expenseCategorySchema.default('other'),
@@ -129,6 +209,9 @@ const expenseSchema = z.looseObject({
   dayId: z.string().max(200).optional(),
   placeId: z.string().max(200).optional(),
   note: z.string().max(500).optional(),
+  paidBy: z.string().max(200).optional(),
+  splitMode: expenseSplitModeSchema.optional(),
+  splits: z.array(expenseSplitEntrySchema).max(100).optional(),
   createdAt: z.number().default(0),
 });
 
@@ -148,10 +231,15 @@ export const tripPlanSchema = z.looseObject({
   centerLat: z.number().min(-90).max(90).default(35),
   zoom: z.number().min(1).max(25).default(5),
   travelersCount: z.number().int().min(1).max(1000).default(2),
+  travelers: z.array(travelerSchema).max(100).optional(),
   startDate: z.string().max(100).default(''),
   places: z.array(placeSchema).max(10000).default([]),
   days: z.array(tripDaySchema).max(1000).default([]),
   expenses: z.array(expenseSchema).max(10000).optional(),
+  settlements: z.array(settlementSchema).max(5000).optional(),
+  extraTransports: z.array(extraTransportSchema).max(500).optional(),
+  bookings: z.array(bookingItemSchema).max(1000).optional(),
+  checklists: z.array(checklistGroupSchema).max(100).optional(),
   updatedAt: z.number().default(0),
 });
 

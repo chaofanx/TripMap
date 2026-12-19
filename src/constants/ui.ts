@@ -117,7 +117,7 @@ export function assessDayWorkload(
       barColor: '#94A3B8',
       bgClass: 'bg-slate-100',
       textClass: 'text-slate-600',
-      advice: '从左侧候选池拖入或点击「加入今日」开始规划路线',
+      advice: '从右侧候选池拖入或点击「加入今日」开始规划路线',
       percent: 5,
     };
   }

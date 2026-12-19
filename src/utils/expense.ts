@@ -3,11 +3,19 @@ import {
   getTransportTypeLabel,
   isTrainTransport,
   type ExpenseCategory,
+  type ExpenseSplitMode,
   type PlaceItem,
   type TripDay,
   type TripExpense,
   type TripPlan,
 } from '../types/trip';
+
+export const SPLIT_MODE_LABELS: Record<ExpenseSplitMode, string> = {
+  equal: 'AA 均摊',
+  exact: '指定金额',
+  shares: '按份数',
+  personal: '个人专属',
+};
 
 export interface ExpenseCategoryMeta {
   id: ExpenseCategory;
@@ -397,6 +405,66 @@ export function calcExpenseCategoryStats(
   return { total, stats };
 }
 
+export interface DailyExpenseStat {
+  key: string;
+  label: string;
+  subLabel: string;
+  date: string;
+  dayId?: string;
+  total: number;
+  count: number;
+}
+
+// Use the same day for the trend chart and ledger, including off-trip dates.
+export function expenseDayKey(expense: TripExpense, days: TripDay[]): string {
+  const day = (expense.dayId && days.find((d) => d.id === expense.dayId)) ||
+    (expense.date && days.find((d) => d.date === expense.date));
+  return day ? `day_${day.id}` : `date_${expense.date || ''}`;
+}
+
+export function calcDailyExpenseStats(
+  expenses: TripExpense[],
+  days: TripDay[]
+): DailyExpenseStat[] {
+  const groups = new Map<string, DailyExpenseStat>();
+  for (const day of [...days].sort((a, b) => a.dayNumber - b.dayNumber)) {
+    const key = `day_${day.id}`;
+    groups.set(key, {
+      key,
+      label: `Day ${day.dayNumber}`,
+      subLabel: day.date?.slice(5) || day.title || '',
+      date: day.date || '',
+      dayId: day.id,
+      total: 0,
+      count: 0,
+    });
+  }
+  for (const expense of expenses) {
+    const key = expenseDayKey(expense, days);
+    const group = groups.get(key) ?? {
+      key,
+      label: expense.date?.slice(5) || '未指定',
+      subLabel: expense.date ? '行程外' : '',
+      date: expense.date || '',
+      total: 0,
+      count: 0,
+    };
+    group.total = roundMoney(group.total + (Number(expense.amount) || 0));
+    group.count++;
+    groups.set(key, group);
+  }
+  const ordered = [...groups.values()];
+  const hasUndatedDays = days.some((d) => !d.date);
+  return ordered.sort((a, b) => {
+    // Keep the itinerary intact when some days have no calendar date.
+    if (hasUndatedDays && (a.dayId || b.dayId)) {
+      return Number(Boolean(b.dayId)) - Number(Boolean(a.dayId));
+    }
+    if (!a.date || !b.date) return Number(Boolean(b.date)) - Number(Boolean(a.date));
+    return a.date.localeCompare(b.date);
+  });
+}
+
 export interface ExpenseDateGroup {
   groupKey: string;
   date: string;
@@ -478,6 +546,8 @@ export function exportExpensesCsv(
     trip.days.filter((d) => d.date).map((d) => [d.date, d])
   );
   const placeById = Object.fromEntries(trip.places.map((p) => [p.id, p]));
+  const names = new Map(trip.travelers?.map((t) => [t.id, t.name]));
+  const travelerName = (id: string) => names.get(id) || '已移除成员';
 
   const sorted = [...expenses].sort((a, b) => {
     const dCmp = (a.date || '').localeCompare(b.date || '');
@@ -496,6 +566,9 @@ export function exportExpensesCsv(
     '金额(CNY)',
     '关联地点',
     '备注',
+    '付款人',
+    '分摊方式',
+    '分摊明细',
   ];
 
   const rows: string[][] = [headers];
@@ -519,10 +592,18 @@ export function exportExpensesCsv(
       amount.toFixed(2),
       place ? place.name : '',
       e.note || '',
+      e.paidBy ? travelerName(e.paidBy) : '',
+      e.paidBy && e.splitMode ? SPLIT_MODE_LABELS[e.splitMode] : '',
+      e.paidBy && e.splits
+        ? e.splits.map((s) => {
+            const share = s.share == null ? '' : `（${s.share} 份）`;
+            return `${travelerName(s.travelerId)} ¥${s.amount.toFixed(2)}${share}`;
+          }).join('；')
+        : '',
     ]);
   });
 
-  rows.push(['合计', '', '', '', `共 ${sorted.length} 笔`, total.toFixed(2), '', '']);
+  rows.push(['合计', '', '', '', `共 ${sorted.length} 笔`, total.toFixed(2), '', '', '', '', '']);
 
   const csvBody = rows
     .map((cols) => cols.map((cell) => escapeCsvCell(cell)).join(','))

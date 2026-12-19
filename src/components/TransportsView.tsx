@@ -1,0 +1,571 @@
+import { ArrowRight, Plus, RefreshCw, Route } from 'lucide-react';
+import { useState } from 'react';
+import { Glass } from '@/components/glass/glass';
+import { TransportIcon } from '@/components/icons/TripIcons';
+import { TRANSPORT_META } from '@/constants/ui';
+import {
+  getTransportTypeLabel,
+  type ExtraTransportKind,
+  type FlightInfo,
+  type RouteSegment,
+  type TripDay,
+  type TripPlan,
+  type TripTransportLeg,
+} from '@/types/trip';
+import { type ExpensePrefill, formatMoney, roundMoney } from '@/utils/expense';
+import { formatDistance, formatDuration } from '@/utils/geo';
+
+export interface TransportsViewProps {
+  trip: TripPlan;
+  hasAmapKey: boolean;
+  refreshingRoutes: boolean;
+  onOpenFlightManager: () => void;
+  onSaveExtraTransports: (legs: TripTransportLeg[]) => void;
+  onUpdateSegmentPatch: (dayId: string, segKey: string, patch: Partial<RouteSegment>) => void;
+  onRefreshAllRealRoutes: () => void;
+  onOpenAddExpense: (prefill?: ExpensePrefill) => void;
+  onJumpToDay?: (dayId: string) => void;
+}
+
+const kinds: Record<ExtraTransportKind, string> = {
+  train: '高铁动车',
+  flight: '航班',
+  car: '租车自驾',
+  bus: '大巴',
+  ferry: '渡轮',
+  other: '其他',
+};
+const button = 'glass-btn rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-50';
+const primary = 'glass-btn-primary rounded-full px-4 py-2 text-xs font-semibold';
+const input = 'tripmap-glass-input w-full min-w-0 rounded-xl px-3 py-2 text-sm';
+const action = 'text-xs font-semibold text-[#4A6FA5] hover:underline py-1';
+
+function arrivalOffset(days?: number) {
+  return days ? <sup className="ml-1 text-xs text-[#4A6FA5]">+{days}天</sup> : null;
+}
+
+function BoardingPass({
+  flight,
+  direction,
+  count,
+  day,
+  open,
+  expense,
+}: {
+  flight?: FlightInfo | null;
+  direction: string;
+  count: number;
+  day?: TripDay;
+  open: () => void;
+  expense: TransportsViewProps['onOpenAddExpense'];
+}) {
+  if (!flight)
+    return (
+      <button
+        type="button"
+        onClick={open}
+        className="flex min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-[#4A6FA5]/40 bg-white/30 text-[#4A6FA5] hover:bg-white/60"
+      >
+        <Plus size={18} /> 添加{direction}航班或火车
+      </button>
+    );
+  const label = flight.flightNo || getTransportTypeLabel(flight);
+  const amount = flight.cost == null ? undefined : roundMoney(flight.cost * count);
+  const date = flight.date || day?.date;
+  return (
+    <Glass className="flex min-w-0 flex-col overflow-hidden rounded-3xl wrap-anywhere">
+      <div className="flex flex-wrap items-center gap-2 bg-[#4A6FA5]/10 px-5 py-3 text-[#2C4A76]">
+        <TransportIcon mode={flight.kind ?? 'flight'} className="size-5" />
+        <strong>
+          {direction} · {label}
+        </strong>
+        <span className="text-xs">{flight.airline || getTransportTypeLabel(flight)}</span>
+        <span className="ml-auto text-xs">{date || '日期待定'}</span>
+      </div>
+      <div className="grid flex-1 grid-cols-[1fr_auto_1fr] gap-2 p-5">
+        <div>
+          <strong className="text-2xl tabular-nums">{flight.depTime || '--:--'}</strong>
+          <p>{flight.depAirport || flight.depCity || '出发地待定'}</p>
+          <p className="text-xs text-slate-500">
+            {flight.depIata} {flight.depTerminal}
+          </p>
+        </div>
+        <div className="pt-1 text-center text-xs text-slate-500">
+          {flight.durationMinutes ? formatDuration(flight.durationMinutes) : '时长待定'}
+          <ArrowRight className="mx-auto mt-1 text-[#4A6FA5]" size={18} />
+        </div>
+        <div className="text-right">
+          <strong className="text-2xl tabular-nums">{flight.arrTime || '--:--'}</strong>
+          {arrivalOffset(flight.arriveDayDiff)}
+          <p>{flight.arrAirport || flight.arrCity || '到达地待定'}</p>
+          <p className="text-xs text-slate-500">
+            {flight.arrIata} {flight.arrTerminal}
+          </p>
+        </div>
+      </div>
+      {flight.isReferenceSchedule && (
+        <p className="px-5 pb-2 text-xs text-amber-800">参考时刻，以实际出票为准</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-slate-400/40 px-5 py-3 text-xs">
+        <span>{flight.seatInfo || '座位待定'}</span>
+        <strong className="ml-auto">
+          {amount == null ? '费用待定' : `¥${formatMoney(amount)} / ${count}人`}
+        </strong>
+        <button
+          className={button}
+          type="button"
+          onClick={() =>
+            expense({
+              category: 'transport',
+              amount,
+              date,
+              time: flight.depTime,
+              dayId: day?.id,
+              note: `${direction} ${label}`,
+            })
+          }
+        >
+          记入账单
+        </button>
+      </div>
+    </Glass>
+  );
+}
+
+function LegEditor({
+  leg,
+  trip,
+  close,
+  save,
+}: {
+  leg: TripTransportLeg;
+  trip: TripPlan;
+  close: () => void;
+  save: (next: TripTransportLeg) => void;
+}) {
+  const field = (
+    name: keyof TripTransportLeg,
+    label: string,
+    type = 'text',
+    maxLength = 200
+  ) => (
+    <label className="min-w-0 space-y-1">
+      <span>{label}</span>
+      <input
+        className={input}
+        name={name}
+        defaultValue={leg[name]}
+        type={type}
+        required={name === 'title'}
+        pattern={name === 'title' ? '.*\\S.*' : undefined}
+        maxLength={maxLength}
+        min={type === 'number' ? 0 : undefined}
+        max={
+          type !== 'number'
+            ? undefined
+            : name === 'cost'
+              ? 10000000
+              : name === 'arriveDayDiff'
+                ? 30
+                : 100000
+        }
+        step={name === 'cost' ? 0.01 : undefined}
+      />
+    </label>
+  );
+  return (
+    <dialog
+      ref={(node) => node?.showModal()}
+      className="tripmap-dialog"
+      aria-label="交通段详情"
+      onCancel={close}
+      style={{ width: 'min(100%, 38rem)', maxWidth: '38rem' }}
+    >
+      <Glass intensity="thick" className="max-h-[90dvh] overflow-y-auto rounded-3xl">
+        <form
+          className="space-y-4 p-5 text-xs text-slate-700"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const value = (key: keyof TripTransportLeg) => String(data.get(key) ?? '').trim();
+            const number = (key: keyof TripTransportLeg) =>
+              value(key) ? Number(value(key)) : undefined;
+            save({
+              ...leg,
+              kind: value('kind') as ExtraTransportKind,
+              title: value('title'),
+              carrier: value('carrier'),
+              code: value('code'),
+              date: value('date'),
+              depLocation: value('depLocation'),
+              arrLocation: value('arrLocation'),
+              depTime: value('depTime'),
+              arrTime: value('arrTime'),
+              arriveDayDiff: number('arriveDayDiff'),
+              durationMinutes: number('durationMinutes'),
+              cost: number('cost'),
+              bookingRef: value('bookingRef'),
+              seatInfo: value('seatInfo'),
+              dayId: value('dayId') || undefined,
+              note: value('note'),
+            });
+          }}
+        >
+          <h2 className="text-base font-bold">{leg.id ? '编辑交通段' : '添加城际/补充交通'}</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {field('title', '标题（必填）', 'text', 300)}
+            <label className="space-y-1">
+              <span>交通方式</span>
+              <select name="kind" className={input} defaultValue={leg.kind}>
+                {Object.entries(kinds).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {field('code', '车次 / 航班号', 'text', 100)}
+            {field('carrier', '承运方')}
+            {field('date', '出发日期', 'date')}
+            <label className="min-w-0 space-y-1">
+              <span>关联行程</span>
+              <select name="dayId" className={input} defaultValue={leg.dayId}>
+                <option value="">不关联</option>
+                {trip.days.map((day) => (
+                  <option key={day.id} value={day.id}>
+                    第 {day.dayNumber} 天 · {day.date || day.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {field('depLocation', '出发地', 'text', 300)}
+            {field('arrLocation', '目的地', 'text', 300)}
+            {field('depTime', '出发时间', 'time')}
+            {field('arrTime', '到达时间', 'time')}
+            {field('arriveDayDiff', '跨天数', 'number')}
+            {field('durationMinutes', '时长（分钟）', 'number')}
+            {field('bookingRef', '预订编号')}
+            {field('seatInfo', '座位信息')}
+            {field('cost', '总费用（元）', 'number')}
+            {field('note', '备注', 'text', 2000)}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={button} onClick={close}>
+              取消
+            </button>
+            <button type="submit" className={primary}>
+              保存交通段
+            </button>
+          </div>
+        </form>
+      </Glass>
+    </dialog>
+  );
+}
+
+export const TransportsView = ({
+  trip,
+  hasAmapKey,
+  refreshingRoutes,
+  onOpenFlightManager,
+  onSaveExtraTransports,
+  onUpdateSegmentPatch,
+  onRefreshAllRealRoutes,
+  onOpenAddExpense,
+  onJumpToDay,
+}: TransportsViewProps) => {
+  const [editing, setEditing] = useState<TripTransportLeg | null>(null);
+  const legs = trip.extraTransports ?? [];
+  const count = Math.max(1, trip.travelersCount || 1);
+  const places = new Map(trip.places.map((p) => [p.id, p.name]));
+  const days = trip.days.map((day) => {
+    const pairs = day.stops.slice(1).map((to, i) => {
+      const from = day.stops[i];
+      const key = `${from.id}__${to.id}`;
+      return {
+        key,
+        from: places.get(from.placeId),
+        to: places.get(to.placeId),
+        segment: day.segments[key],
+      };
+    });
+    return {
+      day,
+      pairs,
+      distance: pairs.reduce((sum, p) => sum + (p.segment?.distanceMeters || 0), 0),
+      minutes: pairs.reduce((sum, p) => sum + (p.segment?.durationMinutes || 0), 0),
+      cost: pairs.reduce(
+        (sum, { segment }) =>
+          sum + (segment?.cost || 0) * (segment?.mode === 'taxi' ? 1 : count),
+        0
+      ),
+    };
+  });
+  const flights = [trip.outboundFlight, trip.returnFlight].filter(Boolean);
+  const total =
+    flights.reduce((sum, f) => sum + (f?.cost || 0) * count, 0) +
+    legs.reduce((sum, leg) => sum + (leg.cost || 0), 0) +
+    days.reduce((sum, d) => sum + d.cost, 0);
+  const metrics = [
+    ['往返及补充交通', `${flights.length + legs.length} 段`],
+    ['站间总距离', formatDistance(days.reduce((sum, d) => sum + d.distance, 0))],
+    ['站间总时长', formatDuration(days.reduce((sum, d) => sum + d.minutes, 0))],
+    ['预计交通费', `¥${formatMoney(total)}`],
+  ];
+  const add = () =>
+    setEditing({
+      id: '',
+      kind: 'train',
+      title: '',
+      date: trip.startDate,
+      depLocation: '',
+      arrLocation: '',
+      createdAt: Date.now(),
+    });
+  return (
+    <div className="h-full min-h-0 overflow-y-auto text-sm text-slate-800">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-auto flex items-center gap-2 text-xl font-bold">
+            <Route className="text-[#4A6FA5]" />
+            交通安排
+          </h1>
+          <button className={button} type="button" onClick={onOpenFlightManager}>
+            管理往返大交通
+          </button>
+          <button
+            className={button}
+            type="button"
+            disabled={!hasAmapKey || refreshingRoutes}
+            title={hasAmapKey ? undefined : '请先配置高德 Web 服务 Key'}
+            onClick={onRefreshAllRealRoutes}
+          >
+            <RefreshCw
+              size={13}
+              className={refreshingRoutes ? 'mr-1 inline animate-spin' : 'mr-1 inline'}
+            />
+            {refreshingRoutes ? '刷新中…' : '刷新高德真实路线'}
+          </button>
+          <button type="button" className={primary} onClick={add}>
+            + 添加城际/补充交通
+          </button>
+        </div>
+        <Glass className="grid grid-cols-2 gap-4 rounded-3xl p-5 sm:grid-cols-4">
+          {metrics.map(([label, value]) => (
+            <div key={label}>
+              <p className="text-xs text-slate-500">{label}</p>
+              <p className="mt-1 text-lg font-bold text-[#2C4A76] tabular-nums">{value}</p>
+            </div>
+          ))}
+        </Glass>
+        <section className="space-y-3">
+          <h2 className="text-base font-bold">往返大交通</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            <BoardingPass
+              direction="去程"
+              flight={trip.outboundFlight}
+              day={trip.days[0]}
+              count={count}
+              open={onOpenFlightManager}
+              expense={onOpenAddExpense}
+            />
+            <BoardingPass
+              direction="返程"
+              flight={trip.returnFlight}
+              day={trip.days.at(-1)}
+              count={count}
+              open={onOpenFlightManager}
+              expense={onOpenAddExpense}
+            />
+          </div>
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-base font-bold">城际 / 补充交通段</h2>
+          {!legs.length && (
+            <button
+              className="w-full rounded-2xl border border-dashed border-slate-400/50 p-5 text-[#4A6FA5] hover:bg-white/40"
+              type="button"
+              onClick={add}
+            >
+              + 添加城际车次、租车或渡轮
+            </button>
+          )}
+          {[...legs]
+            .sort(
+              (a, b) =>
+                (a.date || '9999-12-31').localeCompare(b.date || '9999-12-31') ||
+                (a.depTime || '').localeCompare(b.depTime || '')
+            )
+            .map((leg) => (
+              <Glass
+                key={leg.id}
+                className="flex flex-wrap items-center gap-3 rounded-2xl p-4 wrap-anywhere"
+              >
+                <div className="min-w-0 flex-auto space-y-1">
+                  <p>
+                    <span className="mr-2 rounded-lg bg-[#4A6FA5]/10 px-2 py-1 text-xs text-[#2C4A76]">
+                      {kinds[leg.kind]}
+                    </span>
+                    <strong>{leg.title}</strong> {leg.code} {leg.carrier}
+                  </p>
+                  <p>
+                    {leg.date || '日期待定'} · {leg.depLocation} {leg.depTime} →{' '}
+                    {leg.arrLocation} {leg.arrTime}
+                    {arrivalOffset(leg.arriveDayDiff)}
+                    {leg.durationMinutes ? ` · ${formatDuration(leg.durationMinutes)}` : ''}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {[leg.seatInfo, leg.bookingRef && `预订号 ${leg.bookingRef}`, leg.note]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+                <strong>{leg.cost == null ? '费用待定' : `¥${formatMoney(leg.cost)}`}</strong>
+                <button type="button" className={action} onClick={() => setEditing(leg)}>
+                  编辑
+                </button>
+                <button
+                  type="button"
+                  className="py-1 text-xs text-rose-700"
+                  onClick={() => {
+                    if (window.confirm(`删除交通段「${leg.title}」？`))
+                      onSaveExtraTransports(legs.filter((l) => l.id !== leg.id));
+                  }}
+                >
+                  删除
+                </button>
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() =>
+                    onOpenAddExpense({
+                      category: 'transport',
+                      amount: leg.cost,
+                      date: leg.date,
+                      time: leg.depTime,
+                      dayId: leg.dayId,
+                      note: [leg.title, leg.code].filter(Boolean).join(' '),
+                    })
+                  }
+                >
+                  记入账单
+                </button>
+              </Glass>
+            ))}
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-base font-bold">每日市内交通汇总</h2>
+          {!days.length && <p className="text-slate-500">请先添加行程日。</p>}
+          {days.map(({ day, pairs, distance, minutes, cost }) => (
+            <Glass key={day.id} className="divide-y divide-slate-900/5 rounded-2xl px-4">
+              <div className="flex flex-wrap items-center gap-3 py-3">
+                <strong style={{ borderColor: day.color }} className="border-l-4 pl-2">
+                  第 {day.dayNumber} 天 {day.title}
+                </strong>
+                <span className="text-xs text-slate-500">
+                  {day.date} · {formatDistance(distance)} · {formatDuration(minutes)} · ¥
+                  {formatMoney(cost)}
+                </span>
+                {onJumpToDay && (
+                  <button
+                    type="button"
+                    className={`${action} ml-auto`}
+                    onClick={() => onJumpToDay(day.id)}
+                  >
+                    查看当日排程
+                  </button>
+                )}
+              </div>
+              {!pairs.length && (
+                <p className="py-3 text-xs text-slate-500">
+                  当天安排两个以上地点即可查看路线。
+                </p>
+              )}
+              {pairs.map(({ key, from, to, segment }) => (
+                <div key={key} className="grid items-center gap-3 py-3 sm:grid-cols-[1fr_44%]">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {segment && (
+                      <span
+                        title={TRANSPORT_META[segment.mode].label}
+                        style={{ color: TRANSPORT_META[segment.mode].color }}
+                      >
+                        <TransportIcon mode={segment.mode} className="size-5" />
+                      </span>
+                    )}
+                    <div className="wrap-anywhere">
+                      <p className="font-semibold">
+                        {from || '未知地点'} → {to || '未知地点'}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {segment
+                          ? [
+                              TRANSPORT_META[segment.mode].short,
+                              formatDistance(segment.distanceMeters),
+                              formatDuration(segment.durationMinutes),
+                              segment.autoSummary,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')
+                          : '路线待规划'}
+                      </p>
+                    </div>
+                  </div>
+                  {segment && (
+                    <div className="flex items-end gap-2 text-xs text-slate-500">
+                      <label className="w-24 shrink-0">
+                        {segment.mode === 'taxi' ? '整车（元）' : '票价（元/人）'}
+                        <input
+                          className={input}
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          placeholder="0"
+                          value={segment.cost || ''}
+                          onChange={(e) =>
+                            onUpdateSegmentPatch(day.id, key, {
+                              costUserSet: true,
+                              cost: Math.max(0, Number(e.target.value) || 0),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="min-w-0 flex-1">
+                        交通备注
+                        <input
+                          className={input}
+                          maxLength={2000}
+                          placeholder="车次、换乘等"
+                          value={segment.transportNote}
+                          onChange={(e) =>
+                            onUpdateSegmentPatch(day.id, key, { transportNote: e.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </Glass>
+          ))}
+        </section>
+        {editing && (
+          <LegEditor
+            leg={editing}
+            trip={trip}
+            close={() => setEditing(null)}
+            save={(next) => {
+              onSaveExtraTransports(
+                next.id
+                  ? legs.map((l) => (l.id === next.id ? next : l))
+                  : [...legs, { ...next, id: crypto.randomUUID() }]
+              );
+              setEditing(null);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default TransportsView;

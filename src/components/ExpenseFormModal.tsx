@@ -12,9 +12,12 @@ import { Glass } from '@/components/glass/glass';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
   ExpenseCategory,
+  ExpenseSplitEntry,
+  ExpenseSplitMode,
   PlaceItem,
   TripDay,
   TripExpense,
+  TripTraveler,
 } from '@/types/trip';
 import {
   EXPENSE_CATEGORIES,
@@ -24,8 +27,199 @@ import {
   getYesterdayDateStr,
   OTHER_EXPENSE_EMOJIS,
   roundMoney,
+  SPLIT_MODE_LABELS,
   type ExpensePrefill,
 } from '@/utils/expense';
+import { splitAmountByShares, splitAmountEqually, toCents } from '@/utils/expenseSplit';
+
+interface SplitDraft {
+  payer?: string;
+  mode: ExpenseSplitMode;
+  participants?: string[];
+  exact: Record<string, string>;
+  shares: Record<string, string>;
+  beneficiary?: string;
+}
+
+function initialSplit(expense: TripExpense | null): SplitDraft {
+  const mode = expense?.splitMode ?? 'equal';
+  const entries = expense?.splits ?? [];
+  const beneficiary = mode === 'personal' ? entries[0]?.travelerId : undefined;
+  return {
+    payer: expense ? expense.paidBy ?? '' : undefined,
+    mode,
+    participants: mode === 'equal' && entries.length
+      ? entries.map((s) => s.travelerId)
+      : undefined,
+    exact: mode === 'exact'
+      ? Object.fromEntries(entries.map((s) => [s.travelerId, String(s.amount)]))
+      : {},
+    shares: mode === 'shares'
+      ? Object.fromEntries(entries.map((s) => [s.travelerId, String(s.share ?? 1)]))
+      : {},
+    beneficiary: beneficiary === expense?.paidBy ? undefined : beneficiary,
+  };
+}
+
+function getAllocation(
+  draft: SplitDraft,
+  travelers: TripTraveler[],
+  expense: TripExpense | null,
+  amount: number
+) {
+  const paidBy = travelers.length ? draft.payer ?? travelers[0].id : '';
+  const beneficiary = draft.beneficiary || paidBy;
+  const participants = draft.participants ?? travelers.map((t) => t.id);
+  // Preserve references to former members when editing historical bills.
+  const members = [...travelers];
+  for (const id of [expense?.paidBy, ...(expense?.splits ?? []).map((s) => s.travelerId)]) {
+    if (id && !members.some((t) => t.id === id)) {
+      members.push({ id, name: '已移除成员', color: '#94A3B8' });
+    }
+  }
+  const shareValue = (id: string) => draft.shares[id] ??
+    (expense?.splitMode === 'shares' && expense.splits?.length ? '0' : '1');
+  let splits: ExpenseSplitEntry[] = [];
+  let error = '';
+  if (paidBy) {
+    switch (draft.mode) {
+      case 'equal':
+        splits = splitAmountEqually(amount, participants);
+        if (!splits.length) error = '请至少选择一位分摊人';
+        break;
+      case 'exact': {
+        splits = members.map(({ id }) => ({
+          travelerId: id,
+          amount: roundMoney(Number(draft.exact[id] || 0)),
+        })).filter((s) => s.amount > 0);
+        const diff = toCents(amount) - splits.reduce((sum, s) => sum + toCents(s.amount), 0);
+        if (diff) error = `${diff > 0 ? '剩余未分配' : '超出'} ¥${(Math.abs(diff) / 100).toFixed(2)}`;
+        break;
+      }
+      case 'shares': {
+        const weights = members.map(({ id }) => ({
+          travelerId: id, share: Number(shareValue(id)),
+        }));
+        splits = splitAmountByShares(amount, weights);
+        if (!splits.length) error = '请至少为一人分配份数';
+        break;
+      }
+      case 'personal':
+        splits = [{ travelerId: beneficiary, amount }];
+        break;
+    }
+  }
+  return { members, paidBy, beneficiary, participants, splits, error, shareValue };
+}
+
+function SplitFields({ draft, allocation, onChange, legacy }: {
+  draft: SplitDraft;
+  allocation: ReturnType<typeof getAllocation>;
+  onChange: (patch: Partial<SplitDraft>) => void;
+  legacy: boolean;
+}) {
+  const { members, paidBy, beneficiary, participants, splits, error, shareValue } = allocation;
+  const { mode } = draft;
+  const pill = (selected: boolean) =>
+    `inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 font-medium cursor-pointer ${selected ? 'glass-btn-active' : 'glass-btn'}`;
+  const preview = new Map(splits.map((s) => [s.travelerId, s.amount]));
+  const updateShare = (id: string, value: string) =>
+    onChange({ shares: { ...draft.shares, [id]: value } });
+
+  return (
+    <section className="space-y-2.5 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-slate-700">
+      <h2 className="font-semibold">付款人与分摊</h2>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-slate-500">付款人</span>
+        {legacy && (
+          <button type="button" aria-pressed={!paidBy} className={pill(!paidBy)}
+            onClick={() => onChange({ payer: '' })}>不指定</button>
+        )}
+        {members.map(({ id, name, color }) => (
+          <button key={id} type="button" aria-pressed={paidBy === id}
+            className={pill(paidBy === id)} onClick={() => onChange({ payer: id })}>
+            <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
+            <span className="max-w-28 truncate">{name}</span>
+          </button>
+        ))}
+      </div>
+      {!paidBy ? (
+        <p className="text-[11px] text-slate-500">未指定付款人的账单不计入智能分账。</p>
+      ) : (
+        <>
+          <fieldset className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1 text-[11px]">
+            <legend className="sr-only">分摊方式</legend>
+            {(Object.keys(SPLIT_MODE_LABELS) as ExpenseSplitMode[]).map((value) => (
+              <button type="button" key={value} aria-pressed={mode === value}
+                className={pill(mode === value)} onClick={() => onChange({ mode: value })}>
+                {SPLIT_MODE_LABELS[value]}
+              </button>
+            ))}
+          </fieldset>
+          {mode === 'equal' || mode === 'personal' ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-500">{mode === 'equal' ? '参与人' : '受益人'}</span>
+              {members.map(({ id, name }) => {
+                const selected = mode === 'equal' ? participants.includes(id) : beneficiary === id;
+                return (
+                  <button type="button" key={id} aria-pressed={selected} className={pill(selected)}
+                    onClick={() => onChange(mode === 'personal'
+                      ? { beneficiary: id === paidBy ? undefined : id }
+                      : { participants: selected ? participants.filter((p) => p !== id) : [...participants, id] })}>
+                    <span className="max-w-28 truncate">{name}</span>
+                    {selected && <span className="tabular-nums">¥{preview.get(id)?.toFixed(2)}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {members.map(({ id, name }) => {
+                const share = shareValue(id);
+                const stepButton = (delta: number) => (
+                  <button type="button" className="glass-btn size-7 rounded-full cursor-pointer"
+                    aria-label={`${delta > 0 ? '增加' : '减少'}${name}的份数`}
+                    onClick={() => updateShare(id, String(Math.min(100000, Math.max(0, Number(share) + delta))))}>
+                    {delta > 0 ? '+' : '−'}
+                  </button>
+                );
+                return (
+                  <div key={id} className="flex items-center gap-1.5 tabular-nums">
+                    <span className="flex-1 truncate">{name}</span>
+                    {mode === 'exact' ? (
+                      <>
+                        ¥
+                        <input type="number" inputMode="decimal" min={0} step="0.01"
+                          aria-label={`${name}的分摊金额`} placeholder="0.00"
+                          value={draft.exact[id] ?? ''}
+                          onChange={(e) => onChange({ exact: { ...draft.exact, [id]: e.target.value } })}
+                          className="tripmap-glass-input w-28 rounded-lg px-2 py-1.5 text-right" />
+                      </>
+                    ) : (
+                      <>
+                        {stepButton(-1)}
+                        <input type="number" inputMode="decimal" min={0} max={100000} step="any"
+                          aria-label={`${name}的份数`} value={share}
+                          onChange={(e) => updateShare(id, e.target.value)}
+                          className="tripmap-glass-input w-16 rounded-lg px-1 py-1.5 text-center" />
+                        {stepButton(1)}
+                        <span className="min-w-16 text-right">¥{(preview.get(id) ?? 0).toFixed(2)}</span>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <p aria-live="polite" className={error ? 'text-rose-600' : 'text-emerald-700'}>
+            {error || (mode === 'exact' && '金额已分配完毕')}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 
 export interface ExpenseFormModalProps {
   isOpen: boolean;
@@ -33,6 +227,7 @@ export interface ExpenseFormModalProps {
   prefill?: ExpensePrefill | null;
   days: TripDay[];
   places: PlaceItem[];
+  travelers?: TripTraveler[];
   onClose: () => void;
   onCommit: (expense: TripExpense | null) => Promise<void>;
 }
@@ -43,6 +238,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   prefill,
   days,
   places,
+  travelers = [],
   onClose,
   onCommit,
 }) => {
@@ -52,6 +248,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const amountInputRef = useRef<HTMLInputElement | null>(null);
 
   const [amountText, setAmountText] = useState('');
+  const [split, setSplit] = useState(() => initialSplit(expense));
+  const allocation = getAllocation(split, travelers, expense, roundMoney(Number(amountText) || 0));
   const [category, setCategory] = useState<ExpenseCategory>('food');
   const [customIcon, setCustomIcon] = useState('');
   const [date, setDate] = useState(getTodayDateStr);
@@ -77,6 +275,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     if (!isOpen) return;
     setErrorMsg('');
     setConfirmingDelete(false);
+    setSplit(initialSplit(expense));
 
     if (expense) {
       setAmountText(String(expense.amount));
@@ -234,11 +433,17 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       return;
     }
 
+    if (allocation.error) return;
     const saved: TripExpense = {
       id: expense?.id || draft.id,
       category,
       customIcon: category === 'other' && customIcon ? customIcon : undefined,
       amount: roundMoney(numeric),
+      ...(allocation.paidBy && {
+        paidBy: allocation.paidBy,
+        splitMode: split.mode,
+        splits: allocation.splits,
+      }),
       date: date || getTodayDateStr(),
       time: time || getNowTimeStr(),
       dayId: dayId || undefined,
@@ -438,6 +643,15 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 </div>
               )}
 
+              {travelers.length > 0 && (
+                <SplitFields
+                  draft={split}
+                  allocation={allocation}
+                  legacy={Boolean(expense && !expense.paidBy)}
+                  onChange={(patch) => setSplit((prev) => ({ ...prev, ...patch }))}
+                />
+              )}
+
               {/* Date & Time */}
               <div className="space-y-2">
                 <span className="block text-xs font-semibold text-slate-700">
@@ -628,8 +842,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={saving}
-                className="flex-[1.6] py-2.5 rounded-full glass-btn-primary text-xs font-semibold cursor-pointer"
+                disabled={saving || Boolean(allocation.error)}
+                className="flex-[1.6] py-2.5 rounded-full glass-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}
               </button>

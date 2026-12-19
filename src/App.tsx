@@ -7,28 +7,27 @@ import type React from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarCheck2,
   CalendarDays,
   ChevronDown,
+  Compass,
   FolderPlus,
   Home,
   KeyRound,
+  ListChecks,
   Loader2,
-  MapPin,
-  PanelLeftClose,
   PanelLeftOpen,
+  PanelRightOpen,
   PlaneTakeoff,
   Plus,
   RefreshCw,
-  Search,
   Share2,
   Sparkles,
-  TrainFront,
   Trash2,
   Upload,
-  X,
+  Wallet,
 } from 'lucide-react';
 import { Glass } from '@/components/glass/glass';
-import { CategoryIcon } from '@/components/icons/TripIcons';
 import {
   isTrainTransport,
   type AmapConfig,
@@ -38,9 +37,15 @@ import {
   type RouteSegment,
   type SearchPoiResult,
   type TransportMode,
+  type TripBookingItem,
+  type TripChecklistGroup,
   type TripDay,
   type TripExpense,
   type TripPlan,
+  type TripSettlement,
+  type TripTransportLeg,
+  type TripTraveler,
+  type TripWorkspaceTab,
 } from './types/trip';
 import { normalizeAlternatives } from './utils/alternatives';
 import type { ExpensePrefill } from './utils/expense';
@@ -125,6 +130,39 @@ const ExpenseFormModal = lazy(() =>
     default: m.ExpenseFormModal,
   }))
 );
+const TransportsView = lazy(() =>
+  import('./components/TransportsView').then((m) => ({
+    default: m.TransportsView,
+  }))
+);
+const BookingsView = lazy(() =>
+  import('./components/BookingsView').then((m) => ({
+    default: m.BookingsView,
+  }))
+);
+const ListsView = lazy(() =>
+  import('./components/ListsView').then((m) => ({
+    default: m.ListsView,
+  }))
+);
+const CostsView = lazy(() =>
+  import('./components/CostsView').then((m) => ({
+    default: m.CostsView,
+  }))
+);
+
+const VALID_WORKSPACE_TABS: ReadonlySet<TripWorkspaceTab> = new Set([
+  'plan',
+  'transports',
+  'bookings',
+  'lists',
+  'costs',
+]);
+
+function parseWorkspaceTab(search: string): TripWorkspaceTab {
+  const raw = new URLSearchParams(search).get('tab') as TripWorkspaceTab | null;
+  return raw && VALID_WORKSPACE_TABS.has(raw) ? raw : 'plan';
+}
 
 const lazyFallback = (
   <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
@@ -166,6 +204,26 @@ export function App() {
   const headerImportInputRef = useRef<HTMLInputElement | null>(null);
 
   // UI view state
+  const workspaceTab = parseWorkspaceTab(location.search);
+  const setWorkspaceTab = useCallback(
+    (tab: TripWorkspaceTab) => {
+      const params = new URLSearchParams(location.search);
+      if (tab === 'plan') {
+        params.delete('tab');
+      } else {
+        params.set('tab', tab);
+      }
+      const nextSearch = params.toString();
+      navigate(
+        {
+          pathname: location.pathname,
+          search: nextSearch ? `?${nextSearch}` : '',
+        },
+        { replace: true }
+      );
+    },
+    [location.pathname, location.search, navigate]
+  );
   const [focusedDayId, setFocusedDayId] = useState<string>('all');
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [showPoolColumn, setShowPoolColumn] = useState(true);
@@ -174,11 +232,9 @@ export function App() {
   const [pickMode, setPickMode] = useState(false);
   const [refreshingRoutes, setRefreshingRoutes] = useState(false);
 
-  // Top instant search & multi-city scope state
+  // Instant search & multi-city scope state (hosted inside right PlacePoolPanel)
   const [searchQuery, setSearchQuery] = useState('');
   const [searchScopeCity, setSearchScopeCity] = useState<string>('all');
-  const [showCityPopover, setShowCityPopover] = useState(false);
-  const [newCityInput, setNewCityInput] = useState('');
   const [flyTarget, setFlyTarget] = useState<{
     lng: number;
     lat: number;
@@ -190,7 +246,6 @@ export function App() {
   const [searchNotice, setSearchNotice] = useState<string | undefined>();
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [cityLimitOnly, setCityLimitOnly] = useState(false);
-  const searchBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Modals
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -315,27 +370,11 @@ export function App() {
       if (e.key === 'Escape') {
         setPickMode(false);
         setShowSearchDropdown(false);
-        setShowCityPopover(false);
         setShowTripMenu(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  // Click outside search dropdown
-  useEffect(() => {
-    const onClickDoc = (e: MouseEvent) => {
-      if (
-        searchBoxRef.current &&
-        !searchBoxRef.current.contains(e.target as Node)
-      ) {
-        setShowSearchDropdown(false);
-        setShowCityPopover(false);
-      }
-    };
-    document.addEventListener('mousedown', onClickDoc);
-    return () => document.removeEventListener('mousedown', onClickDoc);
   }, []);
 
   const routeTrip = routeTripId
@@ -419,7 +458,6 @@ export function App() {
     e?.preventDefault();
     if (!activeTrip || !searchQuery.trim()) return;
     setSearching(true);
-    setShowCityPopover(false);
     setShowSearchDropdown(true);
     try {
       const res =
@@ -1026,7 +1064,6 @@ export function App() {
     if (!clean || !activeTrip) return;
     const cur = getTripCities(activeTrip);
     if (cur.includes(clean) || cur.length >= 5) {
-      setNewCityInput('');
       return;
     }
     const nextCities = [...cur, clean].slice(0, 5);
@@ -1035,7 +1072,6 @@ export function App() {
       city: nextCities[0],
       cities: nextCities,
     }));
-    setNewCityInput('');
     await handleFlyToCity(clean);
   };
 
@@ -1488,6 +1524,7 @@ export function App() {
         prefill={expenseModalState.prefill}
         days={activeTrip.days}
         places={activeTrip.places}
+        travelers={activeTrip.travelers}
         onClose={() => setExpenseModalState(null)}
         onCommit={async (saved) => {
           const previous = expenseModalState.expense;
@@ -1574,6 +1611,13 @@ export function App() {
           saveNotice={saveNotice}
           saving={savingDb}
           config={config}
+          hasAmapKey={hasAmapKey}
+          refreshingRoutes={refreshingRoutes}
+          currentUser={
+            currentUser
+              ? { id: currentUser.id, displayName: currentUser.displayName }
+              : null
+          }
           onPick={editRoute(handleMapPickPoint)}
           onBatch={() => setShowBatchModal(true)}
           onPlan={id => {
@@ -1599,6 +1643,54 @@ export function App() {
               ...d, stops: d.stops.map(stop => stop.id === id ? { ...stop, ...patch } : stop),
             } : d),
           }))}
+          onUpdateTravelers={(travelers, travelersCount) =>
+            updateActiveTrip((prev) => ({
+              ...prev,
+              travelers,
+              travelersCount: Math.max(1, travelersCount),
+            }))
+          }
+          onAddSettlement={(settlement) =>
+            updateActiveTrip((prev) => ({
+              ...prev,
+              settlements: [settlement, ...(prev.settlements || [])],
+            }))
+          }
+          onRemoveSettlement={(settlementId) =>
+            updateActiveTrip((prev) => ({
+              ...prev,
+              settlements: (prev.settlements || []).filter(
+                (s) => s.id !== settlementId
+              ),
+            }))
+          }
+          onOpenFlightManager={() => setShowFlightModal(true)}
+          onSaveExtraTransports={(extraTransports) =>
+            updateActiveTrip((prev) => ({ ...prev, extraTransports }))
+          }
+          onUpdateSegmentPatch={(dayId, segKey, patch) =>
+            updateActiveTrip((prev) => ({
+              ...prev,
+              days: prev.days.map((d) =>
+                d.id === dayId
+                  ? {
+                      ...d,
+                      segments: {
+                        ...d.segments,
+                        [segKey]: { ...d.segments[segKey], ...patch },
+                      },
+                    }
+                  : d
+              ),
+            }))
+          }
+          onRefreshAllRealRoutes={handleRefreshAllRealRoutes}
+          onSaveBookings={(bookings) =>
+            updateActiveTrip((prev) => ({ ...prev, bookings }))
+          }
+          onSaveChecklists={(checklists) =>
+            updateActiveTrip((prev) => ({ ...prev, checklists }))
+          }
           key={JSON.stringify([currentUser?.id, activeTrip.id])}
           userId={currentUser?.id || ''}
           trip={activeTrip}
@@ -1624,25 +1716,97 @@ export function App() {
         {expenseModalNode}
         {planningModals}
         {sharedModals}
+        <FlightManagerModal
+          isOpen={showFlightModal}
+          trip={activeTrip}
+          config={config}
+          onClose={() => setShowFlightModal(false)}
+          onSaveTripFlightData={({
+            departureCity,
+            outboundFlight,
+            returnFlight,
+          }) => {
+            updateActiveTrip((prev) => ({
+              ...prev,
+              departureCity,
+              outboundFlight,
+              returnFlight,
+            }));
+          }}
+          onSyncAirportToItinerary={editRoute(handleSyncAirportToItinerary)}
+          onOpenApiKeySettings={(tab) => {
+            setKeyModalInitialTab(tab);
+            setShowKeyModal(true);
+          }}
+        />
       </Suspense>
     );
   }
 
-  const activeTargetDay =
-    activeTrip.days.find((d) => d.id === focusedDayId) || activeTrip.days[0];
-
-  // Compute unobstructed left & top offsets for full-bleed map overlays
-  const mapLeftInsetPx = (() => {
-    let w = 0;
-    if (!isTablet && showPoolColumn) w += 254;
-    if (showWorkbenchColumn) w += isTablet ? 358 : 402;
-    return w > 0 ? w + 12 : 0;
-  })();
+  // Compute unobstructed left, right & top offsets for full-bleed map overlays
+  const mapLeftInsetPx = showWorkbenchColumn ? (isTablet ? 358 : 402) + 12 : 0;
+  const mapRightInsetPx = !isTablet && showPoolColumn ? 292 + 16 : 0;
   const mapTopInsetPx = dbSaveError ? 114 : 76;
+
+  // Lightweight badge metrics for top vertical navigation tabs
+  const transportsCount =
+    (activeTrip.outboundFlight ? 1 : 0) +
+    (activeTrip.returnFlight ? 1 : 0) +
+    (activeTrip.extraTransports?.length || 0);
+  const bookedPlaceIds = new Set(
+    (activeTrip.bookings || []).map((b) => b.placeId).filter(Boolean)
+  );
+  const pendingBookingsCount =
+    (activeTrip.bookings || []).filter((b) => b.status === 'pending').length +
+    activeTrip.places.filter(
+      (p) => p.bookingRequired && !bookedPlaceIds.has(p.id)
+    ).length;
+  const remainingChecklistCount = (activeTrip.checklists || []).reduce(
+    (sum, g) => sum + g.items.filter((i) => !i.done).length,
+    0
+  );
+  const expensesCount = activeTrip.expenses?.length || 0;
+
+  const workspaceTabs: Array<{
+    id: TripWorkspaceTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
+    {
+      id: 'plan',
+      label: '行程',
+      icon: <Compass className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'transports',
+      label: '交通',
+      icon: <PlaneTakeoff className="w-3.5 h-3.5" />,
+      badge: transportsCount > 0 ? transportsCount : undefined,
+    },
+    {
+      id: 'bookings',
+      label: '预订',
+      icon: <CalendarCheck2 className="w-3.5 h-3.5" />,
+      badge: pendingBookingsCount > 0 ? pendingBookingsCount : undefined,
+    },
+    {
+      id: 'lists',
+      label: '清单',
+      icon: <ListChecks className="w-3.5 h-3.5" />,
+      badge: remainingChecklistCount > 0 ? remainingChecklistCount : undefined,
+    },
+    {
+      id: 'costs',
+      label: '费用',
+      icon: <Wallet className="w-3.5 h-3.5" />,
+      badge: expensesCount > 0 ? expensesCount : undefined,
+    },
+  ];
 
   return (
     <Suspense fallback={lazyFallback}>
-      <div className="tripmap-workspace relative h-dvh w-screen overflow-hidden bg-slate-200">
+      <div className="tripmap-workspace relative h-dvh w-screen overflow-hidden bg-gradient-to-br from-[#EDF1F7] via-[#F6F7FA] to-[#ECE9E2]">
       <input
         ref={headerImportInputRef}
         type="file"
@@ -1667,8 +1831,11 @@ export function App() {
             }} />
         </Suspense>
       )}
-      {undo && activeTrip.places === undo.places && activeTrip.days.includes(undo.after) && (
-        <button type="button" className="absolute bottom-5 right-5 z-[800] rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg"
+      {workspaceTab === 'plan' && undo && activeTrip.places === undo.places && activeTrip.days.includes(undo.after) && (
+        <button
+          type="button"
+          className="absolute bottom-5 z-[800] rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg transition-[right]"
+          style={{ right: `${mapRightInsetPx > 0 ? mapRightInsetPx + 64 : 68}px` }}
           onClick={() => {
             updateActiveTrip(prev => prev.places !== undo.places ? prev : {
               ...prev, days: prev.days.map(d => d === undo.after ? undo.before : d),
@@ -1677,8 +1844,8 @@ export function App() {
           }}>撤销 D{undo.after.dayNumber} 路线调整</button>
       )}
 
-      {/* FULL-BLEED INTERACTIVE MAP CANVAS AS LIVE BACKDROP */}
-      <div className="absolute inset-0 z-0">
+      {/* FULL-BLEED INTERACTIVE MAP CANVAS (kept mounted so switching tabs is instant) */}
+      <div className={workspaceTab === 'plan' ? 'absolute inset-0 z-0' : 'hidden'}>
         <TripMapCanvas
           trip={activeTrip}
           focusedDayId={focusedDayId}
@@ -1686,7 +1853,9 @@ export function App() {
           flyTarget={flyTarget}
           pickMode={pickMode}
           leftInsetPx={mapLeftInsetPx}
+          rightInsetPx={mapRightInsetPx}
           topInsetPx={mapTopInsetPx}
+          onChangeFocusedDay={setFocusedDayId}
           onTogglePickMode={() => setPickMode(!pickMode)}
           onMapPickPoint={editRoute(handleMapPickPoint)}
           onSelectPlace={setSelectedPlaceId}
@@ -1710,7 +1879,7 @@ export function App() {
         />
       </div>
 
-      {/* TOP FLOATING STACK: OPTIONAL DB ERROR + LIQUID GLASS NAVIGATION & SEARCH BAR */}
+      {/* TOP FLOATING STACK: OPTIONAL DB ERROR + TREK-INSPIRED 5-TAB HEADER */}
       <div className="absolute top-3 left-3 right-3 z-[1200] flex flex-col gap-2 pointer-events-none">
         {saveNotice}
 
@@ -1718,52 +1887,25 @@ export function App() {
           variant="liquid"
           className="pointer-events-auto h-13 rounded-2xl px-3 flex items-center justify-between gap-2.5"
         >
-          {/* Brand + Home + Panel Toggles + Trip Switcher */}
+          {/* Left: Brand + Home + Trip Switcher */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate('/')}
-              title="返回行程管理主页"
-              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="flex items-center gap-1.5 cursor-pointer pr-0.5"
+              title="返回行程主页"
             >
-              <Home className="w-3.5 h-3.5 text-[#4A6FA5]" />
-              <span className="hidden xl:inline">主页</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowPoolColumn(!showPoolColumn)}
-              title={showPoolColumn ? '收起候选池面板' : '展开候选池面板'}
-              className={`p-1.5 rounded-full cursor-pointer ${
-                showPoolColumn ? 'glass-btn-active' : 'glass-btn'
-              }`}
-            >
-              {showPoolColumn ? (
-                <PanelLeftClose className="w-4 h-4" />
-              ) : (
-                <PanelLeftOpen className="w-4 h-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowWorkbenchColumn(!showWorkbenchColumn)}
-              title={showWorkbenchColumn ? '收起排程面板（全屏看地图）' : '展开每日排程面板'}
-              className={`px-2 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer ${
-                showWorkbenchColumn ? 'glass-btn-active' : 'glass-btn'
-              }`}
-            >
-              <CalendarDays className="w-3.5 h-3.5" />
-              <span className="hidden 2xl:inline">排程</span>
+              <img src="/tripmap.svg" alt="返回行程主页" className="size-7" />
             </button>
 
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="flex items-center gap-1.5 cursor-pointer pl-0.5"
-              title="返回行程主页"
+              title="返回行程管理主页"
+              className="px-2 py-1.5 rounded-full glass-btn text-xs font-semibold hidden 2xl:inline-flex items-center gap-1 cursor-pointer"
             >
-              <img src="/tripmap.svg" alt="返回行程主页" className="size-7" />
+              <Home className="w-3.5 h-3.5 text-[#4A6FA5]" />
+              <span>主页</span>
             </button>
 
             {/* Trip Selector Dropdown */}
@@ -1771,7 +1913,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowTripMenu(!showTripMenu)}
-                className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 max-w-[180px] cursor-pointer"
+                className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 max-w-[190px] xl:max-w-[230px] cursor-pointer"
               >
                 <span className="truncate">{activeTrip.name} · {tripPhase(activeTrip.days, today).label}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -1875,525 +2017,472 @@ export function App() {
             </button>
           </div>
 
-          {/* Center Search + Batch Xiaohongshu Import */}
-          <div
-            ref={searchBoxRef}
-            className="flex-1 max-w-xl flex items-center gap-2 relative"
+          {/* Center: 5 Vertical Module Tabs */}
+          <nav
+            aria-label="行程功能视图切换"
+            className="flex items-center gap-1 p-1 rounded-full bg-white/45 border border-white/75 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] overflow-x-auto no-scrollbar"
           >
-            <form
-              onSubmit={handleRunSearch}
-              className="flex-1 flex items-center bg-white/46 focus-within:bg-white/80 focus-within:ring-2 focus-within:ring-[#4A6FA5]/20 border border-white/75 rounded-full px-3 py-1 transition"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSearchDropdown(false);
-                  setShowCityPopover(!showCityPopover);
-                }}
-                title="切换搜索城市视野或增删目的地城市（支持 1～5 个）"
-                className="flex items-center gap-1 pr-2 mr-2 border-r border-slate-900/10 text-xs font-semibold text-slate-700 hover:text-[#2E4D7B] shrink-0 cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5 text-[#4A6FA5]" />
-                <span className="max-w-[96px] truncate">
-                  {searchScopeCity !== 'all'
-                    ? searchScopeCity
-                    : tripCities.length === 1
-                    ? tripCities[0]
-                    : `全部(${tripCities.length}城)`}
-                </span>
-                <ChevronDown className="w-3 h-3 text-slate-400" />
-              </button>
-
-              <input
-                type="text"
-                value={searchQuery}
-                onFocus={() => {
-                  setShowCityPopover(false);
-                  if (searchResults.length > 0) setShowSearchDropdown(true);
-                }}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`在${
-                  searchScopeCity !== 'all'
-                    ? searchScopeCity
-                    : formatTripCitiesLabel(tripCities)
-                }搜景点、酒店、机场、美食...`}
-                className="flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none py-1"
-              />
-
-              <button
-                type="submit"
-                disabled={searching}
-                className="px-2.5 py-1 rounded-full glass-btn-active text-xs font-semibold flex items-center gap-1 cursor-pointer"
-              >
-                {searching ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Search className="w-3.5 h-3.5" />
-                )}
-                搜索
-              </button>
-            </form>
-
-            <button
-              type="button"
-              onClick={() => setShowBatchModal(true)}
-              className="px-3 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#4A6FA5]" />
-              <span>粘贴攻略识点</span>
-            </button>
-
-            {/* Multi-City Scope & 1..5 Cities Manager Popover */}
-            {showCityPopover && (
-              <Glass
-                intensity="thick"
-                className="absolute left-0 top-12 w-[360px] rounded-2xl p-3.5 z-[1650] space-y-3"
-              >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-slate-800">
-                  📍 目的地城市管理 ({tripCities.length}/5)
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  点击城市可飞跃地图并限定搜索
-                </span>
-              </div>
-
-              {/* Scope Selector + Fly Buttons */}
-              <div className="flex flex-wrap gap-1.5">
-                {tripCities.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchScopeCity('all');
-                      setShowCityPopover(false);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                      searchScopeCity === 'all'
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    🌏 全部联搜 ({tripCities.length}城)
-                  </button>
-                )}
-
-                {tripCities.map((c, idx) => {
-                  const isScoped =
-                    searchScopeCity === c ||
-                    (tripCities.length === 1 && searchScopeCity === 'all');
-                  return (
-                    <div
-                      key={c}
-                      className={`inline-flex items-center rounded-lg border text-xs font-bold overflow-hidden ${
-                        isScoped
-                          ? 'bg-orange-600 text-white border-orange-600'
-                          : 'bg-orange-50/70 text-orange-900 border-orange-200'
+            {workspaceTabs.map((tab) => {
+              const active = workspaceTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setWorkspaceTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/65'
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {typeof tab.badge === 'number' && (
+                    <span
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-semibold ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-900/[0.07] text-slate-600'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void handleFlyToCity(c);
-                          setShowCityPopover(false);
-                        }}
-                        className="px-2.5 py-1 hover:opacity-90 cursor-pointer"
-                        title={`将地图视野移动到${c}并优先搜${c}`}
-                      >
-                        {idx + 1}. {c}
-                      </button>
-                      {tripCities.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveTripCity(c);
-                          }}
-                          title="从本行程移除该城市"
-                          className={`px-1.5 py-1 border-l cursor-pointer ${
-                            isScoped
-                              ? 'border-orange-400 hover:bg-black/15 text-white'
-                              : 'border-orange-200 hover:bg-orange-200/60 text-orange-700'
-                          }`}
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Add 2nd..5th City */}
-              {tripCities.length < 5 ? (
-                <div className="pt-2 border-t border-slate-100 space-y-2">
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      value={newCityInput}
-                      onChange={(e) => setNewCityInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          void handleAddTripCity(newCityInput);
-                        }
-                      }}
-                      placeholder={`添加第 ${tripCities.length + 1} 个目的地城市（最多5个）...`}
-                      className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                    <button
-                      type="button"
-                      disabled={!newCityInput.trim()}
-                      onClick={() => void handleAddTripCity(newCityInput)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
-                    >
-                      + 添加
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {CHINA_HOT_CITIES.filter(
-                      (hc) => !tripCities.includes(hc.name)
-                    )
-                      .slice(0, 10)
-                      .map((hc) => (
-                        <button
-                          key={hc.name}
-                          type="button"
-                          onClick={() => void handleAddTripCity(hc.name)}
-                          className="px-2 py-0.5 rounded bg-slate-100 hover:bg-orange-100 hover:text-orange-800 text-[11px] text-slate-600 transition cursor-pointer"
-                        >
-                          +{hc.name}
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              ) : (
-                <div className="text-[11px] text-amber-800 bg-amber-50/80 px-2.5 py-1.5 rounded-lg">
-                  已选满 5 个目的地城市（如需替换可先点城市右侧 × 移除）
-                </div>
-              )}
-            </Glass>
-          )}
-
-          {/* Search Results Dropdown */}
-          {showSearchDropdown && (
-            <Glass
-              intensity="thick"
-              className="absolute left-0 right-0 top-12 rounded-2xl p-3 z-[1600] max-h-[420px] overflow-y-auto space-y-2"
-            >
-              <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
-                <span>
-                  搜索结果 ({searchResults.length})
-                  {!hasAmapKey && ' · 当前为免Key基础搜索'}
-                </span>
-                <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={cityLimitOnly}
-                    onChange={(e) => setCityLimitOnly(e.target.checked)}
-                    className="rounded accent-orange-600"
-                  />
-                  仅限所选城市内
-                </label>
-              </div>
-
-              {searchNotice && (
-                <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-xl">
-                  {searchNotice}
-                </div>
-              )}
-
-              {searchResults.map((poi) => {
-                const meta = CATEGORY_META[poi.category];
-                return (
-                  <div
-                    key={poi.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl hover:bg-slate-50 border border-slate-100 transition"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <CategoryIcon category={poi.category} className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
-                        <span className="text-xs font-semibold text-slate-800 truncate">
-                          {poi.name}
-                        </span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/60 border border-white/75 text-slate-500 shrink-0">
-                          {meta.shortLabel}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        {poi.district} {poi.address}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleAddSearchResult(poi, null)}
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
-                      >
-                        +候选池
-                      </button>
-                      {activeTargetDay && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            editRoute(handleAddSearchResult)(poi, activeTargetDay.id)
-                          }
-                          className="px-2.5 py-1 rounded-lg text-xs font-bold text-white cursor-pointer"
-                          style={{ backgroundColor: activeTargetDay.color }}
-                        >
-                          +Day {activeTargetDay.dayNumber}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </Glass>
-          )}
-        </div>
-
-        {/* Right Actions: Unified Soft Optical Glass Pills + Single Soft Mist-Blue Primary CTA */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowFlightModal(true)}
-            className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            title="设置行程出发城市、往返机票或火车票时刻"
-          >
-            {isTrainTransport(
-              activeTrip.outboundFlight || activeTrip.returnFlight
-            ) ? (
-              <TrainFront className="w-3.5 h-3.5 text-[#4A6FA5]" />
-            ) : (
-              <PlaneTakeoff className="w-3.5 h-3.5 text-[#4A6FA5]" />
-            )}
-            <span>{activeTrip.departureCity || '上海'}出发</span>
-            {activeTrip.outboundFlight?.flightNo && (
-              <span className="hidden xl:inline text-[11px] px-1.5 py-0.2 rounded-full bg-[#4A6FA5]/12 text-[#2E4D7B] font-mono">
-                {activeTrip.outboundFlight.flightNo}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setAiPlannerDayId(
-                focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
               );
-              setShowAiPlannerModal(true);
-            }}
-            className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1 cursor-pointer"
-            title={
-              isLlmConfigured(config)
-                ? `当前模型：${config.llmModel}，点击用 AI 规划行程`
-                : '使用 AI 规划当日空白时段与交通方式'
-            }
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#4A6FA5]" />
-            <span className="hidden lg:inline">AI 规划</span>
-          </button>
+            })}
+          </nav>
 
-          <button
-            type="button"
-            onClick={() => {
-              setKeyModalInitialTab('amap');
-              setShowKeyModal(true);
-            }}
-            className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                hasAmapKey ? 'bg-emerald-500' : 'bg-[#B8925A]'
-              }`}
-            />
-            <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-            <span className="hidden md:inline">
-              {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowExportModal(true)}
-            className="px-3.5 py-1.5 rounded-full glass-btn-primary text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Share2 className="w-3.5 h-3.5" />
-            <span>导出行程单</span>
-          </button>
-
-          {currentUser && (
+          {/* Right Actions: AI Planner, API Config, Export, Account */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
-                openAccountModal('profile');
+                setAiPlannerDayId(
+                  focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
+                );
+                setShowAiPlannerModal(true);
               }}
-              title={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
-              className="pl-1 pr-2.5 py-1 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              title={
+                isLlmConfigured(config)
+                  ? `当前模型：${config.llmModel}，点击用 AI 规划行程`
+                  : '使用 AI 规划当日空白时段与交通方式'
+              }
             >
-              {currentUser.avatarUrl ? (
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.displayName}
-                  className="w-5 h-5 rounded-full object-cover border border-white/80"
-                />
-              ) : (
-                <span className="w-5 h-5 rounded-full bg-[#4A6FA5] text-white text-[10px] font-bold flex items-center justify-center">
-                  {currentUser.displayName.slice(0, 1).toUpperCase()}
-                </span>
-              )}
-              <span className="hidden 2xl:inline max-w-[76px] truncate text-slate-800">
-                {currentUser.displayName}
+              <Sparkles className="w-3.5 h-3.5 text-[#4A6FA5]" />
+              <span className="hidden lg:inline">AI 规划</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setKeyModalInitialTab('amap');
+                setShowKeyModal(true);
+              }}
+              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  hasAmapKey ? 'bg-emerald-500' : 'bg-[#B8925A]'
+                }`}
+              />
+              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+              <span className="hidden xl:inline">
+                {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
               </span>
             </button>
-          )}
-        </div>
+
+            <button
+              type="button"
+              onClick={() => setShowExportModal(true)}
+              className="px-3 py-1.5 rounded-full glass-btn-primary text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">导出行程单</span>
+            </button>
+
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  openAccountModal('profile');
+                }}
+                title={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
+                className="pl-1 pr-2.5 py-1 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                {currentUser.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.displayName}
+                    className="w-5 h-5 rounded-full object-cover border border-white/80"
+                  />
+                ) : (
+                  <span className="w-5 h-5 rounded-full bg-[#4A6FA5] text-white text-[10px] font-bold flex items-center justify-center">
+                    {currentUser.displayName.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="hidden 2xl:inline max-w-[76px] truncate text-slate-800">
+                  {currentUser.displayName}
+                </span>
+              </button>
+            )}
+          </div>
         </Glass>
       </div>
 
-      {/* FLOATING FROSTED SIDE PANELS OVER FULL-BLEED MAP */}
-      {showPoolColumn && isTablet && (
-        <div
-          className="absolute inset-0 z-[1050] bg-slate-900/20"
-          onClick={() => setShowPoolColumn(false)}
-        />
+      {/* PLAN TAB: FLOATING LEFT SCHEDULE + FLOATING RIGHT CANDIDATE POOL */}
+      {workspaceTab === 'plan' && (
+        <>
+          {showPoolColumn && isTablet && (
+            <div
+              className="absolute inset-0 z-[1050] bg-slate-900/20"
+              onClick={() => setShowPoolColumn(false)}
+            />
+          )}
+
+          {/* Left Floating Itinerary Workbench */}
+          <div
+            className="absolute bottom-3 left-3 z-[900] flex items-start pointer-events-none"
+            style={{ top: `${mapTopInsetPx}px` }}
+          >
+            {showWorkbenchColumn ? (
+              <div className="h-full shrink-0 pointer-events-auto">
+                <ItineraryWorkbench
+                  trip={activeTrip}
+                  focusedDayId={focusedDayId}
+                  onChangeFocusedDay={setFocusedDayId}
+                  onSelectPlace={(pid) => setSelectedPlaceId(pid)}
+                  onEditPlace={(place) => setEditingPlaceState({ place, isNew: false })}
+                  onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
+                  onOptimize={day => setPreview({ trip: activeTrip, day })}
+                  onAddDay={handleAddDay}
+                  onDeleteDay={handleDeleteDay}
+                  onUpdateDayMeta={(dayId, patch) =>
+                    updateActiveTrip((prev) => ({
+                      ...prev,
+                      days: prev.days.map((d) =>
+                        d.id === dayId ? { ...d, ...patch } : d
+                      ),
+                    }))
+                  }
+                  onDropItemToDay={editRoute(handleDropItemToDay)}
+                  onMoveStopOrder={editRoute(handleMoveStopOrder)}
+                  onRemoveStop={editRoute(handleRemoveStop)}
+                  onUpdateStopTimeSlot={(dayId, stopId, timeSlot) =>
+                    updateActiveTrip((prev) => ({
+                      ...prev,
+                      days: prev.days.map((d) =>
+                        d.id === dayId
+                          ? {
+                              ...d,
+                              stops: d.stops.map((s) =>
+                                s.id === stopId ? { ...s, timeSlot, aiPlanned: false } : s
+                              ),
+                            }
+                          : d
+                      ),
+                    }))
+                  }
+                  onChangeSegmentMode={editRoute(handleChangeSegmentMode)}
+                  onUpdateSegmentPatch={(dayId, segKey, patch) =>
+                    updateActiveTrip((prev) => ({
+                      ...prev,
+                      days: prev.days.map((d) =>
+                        d.id === dayId
+                          ? {
+                              ...d,
+                              segments: {
+                                ...d.segments,
+                                [segKey]: { ...d.segments[segKey], ...patch },
+                              },
+                            }
+                          : d
+                      ),
+                    }))
+                  }
+                  onRefreshAllRealRoutes={handleRefreshAllRealRoutes}
+                  refreshingRoutes={refreshingRoutes}
+                  hasAmapKey={hasAmapKey}
+                  onToggleHotelCircle={(placeId, km) =>
+                    updateActiveTrip((prev) => ({
+                      ...prev,
+                      places: prev.places.map((p) => {
+                        if (p.id !== placeId) return p;
+                        const cur = p.radiusCircles || [];
+                        const next = cur.includes(km)
+                          ? cur.filter((x) => x !== km)
+                          : [...cur, km].sort();
+                        return { ...p, radiusCircles: next };
+                      }),
+                    }))
+                  }
+                  onSetHotelAsDayEndpoint={editRoute(handleSetHotelAsDayEndpoint)}
+                  onUpdateTravelersCount={(count) =>
+                    updateActiveTrip((prev) => ({ ...prev, travelersCount: count }))
+                  }
+                  config={config}
+                  onOpenFlightManager={() => setShowFlightModal(true)}
+                  onOpenAiPlanner={(dayId) => {
+                    setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
+                    setShowAiPlannerModal(true);
+                  }}
+                  onOpenAddExpense={(prefill) =>
+                    setExpenseModalState({ expense: null, prefill: prefill || null })
+                  }
+                  onOpenEditExpense={(expense) =>
+                    setExpenseModalState({ expense, prefill: null })
+                  }
+                  onOpenCostsTab={() => setWorkspaceTab('costs')}
+                  onCollapse={() => setShowWorkbenchColumn(false)}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowWorkbenchColumn(true)}
+                title="展开每日排程面板"
+                className="pointer-events-auto px-3 py-2 rounded-2xl glass-liquid text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer shadow-md hover:brightness-105 transition"
+              >
+                <PanelLeftOpen className="w-4 h-4 text-[#4A6FA5]" />
+                <CalendarDays className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                <span>展开排程</span>
+              </button>
+            )}
+          </div>
+
+          {/* Right Floating Place Candidate Pool (with integrated Search & Multi-City Manager) */}
+          <div
+            className="absolute bottom-3 right-3 z-[900] flex items-start pointer-events-none"
+            style={{ top: `${mapTopInsetPx}px` }}
+          >
+            {showPoolColumn ? (
+              <div
+                className={
+                  isTablet
+                    ? 'fixed right-3 bottom-3 z-[1100] pointer-events-auto'
+                    : 'h-full shrink-0 pointer-events-auto'
+                }
+                style={isTablet ? { top: `${mapTopInsetPx}px` } : undefined}
+              >
+                <PlacePoolPanel
+                  places={activeTrip.places}
+                  days={activeTrip.days}
+                  focusedDayId={focusedDayId}
+                  selectedPlaceId={selectedPlaceId}
+                  pickMode={pickMode}
+                  onCollapse={() => setShowPoolColumn(false)}
+                  onTogglePickMode={() => setPickMode((v) => !v)}
+                  search={{
+                    tripCities,
+                    searchScopeCity,
+                    onChangeSearchScopeCity: setSearchScopeCity,
+                    onFlyToCity: (city) => {
+                      void handleFlyToCity(city);
+                    },
+                    onAddTripCity: (city) => {
+                      void handleAddTripCity(city);
+                    },
+                    onRemoveTripCity: handleRemoveTripCity,
+                    searchQuery,
+                    onChangeSearchQuery: setSearchQuery,
+                    searching,
+                    searchResults,
+                    searchNotice,
+                    showSearchDropdown,
+                    onChangeShowSearchDropdown: setShowSearchDropdown,
+                    cityLimitOnly,
+                    onChangeCityLimitOnly: setCityLimitOnly,
+                    hasAmapKey,
+                    onRunSearch: handleRunSearch,
+                    onAddSearchResult: (poi, targetDayId) => {
+                      if (targetDayId) {
+                        void editRoute(handleAddSearchResult)(poi, targetDayId);
+                      } else {
+                        void handleAddSearchResult(poi, null);
+                      }
+                    },
+                  }}
+                  onSelectPlace={(pid) => setSelectedPlaceId(pid)}
+                  onEditPlace={(place) =>
+                    setEditingPlaceState({ place, isNew: false })
+                  }
+                  onTogglePriority={(placeId) =>
+                    updateActiveTrip((prev) => ({
+                      ...prev,
+                      places: prev.places.map((p) =>
+                        p.id === placeId
+                          ? {
+                              ...p,
+                              priority:
+                                p.priority === 'confirmed'
+                                  ? 'candidate'
+                                  : 'confirmed',
+                            }
+                          : p
+                      ),
+                    }))
+                  }
+                  onInsert={(place, day) =>
+                    setPreview({ trip: activeTrip, place, day })
+                  }
+                  onAddPlaceToDay={editRoute(handleQuickAddPlaceToDay)}
+                  onOpenBatchModal={() => setShowBatchModal(true)}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowPoolColumn(true)}
+                title="展开候选地点池"
+                className="pointer-events-auto px-3 py-2 rounded-2xl glass-liquid text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer shadow-md hover:brightness-105 transition"
+              >
+                <PanelRightOpen className="w-4 h-4 text-[#4A6FA5]" />
+                <span>候选池 ({activeTrip.places.length})</span>
+              </button>
+            )}
+          </div>
+        </>
       )}
 
-      <div
-        className="absolute bottom-3 left-3 z-[900] flex items-stretch gap-2.5 pointer-events-none"
-        style={{ top: `${mapTopInsetPx}px` }}
-      >
-        {showPoolColumn && (
-          <div
-            className={
-              isTablet
-                ? 'fixed left-3 bottom-3 z-[1100] pointer-events-auto'
-                : 'h-full shrink-0 pointer-events-auto'
+      {/* DEDICATED VERTICAL MODULE VIEWS */}
+      {workspaceTab !== 'plan' && (
+        <main
+          className="absolute inset-0 z-[500] overflow-y-auto"
+          style={{ paddingTop: `${mapTopInsetPx}px` }}
+        >
+          <Suspense
+            fallback={
+              <div className="h-64 flex items-center justify-center text-slate-500 gap-2 text-sm">
+                <Loader2 className="w-4 h-4 animate-spin text-[#4A6FA5]" />
+                正在加载视图…
+              </div>
             }
-            style={isTablet ? { top: `${mapTopInsetPx}px` } : undefined}
           >
-            <PlacePoolPanel
-              places={activeTrip.places}
-              days={activeTrip.days}
-              focusedDayId={focusedDayId}
-              selectedPlaceId={selectedPlaceId}
-              onSelectPlace={(pid) => setSelectedPlaceId(pid)}
-              onEditPlace={(place) =>
-                setEditingPlaceState({ place, isNew: false })
-              }
-              onTogglePriority={(placeId) =>
-                updateActiveTrip((prev) => ({
-                  ...prev,
-                  places: prev.places.map((p) =>
-                    p.id === placeId
-                      ? {
-                          ...p,
-                          priority:
-                            p.priority === 'confirmed' ? 'candidate' : 'confirmed',
-                        }
-                      : p
-                  ),
-                }))
-              }
-              onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
-              onAddPlaceToDay={editRoute(handleQuickAddPlaceToDay)}
-              onOpenBatchModal={() => setShowBatchModal(true)}
-            />
-          </div>
-        )}
+            {workspaceTab === 'transports' && (
+              <TransportsView
+                trip={activeTrip}
+                hasAmapKey={hasAmapKey}
+                refreshingRoutes={refreshingRoutes}
+                onOpenFlightManager={() => setShowFlightModal(true)}
+                onSaveExtraTransports={(extraTransports: TripTransportLeg[]) =>
+                  updateActiveTrip((prev) => ({ ...prev, extraTransports }))
+                }
+                onUpdateSegmentPatch={(dayId, segKey, patch) =>
+                  updateActiveTrip((prev) => ({
+                    ...prev,
+                    days: prev.days.map((d) =>
+                      d.id === dayId
+                        ? {
+                            ...d,
+                            segments: {
+                              ...d.segments,
+                              [segKey]: { ...d.segments[segKey], ...patch },
+                            },
+                          }
+                        : d
+                    ),
+                  }))
+                }
+                onRefreshAllRealRoutes={handleRefreshAllRealRoutes}
+                onOpenAddExpense={(prefill) =>
+                  setExpenseModalState({
+                    expense: null,
+                    prefill: prefill || null,
+                  })
+                }
+                onJumpToDay={(dayId) => {
+                  setFocusedDayId(dayId);
+                  setWorkspaceTab('plan');
+                }}
+              />
+            )}
 
-        {showWorkbenchColumn && (
-          <div className="h-full shrink-0 pointer-events-auto">
-            <ItineraryWorkbench
-              trip={activeTrip}
-              focusedDayId={focusedDayId}
-              onChangeFocusedDay={setFocusedDayId}
-              onSelectPlace={(pid) => setSelectedPlaceId(pid)}
-              onEditPlace={(place) => setEditingPlaceState({ place, isNew: false })}
-              onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
-              onOptimize={day => setPreview({ trip: activeTrip, day })}
-              onAddDay={handleAddDay}
-              onDeleteDay={handleDeleteDay}
-              onUpdateDayMeta={(dayId, patch) =>
-                updateActiveTrip((prev) => ({
-                  ...prev,
-                  days: prev.days.map((d) =>
-                    d.id === dayId ? { ...d, ...patch } : d
-                  ),
-                }))
-              }
-              onDropItemToDay={editRoute(handleDropItemToDay)}
-              onMoveStopOrder={editRoute(handleMoveStopOrder)}
-              onRemoveStop={editRoute(handleRemoveStop)}
-              onUpdateStopTimeSlot={(dayId, stopId, timeSlot) =>
-                updateActiveTrip((prev) => ({
-                  ...prev,
-                  days: prev.days.map((d) =>
-                    d.id === dayId
-                      ? {
-                          ...d,
-                          stops: d.stops.map((s) =>
-                            s.id === stopId ? { ...s, timeSlot, aiPlanned: false } : s
-                          ),
-                        }
-                      : d
-                  ),
-                }))
-              }
-              onChangeSegmentMode={editRoute(handleChangeSegmentMode)}
-              onUpdateSegmentPatch={(dayId, segKey, patch) =>
-                updateActiveTrip((prev) => ({
-                  ...prev,
-                  days: prev.days.map((d) =>
-                    d.id === dayId
-                      ? {
-                          ...d,
-                          segments: {
-                            ...d.segments,
-                            [segKey]: { ...d.segments[segKey], ...patch },
-                          },
-                        }
-                      : d
-                  ),
-                }))
-              }
-              onRefreshAllRealRoutes={handleRefreshAllRealRoutes}
-              refreshingRoutes={refreshingRoutes}
-              hasAmapKey={hasAmapKey}
-              onToggleHotelCircle={(placeId, km) =>
-                updateActiveTrip((prev) => ({
-                  ...prev,
-                  places: prev.places.map((p) => {
-                    if (p.id !== placeId) return p;
-                    const cur = p.radiusCircles || [];
-                    const next = cur.includes(km)
-                      ? cur.filter((x) => x !== km)
-                      : [...cur, km].sort();
-                    return { ...p, radiusCircles: next };
-                  }),
-                }))
-              }
-              onSetHotelAsDayEndpoint={editRoute(handleSetHotelAsDayEndpoint)}
-              onUpdateTravelersCount={(count) =>
-                updateActiveTrip((prev) => ({ ...prev, travelersCount: count }))
-              }
-              config={config}
-              onOpenFlightManager={() => setShowFlightModal(true)}
-              onOpenAiPlanner={(dayId) => {
-                setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
-                setShowAiPlannerModal(true);
-              }}
-              onOpenAddExpense={(prefill) =>
-                setExpenseModalState({ expense: null, prefill: prefill || null })
-              }
-              onOpenEditExpense={(expense) =>
-                setExpenseModalState({ expense, prefill: null })
-              }
-            />
-          </div>
-        )}
-      </div>
+            {workspaceTab === 'bookings' && (
+              <BookingsView
+                trip={activeTrip}
+                onSaveBookings={(bookings: TripBookingItem[]) =>
+                  updateActiveTrip((prev) => ({ ...prev, bookings }))
+                }
+                onEditPlace={(place) =>
+                  setEditingPlaceState({ place, isNew: false })
+                }
+                onOpenFlightManager={() => setShowFlightModal(true)}
+                onOpenAddExpense={(prefill) =>
+                  setExpenseModalState({
+                    expense: null,
+                    prefill: prefill || null,
+                  })
+                }
+                onSelectPlaceOnMap={(placeId) => {
+                  setSelectedPlaceId(placeId);
+                  setWorkspaceTab('plan');
+                }}
+              />
+            )}
+
+            {workspaceTab === 'lists' && (
+              <ListsView
+                trip={activeTrip}
+                onSaveChecklists={(checklists: TripChecklistGroup[]) =>
+                  updateActiveTrip((prev) => ({ ...prev, checklists }))
+                }
+              />
+            )}
+
+            {workspaceTab === 'costs' && (
+              <CostsView
+                trip={activeTrip}
+                currentUser={
+                  currentUser
+                    ? {
+                        id: currentUser.id,
+                        displayName: currentUser.displayName,
+                      }
+                    : null
+                }
+                onUpdateTravelers={(
+                  travelers: TripTraveler[],
+                  travelersCount: number
+                ) =>
+                  updateActiveTrip((prev) => ({
+                    ...prev,
+                    travelers,
+                    travelersCount: Math.max(1, travelersCount),
+                  }))
+                }
+                onAddSettlement={(settlement: TripSettlement) =>
+                  updateActiveTrip((prev) => ({
+                    ...prev,
+                    settlements: [settlement, ...(prev.settlements || [])],
+                  }))
+                }
+                onRemoveSettlement={(settlementId: string) =>
+                  updateActiveTrip((prev) => ({
+                    ...prev,
+                    settlements: (prev.settlements || []).filter(
+                      (s) => s.id !== settlementId
+                    ),
+                  }))
+                }
+                onOpenAddExpense={(prefill) =>
+                  setExpenseModalState({
+                    expense: null,
+                    prefill: prefill || null,
+                  })
+                }
+                onOpenEditExpense={(expense) =>
+                  setExpenseModalState({ expense, prefill: null })
+                }
+                onSelectPlace={(placeId) => {
+                  setSelectedPlaceId(placeId);
+                  setWorkspaceTab('plan');
+                }}
+              />
+            )}
+          </Suspense>
+        </main>
+      )}
 
       {/* MODALS */}
       {sharedModals}

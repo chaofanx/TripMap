@@ -16,6 +16,7 @@ import {
   Lightbulb,
   Luggage,
   Moon,
+  PanelLeftClose,
   Pencil,
   PlaneTakeoff,
   Plus,
@@ -48,9 +49,9 @@ import {
   type TripExpense,
   type TripPlan,
 } from '../types/trip';
-import { ExpenseLedgerPanel } from './ExpenseLedgerPanel';
 import { promotionIndex } from '../utils/routePreview';
 import {
+  calcBudgetEstimate,
   calcExpenseCategoryStats,
   formatMoney,
   type ExpensePrefill,
@@ -119,7 +120,9 @@ interface ItineraryWorkbenchProps {
   onOptimize: (day: TripDay) => void;
   onOpenAiPlanner: (dayId?: string) => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
-  onOpenEditExpense: (expense: TripExpense) => void;
+  onOpenEditExpense?: (expense: TripExpense) => void;
+  onOpenCostsTab?: () => void;
+  onCollapse?: () => void;
 }
 
 export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
@@ -149,9 +152,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   onOptimize,
   onOpenAiPlanner,
   onOpenAddExpense,
-  onOpenEditExpense,
+  onOpenCostsTab,
+  onCollapse,
 }) => {
-  const [activeTab, setActiveTab] = useState<'days' | 'hotels' | 'budget'>('days');
+  const [activeTab, setActiveTab] = useState<'days' | 'hotels'>('days');
   const [expandedSegKey, setExpandedSegKey] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [segFlightLookingKey, setSegFlightLookingKey] = useState<string | null>(null);
@@ -212,10 +216,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
     return metrics;
   }, [hotels, coreSpots]);
 
-  // Actual recorded expenses total (for top segmented tab badge)
+  // Actual recorded expenses & budget estimate for bottom summary bar
   const actualExpenseTotal = useMemo(
     () => calcExpenseCategoryStats(trip.expenses || []).total,
     [trip.expenses]
+  );
+  const budgetEstimate = useMemo(
+    () => calcBudgetEstimate(trip, placeById),
+    [trip, placeById]
   );
 
   const visibleDays =
@@ -258,8 +266,8 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       className="w-[348px] lg:w-[392px] shrink-0 rounded-2xl flex flex-col h-full overflow-hidden"
     >
       {/* Top Workbench Segmented Control */}
-      <div className="p-2 bg-white/15 border-b border-slate-900/[0.06] shrink-0">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/35 border border-white/60 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="p-2 bg-white/15 border-b border-slate-900/[0.06] shrink-0 flex items-center gap-1.5">
+        <div className="flex-1 grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/35 border border-white/60 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]">
           <button
             type="button"
             onClick={() => setActiveTab('days')}
@@ -283,27 +291,21 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             }`}
           >
             <BedDouble className="w-3.5 h-3.5" />
-            住宿 ({hotels.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('budget')}
-            title="行程账本与预算预估"
-            className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              activeTab === 'budget'
-                ? 'glass-btn-active'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
-            }`}
-          >
-            <Wallet className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate tabular-nums">
-              {actualExpenseTotal > 0
-                ? `¥${formatMoney(actualExpenseTotal)}`
-                : '账本'}
-            </span>
+            住宿选址 ({hotels.length})
           </button>
         </div>
+
+        {onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            title="收起排程面板"
+            aria-label="收起排程面板"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white/60 transition cursor-pointer shrink-0"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* TAB 1: DAILY SCHEDULE & AUTO-CONNECTED ROUTES */}
@@ -667,7 +669,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             : 'border-slate-200 text-slate-400'
                         }`}
                       >
-                        把左侧「候选池」的地点拖到这里，或点击地图标点加入 Day{' '}
+                        把右侧「候选地点池」的地点拖到这里，或点击地图标点加入 Day{' '}
                         {day.dayNumber}
                       </div>
                     ) : (
@@ -1300,20 +1302,32 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
         </div>
       )}
 
-      {/* TAB 3: EXPENSE LEDGER & BUDGET ESTIMATE */}
-      {activeTab === 'budget' && (
-        <div className="flex-1 overflow-y-auto p-3.5">
-          <ExpenseLedgerPanel
-            trip={trip}
-            placeById={placeById}
-            editableTravelers
-            onUpdateTravelersCount={onUpdateTravelersCount}
-            onOpenAddExpense={onOpenAddExpense}
-            onOpenEditExpense={onOpenEditExpense}
-            onSelectPlace={onSelectPlace}
-          />
-        </div>
-      )}
+      {/* Bottom Total Cost Bar (Trek-inspired footer linking to Costs tab) */}
+      <div className="px-3 py-2 border-t border-slate-900/[0.06] bg-white/25 flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => onOpenCostsTab?.()}
+          title="查看费用统计与智能分账"
+          className="flex-1 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-white/55 hover:bg-white/85 border border-white/75 transition cursor-pointer text-left"
+        >
+          <span className="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5">
+            <Wallet className="w-3.5 h-3.5 text-[#4A6FA5]" />
+            {actualExpenseTotal > 0 ? '实际总支出' : '预估总花销'}
+          </span>
+          <span className="text-xs font-bold text-slate-900 tabular-nums">
+            ¥{formatMoney(actualExpenseTotal > 0 ? actualExpenseTotal : budgetEstimate.grandTotal)}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenAddExpense()}
+          title="快速记一笔"
+          className="px-2.5 py-1.5 rounded-xl glass-btn-primary text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+        >
+          <Plus className="w-3 h-3" /> 记一笔
+        </button>
+      </div>
     </Glass>
   );
 };

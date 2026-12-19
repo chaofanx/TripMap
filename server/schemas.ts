@@ -20,6 +20,11 @@ export const stateSchema = z.object({
 export type TripChanges = z.infer<typeof stateSchema>;
 
 const expenseId = z.string().min(1).max(200);
+const expenseSplitEntrySchema = z.object({
+  travelerId: z.string().min(1).max(200),
+  amount: z.number().min(0).max(9999999),
+  share: z.number().min(0).max(100000).optional(),
+});
 export const expenseChangeSchema = z.object({
   tripId: z.string().min(1).max(200),
   previous: z.looseObject({ id: expenseId }).nullable(),
@@ -34,6 +39,9 @@ export const expenseChangeSchema = z.object({
     dayId: shortText.optional(),
     placeId: shortText.optional(),
     note: shortText.optional(),
+    paidBy: shortText.optional(),
+    splitMode: z.enum(['equal', 'exact', 'shares', 'personal']).optional(),
+    splits: z.array(expenseSplitEntrySchema).max(100).optional(),
   }).nullable(),
 }).refine(({ previous, expense }) =>
   previous ? !expense || previous.id === expense.id : !!expense, '账目编号无效');

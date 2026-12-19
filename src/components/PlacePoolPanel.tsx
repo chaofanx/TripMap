@@ -1,23 +1,64 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   GripVertical,
+  Loader2,
+  MapPin,
+  MapPinPlus,
+  PanelRightClose,
   Pencil,
   Plus,
+  Search,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react';
-import type { PlaceCategory, PlaceItem, TripDay } from '../types/trip';
+import type {
+  PlaceCategory,
+  PlaceItem,
+  SearchPoiResult,
+  TripDay,
+} from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
-import { formatDuration } from '../utils/geo';
+import {
+  CHINA_HOT_CITIES,
+  formatDuration,
+  formatTripCitiesLabel,
+} from '../utils/geo';
 import { Glass } from '@/components/glass/glass';
 import { CategoryIcon } from '@/components/icons/TripIcons';
+
+export interface PlacePoolSearchProps {
+  tripCities: string[];
+  searchScopeCity: string;
+  onChangeSearchScopeCity: (city: string) => void;
+  onFlyToCity: (city: string) => void;
+  onAddTripCity: (city: string) => void;
+  onRemoveTripCity: (city: string) => void;
+  searchQuery: string;
+  onChangeSearchQuery: (q: string) => void;
+  searching: boolean;
+  searchResults: SearchPoiResult[];
+  searchNotice?: string;
+  showSearchDropdown: boolean;
+  onChangeShowSearchDropdown: (show: boolean) => void;
+  cityLimitOnly: boolean;
+  onChangeCityLimitOnly: (v: boolean) => void;
+  hasAmapKey: boolean;
+  onRunSearch: (e?: React.FormEvent) => void;
+  onAddSearchResult: (poi: SearchPoiResult, targetDayId: string | null) => void;
+}
 
 interface PlacePoolPanelProps {
   places: PlaceItem[];
   days: TripDay[];
   focusedDayId: string;
   selectedPlaceId: string | null;
+  pickMode?: boolean;
+  search?: PlacePoolSearchProps;
+  onCollapse?: () => void;
+  onTogglePickMode?: () => void;
   onSelectPlace: (placeId: string) => void;
   onEditPlace: (place: PlaceItem) => void;
   onTogglePriority: (placeId: string) => void;
@@ -31,6 +72,10 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   days,
   focusedDayId,
   selectedPlaceId,
+  pickMode = false,
+  search,
+  onCollapse,
+  onTogglePickMode,
   onSelectPlace,
   onEditPlace,
   onTogglePriority,
@@ -41,6 +86,25 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   const [catFilter, setCatFilter] = useState<'all' | 'unscheduled' | PlaceCategory>(
     'all'
   );
+  const [showCityPopover, setShowCityPopover] = useState(false);
+  const [newCityInput, setNewCityInput] = useState('');
+  const [onlyMustGo, setOnlyMustGo] = useState(false);
+  const searchAreaRef = useRef<HTMLDivElement | null>(null);
+
+  // Close popovers when clicking outside search area
+  useEffect(() => {
+    const onClickDoc = (e: MouseEvent) => {
+      if (
+        searchAreaRef.current &&
+        !searchAreaRef.current.contains(e.target as Node)
+      ) {
+        setShowCityPopover(false);
+        search?.onChangeShowSearchDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickDoc);
+    return () => document.removeEventListener('mousedown', onClickDoc);
+  }, [search]);
 
   // Map placeId -> array of dayNumbers where it appears
   const scheduledDaysMap = useMemo(() => {
@@ -56,17 +120,30 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
     return map;
   }, [days]);
 
+  const localFilterKeyword = (search?.searchQuery || '').trim().toLowerCase();
+
   const filteredPlaces = useMemo(() => {
     return places.filter((p) => {
+      if (onlyMustGo && p.priority !== 'confirmed') return false;
       if (catFilter === 'unscheduled') {
-        return !(scheduledDaysMap[p.id]?.length > 0);
+        if (scheduledDaysMap[p.id]?.length > 0) return false;
+      } else if (catFilter !== 'all') {
+        if (p.category !== catFilter) return false;
       }
-      if (catFilter !== 'all') {
-        return p.category === catFilter;
+      if (localFilterKeyword && !search?.showSearchDropdown) {
+        const hay = `${p.name} ${p.address || ''} ${p.district || ''} ${p.notes || ''}`.toLowerCase();
+        if (!hay.includes(localFilterKeyword)) return false;
       }
       return true;
     });
-  }, [places, catFilter, scheduledDaysMap]);
+  }, [
+    places,
+    catFilter,
+    onlyMustGo,
+    scheduledDaysMap,
+    localFilterKeyword,
+    search?.showSearchDropdown,
+  ]);
 
   const unscheduledCount = useMemo(
     () => places.filter((p) => !(scheduledDaysMap[p.id]?.length > 0)).length,
@@ -87,28 +164,383 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   return (
     <Glass
       intensity="default"
-      className="w-[244px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
+      className="w-[292px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
     >
-      {/* Header */}
-      <div className="px-3.5 py-3 border-b border-slate-900/[0.06] bg-white/15 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
+      {/* Header + Integrated Search & Quick Add */}
+      <div
+        ref={searchAreaRef}
+        className="px-3.5 py-3 border-b border-slate-900/[0.06] bg-white/18 space-y-2.5 relative"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[13px] font-bold tracking-tight text-slate-900">
-              攻略候选池
+              候选地点池
             </span>
-            <span className="text-[11px] font-medium text-slate-500">
+            <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
               {places.length}
             </span>
+            {unscheduledCount > 0 && (
+              <span className="text-[10px] font-medium text-slate-600 bg-white/55 border border-white/70 px-1.5 py-0.5 rounded-md">
+                {unscheduledCount} 待排
+              </span>
+            )}
           </div>
-          {unscheduledCount > 0 && (
-            <span className="text-[10px] font-medium text-slate-600 bg-white/50 border border-white/60 px-1.5 py-0.5 rounded-md">
-              {unscheduledCount} 待排
-            </span>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  search.onChangeShowSearchDropdown(false);
+                  setShowCityPopover((v) => !v);
+                }}
+                title="切换搜索城市范围或增删目的地城市（支持 1～5 个）"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-full glass-btn text-[11px] font-semibold text-slate-700 hover:text-[#2E4D7B] cursor-pointer"
+              >
+                <MapPin className="w-3 h-3 text-[#4A6FA5] shrink-0" />
+                <span className="max-w-[70px] truncate">
+                  {search.searchScopeCity !== 'all'
+                    ? search.searchScopeCity
+                    : search.tripCities.length === 1
+                    ? search.tripCities[0]
+                    : `${search.tripCities.length}城`}
+                </span>
+                <ChevronDown className="w-3 h-3 text-slate-400" />
+              </button>
+            )}
+
+            {onCollapse && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                title="收起候选池"
+                aria-label="收起候选池"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/60 transition cursor-pointer"
+              >
+                <PanelRightClose className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Quick Actions Row: Batch Import + Map Pick */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenBatchModal}
+            className="py-1.5 px-2.5 rounded-xl glass-btn-primary text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>粘贴攻略识点</span>
+          </button>
+          {onTogglePickMode ? (
+            <button
+              type="button"
+              onClick={onTogglePickMode}
+              className={`py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition ${
+                pickMode ? 'glass-btn-active' : 'glass-btn'
+              }`}
+            >
+              <MapPinPlus className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
+              <span>{pickMode ? '点击地图落点' : '地图标点'}</span>
+            </button>
+          ) : (
+            <div />
           )}
         </div>
 
+        {/* Integrated POI Search Box */}
+        {search && (
+          <form
+            onSubmit={search.onRunSearch}
+            className="flex items-center bg-white/55 focus-within:bg-white/85 focus-within:ring-2 focus-within:ring-[#4A6FA5]/20 border border-white/75 rounded-xl px-2.5 py-1 transition"
+          >
+            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1.5" />
+            <input
+              type="text"
+              value={search.searchQuery}
+              onFocus={() => {
+                setShowCityPopover(false);
+                if (search.searchResults.length > 0) {
+                  search.onChangeShowSearchDropdown(true);
+                }
+              }}
+              onChange={(e) => search.onChangeSearchQuery(e.target.value)}
+              placeholder={`搜${
+                search.searchScopeCity !== 'all'
+                  ? search.searchScopeCity
+                  : formatTripCitiesLabel(search.tripCities)
+              }地点，回车查高德...`}
+              className="flex-1 min-w-0 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none py-0.5"
+            />
+            {search.searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  search.onChangeSearchQuery('');
+                  search.onChangeShowSearchDropdown(false);
+                }}
+                aria-label="清空搜索"
+                className="p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer mr-1"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={search.searching || !search.searchQuery.trim()}
+              className="px-2 py-0.5 rounded-lg glass-btn-active text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
+            >
+              {search.searching ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                '搜点'
+              )}
+            </button>
+          </form>
+        )}
+
+        {/* Multi-City Popover */}
+        {search && showCityPopover && (
+          <Glass
+            intensity="thick"
+            className="absolute right-2 left-2 top-11 rounded-2xl p-3 z-[1650] space-y-2.5 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">
+                目的地城市 ({search.tripCities.length}/5)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCityPopover(false)}
+                className="p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {search.tripCities.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    search.onChangeSearchScopeCity('all');
+                    setShowCityPopover(false);
+                  }}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                    search.searchScopeCity === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white/60 text-slate-700 border-slate-200 hover:bg-white'
+                  }`}
+                >
+                  全部联搜 ({search.tripCities.length}城)
+                </button>
+              )}
+
+              {search.tripCities.map((c, idx) => {
+                const isScoped =
+                  search.searchScopeCity === c ||
+                  (search.tripCities.length === 1 &&
+                    search.searchScopeCity === 'all');
+                return (
+                  <div
+                    key={c}
+                    className={`inline-flex items-center rounded-lg border text-[11px] font-semibold overflow-hidden ${
+                      isScoped
+                        ? 'bg-[#4A6FA5] text-white border-[#4A6FA5]'
+                        : 'bg-white/70 text-slate-800 border-slate-200'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        search.onFlyToCity(c);
+                        setShowCityPopover(false);
+                      }}
+                      className="px-2 py-1 hover:opacity-90 cursor-pointer"
+                      title={`飞跃地图到${c}并优先搜索`}
+                    >
+                      {idx + 1}. {c}
+                    </button>
+                    {search.tripCities.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          search.onRemoveTripCity(c);
+                        }}
+                        title="移除该城市"
+                        className={`px-1 py-1 border-l cursor-pointer ${
+                          isScoped
+                            ? 'border-white/25 hover:bg-black/15 text-white'
+                            : 'border-slate-200 hover:bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {search.tripCities.length < 5 ? (
+              <div className="pt-2 border-t border-slate-900/8 space-y-2">
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newCityInput}
+                    onChange={(e) => setNewCityInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (newCityInput.trim()) {
+                          search.onAddTripCity(newCityInput.trim());
+                          setNewCityInput('');
+                        }
+                      }
+                    }}
+                    placeholder="添加城市（最多5个）..."
+                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs tripmap-glass-input rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    disabled={!newCityInput.trim()}
+                    onClick={() => {
+                      if (newCityInput.trim()) {
+                        search.onAddTripCity(newCityInput.trim());
+                        setNewCityInput('');
+                      }
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+                  >
+                    添加
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {CHINA_HOT_CITIES.filter(
+                    (hc) => !search.tripCities.includes(hc.name)
+                  )
+                    .slice(0, 8)
+                    .map((hc) => (
+                      <button
+                        key={hc.name}
+                        type="button"
+                        onClick={() => search.onAddTripCity(hc.name)}
+                        className="px-2 py-0.5 rounded bg-slate-100 hover:bg-[#4A6FA5]/15 hover:text-[#2E4D7B] text-[10px] text-slate-600 transition cursor-pointer"
+                      >
+                        +{hc.name}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-[10px] text-amber-800 bg-amber-50/80 px-2 py-1 rounded-lg">
+                已选满 5 个目的地城市
+              </div>
+            )}
+          </Glass>
+        )}
+
+        {/* POI Search Results Overlay inside Right Panel */}
+        {search && search.showSearchDropdown && (
+          <Glass
+            intensity="thick"
+            className="absolute right-2 left-2 top-[122px] rounded-2xl p-2.5 z-[1600] max-h-[380px] overflow-y-auto space-y-2 shadow-xl"
+          >
+            <div className="flex items-center justify-between text-[10px] text-slate-500 px-1">
+              <span>
+                搜索结果 ({search.searchResults.length})
+                {!search.hasAmapKey && ' · 基础模式'}
+              </span>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={search.cityLimitOnly}
+                    onChange={(e) =>
+                      search.onChangeCityLimitOnly(e.target.checked)
+                    }
+                    className="rounded accent-[#4A6FA5]"
+                  />
+                  限本城
+                </label>
+                <button
+                  type="button"
+                  onClick={() => search.onChangeShowSearchDropdown(false)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+
+            {search.searchNotice && (
+              <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-900 p-2 rounded-xl">
+                {search.searchNotice}
+              </div>
+            )}
+
+            {search.searchResults.length === 0 && !search.searching && (
+              <p className="text-xs text-slate-500 text-center py-4">
+                未找到匹配地点，可尝试更换关键词或右键地图打点
+              </p>
+            )}
+
+            {search.searchResults.map((poi) => {
+              const meta = CATEGORY_META[poi.category];
+              return (
+                <div
+                  key={poi.id}
+                  className="p-2 rounded-xl bg-white/65 hover:bg-white border border-white/80 space-y-1.5 transition"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <CategoryIcon
+                      category={poi.category}
+                      className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0"
+                    />
+                    <span className="text-xs font-semibold text-slate-800 truncate flex-1">
+                      {poi.name}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-500 shrink-0">
+                      {meta.shortLabel}
+                    </span>
+                  </div>
+                  {(poi.district || poi.address) && (
+                    <p className="text-[10px] text-slate-500 truncate">
+                      {poi.district} {poi.address}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => search.onAddSearchResult(poi, null)}
+                      className="flex-1 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                    >
+                      + 候选池
+                    </button>
+                    {targetDay && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          search.onAddSearchResult(poi, targetDay.id)
+                        }
+                        className="flex-1 py-1 rounded-lg text-[11px] font-bold text-white cursor-pointer"
+                        style={{ backgroundColor: targetDay.color }}
+                      >
+                        + Day {targetDay.dayNumber}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </Glass>
+        )}
+
         {/* Category Filter Pills */}
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {[
             { key: 'all', label: '全部' },
             { key: 'unscheduled', label: '待排' },
@@ -121,7 +553,9 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             <button
               key={item.key}
               type="button"
-              onClick={() => setCatFilter(item.key as any)}
+              onClick={() =>
+                setCatFilter(item.key as 'all' | 'unscheduled' | PlaceCategory)
+              }
               className={`px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer ${
                 catFilter === item.key ? 'glass-btn-active' : 'glass-btn'
               }`}
@@ -129,12 +563,27 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setOnlyMustGo((v) => !v)}
+            title="仅看标记为「必去」的地点"
+            className={`px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer inline-flex items-center gap-0.5 ${
+              onlyMustGo ? 'glass-pill-sand' : 'glass-btn'
+            }`}
+          >
+            <Star className="w-2.5 h-2.5" /> 必去
+          </button>
         </div>
       </div>
 
       {/* Subtle Drag Tip */}
-      <div className="px-3.5 py-1.5 border-b border-slate-900/[0.05] text-[10px] text-slate-500">
-        拖拽卡片至右侧日程即可自动连线
+      <div className="px-3.5 py-1.5 border-b border-slate-900/[0.05] text-[10px] text-slate-500 flex items-center justify-between">
+        <span>拖拽卡片至左侧日程即可自动连线</span>
+        {filteredPlaces.length !== places.length && (
+          <span className="tabular-nums font-medium text-[#2E4D7B]">
+            显示 {filteredPlaces.length}/{places.length}
+          </span>
+        )}
       </div>
 
       {/* Draggable Place List */}
@@ -143,8 +592,8 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           <div className="text-center py-8 px-3 space-y-2.5">
             <p className="text-xs text-slate-500">
               {places.length === 0
-                ? '还没有收藏地点，可在顶部搜索或粘贴攻略导入'
-                : '该筛选分类下暂无地点'}
+                ? '还没有收藏地点，可在上方搜索或粘贴攻略导入'
+                : '当前筛选条件下暂无地点'}
             </p>
             <button
               type="button"
@@ -168,7 +617,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 onClick={() => onSelectPlace(place.id)}
                 className={`group rounded-xl p-2.5 border transition cursor-grab active:cursor-grabbing ${
                   isSelected
-                    ? 'border-slate-900/25 bg-white/75 shadow-sm'
+                    ? 'border-[#4A6FA5]/45 bg-white/82 shadow-sm'
                     : 'border-white/60 bg-white/44 hover:bg-white/68 hover:border-white/80'
                 }`}
               >
@@ -176,13 +625,28 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 mt-0.5 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="w-5 h-5 rounded-md bg-white/55 border border-white/75 text-[#4A6FA5] flex items-center justify-center shrink-0">
-                        <CategoryIcon category={place.category} className="w-3 h-3" />
+                      <span
+                        className="w-5 h-5 rounded-md border border-white/80 flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: `${meta.color}18`,
+                          color: meta.color,
+                        }}
+                      >
+                        <CategoryIcon
+                          category={place.category}
+                          className="w-3 h-3"
+                        />
                       </span>
                       <span className="text-xs font-semibold text-slate-800 truncate">
                         {place.name}
                       </span>
                     </div>
+
+                    {place.address && (
+                      <p className="text-[10px] text-slate-400 truncate mt-0.5 pl-6">
+                        {place.address}
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                       <button
@@ -240,8 +704,16 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   </button>
 
                   {targetDay && (
-                    <button type="button" className="text-[11px] font-semibold text-[#2E4D7B] cursor-pointer"
-                      onClick={e => { e.stopPropagation(); onInsert(place, targetDay); }}>顺路插入</button>
+                    <button
+                      type="button"
+                      className="text-[11px] font-semibold text-[#2E4D7B] cursor-pointer hover:underline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onInsert(place, targetDay);
+                      }}
+                    >
+                      顺路插入
+                    </button>
                   )}
                   {targetDay && (
                     <button

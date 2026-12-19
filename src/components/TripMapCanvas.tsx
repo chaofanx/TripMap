@@ -14,11 +14,12 @@ import {
   Lightbulb,
   LocateFixed,
   MapPinPlus,
+  Minus,
   Navigation,
   Pencil,
   Plus,
 } from 'lucide-react';
-import type { PlaceItem, TripDay, TripPlan } from '../types/trip';
+import type { PlaceCategory, PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { CATEGORY_META, TRANSPORT_META } from '../constants/ui';
 import { buildCurvedArc, formatDistance, formatDuration } from '../utils/geo';
 import { Glass } from '@/components/glass/glass';
@@ -36,8 +37,10 @@ interface TripMapCanvasProps {
   flyTarget?: { lng: number; lat: number; zoom?: number; seq: number } | null;
   pickMode?: boolean;
   mobileLayout?: boolean;
-  /** Desktop floating side-panel left inset in px so map controls & fitBounds never collide with floating panels */
+  /** Desktop floating left side-panel inset in px so map controls & fitBounds never collide */
   leftInsetPx?: number;
+  /** Desktop floating right side-panel inset in px so map controls & fitBounds never collide */
+  rightInsetPx?: number;
   /** Desktop floating header top inset in px */
   topInsetPx?: number;
   onChangeFocusedDay?: (dayId: string) => void;
@@ -49,6 +52,14 @@ interface TripMapCanvasProps {
   onQuickAddToDay?: (placeId: string, dayId: string) => void;
   onToggleHotelCircle?: (placeId: string, km: number) => void;
 }
+
+const MAP_FILTER_CATEGORIES: PlaceCategory[] = [
+  'spot',
+  'food',
+  'hotel',
+  'photo',
+  'transport_hub',
+];
 
 function escapeHtml(str: string): string {
   return str
@@ -66,6 +77,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   pickMode = false,
   mobileLayout = false,
   leftInsetPx = 0,
+  rightInsetPx = 0,
   topInsetPx = 0,
   onChangeFocusedDay,
   onTogglePickMode,
@@ -85,7 +97,28 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
   const [satelliteMode, setSatelliteMode] = useState(false);
   const [hideCandidates, setHideCandidates] = useState(false);
+  const [activeCategories, setActiveCategories] = useState<PlaceCategory[]>([]);
   const lastTripIdRef = useRef<string>('');
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<PlaceCategory, number> = {
+      spot: 0,
+      food: 0,
+      hotel: 0,
+      photo: 0,
+      transport_hub: 0,
+    };
+    for (const p of trip.places) {
+      if (p.category in counts) counts[p.category] += 1;
+    }
+    return counts;
+  }, [trip.places]);
+
+  const toggleCategoryFilter = (cat: PlaceCategory) => {
+    setActiveCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
 
   const placeById = useMemo(
     () => Object.fromEntries(trip.places.map((p) => [p.id, p])),
@@ -123,8 +156,6 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       fadeAnimation: false,
       attributionControl: false,
     });
-
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     baseLayerRef.current = L.layerGroup().addTo(map);
     circlesLayerRef.current = L.layerGroup().addTo(map);
@@ -185,14 +216,29 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (!map) return;
     if (lastTripIdRef.current !== trip.id) {
       lastTripIdRef.current = trip.id;
+      setActiveCategories([]);
       if (trip.places.length > 1) {
         const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
-        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
+        map.fitBounds(bounds, {
+          paddingTopLeft: [leftInsetPx + 40, topInsetPx + 64],
+          paddingBottomRight: [rightInsetPx + 48, mobileLayout ? 124 : 56],
+          maxZoom: 15,
+        });
       } else {
         map.setView([trip.centerLat, trip.centerLng], trip.zoom || 12);
       }
     }
-  }, [trip.id, trip.centerLat, trip.centerLng, trip.zoom, trip.places]);
+  }, [
+    trip.id,
+    trip.centerLat,
+    trip.centerLng,
+    trip.zoom,
+    trip.places,
+    leftInsetPx,
+    rightInsetPx,
+    topInsetPx,
+    mobileLayout,
+  ]);
 
   // Auto-fit map view when user switches Day 1 / Day 2 / Day 3 / All
   useEffect(() => {
@@ -201,7 +247,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (focusedDayId === 'all') {
       if (trip.places.length > 1) {
         const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
-        map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14 });
+        map.fitBounds(bounds, {
+          paddingTopLeft: [leftInsetPx + 40, topInsetPx + 64],
+          paddingBottomRight: [rightInsetPx + 48, mobileLayout ? 124 : 56],
+          maxZoom: 14,
+        });
       }
       return;
     }
@@ -214,7 +264,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (pts.length === 1) {
       map.setView(pts[0], 14, { animate: true });
     } else if (pts.length > 1) {
-      map.fitBounds(L.latLngBounds(pts), { padding: [65, 65], maxZoom: 15 });
+      map.fitBounds(L.latLngBounds(pts), {
+        paddingTopLeft: [leftInsetPx + 48, topInsetPx + 68],
+        paddingBottomRight: [rightInsetPx + 48, mobileLayout ? 124 : 60],
+        maxZoom: 15,
+      });
     }
   }, [focusedDayId, trip.id]);
 
@@ -282,6 +336,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
     trip.places.forEach((p) => {
       if (p.category !== 'hotel' || !p.radiusCircles?.length) return;
+      if (activeCategories.length > 0 && !activeCategories.includes('hotel')) {
+        return;
+      }
       if (hideCandidates && p.priority === 'candidate' && !placeScheduleBadges[p.id]) {
         return;
       }
@@ -313,7 +370,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         }).addTo(group);
       });
     });
-  }, [trip.places, hideCandidates, placeScheduleBadges]);
+  }, [trip.places, hideCandidates, placeScheduleBadges, activeCategories]);
 
   // Render Daily Ordered Routes & Midpoint Transport Badges
   useEffect(() => {
@@ -420,6 +477,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       .filter(day => focusedDayId === 'all' || focusedDayId === day.id)
       .flatMap(day => day.alternativeIds || []));
     trip.places.forEach((place) => {
+      const isSelected = selectedPlaceId === place.id;
+      if (
+        activeCategories.length > 0 &&
+        !activeCategories.includes(place.category) &&
+        !isSelected
+      ) {
+        return;
+      }
       const schedules = placeScheduleBadges[place.id] || [];
       const isUnscheduledCandidate =
         schedules.length === 0 && place.priority === 'candidate';
@@ -436,7 +501,6 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         schedules.length > 0 &&
         focusedMatches.length === 0;
 
-      const isSelected = selectedPlaceId === place.id;
       const meta = CATEGORY_META[place.category];
 
       const primaryBadge = backup ? undefined : focusedMatches[0] || schedules[0];
@@ -503,16 +567,24 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     focusedDayId,
     selectedPlaceId,
     hideCandidates,
+    activeCategories,
     onSelectPlace,
   ]);
 
   const handleFitAll = () => {
     const map = mapRef.current;
     if (!map || trip.places.length === 0) return;
-    const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
+    const visiblePlaces =
+      activeCategories.length > 0
+        ? trip.places.filter((p) => activeCategories.includes(p.category))
+        : trip.places;
+    const pts = (visiblePlaces.length > 0 ? visiblePlaces : trip.places).map(
+      (p) => [p.lat, p.lng] as [number, number]
+    );
+    const bounds = L.latLngBounds(pts);
     map.fitBounds(bounds, {
-      paddingTopLeft: [leftInsetPx + 40, topInsetPx + 56],
-      paddingBottomRight: [48, mobileLayout ? 124 : 56],
+      paddingTopLeft: [leftInsetPx + 40, topInsetPx + 68],
+      paddingBottomRight: [rightInsetPx + 52, mobileLayout ? 124 : 56],
       maxZoom: 15,
     });
   };
@@ -532,8 +604,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       {/* Top Floating Controls on Map */}
       {mobileLayout ? (
         <>
-          {/* Mobile: Single-row Horizontal Day Filter Pills */}
-          <div className="absolute top-3 left-3 right-14 z-[500] pointer-events-none">
+          {/* Mobile: Horizontal Day Filter Pills + Category Filter Pills */}
+          <div className="absolute top-3 left-3 right-14 z-[500] pointer-events-none space-y-1.5">
             <Glass
               variant="liquid"
               className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 rounded-2xl"
@@ -573,6 +645,47 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     />
                     D{d.dayNumber}
                     <span className="opacity-70 text-[10px]">({d.stops.length})</span>
+                  </button>
+                );
+              })}
+            </Glass>
+
+            {/* Mobile Category Filter Pills */}
+            <Glass
+              variant="liquid"
+              className="pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar px-2 py-1 rounded-2xl"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveCategories([])}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
+                  activeCategories.length === 0
+                    ? 'glass-btn-active'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                全部类
+              </button>
+              {MAP_FILTER_CATEGORIES.map((cat) => {
+                const active = activeCategories.includes(cat);
+                const meta = CATEGORY_META[cat];
+                const count = categoryCounts[cat];
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => toggleCategoryFilter(cat)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
+                      active
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white/50 text-slate-700 hover:bg-white/80'
+                    }`}
+                  >
+                    <CategoryIcon category={cat} className="w-3 h-3" />
+                    <span>{meta.shortLabel}</span>
+                    {count > 0 && (
+                      <span className="text-[10px] opacity-75">{count}</span>
+                    )}
                   </button>
                 );
               })}
@@ -623,45 +736,136 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           </div>
         </>
       ) : (
-        <div
-          className="absolute right-3.5 z-[500] pointer-events-none flex flex-wrap items-start justify-between gap-2 transition-[left,top] duration-200"
-          style={{
-            left: `${leftInsetPx > 0 ? leftInsetPx + 12 : 14}px`,
-            top: `${topInsetPx > 0 ? topInsetPx : 14}px`,
-          }}
-        >
-          {/* Day Legend Pills (subtle color dots instead of saturated color blocks) */}
-          <Glass
-            variant="liquid"
-            className="pointer-events-auto flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl"
+        <>
+          {/* Desktop Top-Center Floating Place Category Filter Capsule (Trek-inspired) */}
+          <div
+            className="absolute z-[500] pointer-events-none flex flex-col items-center gap-2 transition-[left,right,top] duration-200"
+            style={{
+              left: `${leftInsetPx > 0 ? leftInsetPx + 12 : 14}px`,
+              right: `${rightInsetPx > 0 ? rightInsetPx + 12 : 14}px`,
+              top: `${topInsetPx > 0 ? topInsetPx : 14}px`,
+            }}
           >
-            <span className="text-[11px] font-semibold text-slate-600 px-1 flex items-center gap-1">
-              <Compass className="w-3.5 h-3.5 text-slate-600" /> 路线
-            </span>
-            {trip.days.map((d) => (
-              <span
-                key={d.id}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/55 border border-white/70 text-slate-800"
-                style={{
-                  opacity: focusedDayId === 'all' || focusedDayId === d.id ? 1 : 0.42,
-                }}
+            <Glass
+              variant="liquid"
+              className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl shadow-[0_6px_22px_rgba(15,23,42,0.08)]"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveCategories([])}
+                className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  activeCategories.length === 0
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-white/65 hover:text-slate-900'
+                }`}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: d.color }}
-                />
-                Day {d.dayNumber}
-                <span className="text-slate-500 font-normal">{d.stops.length}</span>
-              </span>
-            ))}
-          </Glass>
+                全部
+                <span className="ml-1 text-[10px] opacity-75">
+                  {trip.places.length}
+                </span>
+              </button>
+              <span className="w-px h-4 bg-slate-900/10 mx-0.5" aria-hidden="true" />
+              {MAP_FILTER_CATEGORIES.map((cat) => {
+                const active = activeCategories.includes(cat);
+                const meta = CATEGORY_META[cat];
+                const count = categoryCounts[cat];
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => toggleCategoryFilter(cat)}
+                    title={`筛选${meta.label} (${count})`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'text-white shadow-xs'
+                        : 'text-slate-700 hover:bg-white/70'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: meta.color }
+                        : undefined
+                    }
+                  >
+                    <CategoryIcon
+                      category={cat}
+                      className="w-3.5 h-3.5 shrink-0"
+                    />
+                    <span>{meta.shortLabel}</span>
+                    <span
+                      className={`text-[10px] tabular-nums ${
+                        active ? 'text-white/85' : 'text-slate-400'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </Glass>
 
-          {/* Right Map Action Buttons */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            {/* Compact Day Route Legend Pills below category filter when multiple days exist */}
+            {trip.days.length > 0 && (
+              <Glass
+                variant="liquid"
+                className="pointer-events-auto hidden lg:inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangeFocusedDay?.('all')}
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full transition cursor-pointer ${
+                    focusedDayId === 'all'
+                      ? 'bg-slate-900/85 text-white'
+                      : 'text-slate-600 hover:bg-white/70'
+                  }`}
+                >
+                  <Compass className="w-3 h-3" /> 全部路线
+                </button>
+                {trip.days.map((d) => {
+                  const active = focusedDayId === d.id;
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() =>
+                        onChangeFocusedDay?.(active ? 'all' : d.id)
+                      }
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border transition cursor-pointer ${
+                        active
+                          ? 'bg-slate-900/85 text-white border-slate-900/20'
+                          : 'bg-white/55 border-white/70 text-slate-800 hover:bg-white/80'
+                      }`}
+                      style={{
+                        opacity:
+                          focusedDayId === 'all' || active ? 1 : 0.48,
+                      }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: d.color }}
+                      />
+                      Day {d.dayNumber}
+                      <span className="opacity-70 font-normal">
+                        {d.stops.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </Glass>
+            )}
+          </div>
+
+          {/* Desktop Bottom-Right Map Action Rail (stays cleanly left of right panel) */}
+          <div
+            className="absolute bottom-4 z-[500] pointer-events-auto flex flex-col items-end gap-2 transition-[right] duration-200"
+            style={{
+              right: `${rightInsetPx > 0 ? rightInsetPx + 14 : 16}px`,
+            }}
+          >
             {onTogglePickMode && (
               <button
                 type="button"
                 onClick={onTogglePickMode}
+                title={pickMode ? '点击地图落点 (ESC取消)' : '在地图上点击添加自定义地点'}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                   pickMode
                     ? 'glass-btn-primary ring-4 ring-[#4A6FA5]/20'
@@ -669,59 +873,83 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 }`}
               >
                 <MapPinPlus className="w-3.5 h-3.5" />
-                {pickMode ? '点击地图落点 (ESC取消)' : '地图标点'}
+                <span>{pickMode ? '点击落点' : '地图标点'}</span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setHideCandidates(!hideCandidates)}
-              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1 cursor-pointer ${
-                hideCandidates
-                  ? 'glass-btn-active'
-                  : 'glass-liquid hover:brightness-105 text-slate-800'
-              }`}
-              title="隐藏未排入日程的备选点，让主路线更清爽"
+            <Glass
+              variant="liquid"
+              className="flex flex-col items-center rounded-2xl p-1 gap-0.5"
             >
-              {hideCandidates ? (
-                <EyeOff className="w-3.5 h-3.5" />
-              ) : (
-                <Eye className="w-3.5 h-3.5" />
-              )}
-              {hideCandidates ? '已藏备选' : '显示备选'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSatelliteMode(!satelliteMode)}
-              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
-                satelliteMode
-                  ? 'glass-btn-active'
-                  : 'glass-liquid hover:brightness-105 text-slate-800'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              {satelliteMode ? '街道图' : '卫星图'}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleFitAll}
-              className="px-2.5 py-1.5 rounded-full text-xs font-semibold glass-liquid hover:brightness-105 text-slate-800 flex items-center gap-1 cursor-pointer"
-              title="自动缩放以看全所有地点"
-            >
-              <LocateFixed className="w-3.5 h-3.5" /> 看全图
-            </button>
+              <button
+                type="button"
+                onClick={() => mapRef.current?.zoomIn()}
+                title="放大地图"
+                aria-label="放大地图"
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/70 cursor-pointer transition"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => mapRef.current?.zoomOut()}
+                title="缩小地图"
+                aria-label="缩小地图"
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/70 cursor-pointer transition"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <div className="w-5 h-px bg-slate-900/10 my-0.5" />
+              <button
+                type="button"
+                onClick={handleFitAll}
+                title="看全图"
+                aria-label="看全图"
+                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/70 cursor-pointer transition"
+              >
+                <LocateFixed className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSatelliteMode(!satelliteMode)}
+                title={satelliteMode ? '切换街道图' : '切换卫星图'}
+                aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
+                className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${
+                  satelliteMode
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:bg-white/70'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setHideCandidates(!hideCandidates)}
+                title={hideCandidates ? '显示未排备选点' : '隐藏未排备选点'}
+                aria-label={hideCandidates ? '显示未排备选点' : '隐藏未排备选点'}
+                className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${
+                  hideCandidates
+                    ? 'bg-slate-900 text-white'
+                    : 'text-slate-700 hover:bg-white/70'
+                }`}
+              >
+                {hideCandidates ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </Glass>
           </div>
-        </div>
+        </>
       )}
 
       {!mobileLayout && pickMode && (
         <div
           className="absolute z-[500] bg-orange-600/95 backdrop-blur-md text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg pointer-events-none"
           style={{
-            top: `${topInsetPx > 0 ? topInsetPx + 48 : 64}px`,
-            left: `calc(${leftInsetPx > 0 ? leftInsetPx / 2 : 0}px + 50%)`,
+            top: `${topInsetPx > 0 ? topInsetPx + 84 : 96}px`,
+            left: `calc(${(leftInsetPx - rightInsetPx) / 2}px + 50%)`,
             transform: 'translateX(-50%)',
           }}
         >
