@@ -1,13 +1,11 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
+import { Button, Input, Surface, toast } from '@heroui/react';
+import { Option, TripSelect } from '@/components/ui/Select';
 import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
-import { Button } from '@/components/glass/button';
-import { toast } from 'sonner';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
   Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet, X,
 } from 'lucide-react';
-import { Glass } from '@/components/glass/glass';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
   ExpenseCategory, TripBookingItem, TripExpense, TripPlan, TripSettlement, TripTraveler,
@@ -48,8 +46,8 @@ function Pill({ active, onClick, children }: {
   children: ReactNode;
 }) {
   return (
-    <Button type="button" onClick={onClick} aria-pressed={active}
-      variant={active ? 'tinted' : 'secondary'} size="sm">
+    <Button type="button" onPress={onClick} aria-pressed={active}
+      variant={active ? 'primary' : 'secondary'} size="sm">
       {children}
     </Button>
   );
@@ -144,11 +142,11 @@ function TravelerBar({
                   : 'border-white/75 bg-white/55 hover:bg-white/80'
               }`}
             >
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => startEdit(t)}
-                title="点击编辑昵称、备注与色标"
-                className="inline-flex items-center gap-1.5 pr-1 cursor-pointer text-left"
+                onPress={() => startEdit(t)}
+                aria-label="点击编辑昵称、备注与色标"
+                className="inline-flex items-center gap-1.5 pr-1 text-left"
               >
                 <Avatar traveler={t} />
                 <span className="max-w-28 truncate font-medium text-slate-800">{t.name}</span>
@@ -158,18 +156,18 @@ function TravelerBar({
                   </span>
                 )}
                 <Pencil className="size-3 text-slate-400 shrink-0" />
-              </button>
-              <button
+              </Button>
+              <Button variant="danger-soft" isIconOnly size="sm"
                 type="button"
-                className="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-white hover:text-rose-600"
+                className="p-1 text-slate-400 hover:bg-white hover:text-rose-600 min-w-0"
                 aria-label={`移除${t.name}`}
-                onClick={() => {
+                onPress={() => {
                   if (editingId === t.id) setEditingId(null);
                   update(travelers.filter((member) => member.id !== t.id));
                 }}
               >
                 <X className="size-3" />
-              </button>
+              </Button>
             </span>
           );
         })}
@@ -177,7 +175,7 @@ function TravelerBar({
           <Button
             type="button"
             variant="secondary" size="sm"
-            onClick={() => update(createDefaultTravelers(trip.travelersCount, currentUser))}
+            onPress={() => update(createDefaultTravelers(trip.travelersCount, currentUser))}
           >
             快速初始化同行人 ({Math.min(20, Math.max(1, trip.travelersCount))}人)
           </Button>
@@ -185,14 +183,14 @@ function TravelerBar({
         {travelers.length < 100 && (
           <>
             <form
-              className="tripmap-glass-input inline-flex items-center rounded-full pl-3 pr-1 gap-1"
+              className="bg-field shadow-field inline-flex items-center rounded-full pl-3 pr-1 gap-1"
               onSubmit={(e) => {
                 e.preventDefault();
                 add(name, undefined, note);
               }}
             >
-              <input
-                className="w-20 sm:w-24 bg-transparent py-1.5 outline-none"
+              <Input
+                className="w-20 sm:w-24 outline-none"
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -200,28 +198,28 @@ function TravelerBar({
                 placeholder="昵称"
               />
               <span className="h-3.5 w-px bg-slate-300/80" aria-hidden="true" />
-              <input
-                className="w-20 sm:w-28 bg-transparent py-1.5 outline-none text-slate-600 placeholder:text-slate-400"
+              <Input
+                className="w-20 sm:w-28 outline-none"
                 maxLength={200}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 aria-label="同行人备注"
                 placeholder="备注(选填)"
               />
-              <button
+              <Button variant="primary" isIconOnly size="sm"
                 type="submit"
-                disabled={!name.trim()}
+                isDisabled={!name.trim()}
                 aria-label="确认添加同行人"
-                className="cursor-pointer rounded-full bg-[#4A6FA5]/12 p-1 text-[#4A6FA5] disabled:opacity-45"
+                className="bg-[#4A6FA5]/12 p-1 text-[#4A6FA5] min-w-0"
               >
                 <Plus className="size-4" />
-              </button>
+              </Button>
             </form>
             {currentUser && !travelers.some((t) => t.userId === currentUser.id) && (
               <Button
                 type="button"
                 variant="secondary" size="sm"
-                onClick={() => add(currentUser.displayName, currentUser.id)}
+                onPress={() => add(currentUser.displayName, currentUser.id)}
               >
                 <Plus className="size-3" />添加我
               </Button>
@@ -231,7 +229,7 @@ function TravelerBar({
         {onOpenTravelerManager && (
           <Button
             type="button"
-            onClick={onOpenTravelerManager}
+            onPress={onOpenTravelerManager}
             variant="secondary"
             size="sm"
             className="ml-auto"
@@ -249,10 +247,10 @@ function TravelerBar({
         >
           <div className="flex items-center gap-1">
             {TRAVELER_PALETTE.map((hex) => (
-              <button
+              <Button variant="ghost" isIconOnly size="sm"
                 key={hex}
                 type="button"
-                onClick={() => setEditColor(hex)}
+                onPress={() => setEditColor(hex)}
                 aria-label={`选择色标 ${hex}`}
                 className={`size-5 rounded-full cursor-pointer transition ${
                   editColor === hex
@@ -263,34 +261,34 @@ function TravelerBar({
               />
             ))}
           </div>
-          <input
+          <Input
             type="text"
             maxLength={100}
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
             placeholder="同行人昵称"
-            className="tripmap-glass-input w-28 sm:w-36 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+            className="w-28 sm:w-36 px-2.5 text-xs font-semibold"
           />
-          <input
+          <Input
             type="text"
             maxLength={200}
             value={editNote}
             onChange={(e) => setEditNote(e.target.value)}
             placeholder="备注（如：开车 / 管账 / 不吃辣）"
-            className="tripmap-glass-input flex-1 min-w-[140px] rounded-xl px-2.5 py-1.5 text-xs text-slate-700"
+            className="flex-1 min-w-[140px] px-2.5 text-xs"
           />
           <div className="flex items-center gap-1.5 ml-auto">
             <Button
               type="button"
-              onClick={() => setEditingId(null)}
+              onPress={() => setEditingId(null)}
               variant="secondary" size="sm"
             >
               取消
             </Button>
             <Button
               type="submit"
-              disabled={!editName.trim()}
-              variant="default" size="sm"
+              isDisabled={!editName.trim()}
+              variant="primary" size="sm"
             >
               <Check className="size-3.5" />保存
             </Button>
@@ -323,7 +321,7 @@ function SummaryCards({ trip, total, top, budget, summary }: {
   const value = 'text-xl sm:text-2xl font-bold tracking-tight text-slate-900 wrap-anywhere';
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      <Glass className={`${card} bg-linear-to-br from-[#4A6FA5]/15 to-white/45`}>
+      <Surface className={`${card} bg-linear-to-br from-[#4A6FA5]/15 to-white/45`}>
         <h2 className={heading}><Wallet />实际总支出</h2>
         <p className={`${value} ${over ? 'text-rose-600' : ''}`}>{money(total)}</p>
         {estimated ? (
@@ -334,22 +332,22 @@ function SummaryCards({ trip, total, top, budget, summary }: {
             <Progress percent={usage} color={over ? '#E05D5D' : '#4A6FA5'} />
           </div>
         ) : <p className={muted}>暂无预算预估</p>}
-      </Glass>
-      <Glass className={card}>
+      </Surface>
+      <Surface className={card}>
         <h2 className={heading}><Users />人均消费</h2>
         <p className={value}>{money(total / Math.max(1, trip.travelersCount))}</p>
         <p className={muted}>{trip.travelersCount} 人 · 人均预估 {money(budget.perPerson)}</p>
-      </Glass>
-      <Glass className={card}>
+      </Surface>
+      <Surface className={card}>
         <h2 className={heading}><ReceiptText />账单笔数</h2>
         <p className={value}>{trip.expenses?.length ?? 0} 笔</p>
         <p className={muted}>{top ? `最高 · ${top.label} ${money(top.amount)}` : '暂无消费记录'}</p>
-      </Glass>
-      <Glass className={card}>
+      </Surface>
+      <Surface className={card}>
         <h2 className={heading}><ArrowRightLeft />待结清转账</h2>
         <p className={value}>{pending ? `${summary.transfers.length} 笔` : summary.assignedCount ? '已全部结清' : '暂无分账'}</p>
         <p className={muted}>{pending ? `总待结金额 ${money(pending)}` : `已结清 ${money(summary.settledTotal)}`}</p>
-      </Glass>
+      </Surface>
     </div>
   );
 }
@@ -363,7 +361,7 @@ function CategoryChart({ stats, total, selected, onSelect }: {
   const active = stats.find((s) => s.category === selected);
 
   return (
-    <Glass className={card}>
+    <Surface className={card}>
       <h2 className={heading}><ChartPie />消费类型统计</h2>
       <div className="flex flex-col sm:flex-row items-center gap-4 min-h-48">
         <div className="relative size-36 shrink-0">
@@ -383,26 +381,26 @@ function CategoryChart({ stats, total, selected, onSelect }: {
         <div className="w-full min-w-0 space-y-1">
           {!stats.length && <p className={muted}>记一笔后查看分类占比</p>}
           {stats.map((s) => (
-            <button key={s.category} type="button" onClick={() => onSelect(s.category)}
+            <Button variant="ghost" size="sm" key={s.category} type="button" onPress={() => onSelect(s.category)}
               aria-pressed={s === active}
-              className="block w-full space-y-1.5 rounded-xl p-2 cursor-pointer hover:bg-white/45 aria-pressed:bg-white/75">
+              className="block w-full space-y-1.5 p-2 hover:bg-white/45 aria-pressed:bg-white/75 min-w-0">
               <span className="flex items-center gap-1.5">
                 <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
                 <strong>{s.label}</strong><span className={muted}>{s.count} 笔 · {s.percent}%</span>
                 <strong className="ml-auto">{money(s.amount)}</strong>
               </span>
               <Progress color={s.color} percent={s.percent} />
-            </button>
+            </Button>
           ))}
         </div>
       </div>
-    </Glass>
+    </Surface>
   );
 }
 
 function DailyChart({ days }: { days: DailyExpenseStat[] }) {
   return (
-    <Glass className={`${card} flex flex-col`}>
+    <Surface className={`${card} flex flex-col`}>
       <h2 className={heading}><ChartNoAxesColumn />按日支出趋势</h2>
       <div className="flex flex-1 items-end overflow-x-auto">
         {!days.length && <p className="m-auto text-slate-500">暂无每日支出</p>}
@@ -423,13 +421,13 @@ function DailyChart({ days }: { days: DailyExpenseStat[] }) {
           </div>
         )}
       </div>
-    </Glass>
+    </Surface>
   );
 }
 
 function Balances({ summary }: { summary: SmartSplitSummary }) {
   return (
-    <Glass className={card}>
+    <Surface className={card}>
       <h2 className={heading}><Users />成员收支看板</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-right whitespace-nowrap">
@@ -469,7 +467,7 @@ function Balances({ summary }: { summary: SmartSplitSummary }) {
           </tbody>
         </table>
       </div>
-    </Glass>
+    </Surface>
   );
 }
 
@@ -485,7 +483,7 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
       await navigator.clipboard.writeText(formatSettlementShareText(trip, summary));
       toast.success('结算单已复制');
     } catch {
-      toast.error('复制失败，请检查剪贴板权限');
+      toast.danger('复制失败，请检查剪贴板权限');
     }
   };
   const transfer = ({ fromId, toId, amount }: Pick<TripSettlement, 'fromId' | 'toId' | 'amount'>) => (
@@ -499,11 +497,11 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
     </>
   );
   return (
-    <Glass className={card}>
+    <Surface className={card}>
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className={heading}><ArrowRightLeft />智能分账结算方案</h2>
         <div className="relative">
-          <Button type="button" variant="secondary" size="sm" onClick={copy}>
+          <Button type="button" variant="secondary" size="sm" onPress={copy}>
             <Copy className="size-3.5" />复制结算单
           </Button>
         </div>
@@ -511,7 +509,7 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
       {summary.unassignedCount > 0 && (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-400/12 px-3 py-2 text-amber-800">
           <span>{summary.unassignedCount} 笔账单未指定付款人，未计入分账。</span>
-          <button type="button" onClick={showUnassigned} className="shrink-0 font-semibold underline underline-offset-2 cursor-pointer">去指定</button>
+          <Button variant="ghost" size="sm" type="button" onPress={showUnassigned} className="shrink-0 font-semibold underline underline-offset-2">去指定</Button>
         </div>
       )}
       {!summary.transfers.length && (
@@ -524,7 +522,7 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
           <div className="flex items-center gap-2 py-2.5" key={`${t.fromId}_${t.toId}`}>
             {transfer(t)}
             <Button type="button" variant="secondary" size="sm"
-              onClick={() => onAddSettlement({ ...t, id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
+              onPress={() => onAddSettlement({ ...t, id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
               标记已结清
             </Button>
           </div>
@@ -537,12 +535,12 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
             <div key={s.id} className="flex items-center gap-2 pt-3">
               <span className="hidden sm:block text-slate-500">{new Date(s.settledAt).toLocaleDateString('zh-CN')}</span>
               {transfer(s)}
-              <Button type="button" variant="secondary" size="sm" onClick={() => onRemoveSettlement(s.id)}>撤销</Button>
+              <Button type="button" variant="secondary" size="sm" onPress={() => onRemoveSettlement(s.id)}>撤销</Button>
             </div>
           ))}
         </details>
       )}
-    </Glass>
+    </Surface>
   );
 }
 
@@ -574,16 +572,16 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
   const filterRow = 'flex flex-wrap items-center gap-1.5';
   const hasFilters = Object.values(filters).some(Boolean);
   return (
-    <Glass className={card}>
+    <Surface className={card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={heading}><ReceiptText />账单明细 <span className={muted}>{filtered.length} 笔 · {money(groups.reduce((sum, g) => sum + g.total, 0))}</span></h2>
         <div className="flex items-center gap-2">
-          {hasFilters && <button className="text-[#4A6FA5] cursor-pointer" type="button" onClick={() => onFilter({})}>清空筛选</button>}
-          <GlassSelect aria-label="筛选日期" value={filters.day || ''} onValueChange={(nextValue) => onFilter({ ...filters, day: nextValue })}
-            className="tripmap-glass-input max-w-40 rounded-full px-3 py-1.5">
-            <GlassOption value="">全部日期</GlassOption>
-            {days.map((d) => <GlassOption key={d.key} value={d.key}>{d.label} {d.dayId ? d.date : d.subLabel}</GlassOption>)}
-          </GlassSelect>
+          {hasFilters && <Button variant="ghost" size="sm" className="text-[#4A6FA5]" type="button" onPress={() => onFilter({})}>清空筛选</Button>}
+          <TripSelect aria-label="筛选日期" value={filters.day || ''} onValueChange={(nextValue) => onFilter({ ...filters, day: nextValue })}
+            className="max-w-40 px-3">
+            <Option value="">全部日期</Option>
+            {days.map((d) => <Option key={d.key} value={d.key}>{d.label} {d.dayId ? d.date : d.subLabel}</Option>)}
+          </TripSelect>
         </div>
       </div>
       {stats.length > 0 && (
@@ -629,7 +627,7 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
       {groups.map((group) => (
         <div key={group.groupKey} className="overflow-hidden rounded-2xl border border-white/75 bg-white/30">
           <div className="flex items-center justify-between gap-2 bg-white/50 px-3 py-2 font-semibold">
-            <span>{group.displayLabel} {group.dayBadge && <span className="glass-pill-sand rounded-full px-2">{group.dayBadge}</span>}</span>
+            <span>{group.displayLabel} {group.dayBadge && <span className="bg-warning-soft text-warning-soft-foreground rounded-full px-2">{group.dayBadge}</span>}</span>
             <span className="text-[#2E4D7B]">小计 {money(group.total)}</span>
           </div>
           <div className="divide-y divide-slate-900/5">
@@ -641,8 +639,8 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
               const badge = mode === 'equal' ? `${entries(e).length}人AA` : SPLIT_MODE_LABELS[mode];
               return (
                 <div key={e.id} className="flex items-center gap-2 px-3 hover:bg-white/55 transition">
-                  <button type="button" onClick={() => onOpenEditExpense(e)}
-                    className="flex flex-1 min-w-0 cursor-pointer items-center gap-2.5 py-3 text-left">
+                  <Button variant="ghost" size="sm" type="button" onPress={() => onOpenEditExpense(e)}
+                    className="flex flex-1 min-w-0 items-center gap-2.5 py-3 text-left">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl"
                       style={{ backgroundColor: meta.softBg, color: meta.color }}>
                       <ExpenseCategoryIcon category={e.category} customIcon={e.customIcon} />
@@ -661,13 +659,13 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
                       ) : <span className="text-[11px] text-amber-700">未指定付款人</span>}
                     </span>
                     <strong className="sm:min-w-24 text-right text-sm text-slate-900">{money(e.amount)}</strong>
-                  </button>
+                  </Button>
                   {place && onSelectPlace && e.placeId && (
-                    <button type="button" aria-label={`查看地点 ${place}`} title={place}
-                      className="cursor-pointer rounded-full p-1 text-[#4A6FA5] hover:bg-white"
-                      onClick={() => e.placeId && onSelectPlace(e.placeId)}>
+                    <Button variant="ghost" isIconOnly size="sm" type="button" aria-label={`查看地点 ${place}`}
+                      className="p-1 text-[#4A6FA5] hover:bg-white min-w-0"
+                      onPress={() => e.placeId && onSelectPlace(e.placeId)}>
                       <MapPin className="size-4" />
-                    </button>
+                    </Button>
                   )}
                 </div>
               );
@@ -675,7 +673,7 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
           </div>
         </div>
       ))}
-    </Glass>
+    </Surface>
   );
 }
 
@@ -690,7 +688,7 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
     { label: '门票餐饮', total: budget.ticketFoodTotal, lines: budget.ticketLines, categories: ['ticket', 'food'] },
   ];
   return (
-    <Glass className={card}>
+    <Surface className={card}>
       <div className="flex items-center justify-between gap-2">
         <h2 className={heading}><Wallet />预算预估对比</h2>
         <strong>预估合计 {money(budget.grandTotal)}</strong>
@@ -708,13 +706,13 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
               <div key={line.key} className="mt-2 flex items-center gap-2 border-t border-slate-900/6 pt-2">
                 <span className="flex-1 wrap-anywhere">{line.label}</span>
                 <strong>{money(line.amount)}</strong>
-                <Button type="button" variant="secondary" size="sm" onClick={() => onOpenAddExpense(line.prefill)}>转为实账</Button>
+                <Button type="button" variant="secondary" size="sm" onPress={() => onOpenAddExpense(line.prefill)}>转为实账</Button>
               </div>
             ))}
           </div>
         );
       })}
-    </Glass>
+    </Surface>
   );
 }
 
@@ -758,7 +756,7 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
   return (
     <div className="h-full min-h-0 overflow-y-auto text-xs text-slate-700 tabular-nums">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
-        <Glass className={card}>
+        <Surface className={card}>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto text-xl font-bold tracking-tight text-slate-900">行程费用与智能分账</h1>
             <div className="flex gap-1 rounded-full border border-white/70 bg-white/30 p-1">
@@ -766,11 +764,11 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
               <Pill active={estimate} onClick={() => { setEstimate(true); showDetails(); }}>预算预估对比</Pill>
             </div>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" size="sm" disabled={!trip.expenses?.length}
-                onClick={() => exportExpensesCsv(trip, trip.expenses ?? [])}>
+              <Button type="button" variant="secondary" size="sm" isDisabled={!trip.expenses?.length}
+                onPress={() => exportExpensesCsv(trip, trip.expenses ?? [])}>
                 <Download className="size-3.5" />导出 CSV
               </Button>
-              <Button type="button" variant="default" size="sm" onClick={() => onOpenAddExpense()}>
+              <Button type="button" variant="primary" size="sm" onPress={() => onOpenAddExpense()}>
                 <Plus className="size-4" />记一笔
               </Button>
             </div>
@@ -781,10 +779,10 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
             onUpdateTravelers={onUpdateTravelers}
             onOpenTravelerManager={onOpenTravelerManager}
           />
-        </Glass>
+        </Surface>
         <SummaryCards trip={trip} total={total} top={stats[0]} budget={budget} summary={summary} />
         {unrecordedBookings.length > 0 && (
-          <Glass className="rounded-3xl border border-[#4A6FA5]/25 bg-[#4A6FA5]/[0.06] p-4 space-y-3">
+          <Surface className="shadow-surface rounded-3xl border border-[#4A6FA5]/25 bg-[#4A6FA5]/[0.06] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CalendarCheck2 className="size-4 text-[#4A6FA5] shrink-0" />
@@ -800,9 +798,9 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
               {onQuickImportBookings && (
                 <Button
                   type="button"
-                  disabled={importingBookings}
-                  onClick={() => void handleQuickImportAll()}
-                  variant="default" size="sm"
+                  isDisabled={importingBookings}
+                  onPress={() => void handleQuickImportAll()}
+                  variant="primary" size="sm"
                 >
                   <Plus className="size-3.5" />
                   {importingBookings ? '正在入账…' : '一键全部计入账单'}
@@ -822,17 +820,17 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
                 >
                   <span className="max-w-44 truncate font-semibold text-slate-800">{b.title}</span>
                   <strong className="text-[#2E4D7B]">{money(b.cost || 0)}</strong>
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={() => onOpenAddExpense(buildExpensePrefillFromBooking(b, trip))}
-                    className="text-[11px] font-semibold text-[#4A6FA5] hover:underline cursor-pointer"
+                    onPress={() => onOpenAddExpense(buildExpensePrefillFromBooking(b, trip))}
+                    className="text-[11px] font-semibold text-[#4A6FA5] hover:underline"
                   >
                     选付款人入账
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
-          </Glass>
+          </Surface>
         )}
         <div className="grid gap-5 lg:grid-cols-2">
           <CategoryChart total={total} stats={stats} selected={filters.category}

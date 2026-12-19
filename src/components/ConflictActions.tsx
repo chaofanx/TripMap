@@ -1,6 +1,6 @@
+import { Button } from '@heroui/react';
 import { useState } from 'react';
-import { Button } from './glass/button';
-import { ConfirmAction } from './glass/confirm-action';
+import { ConfirmAction } from './ui/ConfirmAction';
 
 interface Overwrite {
   message: string;
@@ -26,7 +26,7 @@ export default function ConflictActions({
         action="放弃本机修改"
         onConfirm={() => void resolveConflict(false)}
       >
-        <Button type="button" variant="ghost" size="sm" disabled={resolving || busyEditing}>
+        <Button type="button" variant="ghost" size="sm" isDisabled={resolving || busyEditing}>
           {resolving ? '处理中…' : '载入云端版本'}
         </Button>
       </ConfirmAction>
@@ -37,7 +37,7 @@ export default function ConflictActions({
           action="继续核对"
           onConfirm={async () => setOverwrite(await resolveConflict(true))}
         >
-          <Button type="button" variant="destructive" size="sm" disabled={resolving || busyEditing}>
+          <Button type="button" variant="danger-soft" size="sm" isDisabled={resolving || busyEditing}>
             用本机版本覆盖
           </Button>
         </ConfirmAction>

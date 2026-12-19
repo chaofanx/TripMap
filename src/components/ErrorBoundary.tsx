@@ -1,3 +1,4 @@
+import { Button } from '@heroui/react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 interface ErrorBoundaryProps {
@@ -61,20 +62,20 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </pre>
           </div>
           <div className="flex gap-2 justify-center">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={this.handleReload}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer"
+              onPress={this.handleReload}
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold min-w-0"
             >
               刷新页面
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={this.handleBackHome}
-              className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-sm font-bold cursor-pointer"
+              onPress={this.handleBackHome}
+              className="px-4 py-2 hover:bg-slate-100 text-sm font-bold min-w-0"
             >
               返回主页
-            </button>
+            </Button>
           </div>
         </div>
       </div>

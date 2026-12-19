@@ -1,9 +1,9 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button, buttonVariants } from '@/components/glass/button';
-import { ConfirmAction } from '@/components/glass/confirm-action';
+import { Button, Checkbox, Input, Surface, TextArea } from '@heroui/react';
+import { Modal } from './ui/Modal';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
-import { Glass } from '@/components/glass/glass';
 import { api } from '@/services/http';
 import type {
   BookingCategory,
@@ -46,7 +46,7 @@ const statuses = {
   cancelled: { label: '已取消', style: 'bg-slate-200/75 text-slate-600', next: 'pending' },
 } as const;
 const statusKeys = Object.keys(statuses) as BookingStatus[];
-const input = 'tripmap-glass-input w-full min-w-0 rounded-xl px-3 py-2 text-sm';
+const input = 'w-full min-w-0 text-sm';
 const action = 'py-1 text-xs font-semibold text-[#4A6FA5] hover:underline';
 
 function webUrl(value?: string) {
@@ -196,9 +196,6 @@ async function uploadVoucher(file: File) {
   return result.data.url;
 }
 
-function showDialog(node: HTMLDialogElement | null) {
-  node?.showModal();
-}
 
 function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string) => void }) {
   const [preview, setPreview] = useState('');
@@ -207,10 +204,10 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
     <div className="flex flex-wrap gap-2">
       {Array.from(new Set(images)).map((url) => (
         <div key={url} className="relative">
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
             className="block cursor-zoom-in"
-            onClick={() => setPreview(url)}
+            onPress={() => setPreview(url)}
           >
             <img
               src={url}
@@ -218,39 +215,34 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
               loading="lazy"
               className="size-16 rounded-xl border border-white/70 object-cover"
             />
-          </button>
+          </Button>
           {remove && (
-            <button
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
               aria-label="移除凭证"
-              onClick={() => remove(url)}
-              className="absolute -right-1 -top-1 rounded-full bg-slate-800/80 p-1 text-white"
+              onPress={() => remove(url)}
+              className="absolute -right-1 -top-1 bg-slate-800/80 p-1 text-white min-w-0"
             >
               <X size={13} />
-            </button>
+            </Button>
           )}
         </div>
       ))}
       {preview && (
-        <dialog
-          ref={showDialog}
-          className="m-auto bg-transparent backdrop:bg-black/70"
-          aria-label="预览凭证"
-          onCancel={() => setPreview('')}
-        >
-          <button
+        <Modal title="预览凭证" onDismiss={() => setPreview('')} className="max-w-full">
+          <Button variant="ghost" size="sm"
             type="button"
             className="block cursor-zoom-out"
             aria-label="关闭预览"
-            onClick={() => setPreview('')}
+            onPress={() => setPreview('')}
           >
             <img
               src={preview}
               alt="预订凭证大图"
               className="max-h-[88dvh] max-w-[90vw] rounded-xl object-contain"
             />
-          </button>
-        </dialog>
+          </Button>
+        </Modal>
       )}
     </div>
   );
@@ -312,7 +304,7 @@ function BookingEditor({
   ) => (
     <label className="min-w-0 space-y-1">
       <span>{label}</span>
-      <input
+      <Input
         className={input}
         type={type}
         value={draft[key] ?? ''}
@@ -324,14 +316,8 @@ function BookingEditor({
     </label>
   );
   return (
-    <dialog
-      ref={showDialog}
-      className="tripmap-dialog"
-      aria-label="预订详情"
-      onCancel={close}
-      style={{ width: 'min(100%, 38rem)', maxWidth: '38rem' }}
-    >
-      <Glass intensity="thick" className="max-h-[90dvh] overflow-y-auto rounded-3xl">
+    <Modal title="预订详情" onDismiss={close} className="max-w-[38rem]">
+      <Surface className="shadow-surface max-h-[90dvh] overflow-y-auto rounded-3xl">
         <form
           className="space-y-4 p-5 text-xs text-slate-700"
           onPaste={(e) => {
@@ -358,38 +344,38 @@ function BookingEditor({
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span>类别</span>
-                <GlassSelect
+                <TripSelect aria-label="类别"
                   className={input}
                   value={draft.category}
                   onValueChange={(nextValue) => update({ category: nextValue as BookingCategory })}
                 >
                   {Object.entries(categories).map(([key, label]) => (
-                    <GlassOption key={key} value={key}>
+                    <Option key={key} value={key}>
                       {label}
-                    </GlassOption>
+                    </Option>
                   ))}
-                </GlassSelect>
+                </TripSelect>
               </label>
               <label className="space-y-1">
                 <span>状态</span>
-                <GlassSelect
+                <TripSelect aria-label="状态"
                   className={input}
                   value={draft.status}
                   onValueChange={(nextValue) => update({ status: nextValue as BookingStatus })}
                 >
                   {statusKeys.map((key) => (
-                    <GlassOption key={key} value={key}>
+                    <Option key={key} value={key}>
                       {statuses[key].label}
-                    </GlassOption>
+                    </Option>
                   ))}
-                </GlassSelect>
+                </TripSelect>
               </label>
               {field('date', '开始日期', 'date')}
               {field('endDate', '结束日期', 'date')}
               {field('time', '时间', 'time')}
               <label className="min-w-0 space-y-1">
                 <span>总费用（元）</span>
-                <input
+                <Input
                   type="number"
                   min={0}
                   max={10000000}
@@ -405,33 +391,33 @@ function BookingEditor({
               {field('provider', '预订平台 / 服务商')}
               <label className="min-w-0 space-y-1">
                 <span>关联地点</span>
-                <GlassSelect
+                <TripSelect aria-label="关联地点"
                   className={input}
                   value={draft.placeId || ''}
                   onValueChange={(nextValue) => update({ placeId: nextValue || undefined })}
                 >
-                  <GlassOption value="">不关联</GlassOption>
+                  <Option value="">不关联</Option>
                   {trip.places.map((place) => (
-                    <GlassOption key={place.id} value={place.id}>
+                    <Option key={place.id} value={place.id}>
                       {place.name}
-                    </GlassOption>
+                    </Option>
                   ))}
-                </GlassSelect>
+                </TripSelect>
               </label>
               <label className="min-w-0 space-y-1">
                 <span>关联行程</span>
-                <GlassSelect
+                <TripSelect aria-label="关联行程"
                   className={input}
                   value={draft.dayId || ''}
                   onValueChange={(nextValue) => update({ dayId: nextValue || undefined })}
                 >
-                  <GlassOption value="">不关联</GlassOption>
+                  <Option value="">不关联</Option>
                   {trip.days.map((day) => (
-                    <GlassOption key={day.id} value={day.id}>
+                    <Option key={day.id} value={day.id}>
                       第 {day.dayNumber} 天 · {day.date || day.title}
-                    </GlassOption>
+                    </Option>
                   ))}
-                </GlassSelect>
+                </TripSelect>
               </label>
             </div>
             {field('url', '预订链接', 'url')}
@@ -442,7 +428,7 @@ function BookingEditor({
             )}
             <label className="space-y-1">
               <span>备注</span>
-              <textarea
+              <TextArea
                 className={input}
                 maxLength={5000}
                 value={draft.note ?? ''}
@@ -452,7 +438,7 @@ function BookingEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label
-              className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'focus-within:ring-2' })}
+              className="cursor-pointer rounded-full bg-default px-3 py-2 text-sm focus-within:ring-2"
             >
               <ImagePlus size={15} />
               {uploading ? '正在上传…' : '上传凭证'}
@@ -480,34 +466,34 @@ function BookingEditor({
             remove={(url) => update({ images: draft.images?.filter((image) => image !== url) })}
           />
           {canAutoRecord && (
-            <label className="flex items-center gap-2 rounded-2xl border border-[#4A6FA5]/20 bg-[#4A6FA5]/[0.06] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={syncExpense}
-                onChange={(e) => setSyncExpense(e.target.checked)}
-                className="rounded accent-[#4A6FA5]"
-              />
-              <span>
+            <Checkbox className="flex items-center gap-2 rounded-2xl border border-[#4A6FA5]/20 bg-[#4A6FA5]/[0.06] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer"
+              isSelected={syncExpense}
+              onChange={selected => setSyncExpense(selected)}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                <span>
                 保存后同步计入「费用」实际账单（¥{formatMoney(draft.cost || 0)}
                 {trip.travelers?.length ? '，默认全员AA均摊，可随时改付款人' : ''}）
               </span>
-            </label>
+              </Checkbox.Content>
+            </Checkbox>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" type="button" onClick={close}>
+            <Button variant="secondary" size="sm" type="button" onPress={close}>
               取消
             </Button>
             <Button
-              variant="default" size="sm"
+              variant="primary" size="sm"
               type="submit"
-              disabled={uploading || !draft.title.trim() || !validLink}
+              isDisabled={uploading || !draft.title.trim() || !validLink}
             >
               保存预订
             </Button>
           </div>
         </form>
-      </Glass>
-    </dialog>
+      </Surface>
+    </Modal>
   );
 }
 
@@ -516,10 +502,10 @@ function Confirmation({ number }: { number: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="select-all">确认号 {number}</span>
-      <button
+      <Button variant="ghost" size="sm"
         type="button"
         className={action}
-        onClick={async () => {
+        onPress={async () => {
           try {
             await navigator.clipboard.writeText(number);
             setFeedback('已复制');
@@ -530,7 +516,7 @@ function Confirmation({ number }: { number: string }) {
       >
         <Copy className="mr-1 inline" size={13} />
         <span aria-live="polite">{feedback || '复制'}</span>
-      </button>
+      </Button>
     </div>
   );
 }
@@ -617,9 +603,9 @@ export const BookingsView = ({
             行程预订
           </h1>
           <Button
-            variant="default" size="sm"
+            variant="primary" size="sm"
             type="button"
-            onClick={() =>
+            onPress={() =>
               setEditing({
                 id: '',
                 title: '',
@@ -632,7 +618,7 @@ export const BookingsView = ({
             + 新建预订
           </Button>
         </div>
-        <Glass className="flex flex-wrap items-center gap-3 rounded-3xl p-4">
+        <Surface className="shadow-surface flex flex-wrap items-center gap-3 rounded-3xl p-4">
           {statusKeys.map((key) => (
             <span
               className={`rounded-full px-3 py-2 text-xs font-semibold ${statuses[key].style}`}
@@ -643,11 +629,11 @@ export const BookingsView = ({
           ))}
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {unrecordedBooked.length > 0 && onQuickRecordBookings && (
-              <Button variant="tinted" size="custom"
+              <Button variant="primary" size="sm"
                 type="button"
-                disabled={syncingBookings}
-                onClick={() => void syncToLedger(unrecordedBooked)}
-                className="px-3 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-50"
+                isDisabled={syncingBookings}
+                onPress={() => void syncToLedger(unrecordedBooked)}
+                className="text-xs gap-1.5"
               >
                 <Wallet size={13} />
                 {syncingBookings
@@ -665,9 +651,9 @@ export const BookingsView = ({
               {syncMessage}
             </p>
           )}
-        </Glass>
+        </Surface>
         {reminders.length > 0 && (
-          <Glass className="space-y-3 rounded-3xl p-4">
+          <Surface className="shadow-surface space-y-3 rounded-3xl p-4">
             <h2 className="font-bold text-[#2C4A76]">行程待跟进预订 · {reminders.length}</h2>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {reminders.map((item) => {
@@ -687,10 +673,10 @@ export const BookingsView = ({
                       <p className="line-clamp-2 text-xs text-slate-500">{item.note}</p>
                     )}
                     <div className="mt-auto flex flex-wrap items-center gap-3">
-                      <Button variant="tinted" size="custom"
-                        className="px-3 py-2 text-xs font-semibold"
+                      <Button variant="primary" size="sm"
+                        className="text-xs"
                         type="button"
-                        onClick={() =>
+                        onPress={() =>
                           save({
                             ...item,
                             id: place ? crypto.randomUUID() : item.id,
@@ -704,64 +690,64 @@ export const BookingsView = ({
                       </Button>
                       {place ? (
                         <>
-                          <button
+                          <Button variant="ghost" size="sm"
                             className={action}
                             type="button"
-                            onClick={() => onEditPlace(place)}
+                            onPress={() => onEditPlace(place)}
                           >
                             编辑地点
-                          </button>
+                          </Button>
                           {onSelectPlaceOnMap && (
-                            <button
+                            <Button variant="ghost" size="sm"
                               className={action}
                               type="button"
-                              onClick={() => onSelectPlaceOnMap(place.id)}
+                              onPress={() => onSelectPlaceOnMap(place.id)}
                             >
                               在地图查看
-                            </button>
+                            </Button>
                           )}
                         </>
                       ) : (
-                        <button className={action} type="button" onClick={onOpenFlightManager}>
+                        <Button variant="ghost" size="sm" className={action} type="button" onPress={onOpenFlightManager}>
                           管理往返大交通
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
                 );
               })}
             </div>
-          </Glass>
+          </Surface>
         )}
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="mr-auto text-base font-bold">正式预订清单 · {visible.length}</h2>
-            <GlassSelect
+            <TripSelect
               aria-label="筛选预订状态"
-              className="tripmap-glass-input rounded-full px-3 py-2 text-xs"
+              className="px-3 text-xs"
               value={status}
               onValueChange={(nextValue) => setStatus(nextValue as typeof status)}
             >
-              <GlassOption value="all">全部状态</GlassOption>
+              <Option value="all">全部状态</Option>
               {statusKeys.map((key) => (
-                <GlassOption key={key} value={key}>
+                <Option key={key} value={key}>
                   {statuses[key].label}
-                </GlassOption>
+                </Option>
               ))}
-            </GlassSelect>
-            <GlassSelect
+            </TripSelect>
+            <TripSelect
               aria-label="筛选预订类别"
-              className="tripmap-glass-input rounded-full px-3 py-2 text-xs"
+              className="px-3 text-xs"
               value={category}
               onValueChange={(nextValue) => setCategory(nextValue as typeof category)}
             >
-              <GlassOption value="all">全部类别</GlassOption>
+              <Option value="all">全部类别</Option>
               {Object.entries(categories).map(([key, label]) => (
-                <GlassOption key={key} value={key}>
+                <Option key={key} value={key}>
                   {label}
-                </GlassOption>
+                </Option>
               ))}
-            </GlassSelect>
+            </TripSelect>
           </div>
           {!visible.length && (
             <p className="rounded-2xl border border-dashed border-slate-400/50 p-8 text-center text-slate-500">
@@ -777,25 +763,25 @@ export const BookingsView = ({
               const place = item.placeId && places.get(item.placeId);
               const day = trip.days.find((d) => d.id === item.dayId);
               return (
-                <Glass
+                <Surface
                   key={item.id}
-                  className="flex min-w-0 flex-col gap-3 rounded-3xl p-5 wrap-anywhere"
+                  className="shadow-surface flex min-w-0 flex-col gap-3 rounded-3xl p-5 wrap-anywhere"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-[#4A6FA5]/10 px-2 py-1 text-xs text-[#2C4A76]">
                       {categories[item.category]}
                     </span>
                     <h3 className="font-bold">{item.title}</h3>
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      title={`切换为${statuses[current.next].label}`}
+                      aria-label={`切换为${statuses[current.next].label}`}
                       className={
                         `ml-auto rounded-full px-3 py-1 text-xs font-semibold ${current.style}`
                       }
-                      onClick={() => save({ ...item, status: current.next })}
+                      onPress={() => save({ ...item, status: current.next })}
                     >
                       {current.label}
-                    </button>
+                    </Button>
                   </div>
                   <div className="space-y-1 text-xs text-slate-600">
                     <p>
@@ -825,16 +811,16 @@ export const BookingsView = ({
                     <strong className="mr-auto">
                       {item.cost == null ? '费用待定' : `¥${formatMoney(item.cost)}`}
                     </strong>
-                    <button className={action} type="button" onClick={() => setEditing(item)}>
+                    <Button variant="ghost" size="sm" className={action} type="button" onPress={() => setEditing(item)}>
                       编辑
-                    </button>
+                    </Button>
                     <ConfirmAction
                       title="删除预订"
                       description={`确定删除预订「${item.title}」？`}
                       action="删除"
                       onConfirm={() => onSaveBookings(bookings.filter((b) => b.id !== item.id))}
                     >
-                      <button type="button" className="py-1 text-xs text-rose-700">删除</button>
+                      <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs text-rose-700">删除</Button>
                     </ConfirmAction>
                     {isBookingRecordedInExpenses(item, expenses) ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
@@ -843,8 +829,8 @@ export const BookingsView = ({
                     ) : (
                       <Button
                         type="button"
-                        variant={item.status === 'booked' && (item.cost || 0) > 0 ? 'tinted' : 'secondary'} size="sm"
-                        onClick={() =>
+                        variant={item.status === 'booked' && (item.cost || 0) > 0 ? 'primary' : 'secondary'} size="sm"
+                        onPress={() =>
                           onOpenAddExpense(buildExpensePrefillFromBooking(item, trip))
                         }
                       >
@@ -852,7 +838,7 @@ export const BookingsView = ({
                       </Button>
                     )}
                   </div>
-                </Glass>
+                </Surface>
               );
             })}
           </div>

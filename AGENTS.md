@@ -20,7 +20,7 @@ pnpm db:push    # 同步 Prisma schema 到数据库
 ## 项目结构
 
 - `src/App.tsx`：路由（`react-router`，`/` 与 `/trip/:tripId`）与视图懒加载入口。
-- `src/components/`：页面与弹窗组件；`src/components/glass/` 为磨砂玻璃基础组件，`src/components/icons/` 为内联线性 SVG 图标。
+- `src/components/`：页面与弹窗组件。通用控件直接从 `@heroui/react` 导入，`src/components/ui/` 封装项目共用的弹窗、确认操作与选择器。
 - `src/services/`：前端 API 调用与外部服务封装；`src/types/trip.ts` 为核心数据类型。
 - `server/apiHandler.ts`：唯一的 API 路由处理入口；`server/schemas.ts` 为 Zod 校验 schema；`server/storage.ts` 为数据读写；`server/auth.ts` 为访问口令鉴权；`server/rateLimit.ts` 为限流。
 - `server/apiPlugin.ts`：在 Vite dev 中挂载 `apiHandler`；`api/index.ts` 为 Vercel Serverless 入口。

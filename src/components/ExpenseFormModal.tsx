@@ -1,5 +1,6 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button, buttonVariants } from '@/components/glass/button';
+import { Button, Input, Surface } from '@heroui/react';
+import { Modal } from './ui/Modal';
+import { Option, TripSelect } from '@/components/ui/Select';
 import type React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -10,7 +11,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Glass } from '@/components/glass/glass';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
   ExpenseCategory,
@@ -122,8 +122,6 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
 }) {
   const { members, paidBy, beneficiary, participants, splits, error, shareValue } = allocation;
   const { mode } = draft;
-  const pill = (selected: boolean) =>
-    buttonVariants({ variant: selected ? 'tinted' : 'secondary', size: 'xs' });
   const preview = new Map(splits.map((s) => [s.travelerId, s.amount]));
   const updateShare = (id: string, value: string) =>
     onChange({ shares: { ...draft.shares, [id]: value } });
@@ -134,15 +132,15 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-slate-500">付款人</span>
         {legacy && (
-          <button type="button" aria-pressed={!paidBy} className={pill(!paidBy)}
-            onClick={() => onChange({ payer: '' })}>不指定</button>
+          <Button type="button" aria-pressed={!paidBy} variant={!paidBy ? 'primary' : 'secondary'} size="sm"
+            onPress={() => onChange({ payer: '' })}>不指定</Button>
         )}
         {members.map(({ id, name, color }) => (
-          <button key={id} type="button" aria-pressed={paidBy === id}
-            className={pill(paidBy === id)} onClick={() => onChange({ payer: id })}>
+          <Button key={id} type="button" aria-pressed={paidBy === id}
+            variant={paidBy === id ? 'primary' : 'secondary'} size="sm" onPress={() => onChange({ payer: id })}>
             <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
             <span className="max-w-28 truncate">{name}</span>
-          </button>
+          </Button>
         ))}
       </div>
       {!paidBy ? (
@@ -152,10 +150,10 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
           <fieldset className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1 text-[11px]">
             <legend className="sr-only">分摊方式</legend>
             {(Object.keys(SPLIT_MODE_LABELS) as ExpenseSplitMode[]).map((value) => (
-              <button type="button" key={value} aria-pressed={mode === value}
-                className={pill(mode === value)} onClick={() => onChange({ mode: value })}>
+              <Button type="button" key={value} aria-pressed={mode === value}
+                variant={mode === value ? 'primary' : 'secondary'} size="sm" onPress={() => onChange({ mode: value })}>
                 {SPLIT_MODE_LABELS[value]}
-              </button>
+              </Button>
             ))}
           </fieldset>
           {mode === 'equal' || mode === 'personal' ? (
@@ -164,13 +162,13 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
               {members.map(({ id, name }) => {
                 const selected = mode === 'equal' ? participants.includes(id) : beneficiary === id;
                 return (
-                  <button type="button" key={id} aria-pressed={selected} className={pill(selected)}
-                    onClick={() => onChange(mode === 'personal'
+                  <Button type="button" key={id} aria-pressed={selected} variant={selected ? 'primary' : 'secondary'} size="sm"
+                    onPress={() => onChange(mode === 'personal'
                       ? { beneficiary: id === paidBy ? undefined : id }
                       : { participants: selected ? participants.filter((p) => p !== id) : [...participants, id] })}>
                     <span className="max-w-28 truncate">{name}</span>
                     {selected && <span className="tabular-nums">¥{preview.get(id)?.toFixed(2)}</span>}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -179,9 +177,9 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
               {members.map(({ id, name }) => {
                 const share = shareValue(id);
                 const stepButton = (delta: number) => (
-                  <Button variant="secondary" size="custom" type="button" className="size-7 cursor-pointer"
+                  <Button variant="secondary" size="sm" type="button" className="size-7"
                     aria-label={`${delta > 0 ? '增加' : '减少'}${name}的份数`}
-                    onClick={() => updateShare(id, String(Math.min(100000, Math.max(0, Number(share) + delta))))}>
+                    onPress={() => updateShare(id, String(Math.min(100000, Math.max(0, Number(share) + delta))))}>
                     {delta > 0 ? '+' : '−'}
                   </Button>
                 );
@@ -191,19 +189,19 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
                     {mode === 'exact' ? (
                       <>
                         ¥
-                        <input type="number" inputMode="decimal" min={0} step="0.01"
+                        <Input type="number" inputMode="decimal" min={0} step="0.01"
                           aria-label={`${name}的分摊金额`} placeholder="0.00"
                           value={draft.exact[id] ?? ''}
                           onChange={(e) => onChange({ exact: { ...draft.exact, [id]: e.target.value } })}
-                          className="tripmap-glass-input w-28 rounded-lg px-2 py-1.5 text-right" />
+                          className="w-28 px-2 text-right" />
                       </>
                     ) : (
                       <>
                         {stepButton(-1)}
-                        <input type="number" inputMode="decimal" min={0} max={100000} step="any"
+                        <Input type="number" inputMode="decimal" min={0} max={100000} step="any"
                           aria-label={`${name}的份数`} value={share}
                           onChange={(e) => updateShare(id, e.target.value)}
-                          className="tripmap-glass-input w-16 rounded-lg px-1 py-1.5 text-center" />
+                          className="w-16 px-1 text-center" />
                         {stepButton(1)}
                         <span className="min-w-16 text-right">¥{(preview.get(id) ?? 0).toFixed(2)}</span>
                       </>
@@ -245,8 +243,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   onCommit,
 }) => {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const cardRef = useRef<HTMLDivElement | null>(null);
   const amountInputRef = useRef<HTMLInputElement | null>(null);
 
   const [amountText, setAmountText] = useState('');
@@ -307,78 +303,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     }
   }, [isOpen, expense, prefill, days]);
 
-  // Sync native <dialog> top-layer modal open/close state
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      // Ensure amount input gets focus cleanly on open
-      requestAnimationFrame(() => {
-        if (!expense) {
-          amountInputRef.current?.focus();
-        }
-      });
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    if (!isOpen || expense) return;
+    const frame = requestAnimationFrame(() => amountInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [isOpen, expense]);
-
-  // Native close event & fallback light-dismiss for browsers without `closedby="any"` (e.g. Safari)
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onClose();
-    };
-    dialog.addEventListener('close', handleClose);
-
-    let pressedOutside = false;
-    const isOutside = (e: PointerEvent) => {
-      const targetEl = cardRef.current || dialog;
-      const rect = targetEl.getBoundingClientRect();
-      return (
-        e.clientX < rect.left ||
-        e.clientX > rect.right ||
-        e.clientY < rect.top ||
-        e.clientY > rect.bottom
-      );
-    };
-
-    const needsFallback =
-      typeof HTMLDialogElement !== 'undefined' &&
-      !('closedBy' in HTMLDialogElement.prototype);
-
-    const handlePointerDown = (e: PointerEvent) => {
-      if (!needsFallback) return;
-      pressedOutside = isOutside(e);
-    };
-    const handlePointerUp = (e: PointerEvent) => {
-      if (!needsFallback) return;
-      if (!saving && pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-      pressedOutside = false;
-    };
-
-    if (needsFallback) {
-      dialog.addEventListener('pointerdown', handlePointerDown);
-      dialog.addEventListener('pointerup', handlePointerUp);
-    }
-
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-      if (needsFallback) {
-        dialog.removeEventListener('pointerdown', handlePointerDown);
-        dialog.removeEventListener('pointerup', handlePointerUp);
-      }
-    };
-  }, [onClose, saving]);
 
   const handleAmountChange = (raw: string) => {
     // Allow digits and a single decimal point with up to 2 fractional digits
@@ -458,20 +387,14 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     void commit(saved);
   };
 
+  if (!isOpen) return null;
   const activeCatMeta = EXPENSE_CATEGORY_META[category];
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      onCancel={e => { if (saving) e.preventDefault(); }}
-      {...({ closedby: saving ? 'none' : 'any' } as Record<string, string>)}
-      className="tripmap-dialog"
-    >
-      <div ref={cardRef} className="w-full">
-        <Glass
-          intensity="thick"
-          className="rounded-3xl max-sm:rounded-b-none w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
+    <Modal title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="max-w-md">
+      <div className="w-full">
+        <Surface
+          className="shadow-surface rounded-3xl max-sm:rounded-b-none w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
         >
           {/* Mobile sheet handle */}
           <div className="sm:hidden pt-2.5 flex justify-center shrink-0">
@@ -507,15 +430,15 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               </div>
             </div>
 
-            <button
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
-              onClick={onClose}
-              disabled={saving}
+              onPress={onClose}
+              isDisabled={saving}
               aria-label="关闭记账窗口"
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
+              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
 
           {/* Form Body */}
@@ -532,11 +455,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 >
                   支出金额
                 </label>
-                <div className="flex items-center gap-2 px-4 py-3 rounded-2xl tripmap-glass-input focus-within:bg-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)]">
+                <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-field shadow-field focus-within:bg-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)]">
                   <span className="text-2xl font-bold text-slate-400 select-none">
                     ¥
                   </span>
-                  <input
+                  <Input
                     id={`${titleId}-amount`}
                     ref={amountInputRef}
                     type="text"
@@ -545,7 +468,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     placeholder="0.00"
                     value={amountText}
                     onChange={(e) => handleAmountChange(e.target.value)}
-                    className="w-full text-3xl font-bold tracking-tight text-slate-900 bg-transparent placeholder:text-slate-300 focus:outline-none tabular-nums"
+                    className="w-full text-3xl font-bold tracking-tight tabular-nums"
                   />
                 </div>
               </div>
@@ -559,10 +482,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   {EXPENSE_CATEGORIES.map((cat) => {
                     const selected = category === cat.id;
                     return (
-                      <button
+                      <Button variant="ghost" size="sm"
                         key={cat.id}
                         type="button"
-                        onClick={() => {
+                        onPress={() => {
                           setCategory(cat.id);
                           if (cat.id !== 'other') {
                             setCustomIcon('');
@@ -603,7 +526,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           />
                         </span>
                         <span>{cat.label}</span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -615,31 +538,31 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   <div className="flex items-center justify-between text-[11px] text-slate-600 font-medium">
                     <span>可选自定义图标（仅「其他」分类）</span>
                     {customIcon && (
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => setCustomIcon('')}
-                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                        onPress={() => setCustomIcon('')}
+                        className="text-slate-400 hover:text-slate-700"
                       >
                         恢复默认
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <div className="grid grid-cols-6 gap-1.5">
                     {OTHER_EXPENSE_EMOJIS.map((emoji) => {
                       const active = customIcon === emoji;
                       return (
-                        <button
+                        <Button variant="ghost" size="sm"
                           key={emoji}
                           type="button"
-                          onClick={() => setCustomIcon(active ? '' : emoji)}
+                          onPress={() => setCustomIcon(active ? '' : emoji)}
                           className={`h-8 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
                             active
-                              ? 'bg-primary/16 text-primary-ink scale-105'
+                              ? 'bg-accent/16 text-accent scale-105'
                               : 'bg-white/55 hover:bg-white/85 border border-white/70'
                           }`}
                         >
                           {emoji}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -663,15 +586,15 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
-                    onClick={() => handleDateChange(todayStr)}
-                    variant={date === todayStr ? 'tinted' : 'secondary'} size="custom" className="px-3 py-1 text-xs font-semibold cursor-pointer"
+                    onPress={() => handleDateChange(todayStr)}
+                    variant={date === todayStr ? 'primary' : 'secondary'} size="sm" className="text-xs"
                   >
                     今天
                   </Button>
                   <Button
                     type="button"
-                    onClick={() => handleDateChange(yesterdayStr)}
-                    variant={date === yesterdayStr ? 'tinted' : 'secondary'} size="custom" className="px-3 py-1 text-xs font-semibold cursor-pointer"
+                    onPress={() => handleDateChange(yesterdayStr)}
+                    variant={date === yesterdayStr ? 'primary' : 'secondary'} size="sm" className="text-xs"
                   >
                     昨天
                   </Button>
@@ -680,8 +603,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     firstTripDate !== yesterdayStr && (
                       <Button
                         type="button"
-                        onClick={() => handleDateChange(firstTripDate)}
-                        variant={date === firstTripDate ? 'tinted' : 'secondary'} size="custom" className="px-3 py-1 text-xs font-semibold cursor-pointer"
+                        onPress={() => handleDateChange(firstTripDate)}
+                        variant={date === firstTripDate ? 'primary' : 'secondary'} size="sm" className="text-xs"
                       >
                         出发日 ({firstTripDate.slice(5)})
                       </Button>
@@ -689,22 +612,22 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl tripmap-glass-input text-xs text-slate-700">
+                  <label className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
                     <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <input
+                    <Input
                       type="date"
                       value={date}
                       onChange={(e) => handleDateChange(e.target.value)}
-                      className="w-full min-w-0 bg-transparent text-xs font-medium text-slate-800 focus:outline-none"
+                      className="w-full min-w-0 text-xs font-medium"
                     />
                   </label>
-                  <label className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl tripmap-glass-input text-xs text-slate-700">
+                  <label className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
                     <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <input
+                    <Input
                       type="time"
                       value={time}
                       onChange={(e) => setTime(e.target.value)}
-                      className="w-full min-w-0 bg-transparent text-xs font-medium text-slate-800 focus:outline-none"
+                      className="w-full min-w-0 text-xs font-medium"
                     />
                   </label>
                 </div>
@@ -719,21 +642,21 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   >
                     归属行程天（选填）
                   </label>
-                  <GlassSelect
+                  <TripSelect aria-label="关联日期"
                     id={`${titleId}-day`}
                     value={dayId}
                     onValueChange={(nextValue) => handleDaySelect(nextValue)}
-                    className="w-full min-w-0 px-2.5 py-2 rounded-xl tripmap-glass-input text-xs font-medium text-slate-800"
+                    className="w-full min-w-0 px-2.5 text-xs font-medium"
                   >
-                    <GlassOption value="">不指定 / 行前准备</GlassOption>
+                    <Option value="">不指定 / 行前准备</Option>
                     {days.map((d) => (
-                      <GlassOption key={d.id} value={d.id}>
+                      <Option key={d.id} value={d.id}>
                         Day {d.dayNumber}
                         {d.date ? ` (${d.date.slice(5)})` : ''}
                         {d.title ? ` · ${d.title.slice(0, 8)}` : ''}
-                      </GlassOption>
+                      </Option>
                     ))}
-                  </GlassSelect>
+                  </TripSelect>
                 </div>
 
                 <div className="min-w-0 space-y-1">
@@ -744,19 +667,19 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     <MapPin className="w-3 h-3 text-slate-400" />
                     关联地点（选填）
                   </label>
-                  <GlassSelect
+                  <TripSelect aria-label="关联地点"
                     id={`${titleId}-place`}
                     value={placeId}
                     onValueChange={(nextValue) => setPlaceId(nextValue)}
-                    className="w-full min-w-0 px-2.5 py-2 rounded-xl tripmap-glass-input text-xs font-medium text-slate-800"
+                    className="w-full min-w-0 px-2.5 text-xs font-medium"
                   >
-                    <GlassOption value="">不关联地点</GlassOption>
+                    <Option value="">不关联地点</Option>
                     {places.map((p) => (
-                      <GlassOption key={p.id} value={p.id}>
+                      <Option key={p.id} value={p.id}>
                         {p.name}
-                      </GlassOption>
+                      </Option>
                     ))}
-                  </GlassSelect>
+                  </TripSelect>
                 </div>
               </div>
 
@@ -769,14 +692,14 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   <StickyNote className="w-3.5 h-3.5 text-slate-400" />
                   备注说明（选填）
                 </label>
-                <input
+                <Input
                   id={`${titleId}-note`}
                   type="text"
                   maxLength={120}
                   placeholder="如：西街姜母鸭、机场快线打车、伴手礼..."
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl tripmap-glass-input text-xs text-slate-800 placeholder:text-slate-400"
+                  className="w-full px-3.5 text-xs"
                 />
               </div>
 
@@ -794,30 +717,30 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   <div className="flex items-center gap-2 shrink-0">
                     {confirmingDelete ? (
                       <>
-                        <button
+                        <Button variant="ghost" size="sm"
                           type="button"
-                          onClick={() => void commit(null)}
-                          className="px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer transition"
+                          onPress={() => void commit(null)}
+                          className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold min-w-0"
                         >
                           确认删除
-                        </button>
-                        <Button variant="secondary" size="custom"
+                        </Button>
+                        <Button variant="secondary" size="sm"
                           type="button"
-                          onClick={() => setConfirmingDelete(false)}
-                          className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                          onPress={() => setConfirmingDelete(false)}
+                          className="text-xs"
                         >
                           取消
                         </Button>
                       </>
                     ) : (
-                      <button
+                      <Button variant="danger-soft" size="sm"
                         type="button"
-                        onClick={() => setConfirmingDelete(true)}
-                        className="px-3 py-1.5 rounded-full text-xs font-semibold text-rose-600 hover:bg-rose-500/10 inline-flex items-center gap-1 transition cursor-pointer"
+                        onPress={() => setConfirmingDelete(true)}
+                        className="px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 inline-flex items-center gap-1 min-w-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         删除此账单
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -827,25 +750,25 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             {/* Footer Actions */}
             {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-rose-600 font-medium">{errorMsg}</p>}
             <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0">
-              <Button variant="secondary" size="custom"
+              <Button variant="secondary" size="sm"
                 type="button"
-                disabled={saving}
-                onClick={onClose}
-                className="flex-1 py-2.5 text-xs font-semibold cursor-pointer"
+                isDisabled={saving}
+                onPress={onClose}
+                className="flex-1 text-xs"
               >
                 取消
               </Button>
-              <Button variant="default" size="custom"
+              <Button variant="primary" size="sm"
                 type="submit"
-                disabled={saving || Boolean(allocation.error)}
-                className="flex-[1.6] py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                isDisabled={saving || Boolean(allocation.error)}
+                className="flex-[1.6] text-xs"
               >
                 {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}
               </Button>
             </div>
           </form>
-        </Glass>
+        </Surface>
       </div>
-    </dialog>
+    </Modal>
   );
 };

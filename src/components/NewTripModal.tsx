@@ -1,5 +1,5 @@
-import { Button } from '@/components/glass/button';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Input } from '@heroui/react';
+import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useState } from 'react';
 import { Calendar, Compass, MapPin, PlaneTakeoff, Plus, Sparkles, X } from 'lucide-react';
@@ -233,7 +233,6 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     <Modal
       title="新建旅行行程"
       onDismiss={() => { if (!creating) onClose(); }}
-      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
       className="rounded-3xl w-full max-w-2xl overflow-hidden max-h-[95dvh] flex flex-col"
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
@@ -243,14 +242,14 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             </span>
             <h2 className="text-base font-bold text-slate-900">新建旅行行程</h2>
           </div>
-          <button
+          <Button variant="ghost" isIconOnly size="sm"
             type="button"
             aria-label="关闭"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
+            onPress={onClose}
+            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
         <div className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
@@ -261,28 +260,25 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600" />
                 行程出发城市（用于识别往返机票/火车票与站点）
               </label>
-              <input
+              <Input
                 type="text"
                 value={departureCity}
                 onChange={(e) => setDepartureCity(e.target.value)}
                 placeholder="如：上海 / 北京"
-                className="w-36 px-2.5 py-1 text-xs font-bold bg-white border border-sky-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-36 px-2.5 text-xs font-bold"
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
               {POPULAR_DEPARTURE_CITIES.map((c) => (
-                <button
+                <Button variant={departureCity === c ? 'primary' : 'secondary'} size="sm"
+                  aria-pressed={departureCity === c}
                   key={c}
                   type="button"
-                  onClick={() => setDepartureCity(c)}
-                  className={`px-2 py-0.5 text-[11px] rounded-md border transition cursor-pointer ${
-                    departureCity === c
-                      ? 'bg-sky-600 text-white border-sky-600 font-bold'
-                      : 'bg-white hover:bg-sky-100/70 text-slate-700 border-sky-200/70'
-                  }`}
+                  onPress={() => setDepartureCity(c)}
+                  className="min-w-0 px-2.5 text-xs"
                 >
                   {c}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -297,7 +293,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                   cities.length >= 5
-                    ? 'bg-orange-100 text-orange-800'
+                    ? 'bg-accent-soft text-accent-soft-foreground'
                     : 'bg-slate-100 text-slate-600'
                 }`}
               >
@@ -311,26 +307,26 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 {cities.map((c, idx) => (
                   <span
                     key={c}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-600 text-white text-xs font-bold shadow-2xs"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent text-accent-foreground text-xs font-bold"
                   >
                     <span className="opacity-75 text-[10px]">{idx + 1}.</span>
                     <span>{c}</span>
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      onClick={() =>
+                      onPress={() =>
                         syncCities(cities.filter((item) => item !== c))
                       }
-                      className="ml-0.5 hover:bg-black/20 rounded-full p-0.5 cursor-pointer"
-                      title="移除该城市"
+                      className="ml-0.5 hover:bg-black/20 p-0.5 min-w-0"
+                      aria-label="移除该城市"
                     >
                       <X className="w-3 h-3" />
-                    </button>
+                    </Button>
                   </span>
                 ))}
 
                 {cities.length < 5 && (
                   <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
-                    <input
+                    <Input
                       type="text"
                       value={customCityInput}
                       onChange={(e) => setCustomCityInput(e.target.value)}
@@ -347,16 +343,16 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                             (cities.length + 1) +
                             ' 个城市回车添加，或点下方标签...'
                       }
-                      className="flex-1 bg-transparent text-xs text-slate-800 px-1.5 py-1 focus:outline-none"
+                      className="flex-1 text-xs px-1.5"
                     />
                     {customCityInput.trim() && (
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={handleAddCustomCity}
-                        className="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                        onPress={handleAddCustomCity}
+                        className="px-2.5 py-1 bg-slate-800 text-white text-xs font-semibold min-w-0"
                       >
                         + 添加
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -375,14 +371,14 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 热门联游路线：
               </span>
               {POPULAR_MULTI_COMBOS.map((combo) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={combo.label}
                   type="button"
-                  onClick={() => handleApplyCombo(combo.cities)}
-                  className="px-2 py-0.5 text-[11px] rounded-md bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200/80 font-medium transition cursor-pointer"
+                  onPress={() => handleApplyCombo(combo.cities)}
+                  className="px-2 py-0.5 text-[11px] bg-accent-soft text-accent-soft-foreground font-medium min-w-0"
                 >
                   {combo.label}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -396,19 +392,16 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                   const selectedIdx = cities.indexOf(c.name);
                   const isSelected = selectedIdx !== -1;
                   return (
-                    <button
+                    <Button variant={isSelected ? 'primary' : 'secondary'} size="sm"
+                      aria-pressed={isSelected}
                       key={c.name}
                       type="button"
-                      onClick={() => handleToggleHotCity(c.name)}
-                      className={`px-2.5 py-1 text-xs rounded-lg border transition cursor-pointer ${
-                        isSelected
-                          ? 'bg-orange-600 text-white border-orange-600 font-bold shadow-2xs'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
+                      onPress={() => handleToggleHotCity(c.name)}
+                      className="min-w-0 px-2.5 text-xs"
                     >
                       {isSelected ? `${selectedIdx + 1}. ` : ''}
                       {c.name}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -419,14 +412,14 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               行程方案名称
             </label>
-            <input
+            <Input
               type="text"
               value={tripName}
               onChange={(e) => {
                 setTitleManuallyEdited(true);
                 setTripName(e.target.value);
               }}
-              className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl"
+              className="w-full px-3.5 text-sm"
             />
           </div>
 
@@ -435,11 +428,11 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" /> 出发日期
               </label>
-              <input
+              <Input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-xl"
+                className="w-full px-2.5 text-xs"
               />
             </div>
 
@@ -448,23 +441,23 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 计划天数
               </label>
               <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden">
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => handleDaysChange(daysCount - 1)}
-                  className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-sm font-bold cursor-pointer"
+                  onPress={() => handleDaysChange(daysCount - 1)}
+                  className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-sm font-bold min-w-0"
                 >
                   -
-                </button>
+                </Button>
                 <span className="flex-1 text-center text-sm font-bold">
                   {daysCount} 天
                 </span>
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => handleDaysChange(daysCount + 1)}
-                  className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-sm font-bold cursor-pointer"
+                  onPress={() => handleDaysChange(daysCount + 1)}
+                  className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-sm font-bold min-w-0"
                 >
                   +
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -472,7 +465,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 同行人数
               </label>
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={20}
@@ -480,7 +473,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 onChange={(e) =>
                   setTravelers(Math.max(1, Number(e.target.value) || 1))
                 }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
+                className="w-full px-3 text-sm"
               />
             </div>
           </div>
@@ -491,18 +484,18 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             <Sparkles className="w-3.5 h-3.5 text-orange-500" /> 支持跨城搜点、分段高铁/打车与按城切换视野
           </span>
           <div className="flex gap-2">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl cursor-pointer transition"
+              onPress={onClose}
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 min-w-0"
             >
               取消
-            </button>
-            <Button variant="default" size="custom"
+            </Button>
+            <Button variant="primary" size="sm"
               type="button"
-              disabled={creating || effectiveCount === 0}
-              onClick={handleCreate}
-              className="px-5 py-2 text-sm font-semibold disabled:opacity-40 flex gap-1.5 cursor-pointer"
+              isDisabled={creating || effectiveCount === 0}
+              onPress={handleCreate}
+              className="text-sm flex gap-1.5"
             >
               <Plus className="w-4 h-4" />{' '}
               {creating ? '定位城市中...' : `创建行程 (${Math.min(5, effectiveCount)}城)`}

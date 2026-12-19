@@ -1,5 +1,4 @@
-import { Button } from '@/components/glass/button';
-import { toast } from 'sonner';
+import { Button, Dropdown, Surface, toast } from '@heroui/react';
 import { useBeijingDate } from './hooks/useBeijingDate';
 import { useAuth } from './hooks/useAuth';
 import { useTripStore } from './hooks/useTripStore';
@@ -30,7 +29,6 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { Glass } from '@/components/glass/glass';
 import {
   isTrainTransport,
   type AmapConfig,
@@ -270,7 +268,6 @@ export function App() {
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showNewTripModal, setShowNewTripModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
-  const [showTripMenu, setShowTripMenu] = useState(false);
   const [editingPlaceState, setEditingPlaceState] = useState<{
     place: PlaceItem;
     isNew: boolean;
@@ -383,7 +380,6 @@ export function App() {
       if (e.key === 'Escape' && !e.defaultPrevented) {
         setPickMode(false);
         setShowSearchDropdown(false);
-        setShowTripMenu(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1297,9 +1293,8 @@ export function App() {
     try {
       const imported = await readTripFile(file, new Set(trips.map((t) => t.id)));
       handleImportTripsList(imported, true);
-      setShowTripMenu(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '导入 JSON 失败');
+      toast.danger(err instanceof Error ? err.message : '导入 JSON 失败');
     }
   };
 
@@ -1356,7 +1351,7 @@ export function App() {
   if (dbLoadError) {
     return (
       <div className="min-h-dvh w-screen flex items-center justify-center tripmap-ambient-bg p-4">
-        <Glass intensity="thick" className="max-w-md w-full rounded-3xl p-7 text-center space-y-4">
+        <Surface className="shadow-surface max-w-md w-full rounded-3xl p-7 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-500/12 border border-rose-500/20 text-rose-600 flex items-center justify-center mx-auto">
             <AlertTriangle className="w-6 h-6" />
           </div>
@@ -1371,15 +1366,15 @@ export function App() {
               当前模式仅从云端数据库读写，不使用本地兜底文件。请检查数据库连接后重试。
             </p>
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
-            onClick={() => void loadWorkspaceState()}
-            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            onPress={() => void loadWorkspaceState()}
+            className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 min-w-0"
           >
             <RefreshCw className="w-4 h-4" />
             重试连接数据库
-          </button>
-        </Glass>
+          </Button>
+        </Surface>
       </div>
     );
   }
@@ -1387,10 +1382,10 @@ export function App() {
   if (!hydrated) {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-700">
-        <Glass variant="liquid" className="px-5 py-3 rounded-2xl flex items-center gap-2.5">
+        <Surface className="shadow-surface px-5 py-3 rounded-2xl flex items-center gap-2.5">
           <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
           <span className="text-sm font-semibold">正在从数据库加载 TripMap 行程...</span>
-        </Glass>
+        </Surface>
       </div>
     );
   }
@@ -1414,7 +1409,7 @@ export function App() {
       <span className="flex-1 min-w-40">{dbSaveError} {syncRef.current.conflict && '已暂停自动保存。本机修改已保留，请核对后选择要保留的版本。'}</span>
       {syncRef.current.conflict ? (
         <>
-          <button type="button" className="font-bold py-2" onClick={() => downloadAllTripsJson(trips, activeTripId)}>备份本地</button>
+          <Button variant="ghost" size="sm" type="button" className="font-bold py-2" onPress={() => downloadAllTripsJson(trips, activeTripId)}>备份本地</Button>
           <a className="font-bold py-2 underline" target="_blank" rel="noreferrer" href={location.pathname}>查看新版</a>
           <Suspense fallback={null}>
             <ConflictActions
@@ -1425,7 +1420,7 @@ export function App() {
             />
           </Suspense>
         </>
-      ) : <button type="button" className="font-bold" onClick={() => void flushPersistToDb(trips, activeTripId)}>重试保存</button>}
+      ) : <Button variant="ghost" size="sm" type="button" className="font-bold" onPress={() => void flushPersistToDb(trips, activeTripId)}>重试保存</Button>}
     </div>
   );
 
@@ -1901,16 +1896,16 @@ export function App() {
         </Suspense>
       )}
       {workspaceTab === 'plan' && undo && activeTrip.places === undo.places && activeTrip.days.includes(undo.after) && (
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
-          className="absolute bottom-5 z-[800] rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg transition-[right]"
+          className="absolute bottom-5 z-[800] bg-slate-900 px-4 py-2 text-sm text-white min-w-0"
           style={{ right: `${mapRightInsetPx > 0 ? mapRightInsetPx + 64 : 68}px` }}
-          onClick={() => {
+          onPress={() => {
             updateActiveTrip(prev => prev.places !== undo.places ? prev : {
               ...prev, days: prev.days.map(d => d === undo.after ? undo.before : d),
             });
             setUndo(null);
-          }}>撤销 D{undo.after.dayNumber} 路线调整</button>
+          }}>撤销 D{undo.after.dayNumber} 路线调整</Button>
       )}
 
       {/* FULL-BLEED INTERACTIVE MAP CANVAS (kept mounted so switching tabs is instant) */}
@@ -1952,138 +1947,98 @@ export function App() {
       <div className="absolute top-3 left-3 right-3 z-[1200] flex flex-col gap-2 pointer-events-none">
         {saveNotice}
 
-        <Glass
-          variant="liquid"
-          className="pointer-events-auto h-13 rounded-2xl px-3 flex items-center justify-between gap-2.5"
+        <Surface
+          className="shadow-surface pointer-events-auto h-13 rounded-2xl px-3 flex items-center justify-between gap-2.5"
         >
           {/* Left: Brand + Home + Trip Switcher */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => navigate('/')}
-              className="flex items-center gap-1.5 cursor-pointer pr-0.5"
-              title="返回行程主页"
+              onPress={() => navigate('/')}
+              className="flex items-center gap-1.5 pr-0.5"
+              aria-label="返回行程主页"
             >
               <img src="/tripmap.svg" alt="返回行程主页" className="size-7" />
-            </button>
+            </Button>
 
-            <Button variant="secondary" size="custom"
+            <Button variant="secondary" size="sm"
               type="button"
-              onClick={() => navigate('/')}
-              title="返回行程管理主页"
-              className="px-2 py-1.5 text-xs font-semibold hidden 2xl:inline-flex gap-1 cursor-pointer"
+              onPress={() => navigate('/')}
+              aria-label="返回行程管理主页"
+              className="text-xs hidden 2xl:inline-flex gap-1"
             >
               <Home className="w-3.5 h-3.5 text-[#4A6FA5]" />
               <span>主页</span>
             </Button>
 
             {/* Trip Selector Dropdown */}
-            <div className="relative">
-              <Button variant="secondary" size="custom"
-                type="button"
-                onClick={() => setShowTripMenu(!showTripMenu)}
-                className="px-2.5 py-1.5 text-xs font-semibold flex gap-1.5 max-w-[190px] xl:max-w-[230px] cursor-pointer"
-              >
+            <Dropdown>
+              <Button variant="secondary" size="sm" className="max-w-[190px] xl:max-w-[230px]">
                 <span className="truncate">{activeTrip.name} · {tripPhase(activeTrip.days, today).label}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <ChevronDown className="size-4 shrink-0" />
               </Button>
-
-              {showTripMenu && (
-                <Glass
-                  intensity="thick"
-                  className="absolute left-0 top-11 w-76 rounded-2xl p-2 z-[1500] space-y-1"
-                >
-                  <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-bold text-slate-500">
-                    <span>我的旅行方案 ({trips.length})</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowTripMenu(false);
-                        navigate('/');
-                      }}
-                      className="text-orange-600 hover:underline cursor-pointer"
-                    >
-                      全部管理 →
-                    </button>
-                  </div>
+              <Dropdown.Popover className="w-76 z-[1500]">
+                <Dropdown.Menu aria-label="我的旅行方案">
+                  <Dropdown.Item id="manage" onAction={() => navigate('/')}>全部管理 ({trips.length})</Dropdown.Item>
                   {trips.map((t) => (
-                    <div
-                      key={t.id}
-                      className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-xs cursor-pointer transition ${
-                        t.id === activeTrip.id
-                          ? 'bg-orange-500/14 text-orange-950 font-bold'
-                          : 'hover:bg-white/70 text-slate-700'
-                      }`}
-                      onClick={() => {
+                    <Dropdown.Item key={t.id} id={`trip:${t.id}`} textValue={t.name}
+                      className={t.id === activeTrip.id ? 'font-bold text-accent' : undefined}
+                      onAction={() => {
                         setActiveTripId(t.id);
                         setFocusedDayId('all');
                         setSelectedPlaceId(null);
-                        setShowTripMenu(false);
                         setShowAiPlannerModal(false);
                         setAiPlannerMinimized(false);
                         navigate(`/trip/${encodeURIComponent(t.id)}`);
-                      }}
-                    >
-                      <div className="truncate pr-2">
+                      }}>
+                      <div className="truncate">
                         <div>{t.name}</div>
-                        <div className="text-[10px] text-slate-500 font-normal">
-                          📍 {formatTripCitiesLabel(getTripCities(t))} · {t.days.length}天 ·{' '}
-                          {t.places.length}个地点
+                        <div className="text-xs text-muted">
+                          {formatTripCitiesLabel(getTripCities(t))} · {t.days.length}天 · {t.places.length}个地点
                         </div>
                       </div>
-                      {trips.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const next = trips.filter((x) => x.id !== t.id);
-                            setTrips(next);
-                            if (activeTrip.id === t.id) {
-                              const fallback = next[0];
-                              setActiveTripId(fallback?.id || '');
-                              if (fallback) {
-                                navigate(`/trip/${encodeURIComponent(fallback.id)}`);
-                              } else {
-                                navigate('/');
-                              }
-                            }
-                          }}
-                          className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    </Dropdown.Item>
                   ))}
+                  <Dropdown.Item id="new" textValue="新建行程" onAction={() => setShowNewTripModal(true)}>
+                    <FolderPlus className="size-4" /> 新建行程
+                  </Dropdown.Item>
+                  <Dropdown.Item id="import" textValue="导入 JSON" onAction={() => headerImportInputRef.current?.click()}>
+                    <Upload className="size-4" /> 导入 JSON
+                  </Dropdown.Item>
+                  {trips.length > 1 && (
+                    <Dropdown.SubmenuTrigger>
+                      <Dropdown.Item id="delete" textValue="删除行程" variant="danger">
+                        <Trash2 className="size-4" /> 删除行程
+                        <Dropdown.SubmenuIndicator />
+                      </Dropdown.Item>
+                      <Dropdown.Popover className="z-[1501]">
+                        <Dropdown.Menu aria-label="选择要删除的行程">
+                          {trips.map((t) => (
+                            <Dropdown.Item key={`delete:${t.id}`} id={`delete:${t.id}`} variant="danger" textValue={`删除 ${t.name}`}
+                              onAction={() => {
+                                const next = trips.filter((x) => x.id !== t.id);
+                                setTrips(next);
+                                if (activeTrip.id === t.id) {
+                                  setActiveTripId(next[0].id);
+                                  navigate(`/trip/${encodeURIComponent(next[0].id)}`);
+                                }
+                              }}>
+                              <Trash2 className="size-4" /> 删除 {t.name}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.Menu>
+                      </Dropdown.Popover>
+                    </Dropdown.SubmenuTrigger>
+                  )}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
 
-                  <div className="border-t border-slate-900/8 pt-1.5 mt-1 grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowTripMenu(false);
-                        setShowNewTripModal(true);
-                      }}
-                      className="px-2.5 py-2 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <FolderPlus className="w-3.5 h-3.5" /> 新建行程
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => headerImportInputRef.current?.click()}
-                      className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Upload className="w-3.5 h-3.5" /> 导入 JSON
-                    </button>
-                  </div>
-                </Glass>
-              )}
-            </div>
-
-            <Button variant="secondary" size="custom"
+            <Button variant="secondary" size="sm"
               type="button"
-              onClick={() => setShowTravelerModal(true)}
-              title="管理同行人昵称、备注与色标"
-              className="px-2.5 py-1.5 text-xs font-semibold gap-1 cursor-pointer"
+              onPress={() => setShowTravelerModal(true)}
+              aria-label="管理同行人昵称、备注与色标"
+              className="text-xs gap-1"
             >
               <Users className="w-3.5 h-3.5 text-[#4A6FA5]" />
               <span className="hidden xl:inline">同行人</span>
@@ -2092,10 +2047,10 @@ export function App() {
               </span>
             </Button>
 
-            <Button variant="secondary" size="custom"
+            <Button variant="secondary" size="sm"
               type="button"
-              onClick={() => setShowNewTripModal(true)}
-              className="px-2.5 py-1.5 text-xs font-semibold hidden 2xl:inline-flex gap-1 cursor-pointer"
+              onPress={() => setShowNewTripModal(true)}
+              className="text-xs hidden 2xl:inline-flex gap-1"
             >
               <Plus className="w-3.5 h-3.5 text-[#4A6FA5]" /> 新建
             </Button>
@@ -2109,10 +2064,10 @@ export function App() {
             {workspaceTabs.map((tab) => {
               const active = workspaceTab === tab.id;
               return (
-                <button
+                <Button variant="primary" size="sm"
                   key={tab.id}
                   type="button"
-                  onClick={() => setWorkspaceTab(tab.id)}
+                  onPress={() => setWorkspaceTab(tab.id)}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
                     active
                       ? 'bg-slate-900 text-white shadow-sm'
@@ -2132,7 +2087,7 @@ export function App() {
                       {tab.badge}
                     </span>
                   )}
-                </button>
+                </Button>
               );
             })}
           </nav>
@@ -2141,13 +2096,13 @@ export function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <Button
               type="button"
-              onClick={() =>
+              onPress={() =>
                 openAiPlanner(
                   focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
                 )
               }
-              variant={showAiPlannerModal && aiPlannerMinimized ? 'tinted' : 'secondary'} size="custom" className="px-2.5 py-1.5 text-xs font-semibold flex gap-1 cursor-pointer"
-              title={
+              variant={showAiPlannerModal && aiPlannerMinimized ? 'primary' : 'secondary'} size="sm" className="text-xs flex gap-1"
+              aria-label={
                 showAiPlannerModal && aiPlannerMinimized
                   ? '恢复已收起的 AI 规划窗口'
                   : isLlmConfigured(config)
@@ -2161,13 +2116,13 @@ export function App() {
               </span>
             </Button>
 
-            <Button variant="secondary" size="custom"
+            <Button variant="secondary" size="sm"
               type="button"
-              onClick={() => {
+              onPress={() => {
                 setKeyModalInitialTab('amap');
                 setShowKeyModal(true);
               }}
-              className="px-2.5 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
+              className="text-xs flex gap-1.5"
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
@@ -2180,23 +2135,23 @@ export function App() {
               </span>
             </Button>
 
-            <Button variant="default" size="custom"
+            <Button variant="primary" size="sm"
               type="button"
-              onClick={() => setShowExportModal(true)}
-              className="px-3 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
+              onPress={() => setShowExportModal(true)}
+              className="text-xs flex gap-1.5"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span className="hidden md:inline">导出行程单</span>
             </Button>
 
             {currentUser && (
-              <Button variant="secondary" size="custom"
+              <Button variant="secondary" size="sm"
                 type="button"
-                onClick={() => {
+                onPress={() => {
                   openAccountModal('profile');
                 }}
-                title={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
-                className="pl-1 pr-2.5 py-1 text-xs font-semibold flex gap-1.5 cursor-pointer"
+                aria-label={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
+                className="pl-1 pr-2.5 text-xs flex gap-1.5"
               >
                 {currentUser.avatarUrl ? (
                   <img
@@ -2215,7 +2170,7 @@ export function App() {
               </Button>
             )}
           </div>
-        </Glass>
+        </Surface>
       </div>
 
       {/* PLAN TAB: FLOATING LEFT SCHEDULE + FLOATING RIGHT CANDIDATE POOL */}
@@ -2322,16 +2277,16 @@ export function App() {
                 />
               </div>
             ) : (
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => setShowWorkbenchColumn(true)}
-                title="展开每日排程面板"
-                className="pointer-events-auto px-3 py-2 rounded-2xl glass-liquid text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer shadow-md hover:brightness-105 transition"
+                onPress={() => setShowWorkbenchColumn(true)}
+                aria-label="展开每日排程面板"
+                className="pointer-events-auto px-3 py-2 bg-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:brightness-105 min-w-0"
               >
                 <PanelLeftOpen className="w-4 h-4 text-[#4A6FA5]" />
                 <CalendarDays className="w-3.5 h-3.5 text-[#4A6FA5]" />
                 <span>展开排程</span>
-              </button>
+              </Button>
             )}
           </div>
 
@@ -2415,15 +2370,15 @@ export function App() {
                 />
               </div>
             ) : (
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => setShowPoolColumn(true)}
-                title="展开候选地点池"
-                className="pointer-events-auto px-3 py-2 rounded-2xl glass-liquid text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer shadow-md hover:brightness-105 transition"
+                onPress={() => setShowPoolColumn(true)}
+                aria-label="展开候选地点池"
+                className="pointer-events-auto px-3 py-2 bg-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:brightness-105 min-w-0"
               >
                 <PanelRightOpen className="w-4 h-4 text-[#4A6FA5]" />
                 <span>候选池 ({activeTrip.places.length})</span>
-              </button>
+              </Button>
             )}
           </div>
         </PlanDrag>

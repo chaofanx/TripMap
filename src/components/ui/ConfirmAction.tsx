@@ -1,0 +1,36 @@
+import { AlertDialog, Button } from '@heroui/react';
+import type { ReactElement } from 'react';
+
+interface ConfirmActionProps {
+  title: string;
+  description: string;
+  action: string;
+  onConfirm: () => void;
+  children?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function ConfirmAction({
+  title, description, action, onConfirm, children, open, onOpenChange,
+}: ConfirmActionProps) {
+  const dialog = (
+    <AlertDialog.Backdrop isOpen={open} onOpenChange={onOpenChange} className="z-[2500]">
+      <AlertDialog.Container>
+        <AlertDialog.Dialog className="max-w-sm">
+          <AlertDialog.Header>
+            <AlertDialog.Heading>{title}</AlertDialog.Heading>
+          </AlertDialog.Header>
+          <AlertDialog.Body className="max-h-[50dvh] overflow-auto whitespace-pre-line wrap-anywhere">
+            {description}
+          </AlertDialog.Body>
+          <AlertDialog.Footer>
+            <Button slot="close" variant="secondary">取消</Button>
+            <Button slot="close" variant="danger" onPress={onConfirm}>{action}</Button>
+          </AlertDialog.Footer>
+        </AlertDialog.Dialog>
+      </AlertDialog.Container>
+    </AlertDialog.Backdrop>
+  );
+  return children ? <AlertDialog>{children}{dialog}</AlertDialog> : dialog;
+}

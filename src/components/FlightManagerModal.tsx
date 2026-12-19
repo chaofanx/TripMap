@@ -1,7 +1,6 @@
-import { GlassAutocomplete } from '@/components/glass/autocomplete';
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button } from '@/components/glass/button';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Input } from '@heroui/react';
+import { Option, StationComboBox, TripSelect } from '@/components/ui/Select';
+import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -377,9 +376,9 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
         <div className="flex items-center gap-2">
           {/* Per-leg Flight / Train Mode Switcher */}
           <div className="inline-flex rounded-lg bg-white/90 border border-slate-200 p-0.5 text-[11px] font-bold">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => handleSwitchMode('flight')}
+              onPress={() => handleSwitchMode('flight')}
               className={`px-2 py-0.5 rounded-md transition inline-flex items-center gap-1 cursor-pointer ${
                 !isTrain
                   ? 'bg-sky-600 text-white shadow-2xs'
@@ -387,10 +386,10 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
               }`}
             >
               ✈️ 飞机
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => handleSwitchMode('train')}
+              onPress={() => handleSwitchMode('train')}
               className={`px-2 py-0.5 rounded-md transition inline-flex items-center gap-1 cursor-pointer ${
                 isTrain
                   ? 'bg-violet-600 text-white shadow-2xs'
@@ -398,12 +397,12 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
               }`}
             >
               🚄 火车/高铁
-            </button>
+            </Button>
           </div>
 
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
-            onClick={() => {
+            onPress={() => {
               setQueryInput(samplePaste);
             }}
             className={`text-[11px] hover:underline cursor-pointer ${
@@ -411,21 +410,21 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             }`}
           >
             {isTrain ? '试试粘贴12306文案' : '试试粘贴机票文案'}
-          </button>
+          </Button>
 
           {flight && (
-            <button
+            <Button variant="danger-soft" isIconOnly size="sm"
               type="button"
-              onClick={() => {
+              onPress={() => {
                 onChange(null);
                 setQueryInput('');
                 setFeedback(null);
               }}
-              className="p-1 text-slate-400 hover:text-red-500 rounded cursor-pointer"
-              title="清空此程大交通"
+              className="p-1 text-slate-400 hover:text-red-500 min-w-0"
+              aria-label="清空此程大交通"
             >
               <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -433,7 +432,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
       <div className="p-4 space-y-3.5">
         {/* Code or Pasted Booking Text Search Bar */}
         <div className="flex gap-2">
-          <input
+          <Input
             type="text"
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
@@ -452,11 +451,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
               isTrain ? 'focus:ring-violet-500' : 'focus:ring-sky-500'
             }`}
           />
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
-            disabled={lookingUp || !queryInput.trim()}
-            onClick={() => void handleLookup()}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            isDisabled={lookingUp || !queryInput.trim()}
+            onPress={() => void handleLookup()}
+            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 min-w-0"
           >
             {lookingUp ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -464,15 +463,15 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
               <Search className="w-3.5 h-3.5" />
             )}
             识别时刻
-          </button>
+          </Button>
           {!flight && (
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => updateField({})}
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shrink-0 cursor-pointer"
+              onPress={() => updateField({})}
+              className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shrink-0 min-w-0"
             >
               手动填写
-            </button>
+            </Button>
           )}
         </div>
 
@@ -496,13 +495,13 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
 
             {!isTrain && feedback.needsKey && (
               <div className="flex flex-wrap items-center gap-2 pl-5">
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={onOpenFlightKeyModal}
-                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  onPress={onOpenFlightKeyModal}
+                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold inline-flex items-center gap-1 min-w-0"
                 >
                   <KeyRound className="w-3 h-3" /> 配置免费航班 API Key (1000次/月)
-                </button>
+                </Button>
                 {flight?.flightNo && (
                   <a
                     href={`https://www.baidu.com/s?wd=${encodeURIComponent(
@@ -565,7 +564,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 <label className="block text-[10px] text-slate-500 mb-0.5">
                   {isTrain ? '车次号' : '航班号'}
                 </label>
-                <input
+                <Input
                   type="text"
                   value={flight.flightNo}
                   onChange={(e) => {
@@ -578,37 +577,37 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     });
                   }}
                   placeholder={isTrain ? '如 G1654' : '如 MU5655'}
-                  className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono font-bold text-slate-900"
+                  className="w-full px-2 font-mono font-bold"
                 />
               </div>
               <div>
                 <label className="block text-[10px] text-slate-500 mb-0.5">
                   {isTrain ? '列车类型' : '航空公司'}
                 </label>
-                <input
+                <Input
                   type="text"
                   value={flight.airline}
                   onChange={(e) => updateField({ airline: e.target.value })}
                   placeholder={isTrain ? '高铁 / 动车 / 直达' : '航空公司'}
-                  className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-slate-800"
+                  className="w-full px-2"
                 />
               </div>
               <div>
                 <label className="block text-[10px] text-slate-500 mb-0.5">
                   {isTrain ? '乘车日期' : '飞行日期'}
                 </label>
-                <input
+                <Input
                   type="date"
                   value={flight.date}
                   onChange={(e) => updateField({ date: e.target.value })}
-                  className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-slate-800"
+                  className="w-full px-2"
                 />
               </div>
               <div>
                 <label className="block text-[10px] text-slate-500 mb-0.5">
                   {isTrain ? '单人车票 (¥/人)' : '单人机票 (¥/人)'}
                 </label>
-                <input
+                <Input
                   type="number"
                   min={0}
                   value={flight.cost || ''}
@@ -618,7 +617,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                       cost: Math.max(0, Number(e.target.value) || 0),
                     })
                   }
-                  className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg font-semibold text-emerald-700"
+                  className="w-full px-2 font-semibold text-emerald-700"
                 />
               </div>
             </div>
@@ -631,7 +630,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                   <span className="text-[10px] font-bold text-slate-400">
                     {isTrain ? '发车时间' : '起飞时间'}
                   </span>
-                  <input
+                  <Input
                     type="text"
                     value={flight.depTerminal || ''}
                     onChange={(e) =>
@@ -642,17 +641,17 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                       })
                     }
                     placeholder={isTrain ? '检票口 B12' : '航站楼 T2'}
-                    className="w-20 text-right text-[10px] px-1.5 py-0.5 bg-slate-100 rounded border-0 focus:ring-1 focus:ring-sky-500"
+                    className="w-20 text-right text-[10px] px-1.5"
                   />
                 </div>
-                <input
+                <Input
                   type="time"
                   value={flight.depTime}
                   onChange={(e) => updateField({ depTime: e.target.value })}
-                  className="w-full text-lg font-black text-slate-900 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200"
+                  className="w-full text-lg font-black px-2"
                 />
                 {hasTrainStops ? (
-                  <GlassSelect
+                  <TripSelect aria-label={isTrain ? '出发站' : '出发机场'}
                     value={stripStationSuffix(flight.depAirport)}
                     onValueChange={(nextValue) => {
                       const next = applyTrainStopSelection(
@@ -662,21 +661,21 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                       );
                       onChange(next);
                     }}
-                    className="w-full text-xs font-semibold text-slate-700 bg-violet-50/60 border border-violet-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   >
                     {flight.stops!.slice(0, -1).map((s, idx) => (
-                      <GlassOption
+                      <Option
                         key={`${s.stationName}_${idx}`}
                         value={stripStationSuffix(s.stationName)}
                       >
                         {ensureStationSuffix(s.stationName)} (
                         {s.startTime !== '----' ? `${s.startTime}开` : s.arriveTime}
                         )
-                      </GlassOption>
+                      </Option>
                     ))}
-                  </GlassSelect>
+                  </TripSelect>
                 ) : isTrain ? (
-                  <GlassAutocomplete
+                  <StationComboBox
                     label="出发站"
                     options={depStationChoices.map((station) => station.name)}
                     value={flight.depAirport}
@@ -690,10 +689,10 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                       });
                     }}
                     placeholder="如 上海虹桥站"
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   />
                 ) : depAirportChoices.length > 1 ? (
-                  <GlassSelect
+                  <TripSelect aria-label={isTrain ? '出发站' : '出发机场'}
                     value={flight.depAirport}
                     onValueChange={(nextValue) => {
                       const picked = depAirportChoices.find(
@@ -705,20 +704,20 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                         depCity: picked?.city || flight.depCity,
                       });
                     }}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   >
                     {depAirportChoices.map((a) => (
-                      <GlassOption key={a.iata} value={a.name}>
+                      <Option key={a.iata} value={a.name}>
                         {a.name} ({a.iata})
-                      </GlassOption>
+                      </Option>
                     ))}
-                  </GlassSelect>
+                  </TripSelect>
                 ) : (
-                  <input
+                  <Input
                     type="text"
                     value={flight.depAirport}
                     onChange={(e) => updateField({ depAirport: e.target.value })}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   />
                 )}
               </div>
@@ -763,20 +762,20 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     {isTrain ? '到站时间' : '到达时间'}
                   </span>
                   {isTrain ? (
-                    <GlassSelect
+                    <TripSelect
                       value={flight.arriveDayDiff || 0}
                       onValueChange={(nextValue) =>
                         updateField({ arriveDayDiff: Number(nextValue) || 0 })
                       }
-                      className="text-[10px] font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded border-0 cursor-pointer"
-                      title="跨夜/跨天到达"
+                      className="text-[10px] font-semibold px-1.5"
+                      aria-label="跨夜/跨天到达"
                     >
-                      <GlassOption value={0}>当日到达</GlassOption>
-                      <GlassOption value={1}>次日 (+1天)</GlassOption>
-                      <GlassOption value={2}>第三日 (+2天)</GlassOption>
-                    </GlassSelect>
+                      <Option value={0}>当日到达</Option>
+                      <Option value={1}>次日 (+1天)</Option>
+                      <Option value={2}>第三日 (+2天)</Option>
+                    </TripSelect>
                   ) : (
-                    <input
+                    <Input
                       type="text"
                       value={flight.arrTerminal || ''}
                       onChange={(e) =>
@@ -785,18 +784,18 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                         })
                       }
                       placeholder="航站楼 T2"
-                      className="w-16 text-right text-[10px] px-1.5 py-0.5 bg-slate-100 rounded border-0 focus:ring-1 focus:ring-sky-500"
+                      className="w-16 text-right text-[10px] px-1.5"
                     />
                   )}
                 </div>
-                <input
+                <Input
                   type="time"
                   value={flight.arrTime}
                   onChange={(e) => updateField({ arrTime: e.target.value })}
-                  className="w-full text-lg font-black text-slate-900 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200"
+                  className="w-full text-lg font-black px-2"
                 />
                 {hasTrainStops ? (
-                  <GlassSelect
+                  <TripSelect aria-label={isTrain ? '到达站' : '到达机场'}
                     value={stripStationSuffix(flight.arrAirport)}
                     onValueChange={(nextValue) => {
                       const next = applyTrainStopSelection(
@@ -806,12 +805,12 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                       );
                       onChange(next);
                     }}
-                    className="w-full text-xs font-semibold text-slate-700 bg-violet-50/60 border border-violet-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   >
                     {flight.stops!
                       .slice(Math.max(1, currentDepStopIdx + 1))
                       .map((s, idx) => (
-                        <GlassOption
+                        <Option
                           key={`${s.stationName}_${idx}`}
                           value={stripStationSuffix(s.stationName)}
                         >
@@ -820,11 +819,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                             ? `${s.arriveTime}到`
                             : s.startTime}
                           {s.arriveDayDiff > 0 ? ` +${s.arriveDayDiff}天` : ''})
-                        </GlassOption>
+                        </Option>
                       ))}
-                  </GlassSelect>
+                  </TripSelect>
                 ) : isTrain ? (
-                  <GlassAutocomplete
+                  <StationComboBox
                     label="到达站"
                     options={arrStationChoices.map((station) => station.name)}
                     value={flight.arrAirport}
@@ -838,10 +837,10 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                       });
                     }}
                     placeholder="如 泉州站"
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   />
                 ) : arrAirportChoices.length > 1 ? (
-                  <GlassSelect
+                  <TripSelect aria-label={isTrain ? '到达站' : '到达机场'}
                     value={flight.arrAirport}
                     onValueChange={(nextValue) => {
                       const picked = arrAirportChoices.find(
@@ -853,20 +852,20 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                         arrCity: picked?.city || flight.arrCity,
                       });
                     }}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   >
                     {arrAirportChoices.map((a) => (
-                      <GlassOption key={a.iata} value={a.name}>
+                      <Option key={a.iata} value={a.name}>
                         {a.name} ({a.iata})
-                      </GlassOption>
+                      </Option>
                     ))}
-                  </GlassSelect>
+                  </TripSelect>
                 ) : (
-                  <input
+                  <Input
                     type="text"
                     value={flight.arrAirport}
                     onChange={(e) => updateField({ arrAirport: e.target.value })}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                    className="w-full text-xs font-semibold px-2"
                   />
                 )}
               </div>
@@ -878,12 +877,12 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 <label className="text-[11px] font-semibold text-slate-500 shrink-0">
                   车厢席位 / 备注
                 </label>
-                <input
+                <Input
                   type="text"
                   value={flight.seatInfo || ''}
                   onChange={(e) => updateField({ seatInfo: e.target.value })}
                   placeholder="选填，如：05车12F 二等座 / 靠窗"
-                  className="flex-1 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-800"
+                  className="flex-1 px-2.5 text-xs"
                 />
               </div>
             )}
@@ -899,9 +898,9 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                   ? '一键将返程火车/高铁站加到地图并排为最后一天终点（自动填发车时刻）'
                   : '一键将返程机场加到地图并排为最后一天终点（自动填起飞时刻）'}
               </span>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => {
+                onPress={() => {
                   onSyncAirport(flight);
                   setSyncedTip(true);
                   setTimeout(() => setSyncedTip(false), 2000);
@@ -920,7 +919,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     ? '同步为 Day 1 到站首站'
                     : '同步为 Day 1 落地首站'
                   : '同步为返程日终点'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -979,7 +978,6 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
     <Modal
       title="大交通安排"
       onDismiss={onClose}
-      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
       className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
     >
         {/* Modal Header */}
@@ -999,10 +997,10 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => onOpenApiKeySettings('flight')}
-              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-white/55 hover:bg-white/85 border border-white/75 text-slate-700 cursor-pointer transition"
+              onPress={() => onOpenApiKeySettings('flight')}
+              className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 bg-white/55 hover:bg-white/85 text-slate-700 min-w-0"
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
@@ -1011,15 +1009,15 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
               />
               <KeyRound className="w-3.5 h-3.5 text-slate-500" />
               {hasFlightApiKey ? '航班API已连' : '配航班Key'}
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
               aria-label="关闭"
-              onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
+              onPress={onClose}
+              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -1032,21 +1030,21 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
                 <MapPin className="w-3.5 h-3.5 text-sky-600" />
                 行程出发城市
               </label>
-              <input
+              <Input
                 type="text"
                 value={depCity}
                 onChange={(e) => setDepCity(e.target.value)}
                 placeholder="输入任意出发城市，如：上海"
-                className="w-44 px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-44 px-3 text-xs font-bold"
               />
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {POPULAR_DEPARTURE_CITIES.map((c) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={c}
                   type="button"
-                  onClick={() => setDepCity(c)}
+                  onPress={() => setDepCity(c)}
                   className={`px-2.5 py-1 rounded-lg text-xs border transition cursor-pointer ${
                     depCity === c
                       ? 'bg-sky-600 text-white border-sky-600 font-bold'
@@ -1054,7 +1052,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
                   }`}
                 >
                   {c}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -1106,17 +1104,17 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             往返大交通时刻与票价将自动同步到「开销账本」「AI 排程」与「导出行程单」
           </span>
           <div className="flex gap-2">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl cursor-pointer transition"
+              onPress={onClose}
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 min-w-0"
             >
               取消
-            </button>
-            <Button variant="default" size="custom"
+            </Button>
+            <Button variant="primary" size="sm"
               type="button"
-              onClick={handleSaveAndClose}
-              className="px-5 py-2 text-sm font-semibold cursor-pointer"
+              onPress={handleSaveAndClose}
+              className="text-sm"
             >
               保存大交通安排
             </Button>

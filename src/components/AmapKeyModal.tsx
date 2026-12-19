@@ -1,6 +1,5 @@
-import { Button } from '@/components/glass/button';
-import { toast } from 'sonner';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Input, toast } from '@heroui/react';
+import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -212,7 +211,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       });
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存配置到数据库失败');
+      toast.danger(err instanceof Error ? err.message : '保存配置到数据库失败');
     }
   };
 
@@ -229,7 +228,6 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       <Modal
         title="API 数据源"
         onDismiss={onClose}
-        overlayClassName="z-[2100] flex items-center justify-center bg-slate-900/22 p-4"
         className="rounded-3xl w-full max-w-xl overflow-hidden"
       >
           <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
@@ -244,14 +242,14 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 </p>
               </div>
             </div>
-            <button
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
               aria-label="关闭"
-              onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
+              onPress={onClose}
+              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
 
           <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
@@ -307,17 +305,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           </div>
 
           <div className="px-6 py-3.5 bg-white/30 border-t border-slate-900/[0.08] flex justify-end gap-2">
-            <Button variant="secondary" size="custom"
+            <Button variant="secondary" size="sm"
               type="button"
-              onClick={onClose}
-              className="px-4 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+              onPress={onClose}
+              className="text-xs"
             >
               取消
             </Button>
-            <Button variant="default" size="custom"
+            <Button variant="primary" size="sm"
               type="button"
-              onClick={() => void handleSave()}
-              className="px-4 py-1.5 text-xs font-semibold cursor-pointer"
+              onPress={() => void handleSave()}
+              className="text-xs"
             >
               保存我的偏好
             </Button>
@@ -330,7 +328,6 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
     <Modal
       title="API 数据源"
       onDismiss={onClose}
-      overlayClassName="z-[2100] flex items-center justify-center bg-slate-900/22 p-4"
       className="rounded-3xl w-full max-w-xl overflow-hidden"
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
@@ -340,22 +337,22 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             </span>
             <h2 className="text-base font-bold text-slate-900">API 数据源配置</h2>
           </div>
-          <button
+          <Button variant="ghost" isIconOnly size="sm"
             type="button"
             aria-label="关闭"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
+            onPress={onClose}
+            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
         {/* Segmented Tabs */}
         <div className="px-6 pt-3.5 pb-3 bg-white/20 border-b border-slate-900/[0.06]">
           <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/[0.05]">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => setTab('amap')}
+              onPress={() => setTab('amap')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'amap'
                   ? 'bg-white/90 text-slate-900 shadow-2xs'
@@ -363,10 +360,10 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" /> 高德地图
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => setTab('flight')}
+              onPress={() => setTab('flight')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'flight'
                   ? 'bg-white/90 text-slate-900 shadow-2xs'
@@ -374,10 +371,10 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               }`}
             >
               <Plane className="w-3.5 h-3.5" /> 航班时刻
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => setTab('llm')}
+              onPress={() => setTab('llm')}
               className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'llm'
                   ? 'bg-white/90 text-slate-900 shadow-2xs'
@@ -385,7 +382,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               }`}
             >
               <Bot className="w-3.5 h-3.5" /> LLM 模型
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -425,22 +422,22 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   高德「Web服务」Key（推荐）
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <Input
                     type="text"
                     value={wsKey}
                     onChange={(e) => setWsKey(e.target.value)}
                     placeholder="粘贴 32 位高德 Web服务 Key"
-                    className="flex-1 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
+                    className="flex-1 px-3.5 text-sm font-mono"
                   />
-                  <button
+                  <Button variant="primary" size="sm"
                     type="button"
-                    onClick={handleTestAmap}
-                    disabled={testing}
-                    className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                    onPress={handleTestAmap}
+                    isDisabled={testing}
+                    className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium flex items-center gap-1.5 shrink-0 min-w-0"
                   >
                     {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                     测试连接
-                  </button>
+                  </Button>
                 </div>
 
                 {testResult && (
@@ -462,15 +459,15 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="border-t border-slate-100 pt-3">
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => setShowAdvancedJs(!showAdvancedJs)}
-                  className="text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                  onPress={() => setShowAdvancedJs(!showAdvancedJs)}
+                  className="text-xs text-slate-500 hover:text-slate-800 underline"
                 >
                   {showAdvancedJs
                     ? '收起「Web端 (JS API)」备用配置'
                     : '如果是「Web端 (JS API)」类型的 Key？点此填入'}
-                </button>
+                </Button>
 
                 {showAdvancedJs && (
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -478,24 +475,24 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         Web端 (JS API) Key
                       </label>
-                      <input
+                      <Input
                         type="text"
                         value={jsKey}
                         onChange={(e) => setJsKey(e.target.value)}
                         placeholder="选填：JS API Key"
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg font-mono bg-white"
+                        className="w-full px-3 text-xs font-mono"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-700 mb-1">
                         对应安全密钥 (jscode)
                       </label>
-                      <input
+                      <Input
                         type="text"
                         value={secCode}
                         onChange={(e) => setSecCode(e.target.value)}
                         placeholder="选填：32 位安全密钥"
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg font-mono bg-white"
+                        className="w-full px-3 text-xs font-mono"
                       />
                     </div>
                   </div>
@@ -537,21 +534,21 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   AirLabs API Key（推荐 · 每月 1000 次免费）
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <Input
                     type="text"
                     value={airlabsKey}
                     onChange={(e) => setAirlabsKey(e.target.value)}
                     placeholder="粘贴 AirLabs API Key"
-                    className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="flex-1 px-3 text-xs font-mono"
                   />
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    disabled={testingFlight}
-                    onClick={() => void handleTestFlight('airlabs')}
-                    className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer disabled:opacity-50"
+                    isDisabled={testingFlight}
+                    onPress={() => void handleTestFlight('airlabs')}
+                    className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0 min-w-0"
                   >
                     {testingFlight ? '测试中...' : '测试连接'}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -560,21 +557,21 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   备用：Aviationstack API Key（选填 · 每月 100 次免费）
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <Input
                     type="text"
                     value={avStackKey}
                     onChange={(e) => setAvStackKey(e.target.value)}
                     placeholder="选填：aviationstack.com 免费 Access Key"
-                    className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono"
+                    className="flex-1 px-3 text-xs font-mono"
                   />
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    disabled={testingFlight}
-                    onClick={() => void handleTestFlight('aviationstack')}
-                    className="px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer disabled:opacity-50"
+                    isDisabled={testingFlight}
+                    onPress={() => void handleTestFlight('aviationstack')}
+                    className="px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold shrink-0 min-w-0"
                   >
                     测试
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -611,12 +608,12 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 <label className="block text-xs font-bold text-slate-800">
                   base_url（通常以 /v1 结尾）
                 </label>
-                <input
+                <Input
                   type="text"
                   value={llmBaseUrl}
                   onChange={(e) => setLlmBaseUrl(e.target.value)}
                   placeholder="https://api.openai.com/v1"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full px-3 text-xs font-mono"
                 />
               </div>
 
@@ -624,19 +621,19 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-bold text-slate-800">api_key</label>
                   {config.llmApiKeyConfigured && !clearLlmKey && (
-                    <button
+                    <Button variant="danger-soft" size="sm"
                       type="button"
-                      onClick={() => {
+                      onPress={() => {
                         setClearLlmKey(true);
                         setLlmKeyInput('');
                       }}
-                      className="text-[11px] text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] text-red-600 hover:underline"
                     >
                       清除已保存的密钥
-                    </button>
+                    </Button>
                   )}
                 </div>
-                <input
+                <Input
                   type="password"
                   autoComplete="off"
                   value={llmKeyInput}
@@ -651,40 +648,40 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                       ? `已保存 ${config.llmApiKeyHint || ''}，留空则不修改`
                       : 'sk-...'
                   }
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full px-3 text-xs font-mono"
                 />
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block text-xs font-bold text-slate-800">模型</label>
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={() => void handleLoadModels()}
-                    disabled={loadingModels}
-                    className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    onPress={() => void handleLoadModels()}
+                    isDisabled={loadingModels}
+                    className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5 min-w-0"
                   >
                     {loadingModels && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     识别模型列表
-                  </button>
+                  </Button>
                 </div>
 
-                <input
+                <Input
                   type="text"
                   value={llmModel}
                   onChange={(e) => setLlmModel(e.target.value)}
                   placeholder="点击上方「识别模型列表」选择，或直接手填模型名"
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="w-full px-3 text-xs font-mono"
                 />
 
                 {models.length > 0 && (
                   <div className="border border-slate-200 rounded-xl overflow-hidden">
-                    <input
+                    <Input
                       type="text"
                       value={modelFilter}
                       onChange={(e) => setModelFilter(e.target.value)}
                       placeholder={`在 ${models.length} 个模型中筛选...`}
-                      className="w-full px-3 py-1.5 text-xs border-b border-slate-200 focus:outline-none bg-slate-50"
+                      className="w-full px-3 text-xs"
                     />
                     <div className="max-h-40 overflow-y-auto divide-y divide-slate-100">
                       {models
@@ -692,10 +689,10 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                           m.toLowerCase().includes(modelFilter.trim().toLowerCase())
                         )
                         .map((m) => (
-                          <button
+                          <Button variant="ghost" size="sm"
                             key={m}
                             type="button"
-                            onClick={() => setLlmModel(m)}
+                            onPress={() => setLlmModel(m)}
                             className={`w-full text-left px-3 py-1.5 text-xs font-mono cursor-pointer ${
                               llmModel === m
                                 ? 'bg-violet-100 text-violet-900 font-bold'
@@ -703,22 +700,22 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                             }`}
                           >
                             {m}
-                          </button>
+                          </Button>
                         ))}
                     </div>
                   </div>
                 )}
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={() => void handleTestLlm()}
-                    disabled={testingLlm || !llmModel.trim()}
-                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    onPress={() => void handleTestLlm()}
+                    isDisabled={testingLlm || !llmModel.trim()}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5 min-w-0"
                   >
                     {testingLlm && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     测试模型调用
-                  </button>
+                  </Button>
                   <span className="text-[11px] text-slate-500">
                     测试会真实调用一次 /responses（极少量 token）
                   </span>
@@ -760,17 +757,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             密钥仅保存在本站数据库，不会上传任何第三方（由后端转发调用）
           </span>
           <div className="flex gap-2.5">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl transition cursor-pointer"
+              onPress={onClose}
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 min-w-0"
             >
               取消
-            </button>
-            <Button variant="default" size="custom"
+            </Button>
+            <Button variant="primary" size="sm"
               type="button"
-              onClick={handleSave}
-              className="px-5 py-2 text-sm font-semibold cursor-pointer"
+              onPress={handleSave}
+              className="text-sm"
             >
               保存并应用
             </Button>

@@ -1,4 +1,4 @@
-import { Button } from '@/components/glass/button';
+import { Button, Surface } from '@heroui/react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -23,7 +23,6 @@ import {
 import type { PlaceCategory, PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { CATEGORY_META, TRANSPORT_META } from '../constants/ui';
 import { buildCurvedArc, formatDistance, formatDuration } from '../utils/geo';
-import { Glass } from '@/components/glass/glass';
 import {
   CategoryIcon,
   getCategorySvgString,
@@ -638,14 +637,13 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         <>
           {/* Mobile: Horizontal Day Filter Pills + Category Filter Pills */}
           <div className="absolute top-3 left-3 right-14 z-[500] pointer-events-none space-y-1.5">
-            <Glass
-              variant="liquid"
-              className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 rounded-2xl"
+            <Surface
+              className="shadow-surface pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 rounded-2xl"
             >
               {onChangeFocusedDay && (
-                <button
+                <Button variant="primary" size="sm"
                   type="button"
-                  onClick={() => onChangeFocusedDay('all')}
+                  onPress={() => onChangeFocusedDay('all')}
                   className={`px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 transition cursor-pointer ${
                     focusedDayId === 'all'
                       ? 'bg-slate-900 text-white shadow-2xs'
@@ -653,15 +651,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }`}
                 >
                   全部
-                </button>
+                </Button>
               )}
               {trip.days.map((d) => {
                 const active = focusedDayId === d.id;
                 return (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={d.id}
                     type="button"
-                    onClick={() => onChangeFocusedDay?.(d.id)}
+                    onPress={() => onChangeFocusedDay?.(d.id)}
                     className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border ${
                       active
                         ? 'bg-slate-900/88 text-white border-slate-900/20'
@@ -677,36 +675,35 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     />
                     D{d.dayNumber}
                     <span className="opacity-70 text-[10px]">({d.stops.length})</span>
-                  </button>
+                  </Button>
                 );
               })}
-            </Glass>
+            </Surface>
 
             {/* Mobile Category Filter Pills */}
-            <Glass
-              variant="liquid"
-              className="pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar px-2 py-1 rounded-2xl"
+            <Surface
+              className="shadow-surface pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar px-2 py-1 rounded-2xl"
             >
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => setActiveCategories([])}
+                onPress={() => setActiveCategories([])}
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
                   activeCategories.length === 0
-                    ? 'bg-primary/16 text-primary-ink'
+                    ? 'bg-accent/16 text-accent'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 全部类
-              </button>
+              </Button>
               {MAP_FILTER_CATEGORIES.map((cat) => {
                 const active = activeCategories.includes(cat);
                 const meta = CATEGORY_META[cat];
                 const count = categoryCounts[cat];
                 return (
-                  <button
+                  <Button variant="primary" size="sm"
                     key={cat}
                     type="button"
-                    onClick={() => toggleCategoryFilter(cat)}
+                    onPress={() => toggleCategoryFilter(cat)}
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
                       active
                         ? 'bg-slate-900 text-white'
@@ -718,45 +715,42 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     {count > 0 && (
                       <span className="text-[10px] opacity-75">{count}</span>
                     )}
-                  </button>
+                  </Button>
                 );
               })}
-            </Glass>
+            </Surface>
           </div>
 
           {/* Mobile: Compact Vertical Icon Tool Rail (Top Right) */}
           <div className="absolute top-3 right-3 z-[500] flex flex-col gap-2">
-            <button
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
-              onClick={handleFitAll}
-              title="看全图"
+              onPress={handleFitAll}
               aria-label="看全图"
-              className="w-10 h-10 rounded-xl glass-liquid text-slate-800 flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 bg-surface text-slate-800 flex items-center justify-center min-w-0"
             >
               <LocateFixed className="w-4 h-4" />
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
-              onClick={() => setSatelliteMode(!satelliteMode)}
-              title={satelliteMode ? '切换街道图' : '切换卫星图'}
+              onPress={() => setSatelliteMode(!satelliteMode)}
               aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 satelliteMode
                   ? 'bg-slate-900/90 text-white shadow-md border border-slate-800'
-                  : 'glass-liquid text-slate-800'
+                  : 'bg-surface text-slate-800'
               }`}
             >
               <Layers className="w-4 h-4" />
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => setHideCandidates(!hideCandidates)}
-              title={hideCandidates ? '显示备选点' : '隐藏备选点'}
+              onPress={() => setHideCandidates(!hideCandidates)}
               aria-label={hideCandidates ? '显示备选点' : '隐藏备选点'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 hideCandidates
                   ? 'bg-slate-900/90 text-white shadow-md border border-slate-800'
-                  : 'glass-liquid text-slate-800'
+                  : 'bg-surface text-slate-800'
               }`}
             >
               {hideCandidates ? (
@@ -764,7 +758,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               ) : (
                 <Eye className="w-4 h-4" />
               )}
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -778,13 +772,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               top: `${topInsetPx > 0 ? topInsetPx : 14}px`,
             }}
           >
-            <Glass
-              variant="liquid"
-              className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl shadow-[0_6px_22px_rgba(15,23,42,0.08)]"
+            <Surface
+              className="shadow-surface pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl shadow-[0_6px_22px_rgba(15,23,42,0.08)]"
             >
-              <button
+              <Button variant="primary" size="sm"
                 type="button"
-                onClick={() => setActiveCategories([])}
+                onPress={() => setActiveCategories([])}
                 className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
                   activeCategories.length === 0
                     ? 'bg-slate-900 text-white shadow-xs'
@@ -795,18 +788,18 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 <span className="ml-1 text-[10px] opacity-75">
                   {trip.places.length}
                 </span>
-              </button>
+              </Button>
               <span className="w-px h-4 bg-slate-900/10 mx-0.5" aria-hidden="true" />
               {MAP_FILTER_CATEGORIES.map((cat) => {
                 const active = activeCategories.includes(cat);
                 const meta = CATEGORY_META[cat];
                 const count = categoryCounts[cat];
                 return (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={cat}
                     type="button"
-                    onClick={() => toggleCategoryFilter(cat)}
-                    title={`筛选${meta.label} (${count})`}
+                    onPress={() => toggleCategoryFilter(cat)}
+                    aria-label={`筛选${meta.label} (${count})`}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
                       active
                         ? 'text-white shadow-xs'
@@ -830,20 +823,19 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     >
                       {count}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
-            </Glass>
+            </Surface>
 
             {/* Compact Day Route Legend Pills below category filter when multiple days exist */}
             {trip.days.length > 0 && (
-              <Glass
-                variant="liquid"
-                className="pointer-events-auto hidden lg:inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-xl"
+              <Surface
+                className="shadow-surface pointer-events-auto hidden lg:inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-xl"
               >
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => onChangeFocusedDay?.('all')}
+                  onPress={() => onChangeFocusedDay?.('all')}
                   className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full transition cursor-pointer ${
                     focusedDayId === 'all'
                       ? 'bg-slate-900/85 text-white'
@@ -851,14 +843,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }`}
                 >
                   <Compass className="w-3 h-3" /> 全部路线
-                </button>
+                </Button>
                 {trip.days.map((d) => {
                   const active = focusedDayId === d.id;
                   return (
-                    <button
+                    <Button variant="ghost" size="sm"
                       key={d.id}
                       type="button"
-                      onClick={() =>
+                      onPress={() =>
                         onChangeFocusedDay?.(active ? 'all' : d.id)
                       }
                       className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border transition cursor-pointer ${
@@ -879,10 +871,10 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                       <span className="opacity-70 font-normal">
                         {d.stops.length}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })}
-              </Glass>
+              </Surface>
             )}
           </div>
 
@@ -894,57 +886,52 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             }}
           >
             {onTogglePickMode && (
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={onTogglePickMode}
-                title={pickMode ? '点击地图落点 (ESC取消)' : '在地图上点击添加自定义地点'}
+                onPress={onTogglePickMode}
+                aria-label={pickMode ? '点击地图落点 (ESC取消)' : '在地图上点击添加自定义地点'}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                   pickMode
-                    ? 'bg-primary text-primary-foreground shadow-glass-accent ring-4 ring-[#4A6FA5]/20'
-                    : 'glass-liquid hover:brightness-105 text-slate-800'
+                    ? 'bg-accent text-accent-foreground shadow-sm ring-4 ring-[#4A6FA5]/20'
+                    : 'bg-surface hover:brightness-105 text-slate-800'
                 }`}
               >
                 <MapPinPlus className="w-3.5 h-3.5" />
                 <span>{pickMode ? '点击落点' : '地图标点'}</span>
-              </button>
+              </Button>
             )}
 
-            <Glass
-              variant="liquid"
-              className="flex flex-col items-center rounded-2xl p-1 gap-0.5"
+            <Surface
+              className="shadow-surface flex flex-col items-center rounded-2xl p-1 gap-0.5"
             >
-              <button
+              <Button variant="ghost" isIconOnly size="sm"
                 type="button"
-                onClick={() => mapRef.current?.zoomIn()}
-                title="放大地图"
+                onPress={() => mapRef.current?.zoomIn()}
                 aria-label="放大地图"
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/70 cursor-pointer transition"
+                className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-white/70 min-w-0"
               >
                 <Plus className="w-4 h-4" />
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" isIconOnly size="sm"
                 type="button"
-                onClick={() => mapRef.current?.zoomOut()}
-                title="缩小地图"
+                onPress={() => mapRef.current?.zoomOut()}
                 aria-label="缩小地图"
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/70 cursor-pointer transition"
+                className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-white/70 min-w-0"
               >
                 <Minus className="w-4 h-4" />
-              </button>
+              </Button>
               <div className="w-5 h-px bg-slate-900/10 my-0.5" />
-              <button
+              <Button variant="ghost" isIconOnly size="sm"
                 type="button"
-                onClick={handleFitAll}
-                title="看全图"
+                onPress={handleFitAll}
                 aria-label="看全图"
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-700 hover:bg-white/70 cursor-pointer transition"
+                className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-white/70 min-w-0"
               >
                 <LocateFixed className="w-4 h-4" />
-              </button>
-              <button
+              </Button>
+              <Button variant="primary" isIconOnly size="sm"
                 type="button"
-                onClick={() => setSatelliteMode(!satelliteMode)}
-                title={satelliteMode ? '切换街道图' : '切换卫星图'}
+                onPress={() => setSatelliteMode(!satelliteMode)}
                 aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
                 className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${
                   satelliteMode
@@ -953,11 +940,10 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 }`}
               >
                 <Layers className="w-4 h-4" />
-              </button>
-              <button
+              </Button>
+              <Button variant="primary" size="sm"
                 type="button"
-                onClick={() => setHideCandidates(!hideCandidates)}
-                title={hideCandidates ? '显示未排备选点' : '隐藏未排备选点'}
+                onPress={() => setHideCandidates(!hideCandidates)}
                 aria-label={hideCandidates ? '显示未排备选点' : '隐藏未排备选点'}
                 className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition ${
                   hideCandidates
@@ -970,8 +956,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 ) : (
                   <Eye className="w-4 h-4" />
                 )}
-              </button>
-            </Glass>
+              </Button>
+            </Surface>
           </div>
         </>
       )}
@@ -991,8 +977,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
       {/* Selected Place Floating Inspector Card at Bottom of Map */}
       {selectedPlace && (
-        <Glass
-          intensity="thick"
+        <Surface
           className={`absolute z-[600] rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-[left] duration-200 ${
             mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto'
@@ -1007,14 +992,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/16 text-primary-ink inline-flex items-center gap-1">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent/16 text-accent inline-flex items-center gap-1">
                   <CategoryIcon category={selectedPlace.category} className="w-3 h-3" />
                   {CATEGORY_META[selectedPlace.category].shortLabel}
                 </span>
                 <span
                   className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
                     selectedPlace.priority === 'confirmed'
-                      ? 'glass-pill-sand'
+                      ? 'bg-warning-soft text-warning-soft-foreground'
                       : 'bg-white/55 border border-white/70 text-slate-500'
                   }`}
                 >
@@ -1036,14 +1021,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               )}
             </div>
 
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => onSelectPlace(null)}
-              className="text-xs text-slate-400 hover:text-slate-700 px-2 py-1 cursor-pointer shrink-0"
+              onPress={() => onSelectPlace(null)}
+              className="text-xs text-slate-400 hover:text-slate-700 px-2 py-1 shrink-0 min-w-0"
               aria-label="关闭"
             >
               ✕
-            </button>
+            </Button>
           </div>
 
           {(selectedPlace.visitMinutes > 0 ||
@@ -1097,8 +1082,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   <Button
                     key={km}
                     type="button"
-                    onClick={() => onToggleHotelCircle(selectedPlace.id, km)}
-                    variant={on ? 'tinted' : 'secondary'} size="custom" className="px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer"
+                    onPress={() => onToggleHotelCircle(selectedPlace.id, km)}
+                    variant={on ? 'primary' : 'secondary'} size="sm" className="text-[11px]"
                   >
                     {km}km
                   </Button>
@@ -1116,21 +1101,21 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground shadow-glass-accent flex items-center justify-center gap-1.5"
+                  className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold bg-accent text-accent-foreground shadow-sm flex items-center justify-center gap-1.5"
                 >
                   <Navigation className="w-3.5 h-3.5" /> 高德导航
                 </a>
 
                 {onViewPlaceDetail && (
-                  <Button variant="secondary" size="custom"
+                  <Button variant="secondary" size="sm"
                     type="button"
-                    onClick={() => onViewPlaceDetail(selectedPlace)}
-                    className="flex-1 px-3 py-2.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
+                    onPress={() => onViewPlaceDetail(selectedPlace)}
+                    className="flex-1 text-xs flex gap-1.5"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     攻略详情
                     {selectedPlace.images.length > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-primary/16 text-primary-ink">
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-accent/16 text-accent">
                         {selectedPlace.images.length}图
                       </span>
                     )}
@@ -1140,20 +1125,20 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             ) : (
               <>
                 {activeTargetDay && onQuickAddToDay && (
-                  <Button variant="default" size="custom"
+                  <Button variant="primary" size="sm"
                     type="button"
-                    onClick={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
-                    className="flex-1 px-3 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
+                    onPress={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
+                    className="flex-1 text-xs flex gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber}
                   </Button>
                 )}
 
                 {onEditPlace && (
-                  <Button variant="secondary" size="custom"
+                  <Button variant="secondary" size="sm"
                     type="button"
-                    onClick={() => onEditPlace(selectedPlace)}
-                    className="px-3 py-1.5 text-xs font-semibold flex gap-1 cursor-pointer"
+                    onPress={() => onEditPlace(selectedPlace)}
+                    className="text-xs flex gap-1"
                   >
                     <Pencil className="w-3.5 h-3.5" /> 编辑卡片
                   </Button>
@@ -1165,7 +1150,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-fill hover:bg-fill-strong flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-default hover:bg-default flex items-center gap-1"
                   title="唤起高德地图查看详情或导航"
                 >
                   <Navigation className="w-3.5 h-3.5 text-[#4A6FA5]" /> 导航
@@ -1173,13 +1158,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               </>
             )}
           </div>
-        </Glass>
+        </Surface>
       )}
 
       {/* Subtle Distance Hint Bottom Left when nothing selected */}
       {!selectedPlace && (
-        <Glass
-          variant="liquid"
+        <Surface
           className={`absolute z-[400] text-[11px] text-slate-700 px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
             mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
@@ -1192,7 +1176,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           {mobileLayout
             ? `点击标点查看攻略与导航 · 共 ${trip.places.length} 个收藏点`
             : `高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 ${trip.places.length} 个收藏点`}
-        </Glass>
+        </Surface>
       )}
     </div>
   );

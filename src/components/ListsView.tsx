@@ -1,8 +1,7 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button } from '@/components/glass/button';
-import { Check, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Button, Checkbox, Input, Surface } from '@heroui/react';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Glass } from '@/components/glass/glass';
 import type {
   TripChecklistGroup,
   TripChecklistItem,
@@ -25,7 +24,7 @@ const recommendations = [
   { title: '购物伴手礼', icon: '🛍️', items: ['当地特产', '伴手礼清单'] },
 ];
 
-const input = 'tripmap-glass-input min-w-0 rounded-xl px-3 py-2 text-sm';
+const input = 'min-w-0 text-sm';
 const remove =
   'shrink-0 rounded-full p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700';
 
@@ -47,21 +46,20 @@ function EditableText({
   const [editing, setEditing] = useState(false);
   if (!editing)
     return (
-      <button
+      <Button variant="ghost" size="sm"
         type="button"
         aria-label={`${label} ${value}`}
-        title="点击编辑"
         className={
           'min-w-0 flex-1 rounded-lg px-1 py-1.5 text-left wrap-anywhere hover:bg-white/50 ' +
           (done ? 'text-slate-500 line-through' : '')
         }
-        onClick={() => setEditing(true)}
+        onPress={() => setEditing(true)}
       >
         {value}
-      </button>
+      </Button>
     );
   return (
-    <input
+    <Input
       aria-label={label}
       ref={(node) => node?.select()}
       defaultValue={value}
@@ -110,7 +108,7 @@ function GroupCard({
   }
 
   return (
-    <Glass className="min-w-0 space-y-3 rounded-3xl p-4">
+    <Surface className="shadow-surface min-w-0 space-y-3 rounded-3xl p-4">
       <div className="flex items-center gap-2 font-bold">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/60 text-lg">
           {group.icon || '📋'}
@@ -130,32 +128,32 @@ function GroupCard({
         >
           {done}/{group.items.length}
         </span>
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
           className={remove}
           aria-label={`删除分组 ${group.title}`}
-          onClick={() => setConfirm(true)}
+          onPress={() => setConfirm(true)}
         >
           <Trash2 size={16} />
-        </button>
+        </Button>
       </div>
       {confirm && (
         <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-rose-50/80 p-2 text-xs text-rose-800">
           <span className="mr-auto">删除分组及全部条目？</span>
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
-            className="p-1 text-slate-600"
-            onClick={() => setConfirm(false)}
+            className="p-1 text-slate-600 min-w-0"
+            onPress={() => setConfirm(false)}
           >
             取消
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" size="sm"
             type="button"
-            className="rounded-lg bg-rose-700 px-2 py-1 text-white"
-            onClick={onDelete}
+            className="bg-rose-700 px-2 py-1 text-white min-w-0"
+            onPress={onDelete}
           >
             确认删除
-          </button>
+          </Button>
         </div>
       )}
       <ul className="divide-y divide-slate-900/5">
@@ -163,20 +161,15 @@ function GroupCard({
           const assignee = travelers.find((t) => t.id === item.assigneeId);
           return (
             <li key={item.id} className="flex items-center gap-1.5 py-1.5">
-              <label className="relative grid size-7 shrink-0 cursor-pointer place-items-center">
-                <input
-                  type="checkbox"
-                  checked={item.done}
-                  aria-label={item.text}
-                  onChange={(e) => patch(item.id, { done: e.target.checked })}
-                  className="peer size-5 cursor-pointer appearance-none rounded-md border border-slate-400/60 bg-white/50 checked:border-[#4A6FA5] checked:bg-[#4A6FA5] focus-visible:ring-2"
-                />
-                <Check
-                  className="pointer-events-none absolute hidden text-white peer-checked:block"
-                  size={15}
-                  strokeWidth={3}
-                />
-              </label>
+              <Checkbox className="relative grid size-7 shrink-0 cursor-pointer place-items-center"
+                isSelected={item.done}
+                aria-label={item.text}
+                onChange={selected => patch(item.id, { done: selected })}
+              >
+                <Checkbox.Content>
+                  <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                </Checkbox.Content>
+              </Checkbox>
               <EditableText
                 value={item.text}
                 label="编辑条目"
@@ -192,31 +185,31 @@ function GroupCard({
                 </span>
               )}
               {travelers.length > 0 && (
-                <GlassSelect
-                  className="max-w-20 cursor-pointer truncate rounded-full border border-white/60 bg-white/50 px-1 py-1 text-xs text-slate-700"
+                <TripSelect
+                  className="max-w-20 truncate px-1 text-xs"
                   aria-label={`${item.text}的负责人`}
                   value={assignee?.id ?? ''}
                   style={{ borderColor: assignee?.color }}
                   onValueChange={(nextValue) => patch(item.id, { assigneeId: nextValue || undefined })}
                 >
-                  <GlassOption value="">未分配</GlassOption>
+                  <Option value="">未分配</Option>
                   {travelers.map((t) => (
-                    <GlassOption key={t.id} value={t.id}>
+                    <Option key={t.id} value={t.id}>
                       {t.name}
-                    </GlassOption>
+                    </Option>
                   ))}
-                </GlassSelect>
+                </TripSelect>
               )}
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 className={remove}
                 aria-label={`删除条目 ${item.text}`}
-                onClick={() =>
+                onPress={() =>
                   update({ ...group, items: group.items.filter((i) => i.id !== item.id) })
                 }
               >
                 <X size={15} />
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -243,7 +236,7 @@ function GroupCard({
             textInput.current?.focus();
           }}
         >
-          <input
+          <Input
             ref={textInput}
             name="text"
             required
@@ -252,23 +245,22 @@ function GroupCard({
             className={`${input} flex-1`}
             placeholder="添加条目..."
           />
-          <input
+          <Input
             name="quantity"
             maxLength={100}
             aria-label="数量"
             className={`${input} w-16`}
             placeholder="数量"
           />
-          <Button variant="tinted" size="custom"
+          <Button variant="primary" size="sm"
             type="submit"
-            className="p-2"
             aria-label="添加条目"
           >
             <Plus size={16} />
           </Button>
         </form>
       )}
-    </Glass>
+    </Surface>
   );
 }
 
@@ -301,39 +293,39 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
             <ListChecks className="text-[#4A6FA5]" />
             旅行清单
           </h1>
-          <Button variant="secondary" size="custom"
+          <Button variant="secondary" size="sm"
             type="button"
-            className="gap-1 px-3 py-2 text-xs font-semibold disabled:opacity-50"
-            disabled={full || !missing.length}
-            onClick={generate}
+            className="gap-1 text-xs"
+            isDisabled={full || !missing.length}
+            onPress={generate}
           >
             <Sparkles size={14} />
             一键生成推荐清单
           </Button>
           <Button
             type="button"
-            variant="default" size="sm"
-            disabled={full}
-            onClick={() => setCreating(true)}
+            variant="primary" size="sm"
+            isDisabled={full}
+            onPress={() => setCreating(true)}
           >
             + 新建分组
           </Button>
         </div>
-        <Glass className="space-y-3 rounded-3xl p-5">
+        <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
           <div className="flex flex-wrap items-center gap-3">
             <strong className="text-xl text-[#2C4A76] tabular-nums">{percent}%</strong>
             <span className="text-xs text-slate-600">
               已完成 {done} / {items.length} 项
             </span>
-            <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                className="size-4 accent-[#4A6FA5]"
-                checked={hideDone}
-                onChange={(e) => setHideDone(e.target.checked)}
-              />
-              隐藏已完成
-            </label>
+            <Checkbox className="ml-auto flex cursor-pointer items-center gap-2 text-xs"
+              isSelected={hideDone}
+              onChange={selected => setHideDone(selected)}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                隐藏已完成
+              </Checkbox.Content>
+            </Checkbox>
           </div>
           <progress
             aria-label="清单完成进度"
@@ -341,9 +333,9 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
             max={items.length || 1}
             className="block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-[#4A6FA5] accent-[#4A6FA5]"
           />
-        </Glass>
+        </Surface>
         {creating && !full && (
-          <Glass className="rounded-2xl p-4">
+          <Surface className="shadow-surface rounded-2xl p-4">
             <form
               className="flex flex-wrap items-center gap-2"
               onSubmit={(event) => {
@@ -363,12 +355,12 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
                 setCreating(false);
               }}
             >
-              <GlassSelect name="icon" defaultValue="📋" aria-label="分组图标" className={input}>
+              <TripSelect name="icon" defaultValue="📋" aria-label="分组图标" className={input}>
                 {['📋', '🗓️', '🧳', '🛍️', '📷', '🎒', '💊', '🍜'].map((icon) => (
-                  <GlassOption key={icon} value={icon}>{icon}</GlassOption>
+                  <Option key={icon} value={icon}>{icon}</Option>
                 ))}
-              </GlassSelect>
-              <input
+              </TripSelect>
+              <Input
                 className={`${input} flex-1`}
                 name="title"
                 aria-label="分组名称"
@@ -377,18 +369,18 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
                 required
                 pattern=".*\S.*"
               />
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                className="px-2 py-1 text-xs"
-                onClick={() => setCreating(false)}
+                className="px-2 py-1 text-xs min-w-0"
+                onPress={() => setCreating(false)}
               >
                 取消
-              </button>
-              <Button variant="default" size="sm" type="submit">
+              </Button>
+              <Button variant="primary" size="sm" type="submit">
                 创建分组
               </Button>
             </form>
-          </Glass>
+          </Surface>
         )}
         {full && <p className="text-xs text-slate-500">已达 100 个分组上限</p>}
         {!groups.length && !creating && (

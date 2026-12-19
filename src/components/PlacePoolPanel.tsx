@@ -1,5 +1,5 @@
+import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { DragHandle, PoolCard } from './PlanDrag';
-import { Button } from '@/components/glass/button';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -28,7 +28,6 @@ import {
   formatDuration,
   formatTripCitiesLabel,
 } from '../utils/geo';
-import { Glass } from '@/components/glass/glass';
 import { CategoryIcon } from '@/components/icons/TripIcons';
 
 export interface PlacePoolSearchProps {
@@ -156,9 +155,8 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
     days.find((d) => d.id === focusedDayId) || days[0] || null;
 
   return (
-    <Glass
-      intensity="default"
-      className="w-[292px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
+    <Surface
+      className="shadow-surface w-[292px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
     >
       {/* Header + Integrated Search & Quick Add */}
       <div
@@ -182,14 +180,14 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
           <div className="flex items-center gap-1 shrink-0">
             {search && (
-              <Button variant="secondary" size="custom"
+              <Button variant="secondary" size="sm"
                 type="button"
-                onClick={() => {
+                onPress={() => {
                   search.onChangeShowSearchDropdown(false);
                   setShowCityPopover((v) => !v);
                 }}
-                title="切换搜索城市范围或增删目的地城市（支持 1～5 个）"
-                className="gap-1 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:text-[#2E4D7B] cursor-pointer"
+                aria-label="切换搜索城市范围或增删目的地城市（支持 1～5 个）"
+                className="gap-1 text-[11px] hover:text-[#2E4D7B]"
               >
                 <MapPin className="w-3 h-3 text-[#4A6FA5] shrink-0" />
                 <span className="max-w-[70px] truncate">
@@ -204,25 +202,24 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             )}
 
             {onCollapse && (
-              <button
+              <Button variant="ghost" isIconOnly size="sm"
                 type="button"
-                onClick={onCollapse}
-                title="收起候选池"
+                onPress={onCollapse}
                 aria-label="收起候选池"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/60 transition cursor-pointer"
+                className="p-1 text-slate-400 hover:text-slate-700 hover:bg-white/60 min-w-0"
               >
                 <PanelRightClose className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
         {/* Quick Actions Row: Batch Import + Map Pick */}
         <div className="grid grid-cols-2 gap-1.5">
-          <Button variant="default" size="custom"
+          <Button variant="primary" size="sm"
             type="button"
-            onClick={onOpenBatchModal}
-            className="py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex gap-1 cursor-pointer"
+            onPress={onOpenBatchModal}
+            className="text-[11px] flex gap-1"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>粘贴攻略识点</span>
@@ -230,8 +227,8 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           {onTogglePickMode ? (
             <Button
               type="button"
-              onClick={onTogglePickMode}
-              variant={pickMode ? 'tinted' : 'secondary'} size="custom" className="py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex gap-1 cursor-pointer transition"
+              onPress={onTogglePickMode}
+              variant={pickMode ? 'primary' : 'secondary'} size="sm" className="text-[11px] flex gap-1"
             >
               <MapPinPlus className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
               <span>{pickMode ? '点击地图落点' : '地图标点'}</span>
@@ -248,7 +245,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             className="flex items-center bg-white/55 focus-within:bg-white/85 focus-within:ring-2 focus-within:ring-[#4A6FA5]/20 border border-white/75 rounded-xl px-2.5 py-1 transition"
           >
             <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1.5" />
-            <input
+            <Input
               type="text"
               value={search.searchQuery}
               onFocus={() => {
@@ -263,25 +260,25 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   ? search.searchScopeCity
                   : formatTripCitiesLabel(search.tripCities)
               }地点，回车查高德...`}
-              className="flex-1 min-w-0 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none py-0.5"
+              className="flex-1 min-w-0 text-xs"
             />
             {search.searchQuery && (
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => {
+                onPress={() => {
                   search.onChangeSearchQuery('');
                   search.onChangeShowSearchDropdown(false);
                 }}
                 aria-label="清空搜索"
-                className="p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer mr-1"
+                className="p-0.5 text-slate-400 hover:text-slate-700 mr-1 min-w-0"
               >
                 <X className="w-3 h-3" />
-              </button>
+              </Button>
             )}
-            <Button variant="tinted" size="custom"
+            <Button variant="primary" size="sm"
               type="submit"
-              disabled={search.searching || !search.searchQuery.trim()}
-              className="px-2 py-0.5 rounded-lg text-[11px] font-semibold flex gap-1 cursor-pointer disabled:opacity-45 shrink-0"
+              isDisabled={search.searching || !search.searchQuery.trim()}
+              className="text-[11px] flex gap-1 shrink-0"
             >
               {search.searching ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -294,28 +291,27 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
         {/* Multi-City Popover */}
         {search && showCityPopover && (
-          <Glass
-            intensity="thick"
-            className="absolute right-2 left-2 top-11 rounded-2xl p-3 z-[1650] space-y-2.5 shadow-xl"
+          <Surface
+            className="shadow-surface absolute right-2 left-2 top-11 rounded-2xl p-3 z-[1650] space-y-2.5 shadow-xl"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-800">
                 目的地城市 ({search.tripCities.length}/5)
               </span>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => setShowCityPopover(false)}
-                className="p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                onPress={() => setShowCityPopover(false)}
+                className="p-0.5 text-slate-400 hover:text-slate-700 min-w-0"
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {search.tripCities.length > 1 && (
-                <button
+                <Button variant="primary" size="sm"
                   type="button"
-                  onClick={() => {
+                  onPress={() => {
                     search.onChangeSearchScopeCity('all');
                     setShowCityPopover(false);
                   }}
@@ -326,7 +322,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   }`}
                 >
                   全部联搜 ({search.tripCities.length}城)
-                </button>
+                </Button>
               )}
 
               {search.tripCities.map((c, idx) => {
@@ -343,25 +339,25 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         : 'bg-white/70 text-slate-800 border-slate-200'
                     }`}
                   >
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      onClick={() => {
+                      onPress={() => {
                         search.onFlyToCity(c);
                         setShowCityPopover(false);
                       }}
-                      className="px-2 py-1 hover:opacity-90 cursor-pointer"
-                      title={`飞跃地图到${c}并优先搜索`}
+                      className="px-2 py-1 hover:opacity-90 min-w-0"
+                      aria-label={`飞跃地图到${c}并优先搜索`}
                     >
                       {idx + 1}. {c}
-                    </button>
+                    </Button>
                     {search.tripCities.length > 1 && (
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           search.onRemoveTripCity(c);
                         }}
-                        title="移除该城市"
+                        aria-label="移除该城市"
                         className={`px-1 py-1 border-l cursor-pointer ${
                           isScoped
                             ? 'border-white/25 hover:bg-black/15 text-white'
@@ -369,7 +365,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         }`}
                       >
                         <X className="w-3 h-3" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 );
@@ -379,7 +375,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             {search.tripCities.length < 5 ? (
               <div className="pt-2 border-t border-slate-900/8 space-y-2">
                 <div className="flex gap-1.5">
-                  <input
+                  <Input
                     type="text"
                     value={newCityInput}
                     onChange={(e) => setNewCityInput(e.target.value)}
@@ -393,21 +389,21 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                       }
                     }}
                     placeholder="添加城市（最多5个）..."
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs tripmap-glass-input rounded-lg"
+                    className="flex-1 min-w-0 px-2.5 text-xs"
                   />
-                  <button
+                  <Button variant="primary" size="sm"
                     type="button"
-                    disabled={!newCityInput.trim()}
-                    onClick={() => {
+                    isDisabled={!newCityInput.trim()}
+                    onPress={() => {
                       if (newCityInput.trim()) {
                         search.onAddTripCity(newCityInput.trim());
                         setNewCityInput('');
                       }
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+                    className="px-2.5 py-1.5 bg-slate-900 text-white text-xs font-semibold shrink-0 min-w-0"
                   >
                     添加
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="flex flex-wrap gap-1">
@@ -416,14 +412,14 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   )
                     .slice(0, 8)
                     .map((hc) => (
-                      <button
+                      <Button variant="ghost" size="sm"
                         key={hc.name}
                         type="button"
-                        onClick={() => search.onAddTripCity(hc.name)}
-                        className="px-2 py-0.5 rounded bg-slate-100 hover:bg-[#4A6FA5]/15 hover:text-[#2E4D7B] text-[10px] text-slate-600 transition cursor-pointer"
+                        onPress={() => search.onAddTripCity(hc.name)}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-[#4A6FA5]/15 hover:text-[#2E4D7B] text-[10px] text-slate-600 min-w-0"
                       >
                         +{hc.name}
-                      </button>
+                      </Button>
                     ))}
                 </div>
               </div>
@@ -432,14 +428,13 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 已选满 5 个目的地城市
               </div>
             )}
-          </Glass>
+          </Surface>
         )}
 
         {/* POI Search Results Overlay inside Right Panel */}
         {search && search.showSearchDropdown && (
-          <Glass
-            intensity="thick"
-            className="absolute right-2 left-2 top-[122px] rounded-2xl p-2.5 z-[1600] max-h-[380px] overflow-y-auto space-y-2 shadow-xl"
+          <Surface
+            className="shadow-surface absolute right-2 left-2 top-[122px] rounded-2xl p-2.5 z-[1600] max-h-[380px] overflow-y-auto space-y-2 shadow-xl"
           >
             <div className="flex items-center justify-between text-[10px] text-slate-500 px-1">
               <span>
@@ -447,24 +442,24 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 {!search.hasAmapKey && ' · 基础模式'}
               </span>
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={search.cityLimitOnly}
-                    onChange={(e) =>
-                      search.onChangeCityLimitOnly(e.target.checked)
-                    }
-                    className="rounded accent-[#4A6FA5]"
-                  />
-                  限本城
-                </label>
-                <button
+                <Checkbox className="flex items-center gap-1 cursor-pointer"
+                  isSelected={search.cityLimitOnly}
+                  onChange={selected =>
+                    search.onChangeCityLimitOnly(selected)
+                  }
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                    限本城
+                  </Checkbox.Content>
+                </Checkbox>
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => search.onChangeShowSearchDropdown(false)}
-                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                  onPress={() => search.onChangeShowSearchDropdown(false)}
+                  className="text-slate-400 hover:text-slate-700"
                 >
                   关闭
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -505,30 +500,30 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     </p>
                   )}
                   <div className="flex items-center gap-1.5 pt-0.5">
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      onClick={() => search.onAddSearchResult(poi, null)}
-                      className="flex-1 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                      onPress={() => search.onAddSearchResult(poi, null)}
+                      className="flex-1 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800"
                     >
                       + 候选池
-                    </button>
+                    </Button>
                     {targetDay && (
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() =>
+                        onPress={() =>
                           search.onAddSearchResult(poi, targetDay.id)
                         }
-                        className="flex-1 py-1 rounded-lg text-[11px] font-bold text-white cursor-pointer"
+                        className="flex-1 py-1 text-[11px] font-bold text-white"
                         style={{ backgroundColor: targetDay.color }}
                       >
                         + Day {targetDay.dayNumber}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
               );
             })}
-          </Glass>
+          </Surface>
         )}
 
         {/* Category Filter Pills */}
@@ -545,24 +540,24 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             <Button
               key={item.key}
               type="button"
-              onClick={() =>
+              onPress={() =>
                 setCatFilter(item.key as 'all' | 'unscheduled' | PlaceCategory)
               }
-              variant={catFilter === item.key ? 'tinted' : 'secondary'} size="custom" className="px-2 py-0.5 text-[11px] font-medium cursor-pointer"
+              variant={catFilter === item.key ? 'primary' : 'secondary'} size="sm" className="text-[11px]"
             >
               {item.label}
             </Button>
           ))}
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
-            onClick={() => setOnlyMustGo((v) => !v)}
-            title="仅看标记为「必去」的地点"
+            onPress={() => setOnlyMustGo((v) => !v)}
+            aria-label="仅看标记为「必去」的地点"
             className={`px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer inline-flex items-center gap-0.5 ${
-              onlyMustGo ? 'glass-pill-sand' : 'bg-fill hover:bg-fill-strong'
+              onlyMustGo ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-default hover:bg-default'
             }`}
           >
             <Star className="w-2.5 h-2.5" /> 必去
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -585,13 +580,13 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 ? '还没有收藏地点，可在上方搜索或粘贴攻略导入'
                 : '当前筛选条件下暂无地点'}
             </p>
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={onOpenBatchModal}
-              className="px-3 py-1.5 rounded-xl bg-white/55 hover:bg-white/85 border border-white/70 text-slate-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+              onPress={onOpenBatchModal}
+              className="px-3 py-1.5 bg-white/55 hover:bg-white/85 text-slate-800 text-xs font-semibold inline-flex items-center gap-1 min-w-0"
             >
               <Sparkles className="w-3.5 h-3.5 text-slate-600" /> 粘贴攻略识点
-            </button>
+            </Button>
           </div>
         ) : (
           filteredPlaces.map((place) => {
@@ -636,21 +631,21 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     )}
 
                     <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           onTogglePriority(place.id);
                         }}
-                        title="点击切换「必去」与「备选」"
+                        aria-label="点击切换「必去」与「备选」"
                         className={`text-[10px] px-1.5 py-0.2 rounded-full font-medium cursor-pointer transition ${
                           place.priority === 'confirmed'
-                            ? 'glass-pill-sand'
+                            ? 'bg-warning-soft text-warning-soft-foreground'
                             : 'bg-white/45 border border-white/60 text-slate-500'
                         }`}
                       >
                         {place.priority === 'confirmed' ? '必去' : '备选'}
-                      </button>
+                      </Button>
 
                       {place.visitMinutes > 0 && (
                         <span className="text-[10px] text-slate-500">
@@ -679,37 +674,37 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
                 {/* Quick Action Footer */}
                 <div className="flex items-center justify-between gap-1 mt-2 pt-1.5 border-t border-slate-900/[0.06]">
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onEditPlace(place);
                     }}
-                    className="text-[11px] text-slate-500 hover:text-[#2E4D7B] inline-flex items-center gap-0.5 cursor-pointer transition"
+                    className="text-[11px] text-slate-500 hover:text-[#2E4D7B] inline-flex items-center gap-0.5"
                   >
                     <Pencil className="w-3 h-3" /> 详情
-                  </button>
+                  </Button>
 
                   {targetDay && (
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      className="text-[11px] font-semibold text-[#2E4D7B] cursor-pointer hover:underline"
+                      className="text-[11px] font-semibold text-[#2E4D7B] hover:underline"
                       onClick={(e) => {
                         e.stopPropagation();
                         onInsert(place, targetDay);
                       }}
                     >
                       顺路插入
-                    </button>
+                    </Button>
                   )}
                   {targetDay && (
-                    <Button variant="secondary" size="custom"
+                    <Button variant="secondary" size="sm"
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onAddPlaceToDay(place.id, targetDay.id);
                       }}
-                      className="text-[11px] font-semibold px-2 py-0.5 hover:!bg-[#4A6FA5]/15 hover:!text-[#2E4D7B] hover:!border-[#4A6FA5]/35 gap-1 cursor-pointer"
+                      className="text-[11px] hover:!bg-[#4A6FA5]/15 hover:!text-[#2E4D7B] hover:!border-[#4A6FA5]/35 gap-1"
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -731,6 +726,6 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           <Star className="w-3 h-3 text-slate-400" /> 点击标签切换必去 / 备选
         </span>
       </div>
-    </Glass>
+    </Surface>
   );
 };

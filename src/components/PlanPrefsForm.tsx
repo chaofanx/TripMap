@@ -1,4 +1,5 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
+import { Input, TextArea } from '@heroui/react';
+import { Option, TripSelect } from '@/components/ui/Select';
 import type React from 'react';
 import type { PlanPrefs } from '../types/trip';
 
@@ -8,8 +9,7 @@ interface PlanPrefsFormProps {
   compact?: boolean;
 }
 
-const inputCls =
-  'px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-500';
+const inputCls = 'min-w-0 text-xs';
 
 function PreferenceSelect<T extends string>({ label, value, options, onChange }: {
   label: string;
@@ -20,11 +20,11 @@ function PreferenceSelect<T extends string>({ label, value, options, onChange }:
   return (
     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
       <span className="w-14 shrink-0">{label}</span>
-      <GlassSelect aria-label={label} className={`${inputCls} flex-1`} value={value} onValueChange={(next) => onChange(next as T)}>
+      <TripSelect aria-label={label} className={`${inputCls} flex-1`} value={value} onValueChange={(next) => onChange(next as T)}>
         {(Object.keys(options) as T[]).map((key) => (
-          <GlassOption key={key} value={key}>{options[key]}</GlassOption>
+          <Option key={key} value={key}>{options[key]}</Option>
         ))}
-      </GlassSelect>
+      </TripSelect>
     </div>
   );
 }
@@ -40,14 +40,14 @@ const TimeRange: React.FC<{
     <span className="w-14 shrink-0 text-[11px] font-semibold text-slate-600">
       {label}
     </span>
-    <input
+    <Input
       type="time"
       value={value[a]}
       onChange={(e) => onChange({ ...value, [a]: e.target.value })}
       className={inputCls}
     />
     <span className="text-slate-400 text-xs">至</span>
-    <input
+    <Input
       type="time"
       value={value[b]}
       onChange={(e) => onChange({ ...value, [b]: e.target.value })}
@@ -91,7 +91,7 @@ export const PlanPrefsForm: React.FC<PlanPrefsFormProps> = ({
 
       <label className="flex items-start gap-1.5 text-[11px] font-semibold text-slate-600">
         <span className="w-14 shrink-0 pt-1">其他说明</span>
-        <textarea
+        <TextArea
           rows={2}
           value={value.extraNotes}
           onChange={(e) => set('extraNotes', e.target.value)}

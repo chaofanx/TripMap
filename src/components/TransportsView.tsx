@@ -1,9 +1,9 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button } from '@/components/glass/button';
-import { ConfirmAction } from '@/components/glass/confirm-action';
+import { Button, Input, Surface } from '@heroui/react';
+import { Modal } from './ui/Modal';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { ArrowRight, Plus, RefreshCw, Route } from 'lucide-react';
 import { useState } from 'react';
-import { Glass } from '@/components/glass/glass';
 import { TransportIcon } from '@/components/icons/TripIcons';
 import { TRANSPORT_META } from '@/constants/ui';
 import {
@@ -38,7 +38,7 @@ const kinds: Record<ExtraTransportKind, string> = {
   ferry: '渡轮',
   other: '其他',
 };
-const input = 'tripmap-glass-input w-full min-w-0 rounded-xl px-3 py-2 text-sm';
+const input = 'w-full min-w-0 text-sm';
 const action = 'text-xs font-semibold text-[#4A6FA5] hover:underline py-1';
 
 function arrivalOffset(days?: number) {
@@ -62,19 +62,19 @@ function BoardingPass({
 }) {
   if (!flight)
     return (
-      <button
+      <Button variant="ghost" size="sm"
         type="button"
-        onClick={open}
-        className="flex min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-[#4A6FA5]/40 bg-white/30 text-[#4A6FA5] hover:bg-white/60"
+        onPress={open}
+        className="flex min-h-36 items-center justify-center gap-2 bg-white/30 text-[#4A6FA5] hover:bg-white/60"
       >
         <Plus size={18} /> 添加{direction}航班或火车
-      </button>
+      </Button>
     );
   const label = flight.flightNo || getTransportTypeLabel(flight);
   const amount = flight.cost == null ? undefined : roundMoney(flight.cost * count);
   const date = flight.date || day?.date;
   return (
-    <Glass className="flex min-w-0 flex-col overflow-hidden rounded-3xl wrap-anywhere">
+    <Surface className="shadow-surface flex min-w-0 flex-col overflow-hidden rounded-3xl wrap-anywhere">
       <div className="flex flex-wrap items-center gap-2 bg-[#4A6FA5]/10 px-5 py-3 text-[#2C4A76]">
         <TransportIcon mode={flight.kind ?? 'flight'} className="size-5" />
         <strong>
@@ -115,7 +115,7 @@ function BoardingPass({
         <Button
           variant="secondary" size="sm"
           type="button"
-          onClick={() =>
+          onPress={() =>
             expense({
               category: 'transport',
               amount,
@@ -129,7 +129,7 @@ function BoardingPass({
           记入账单
         </Button>
       </div>
-    </Glass>
+    </Surface>
   );
 }
 
@@ -152,7 +152,7 @@ function LegEditor({
   ) => (
     <label className="min-w-0 space-y-1">
       <span>{label}</span>
-      <input
+      <Input
         className={input}
         name={name}
         defaultValue={leg[name]}
@@ -175,14 +175,8 @@ function LegEditor({
     </label>
   );
   return (
-    <dialog
-      ref={(node) => node?.showModal()}
-      className="tripmap-dialog"
-      aria-label="交通段详情"
-      onCancel={close}
-      style={{ width: 'min(100%, 38rem)', maxWidth: '38rem' }}
-    >
-      <Glass intensity="thick" className="max-h-[90dvh] overflow-y-auto rounded-3xl">
+    <Modal title="交通段详情" onDismiss={close} className="max-w-[38rem]">
+      <Surface className="shadow-surface max-h-[90dvh] overflow-y-auto rounded-3xl">
         <form
           className="space-y-4 p-5 text-xs text-slate-700"
           onSubmit={(event) => {
@@ -217,27 +211,27 @@ function LegEditor({
             {field('title', '标题（必填）', 'text', 300)}
             <label className="space-y-1">
               <span>交通方式</span>
-              <GlassSelect name="kind" className={input} defaultValue={leg.kind}>
+              <TripSelect aria-label="交通方式" name="kind" className={input} defaultValue={leg.kind}>
                 {Object.entries(kinds).map(([id, label]) => (
-                  <GlassOption key={id} value={id}>
+                  <Option key={id} value={id}>
                     {label}
-                  </GlassOption>
+                  </Option>
                 ))}
-              </GlassSelect>
+              </TripSelect>
             </label>
             {field('code', '车次 / 航班号', 'text', 100)}
             {field('carrier', '承运方')}
             {field('date', '出发日期', 'date')}
             <label className="min-w-0 space-y-1">
               <span>关联行程</span>
-              <GlassSelect name="dayId" className={input} defaultValue={leg.dayId}>
-                <GlassOption value="">不关联</GlassOption>
+              <TripSelect aria-label="关联行程" name="dayId" className={input} defaultValue={leg.dayId}>
+                <Option value="">不关联</Option>
                 {trip.days.map((day) => (
-                  <GlassOption key={day.id} value={day.id}>
+                  <Option key={day.id} value={day.id}>
                     第 {day.dayNumber} 天 · {day.date || day.title}
-                  </GlassOption>
+                  </Option>
                 ))}
-              </GlassSelect>
+              </TripSelect>
             </label>
             {field('depLocation', '出发地', 'text', 300)}
             {field('arrLocation', '目的地', 'text', 300)}
@@ -251,16 +245,16 @@ function LegEditor({
             {field('note', '备注', 'text', 2000)}
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={close}>
+            <Button type="button" variant="secondary" size="sm" onPress={close}>
               取消
             </Button>
-            <Button type="submit" variant="default" size="sm">
+            <Button type="submit" variant="primary" size="sm">
               保存交通段
             </Button>
           </div>
         </form>
-      </Glass>
-    </dialog>
+      </Surface>
+    </Modal>
   );
 }
 
@@ -331,15 +325,15 @@ export const TransportsView = ({
             <Route className="text-[#4A6FA5]" />
             交通安排
           </h1>
-          <Button variant="secondary" size="sm" type="button" onClick={onOpenFlightManager}>
+          <Button variant="secondary" size="sm" type="button" onPress={onOpenFlightManager}>
             管理往返大交通
           </Button>
           <Button
             variant="secondary" size="sm"
             type="button"
-            disabled={!hasAmapKey || refreshingRoutes}
-            title={hasAmapKey ? undefined : '请先配置高德 Web 服务 Key'}
-            onClick={onRefreshAllRealRoutes}
+            isDisabled={!hasAmapKey || refreshingRoutes}
+            aria-label={hasAmapKey ? undefined : '请先配置高德 Web 服务 Key'}
+            onPress={onRefreshAllRealRoutes}
           >
             <RefreshCw
               size={13}
@@ -347,18 +341,18 @@ export const TransportsView = ({
             />
             {refreshingRoutes ? '刷新中…' : '刷新高德真实路线'}
           </Button>
-          <Button type="button" variant="default" size="sm" onClick={add}>
+          <Button type="button" variant="primary" size="sm" onPress={add}>
             + 添加城际/补充交通
           </Button>
         </div>
-        <Glass className="grid grid-cols-2 gap-4 rounded-3xl p-5 sm:grid-cols-4">
+        <Surface className="shadow-surface grid grid-cols-2 gap-4 rounded-3xl p-5 sm:grid-cols-4">
           {metrics.map(([label, value]) => (
             <div key={label}>
               <p className="text-xs text-slate-500">{label}</p>
               <p className="mt-1 text-lg font-bold text-[#2C4A76] tabular-nums">{value}</p>
             </div>
           ))}
-        </Glass>
+        </Surface>
         <section className="space-y-3">
           <h2 className="text-base font-bold">往返大交通</h2>
           <div className="grid gap-4 md:grid-cols-2">
@@ -383,13 +377,13 @@ export const TransportsView = ({
         <section className="space-y-3">
           <h2 className="text-base font-bold">城际 / 补充交通段</h2>
           {!legs.length && (
-            <button
-              className="w-full rounded-2xl border border-dashed border-slate-400/50 p-5 text-[#4A6FA5] hover:bg-white/40"
+            <Button variant="ghost" size="sm"
+              className="w-full p-5 text-[#4A6FA5] hover:bg-white/40 min-w-0"
               type="button"
-              onClick={add}
+              onPress={add}
             >
               + 添加城际车次、租车或渡轮
-            </button>
+            </Button>
           )}
           {[...legs]
             .sort(
@@ -398,9 +392,9 @@ export const TransportsView = ({
                 (a.depTime || '').localeCompare(b.depTime || '')
             )
             .map((leg) => (
-              <Glass
+              <Surface
                 key={leg.id}
-                className="flex flex-wrap items-center gap-3 rounded-2xl p-4 wrap-anywhere"
+                className="shadow-surface flex flex-wrap items-center gap-3 rounded-2xl p-4 wrap-anywhere"
               >
                 <div className="min-w-0 flex-auto space-y-1">
                   <p>
@@ -422,21 +416,21 @@ export const TransportsView = ({
                   </p>
                 </div>
                 <strong>{leg.cost == null ? '费用待定' : `¥${formatMoney(leg.cost)}`}</strong>
-                <button type="button" className={action} onClick={() => setEditing(leg)}>
+                <Button variant="ghost" size="sm" type="button" className={action} onPress={() => setEditing(leg)}>
                   编辑
-                </button>
+                </Button>
                 <ConfirmAction
                   title="删除交通段"
                   description={`确定删除交通段「${leg.title}」？`}
                   action="删除"
                   onConfirm={() => onSaveExtraTransports(legs.filter((l) => l.id !== leg.id))}
                 >
-                  <button type="button" className="py-1 text-xs text-rose-700">删除</button>
+                  <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs text-rose-700">删除</Button>
                 </ConfirmAction>
                 <Button
                   type="button"
                   variant="secondary" size="sm"
-                  onClick={() =>
+                  onPress={() =>
                     onOpenAddExpense({
                       category: 'transport',
                       amount: leg.cost,
@@ -449,14 +443,14 @@ export const TransportsView = ({
                 >
                   记入账单
                 </Button>
-              </Glass>
+              </Surface>
             ))}
         </section>
         <section className="space-y-3">
           <h2 className="text-base font-bold">每日市内交通汇总</h2>
           {!days.length && <p className="text-slate-500">请先添加行程日。</p>}
           {days.map(({ day, pairs, distance, minutes, cost }) => (
-            <Glass key={day.id} className="divide-y divide-slate-900/5 rounded-2xl px-4">
+            <Surface key={day.id} className="shadow-surface divide-y divide-slate-900/5 rounded-2xl px-4">
               <div className="flex flex-wrap items-center gap-3 py-3">
                 <strong style={{ borderColor: day.color }} className="border-l-4 pl-2">
                   第 {day.dayNumber} 天 {day.title}
@@ -466,13 +460,13 @@ export const TransportsView = ({
                   {formatMoney(cost)}
                 </span>
                 {onJumpToDay && (
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
                     className={`${action} ml-auto`}
-                    onClick={() => onJumpToDay(day.id)}
+                    onPress={() => onJumpToDay(day.id)}
                   >
                     查看当日排程
-                  </button>
+                  </Button>
                 )}
               </div>
               {!pairs.length && (
@@ -513,7 +507,7 @@ export const TransportsView = ({
                     <div className="flex items-end gap-2 text-xs text-slate-500">
                       <label className="w-24 shrink-0">
                         {segment.mode === 'taxi' ? '整车（元）' : '票价（元/人）'}
-                        <input
+                        <Input
                           className={input}
                           type="number"
                           min={0}
@@ -530,7 +524,7 @@ export const TransportsView = ({
                       </label>
                       <label className="min-w-0 flex-1">
                         交通备注
-                        <input
+                        <Input
                           className={input}
                           maxLength={2000}
                           placeholder="车次、换乘等"
@@ -544,7 +538,7 @@ export const TransportsView = ({
                   )}
                 </div>
               ))}
-            </Glass>
+            </Surface>
           ))}
         </section>
         {editing && (

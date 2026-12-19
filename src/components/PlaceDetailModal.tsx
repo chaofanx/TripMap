@@ -1,7 +1,6 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button } from '@/components/glass/button';
-import { toast } from 'sonner';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Checkbox, Input, TextArea, toast } from '@heroui/react';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { Modal } from '@/components/ui/Modal';
 import { ImagePreview } from '@/components/ImagePreview';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -72,7 +71,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               prev ? { ...prev, images: [...prev.images, url] } : prev
             );
           } catch (err) {
-            toast.error(err instanceof Error ? err.message : '图片上传失败');
+            toast.danger(err instanceof Error ? err.message : '图片上传失败');
           } finally {
             setUploading(false);
           }
@@ -95,7 +94,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
         prev ? { ...prev, images: [...prev.images, ...urls] } : prev
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '图片上传失败');
+      toast.danger(err instanceof Error ? err.message : '图片上传失败');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -112,7 +111,6 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
     <Modal
       title="地点详情"
       onDismiss={onClose} onPaste={handlePaste}
-      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
       className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
@@ -124,13 +122,13 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               {isNew ? '添加地图标点详情' : '编辑地点攻略卡片'}
             </h2>
           </div>
-          <button
+          <Button variant="ghost" isIconOnly size="sm"
             aria-label="关闭"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
+            onPress={onClose}
+            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
         <div className="p-6 space-y-4 overflow-y-auto flex-1">
@@ -140,12 +138,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 地点名称
               </label>
-              <input
+              <Input
                 type="text"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder="例如：开元寺 / 西街民宿"
-                className="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 text-sm font-semibold"
               />
             </div>
 
@@ -153,7 +151,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 分类图标
               </label>
-              <GlassSelect
+              <TripSelect aria-label="地点类别"
                 value={draft.category}
                 onValueChange={(nextValue) => {
                   const nextCat = nextValue as PlaceCategory;
@@ -166,30 +164,30 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                         : draft.visitMinutes || CATEGORY_META[nextCat].defaultMinutes,
                   });
                 }}
-                className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl bg-white"
+                className="w-full px-2.5 text-sm"
               >
                 {Object.entries(CATEGORY_META).map(([k, v]) => (
-                  <GlassOption key={k} value={k}>
+                  <Option key={k} value={k}>
                     {v.emoji} {v.label}
-                  </GlassOption>
+                  </Option>
                 ))}
-              </GlassSelect>
+              </TripSelect>
             </div>
 
             <div className="sm:col-span-3">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 想去程度
               </label>
-              <GlassSelect
+              <TripSelect aria-label="地点优先级"
                 value={draft.priority}
                 onValueChange={(nextValue) =>
                   setDraft({ ...draft, priority: nextValue as PlacePriority })
                 }
-                className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl bg-white"
+                className="w-full px-2.5 text-sm"
               >
-                <GlassOption value="confirmed">⭐ 必去 / 已定</GlassOption>
-                <GlassOption value="candidate">🤔 备选待定</GlassOption>
-              </GlassSelect>
+                <Option value="confirmed">⭐ 必去 / 已定</Option>
+                <Option value="candidate">🤔 备选待定</Option>
+              </TripSelect>
             </div>
           </div>
 
@@ -198,12 +196,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-slate-400" /> 详细地址
             </label>
-            <input
+            <Input
               type="text"
               value={draft.address}
               onChange={(e) => setDraft({ ...draft, address: e.target.value })}
               placeholder="地址说明或地铁出口提示"
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl text-slate-700"
+              className="w-full px-3 text-xs"
             />
           </div>
 
@@ -218,10 +216,10 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 {[1, 3, 5].map((km) => {
                   const active = (draft.radiusCircles || []).includes(km);
                   return (
-                    <button
+                    <Button variant="ghost" size="sm"
                       key={km}
                       type="button"
-                      onClick={() => toggleRadius(km)}
+                      onPress={() => toggleRadius(km)}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                         active
                           ? 'bg-violet-600 text-white border-violet-600'
@@ -229,7 +227,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       }`}
                     >
                       {km} km 圈
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -244,7 +242,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                   <Clock className="w-3.5 h-3.5 text-slate-400" /> 建议游玩/停留时长（计入每日防特种兵统计）
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <input
+                  <Input
                     type="number"
                     min={0}
                     step={10}
@@ -255,14 +253,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                         visitMinutes: Math.max(0, Number(e.target.value) || 0),
                       })
                     }
-                    className="w-20 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg font-medium"
+                    className="w-20 px-2.5 text-sm font-medium"
                   />
                   <span className="text-xs text-slate-500 mr-1">分钟</span>
                   {DURATION_PRESETS.map((p) => (
-                    <button
+                    <Button variant="ghost" size="sm"
                       key={p.mins}
                       type="button"
-                      onClick={() => setDraft({ ...draft, visitMinutes: p.mins })}
+                      onPress={() => setDraft({ ...draft, visitMinutes: p.mins })}
                       className={`px-2 py-1 text-xs rounded-md border transition cursor-pointer ${
                         draft.visitMinutes === p.mins
                           ? 'bg-orange-100 border-orange-400 text-orange-800 font-semibold'
@@ -270,7 +268,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       }`}
                     >
                       {p.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -280,7 +278,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 {meta.costLabel}
               </label>
-              <input
+              <Input
                 type="number"
                 min={0}
                 value={draft.cost || ''}
@@ -291,7 +289,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                     cost: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="w-full px-3 text-sm"
               />
             </div>
 
@@ -299,38 +297,38 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 营业 / 开放时间
               </label>
-              <input
+              <Input
                 type="text"
                 value={draft.openingHours}
                 onChange={(e) => setDraft({ ...draft, openingHours: e.target.value })}
                 placeholder="例如：08:30 - 17:30（周一闭馆，16:30停止入场）"
-                className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+                className="w-full px-3 text-xs"
               />
             </div>
           </div>
 
           {/* Reservation Reminder */}
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={draft.bookingRequired}
-                onChange={(e) =>
-                  setDraft({ ...draft, bookingRequired: e.target.checked })
-                }
-                className="w-4 h-4 accent-orange-600 rounded"
-              />
-              <span className="text-xs font-bold text-amber-900 flex items-center gap-1">
+            <Checkbox className="flex items-center gap-2 cursor-pointer"
+              isSelected={draft.bookingRequired}
+              onChange={selected =>
+                setDraft({ ...draft, bookingRequired: selected })
+              }
+            >
+              <Checkbox.Content>
+                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                <span className="text-xs font-bold text-amber-900 flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5 text-orange-600" />
                 需要提前预约抢票 / 预订提醒（会在行程单顶部高亮汇总！）
               </span>
-            </label>
-            <input
+              </Checkbox.Content>
+            </Checkbox>
+            <Input
               type="text"
               value={draft.bookingNote}
               onChange={(e) => setDraft({ ...draft, bookingNote: e.target.value })}
               placeholder="预约渠道与放票时间，如：提前7天晚20:00在官方公众号抢票"
-              className="w-full px-3 py-1.5 text-xs bg-white border border-amber-200 rounded-lg"
+              className="w-full px-3 text-xs"
             />
           </div>
 
@@ -339,12 +337,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               小红书攻略笔记 & 避坑贴士
             </label>
-            <textarea
+            <TextArea
               rows={3}
               value={draft.notes}
               onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
               placeholder="粘贴小红书看到的最佳机位、必点菜、哪号门进不绕路、避雷提醒..."
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl leading-relaxed"
+              className="w-full px-3 text-xs leading-relaxed"
             />
           </div>
 
@@ -353,12 +351,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               小红书原帖链接（选填）
             </label>
             <div className="flex gap-2">
-              <input
+              <Input
                 type="url"
                 value={draft.sourceUrl}
                 onChange={(e) => setDraft({ ...draft, sourceUrl: e.target.value })}
                 placeholder="https://www.xiaohongshu.com/explore/..."
-                className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+                className="flex-1 px-3 text-xs"
               />
               {draft.sourceUrl && (
                 <a
@@ -405,18 +403,18 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       onClick={() => setPreviewImg(img)}
                       className="w-full h-full object-cover cursor-zoom-in"
                     />
-                    <button
+                    <Button variant="ghost" isIconOnly size="sm"
                       type="button"
-                      onClick={() =>
+                      onPress={() =>
                         setDraft({
                           ...draft,
                           images: draft.images.filter((_, idx) => idx !== i),
                         })
                       }
-                      className="absolute top-1 right-1 p-1 rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                      className="absolute top-1 right-1 p-1 bg-black/60 text-white opacity-0 group-hover:opacity-100 min-w-0"
                     >
                       <X className="w-3 h-3" />
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -430,36 +428,36 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
 
         <div className="flex items-center justify-between px-6 py-4 bg-slate-50 border-t border-slate-200 shrink-0">
           {!isNew && onDelete ? (
-            <button
+            <Button variant="danger-soft" size="sm"
               type="button"
-              onClick={() => {
+              onPress={() => {
                 onDelete(draft.id);
                 onClose();
               }}
-              className="px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-xl flex items-center gap-1 cursor-pointer"
+              className="px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-1 min-w-0"
             >
               <Trash2 className="w-4 h-4" /> 删除该地点
-            </button>
+            </Button>
           ) : (
             <div />
           )}
 
           <div className="flex gap-2.5">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 rounded-xl cursor-pointer transition"
+              onPress={onClose}
+              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 min-w-0"
             >
               取消
-            </button>
-            <Button variant="default" size="custom"
+            </Button>
+            <Button variant="primary" size="sm"
               type="button"
-              disabled={!draft.name.trim()}
-              onClick={() => {
+              isDisabled={!draft.name.trim()}
+              onPress={() => {
                 onSave(draft);
                 onClose();
               }}
-              className="px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-40"
+              className="text-sm"
             >
               保存地点卡片
             </Button>

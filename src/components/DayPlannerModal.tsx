@@ -1,6 +1,6 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button } from '@/components/glass/button';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Checkbox, Input, Surface } from '@heroui/react';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { Modal } from '@/components/ui/Modal';
 import { planningDay } from '../utils/planning';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -57,7 +57,6 @@ import {
   refineDayPlan,
 } from '../services/llmService';
 import { PlanPrefsForm } from './PlanPrefsForm';
-import { Glass } from '@/components/glass/glass';
 
 /** What the App needs in order to write one day's accepted plan into the trip */
 export interface DayApplyPayload {
@@ -685,8 +684,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
     return (
       <div className="fixed z-[1400] bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[336px] pointer-events-none">
-        <Glass
-          intensity="thick"
+        <Surface
           className={`pointer-events-auto rounded-2xl p-3 shadow-[0_12px_32px_rgba(15,23,42,0.16)] border transition-all ${
             badgeAccent === 'ready'
               ? 'border-emerald-500/45 ring-2 ring-emerald-500/20'
@@ -698,10 +696,10 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
-              onClick={() => onMinimizedChange?.(false)}
-              className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer group"
+              onPress={() => onMinimizedChange?.(false)}
+              className="flex-1 min-w-0 flex items-center gap-2.5 text-left group"
             >
               <span
                 className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
@@ -763,7 +761,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     ? 'bg-emerald-600 text-white'
                     : badgeAccent === 'action'
                     ? 'bg-amber-600 text-white'
-                    : 'bg-fill hover:bg-fill-strong'
+                    : 'bg-default hover:bg-default'
                 }`}
               >
                 <Maximize2 className="w-3 h-3" />
@@ -775,18 +773,17 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     : '展开'}
                 </span>
               </span>
-            </button>
+            </Button>
 
             {!isThinking && (
-              <button
+              <Button variant="ghost" isIconOnly size="sm"
                 type="button"
-                onClick={onClose}
-                title="关闭 AI 规划窗口"
+                onPress={onClose}
                 aria-label="关闭 AI 规划窗口"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white/60 transition cursor-pointer shrink-0"
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-white/60 shrink-0 min-w-0"
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             )}
           </div>
 
@@ -798,7 +795,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               />
             </div>
           )}
-        </Glass>
+        </Surface>
       </div>
     );
   }
@@ -815,7 +812,6 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     <Modal
       title="行程规划"
       onDismiss={handleBackdropClick} closeOnBackdrop
-      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 sm:p-4"
       className="sm:rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col h-dvh sm:h-auto sm:max-h-[92vh]"
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
@@ -830,24 +826,24 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             {onMinimizedChange && (
-              <Button variant="secondary" size="custom"
+              <Button variant="secondary" size="sm"
                 type="button"
-                onClick={() => onMinimizedChange(true)}
-                title="收起到页面角落，后台继续运行"
-                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold gap-1 cursor-pointer"
+                onPress={() => onMinimizedChange(true)}
+                aria-label="收起到页面角落，后台继续运行"
+                className="text-xs gap-1"
               >
                 <Minimize2 className="w-3.5 h-3.5" />
                 <span>{isThinking ? '后台规划' : '收起'}</span>
               </Button>
             )}
-            <button
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
-              onClick={onClose}
+              onPress={onClose}
               aria-label="关闭 AI 规划"
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
+              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
             >
               <X className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -859,25 +855,25 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                   <span>
                     还没有配置 LLM。请先填写 OpenAI Responses 兼容的 base_url / api_key，并识别、选择模型。
                   </span>
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={onOpenLlmSettings}
-                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 inline-flex items-center gap-1 cursor-pointer"
+                    onPress={onOpenLlmSettings}
+                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 inline-flex items-center gap-1 min-w-0"
                   >
                     <KeyRound className="w-3.5 h-3.5" /> 去配置
-                  </button>
+                  </Button>
                 </div>
               )}
               {configured && (
                 <div className="text-[11px] text-slate-500">
                   当前模型：<span className="font-mono font-bold text-slate-700">{config.llmModel}</span>
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={onOpenLlmSettings}
-                    className="ml-2 text-violet-700 hover:underline cursor-pointer"
+                    onPress={onOpenLlmSettings}
+                    className="ml-2 text-violet-700 hover:underline"
                   >
                     更换
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -892,35 +888,35 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold text-slate-800">规划哪几天</h3>
                   <div className="flex gap-2 text-[11px]">
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      onClick={() => setSelectedDays(trip.days.map((d) => d.id))}
-                      className="text-violet-700 hover:underline cursor-pointer"
+                      onPress={() => setSelectedDays(trip.days.map((d) => d.id))}
+                      className="text-violet-700 hover:underline"
                     >
                       全部天数
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       type="button"
-                      onClick={() => setSelectedDays(initialDayId ? [initialDayId] : [])}
-                      className="text-slate-500 hover:underline cursor-pointer"
+                      onPress={() => setSelectedDays(initialDayId ? [initialDayId] : [])}
+                      className="text-slate-500 hover:underline"
                     >
                       只当前这天
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {trip.days.map((d) => {
                     const on = selectedDays.includes(d.id);
                     return (
-                      <button
+                      <Button variant="ghost" size="sm"
                         key={d.id}
                         type="button"
-                        onClick={() =>
+                        onPress={() =>
                           setSelectedDays((p) =>
                             on ? p.filter((x) => x !== d.id) : [...p, d.id]
                           )
                         }
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition"
+                        className="px-3 py-1.5 text-xs font-bold min-w-0"
                         style={{
                           backgroundColor: on ? d.color : '#fff',
                           color: on ? '#fff' : d.color,
@@ -929,7 +925,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                       >
                         Day {d.dayNumber}
                         <span className="opacity-80 font-normal"> · {d.stops.length}站</span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -944,17 +940,17 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-extrabold text-slate-800">本次规划偏好</h3>
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={async () => {
+                    onPress={async () => {
                       await onSaveDefaultPrefs(prefs);
                       setPrefsSaved(true);
                       setTimeout(() => setPrefsSaved(false), 2000);
                     }}
-                    className="text-[11px] text-violet-700 hover:underline cursor-pointer"
+                    className="text-[11px] text-violet-700 hover:underline"
                   >
                     {prefsSaved ? '已存为默认 ✓' : '存为默认偏好'}
-                  </button>
+                  </Button>
                 </div>
                 <PlanPrefsForm value={prefs} onChange={setPrefs} />
               </section>
@@ -987,10 +983,10 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                       {q.options.map((o) => {
                         const on = answers[q.id] === o;
                         return (
-                          <button
+                          <Button variant="ghost" size="sm"
                             key={o}
                             type="button"
-                            onClick={() =>
+                            onPress={() =>
                               setAnswers((p) => ({ ...p, [q.id]: on ? '' : o }))
                             }
                             className={`px-3 py-1.5 rounded-lg text-xs border transition cursor-pointer ${
@@ -1000,18 +996,18 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                             }`}
                           >
                             {o}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
                   )}
                   {q.allowCustom && (
-                    <input
+                    <Input
                       type="text"
                       value={q.options.includes(answers[q.id] || '') ? '' : answers[q.id] || ''}
                       onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
                       placeholder="或者自己填写…"
-                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-full px-3 text-xs"
                     />
                   )}
                 </div>
@@ -1093,15 +1089,15 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     '如果下雨有哪些室内备选？',
                   ]
               ).map((chip) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={chip}
                   type="button"
-                  disabled={refining}
-                  onClick={() => void handleSendFollowUp(chip)}
-                  className="px-2 py-0.5 rounded-md bg-white hover:bg-violet-100 border border-violet-200 text-[11px] text-violet-800 disabled:opacity-50 transition cursor-pointer"
+                  isDisabled={refining}
+                  onPress={() => void handleSendFollowUp(chip)}
+                  className="px-2 py-0.5 bg-white hover:bg-violet-100 text-[11px] text-violet-800 min-w-0"
                 >
                   {chip}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -1118,7 +1114,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               }}
               className="flex gap-2"
             >
-              <input
+              <Input
                 type="text"
                 value={chatInput}
                 disabled={refining}
@@ -1126,12 +1122,12 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 placeholder={`针对 Day ${
                   trip.days.find((d) => d.id === previewDay)?.dayNumber || ''
                 } 继续提问或提修改建议（如：中午加个菌子火锅 / 改10点出发）...`}
-                className="min-w-0 flex-1 px-3 py-1.5 text-xs bg-white border border-violet-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60"
+                className="min-w-0 flex-1 px-3 text-xs"
               />
-              <button
+              <Button variant="primary" size="sm"
                 type="submit"
-                disabled={refining || !chatInput.trim()}
-                className="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                isDisabled={refining || !chatInput.trim()}
+                className="px-3.5 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 min-w-0"
               >
                 {refining ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1139,7 +1135,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                   <Send className="w-3.5 h-3.5" />
                 )}
                 {refining ? '思考中' : '发送'}
-              </button>
+              </Button>
             </form>
           </div>
         )}
@@ -1150,11 +1146,11 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               <span className="text-[11px] text-slate-500">
                 锁定站点会保留。到达记录仅存本机，AI 无法识别其他设备的打卡。
               </span>
-              <Button variant="default" size="custom"
+              <Button variant="primary" size="sm"
                 type="button"
-                disabled={!configured || selectedDays.length === 0}
-                onClick={() => void startFlow()}
-                className="px-5 py-2 text-sm font-semibold disabled:opacity-40 gap-1.5 cursor-pointer"
+                isDisabled={!configured || selectedDays.length === 0}
+                onPress={() => void startFlow()}
+                className="text-sm gap-1.5"
               >
                 <Sparkles className="w-4 h-4" /> 开始（先问我几个问题）
               </Button>
@@ -1162,28 +1158,28 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           )}
           {stage === 'questions' && (
             <>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => setStage('setup')}
-                className="text-xs text-slate-600 hover:underline cursor-pointer"
+                onPress={() => setStage('setup')}
+                className="text-xs text-slate-600 hover:underline"
               >
                 ← 返回
-              </button>
+              </Button>
               <div className="flex gap-2">
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => void runPlanning([])}
-                  className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  onPress={() => void runPlanning([])}
+                  className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 min-w-0"
                 >
                   跳过，直接规划
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => void runPlanning(collectAnswers())}
-                  className="px-5 py-2 text-sm font-bold bg-violet-600 hover:bg-violet-700 text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                  onPress={() => void runPlanning(collectAnswers())}
+                  className="px-5 py-2 text-sm font-bold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5 min-w-0"
                 >
                   <Sparkles className="w-4 h-4" /> 提交并规划
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -1193,10 +1189,10 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> 请稍候，可收起到角落先操作页面
               </span>
               {onMinimizedChange && (
-                <Button variant="secondary" size="custom"
+                <Button variant="secondary" size="sm"
                   type="button"
-                  onClick={() => onMinimizedChange(true)}
-                  className="px-3.5 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
+                  onPress={() => onMinimizedChange(true)}
+                  className="text-xs gap-1.5 shrink-0"
                 >
                   <Minimize2 className="w-3.5 h-3.5 text-[#4A6FA5]" />
                   <span>后台规划，先逛逛地图</span>
@@ -1206,18 +1202,18 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           )}
           {stage === 'preview' && (
             <>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => setStage(questions.length ? 'questions' : 'setup')}
-                className="text-xs text-slate-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                onPress={() => setStage(questions.length ? 'questions' : 'setup')}
+                className="text-xs text-slate-600 hover:underline inline-flex items-center gap-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> 调整后重新规划
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 type="button"
-                disabled={applying || checkedCount === 0}
-                onClick={() => void handleApply()}
-                className="px-5 py-2 text-sm font-bold bg-violet-600 hover:bg-violet-700 disabled:opacity-40 text-white rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                isDisabled={applying || checkedCount === 0}
+                onPress={() => void handleApply()}
+                className="px-5 py-2 text-sm font-bold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5 min-w-0"
               >
                 {applying ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1225,7 +1221,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                   <Check className="w-4 h-4" />
                 )}
                 应用已勾选的 {checkedCount} 项改动
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -1287,11 +1283,11 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
             const r = runs[d.id];
             const on = d.id === day.id;
             return (
-              <button
+              <Button variant="ghost" size="sm"
                 key={d.id}
                 type="button"
-                onClick={() => setPreviewDay(d.id)}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer inline-flex items-center gap-1"
+                onPress={() => setPreviewDay(d.id)}
+                className="px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1 min-w-0"
                 style={{
                   backgroundColor: on ? d.color : '#fff',
                   color: on ? '#fff' : d.color,
@@ -1300,7 +1296,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
               >
                 Day {d.dayNumber}
                 {r?.status === 'error' && <AlertTriangle className="w-3 h-3" />}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -1312,13 +1308,13 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>这一天规划失败：{run.error}</span>
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
-            onClick={() => void retryDay(day)}
-            className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+            onPress={() => void retryDay(day)}
+            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold inline-flex items-center gap-1 min-w-0"
           >
             <RefreshCw className="w-3.5 h-3.5" /> 重试这一天
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1366,20 +1362,20 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
               勾选的改动才会写入；未勾选的保持原样
             </span>
             <span className="space-x-3">
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => bulk(day.id, true)}
-                className="text-violet-700 hover:underline cursor-pointer"
+                onPress={() => bulk(day.id, true)}
+                className="text-violet-700 hover:underline"
               >
                 全选
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={() => bulk(day.id, false)}
-                className="text-slate-500 hover:underline cursor-pointer"
+                onPress={() => bulk(day.id, false)}
+                className="text-slate-500 hover:underline"
               >
                 全不选
-              </button>
+              </Button>
             </span>
           </div>
 
@@ -1456,13 +1452,16 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                   >
                     <div className="flex items-start gap-2.5">
                       {hasCheck ? (
-                        <input
-                          type="checkbox"
-                          checked={Boolean(s[stopKey])}
-                          disabled={isAdd && it.kind === 'search' && !poi}
+                        <Checkbox
+                          aria-label="选择行程项目"
+                          isSelected={Boolean(s[stopKey])}
+                          isDisabled={isAdd && it.kind === 'search' && !poi}
                           onChange={() => toggle(day.id, stopKey)}
-                          className="mt-1 w-4 h-4 accent-violet-600 cursor-pointer"
-                        />
+                        >
+                          <Checkbox.Content>
+                            <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                          </Checkbox.Content>
+                        </Checkbox>
                       ) : (
                         <span className="w-4 mt-1" />
                       )}
@@ -1516,17 +1515,17 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         {it.kind === 'search' && (
                           <div className="space-y-1">
                             {resolved?.options.length ? (
-                              <GlassSelect
+                              <TripSelect aria-label="选择规划方案"
                                 value={resolved.choice}
                                 onValueChange={(nextValue) => setChoice(day.id, it.key, Number(nextValue))}
-                                className="w-full px-2 py-1 text-xs border border-emerald-300 rounded-lg bg-white"
+                                className="w-full px-2 text-xs"
                               >
                                 {resolved.options.map((o, oi) => (
-                                  <GlassOption key={o.id + oi} value={oi}>
+                                  <Option key={o.id + oi} value={oi}>
                                     📍 {o.name} — {o.address || o.district}
-                                  </GlassOption>
+                                  </Option>
                                 ))}
-                              </GlassSelect>
+                              </TripSelect>
                             ) : (
                               <div className="text-xs text-amber-700">
                                 没搜到「{it.searchKeyword}」的结果，无法加入（可配置高德 Key 后重试）
@@ -1549,12 +1548,15 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                       {pairIntact && it.modeToNext && !segLockedByUser ? (
                         <>
                           {segKey in s ? (
-                            <input
-                              type="checkbox"
-                              checked={Boolean(s[segKey])}
+                            <Checkbox
+                              aria-label="选择交通段"
+                              isSelected={Boolean(s[segKey])}
                               onChange={() => toggle(day.id, segKey)}
-                              className="w-3.5 h-3.5 accent-violet-600 cursor-pointer"
-                            />
+                            >
+                              <Checkbox.Content>
+                                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                              </Checkbox.Content>
+                            </Checkbox>
                           ) : (
                             <span className="w-3.5" />
                           )}
@@ -1606,36 +1608,36 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 const st = day.stops.find((x) => x.id === r.stopId);
                 const p = st && placeById.get(st.placeId);
                 return (
-                  <label key={r.stopId} className="flex items-start gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(s[`rm:${r.stopId}`])}
-                      onChange={() => toggle(day.id, `rm:${r.stopId}`)}
-                      className="mt-0.5 w-4 h-4 accent-red-600"
-                    />
-                    <span>
+                  <Checkbox key={r.stopId} className="flex items-start gap-2 text-xs cursor-pointer"
+                    isSelected={Boolean(s[`rm:${r.stopId}`])}
+                    onChange={() => toggle(day.id, `rm:${r.stopId}`)}
+                  >
+                    <Checkbox.Content>
+                      <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                      <span>
                       <b className="text-slate-900">{p?.name || '该站点'}</b>
                       <span className="text-slate-600"> — {r.reason || '未说明原因'}</span>
                     </span>
-                  </label>
+                    </Checkbox.Content>
+                  </Checkbox>
                 );
               })}
             </div>
           )}
 
           {'daynote' in s && (
-            <label className="flex items-start gap-2 text-xs bg-white border border-slate-200 rounded-xl p-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(s['daynote'])}
-                onChange={() => toggle(day.id, 'daynote')}
-                className="mt-0.5 w-4 h-4 accent-violet-600"
-              />
-              <span>
+            <Checkbox className="flex items-start gap-2 text-xs bg-white border border-slate-200 rounded-xl p-3 cursor-pointer"
+              isSelected={Boolean(s['daynote'])}
+              onChange={() => toggle(day.id, 'daynote')}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                <span>
                 <b className="text-slate-800">写入今日备忘：</b>
                 <span className="text-slate-600">{plan.dayNote}</span>
               </span>
-            </label>
+              </Checkbox.Content>
+            </Checkbox>
           )}
 
           {dayChat.length > 0 && (

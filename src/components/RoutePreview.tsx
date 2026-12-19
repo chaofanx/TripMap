@@ -1,5 +1,7 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { useEffect, useRef, useState } from 'react';
+import { Button } from '@heroui/react';
+import { Modal } from './ui/Modal';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { useState } from 'react';
 import type { AmapConfig, PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { computeRouteSegment } from '../services/mapService';
 import { insertOptions, optimizeDay, scheduleWarnings, type RouteLookup, type RouteOption } from '../utils/routePreview';
@@ -19,7 +21,6 @@ function signed(minutes: number) {
 }
 
 export default function RoutePreview({ trip, config, day, place, onClose, onApply }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [dayId, setDayId] = useState(day.id);
   const [options, setOptions] = useState<RouteOption[]>([]);
   const [index, setIndex] = useState(0);
@@ -32,11 +33,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
   const shown = original || !selected ? source : selected.day;
   const visible = new Set(shown.stops.map(s => s.placeId));
 
-  useEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+
 
   const order = (d: TripDay) => d.stops.map(s => places[s.placeId]?.name).join(' → ');
 
@@ -67,21 +64,20 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
   }
 
   return (
-    <dialog ref={dialog} onCancel={onClose} aria-label="路线预览"
-      className="m-auto w-[min(94vw,960px)] max-h-[90dvh] overflow-auto rounded-3xl bg-slate-50 p-5 text-sm text-slate-800 shadow-xl backdrop:bg-slate-900/35">
+    <Modal title="路线预览" onDismiss={onClose} className="max-w-[960px] max-h-[90dvh] overflow-auto p-5 text-sm">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto font-bold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
-        <GlassSelect aria-label="选择日期" className="rounded-lg border bg-white p-2" value={dayId}
+        <TripSelect aria-label="选择日期" value={dayId}
           disabled={loading} onValueChange={(nextValue) => {
             setDayId(nextValue);
             setOptions([]);
             setMessage('');
           }}>
-          {trip.days.map(d => <GlassOption key={d.id} value={d.id}>D{d.dayNumber} {d.date}</GlassOption>)}
-        </GlassSelect>
-        {!selected && <button type="button" className="rounded-xl bg-[#2E4D7B] px-4 py-2 text-white"
-          disabled={loading} onClick={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</button>}
-        <button type="button" className="px-2 py-2" onClick={onClose}>取消</button>
+          {trip.days.map(d => <Option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</Option>)}
+        </TripSelect>
+        {!selected && <Button variant="ghost" size="sm" type="button" className="bg-[#2E4D7B] px-4 py-2 text-white min-w-0"
+          isDisabled={loading} onPress={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</Button>}
+        <Button variant="ghost" size="sm" type="button" className="px-2 py-2 min-w-0" onPress={onClose}>取消</Button>
       </div>
       {!place && <p className="mb-3 text-xs text-slate-500">固定首尾酒店、机场车站、手填时段、已锁定站点和受保护路段。仅调整站序。
         {selected && source.stops.some(s => s.aiPlanned && s.timeSlot?.trim()) && '请复核调整后的 AI 时段。'}
@@ -91,27 +87,27 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
         <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
           <div className="space-y-3">
             {options.map((option, i) => (
-              <button type="button" key={option.label} aria-pressed={index === i}
-                onClick={() => { setIndex(i); setOriginal(false); }}
-                className="block w-full text-left rounded-2xl border border-slate-200 bg-white p-3 aria-pressed:border-blue-500 aria-pressed:bg-blue-50">
+              <Button variant="ghost" size="sm" type="button" key={option.label} aria-pressed={index === i}
+                onPress={() => { setIndex(i); setOriginal(false); }}
+                className="block w-full text-left bg-white p-3 aria-pressed:border-blue-500 aria-pressed:bg-blue-50 min-w-0">
                 <strong>{option.label}</strong>
                 <span className="block mt-1 text-xs leading-5">
                   {place ? <>通勤 {signed(option.delta)} · 停留 {signed(place.visitMinutes)} · 共 {signed(option.delta + place.visitMinutes)}</>
                     : <>原路线 · {order(source)}<br />建议 · {order(option.day)}</>}
                   {option.estimated && '（估算）'}
                 </span>
-              </button>
+              </Button>
             ))}
             <p className="whitespace-pre-line text-xs text-amber-800 empty:hidden">
               {scheduleWarnings(selected.day, places).join('\n')}
             </p>
-            <button type="button" onClick={() => onApply(selected.day)}
-              className="rounded-xl bg-[#2E4D7B] px-4 py-2 font-semibold text-white">{place ? '确认插入' : '应用优化'}</button>
+            <Button variant="ghost" size="sm" type="button" onPress={() => onApply(selected.day)}
+              className="bg-[#2E4D7B] px-4 py-2 font-semibold text-white min-w-0">{place ? '确认插入' : '应用优化'}</Button>
           </div>
           <div>
-            <button type="button" className="mb-2 text-xs text-blue-800" onClick={() => setOriginal(!original)}>
+            <Button variant="ghost" size="sm" type="button" className="mb-2 text-xs text-blue-800" onPress={() => setOriginal(!original)}>
               当前为{original ? '原路线' : '建议路线'} · 切换对比
-            </button>
+            </Button>
             <div className="h-[45vh] min-h-72 overflow-hidden rounded-2xl">
               <TripMapCanvas mobileLayout selectedPlaceId={null} onSelectPlace={() => {}}
                 focusedDayId={dayId} trip={{ ...trip, days: [shown], places: trip.places.filter(p => visible.has(p.id)) }} />
@@ -119,6 +115,6 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
           </div>
         </div>
       )}
-    </dialog>
+    </Modal>
   );
 }

@@ -1,6 +1,6 @@
-import { GlassOption, GlassSelect } from '@/components/glass/select';
-import { Button } from '@/components/glass/button';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Checkbox, Input, TextArea } from '@heroui/react';
+import { Option, TripSelect } from '@/components/ui/Select';
+import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -257,7 +257,6 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     <Modal
       title="批量导入攻略"
       onDismiss={onClose}
-      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
       className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
@@ -272,14 +271,14 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               </p>
             </div>
           </div>
-          <button
+          <Button variant="ghost" isIconOnly size="sm"
             type="button"
             aria-label="关闭"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
+            onPress={onClose}
+            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
         {step === 'paste' ? (
@@ -287,9 +286,9 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
             {cities.length > 1 && (
               <div className="flex flex-wrap items-center gap-1.5 bg-orange-50/70 border border-orange-200/80 px-3 py-2 rounded-xl text-xs">
                 <span className="font-bold text-orange-900">默认检索城市范围：</span>
-                <button
+                <Button variant="primary" size="sm"
                   type="button"
-                  onClick={() => setScopeCity('all')}
+                  onPress={() => setScopeCity('all')}
                   className={`px-2.5 py-0.5 rounded-lg font-bold transition cursor-pointer ${
                     scopeCity === 'all'
                       ? 'bg-orange-600 text-white'
@@ -297,12 +296,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   }`}
                 >
                   全部 {cities.length} 城智能联搜
-                </button>
+                </Button>
                 {cities.map((c) => (
-                  <button
+                  <Button variant="primary" size="sm"
                     key={c}
                     type="button"
-                    onClick={() => setScopeCity(c)}
+                    onPress={() => setScopeCity(c)}
                     className={`px-2.5 py-0.5 rounded-lg font-bold transition cursor-pointer ${
                       scopeCity === c
                         ? 'bg-orange-600 text-white'
@@ -310,7 +309,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                     }`}
                   >
                     仅 {c}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -320,21 +319,21 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 <FileText className="w-4 h-4 text-rose-500" />
                 直接粘贴小红书攻略正文，或每行/顿号分隔的地名清单：
               </label>
-              <button
+              <Button variant="danger-soft" size="sm"
                 type="button"
-                onClick={() => setRawText(sampleGuideText)}
-                className="text-xs px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium transition cursor-pointer"
+                onPress={() => setRawText(sampleGuideText)}
+                className="text-xs px-2.5 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 font-medium min-w-0"
               >
                 填入攻略示例试试
-              </button>
+              </Button>
             </div>
 
-            <textarea
+            <TextArea
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               rows={9}
               placeholder={`支持单城或多城联游攻略直接粘贴：\n1. 跨城路线：Day1 潮州：牌坊街 -> 广济桥；Day2 汕头：小公园 -> 南澳岛\n2. 攻略段落：🏨住宿：西街民宿；🍜美食：斯丹姜母鸭、秉正堂\n3. 纯地名列表，括号内的备注会自动存为避坑贴士！`}
-              className="w-full p-4 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 leading-relaxed"
+              className="w-full text-sm leading-relaxed"
             />
           </div>
         ) : (
@@ -352,21 +351,21 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <input
+                <Input
                   type="text"
                   value={newWord}
                   onChange={(e) => setNewWord(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleAddManualRow()}
                   placeholder="补充漏掉的地名..."
-                  className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white w-40"
+                  className="px-2.5 text-xs w-40"
                 />
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={handleAddManualRow}
-                  className="px-2.5 py-1.5 bg-slate-800 text-white text-xs rounded-lg hover:bg-slate-900 flex items-center gap-1 cursor-pointer"
+                  onPress={handleAddManualRow}
+                  className="px-2.5 py-1.5 bg-slate-800 text-white text-xs hover:bg-slate-900 flex items-center gap-1 min-w-0"
                 >
                   <Plus className="w-3.5 h-3.5" /> 添加
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -385,23 +384,26 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={row.selected}
-                        onChange={(e) =>
+                      <Checkbox
+                        aria-label="选择导入地点"
+                        isSelected={row.selected}
+                        onChange={selected =>
                           setRows((prev) =>
                             prev.map((r) =>
                               r.rowId === row.rowId
-                                ? { ...r, selected: e.target.checked }
+                                ? { ...r, selected: selected }
                                 : r
                             )
                           )
                         }
-                        className="w-4 h-4 accent-rose-600 rounded cursor-pointer"
-                      />
+                      >
+                        <Checkbox.Content>
+                          <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                        </Checkbox.Content>
+                      </Checkbox>
 
                       <div className="flex flex-wrap items-center gap-1">
-                        <input
+                        <Input
                           type="text"
                           value={row.queryName}
                           onChange={(e) =>
@@ -413,11 +415,11 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                               )
                             )
                           }
-                          className="px-2 py-1 text-sm font-semibold text-slate-800 border border-slate-200 rounded-lg w-32"
+                          className="px-2 text-sm font-semibold w-32"
                         />
 
                         {cities.length > 1 && (
-                          <GlassSelect
+                          <TripSelect
                             value={row.targetCity}
                             onValueChange={(nextValue) =>
                               handleSingleReSearch(
@@ -426,35 +428,35 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                                 nextValue
                               )
                             }
-                            className="px-1.5 py-1 text-xs border border-orange-200 bg-orange-50 text-orange-800 font-semibold rounded-lg"
-                            title="切换该地点所属城市"
+                            className="px-1.5 text-xs text-orange-800 font-semibold"
+                            aria-label="切换该地点所属城市"
                           >
-                            <GlassOption value="all">全选城</GlassOption>
+                            <Option value="all">全选城</Option>
                             {cities.map((c) => (
-                              <GlassOption key={c} value={c}>
+                              <Option key={c} value={c}>
                                 {c}
-                              </GlassOption>
+                              </Option>
                             ))}
-                          </GlassSelect>
+                          </TripSelect>
                         )}
 
-                        <button
+                        <Button variant="danger-soft" isIconOnly size="sm"
                           type="button"
-                          title="重新搜索该词"
-                          onClick={() =>
+                          aria-label="重新搜索该词"
+                          onPress={() =>
                             handleSingleReSearch(
                               row.rowId,
                               row.queryName,
                               row.targetCity
                             )
                           }
-                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 min-w-0"
                         >
                           <Search className="w-3.5 h-3.5" />
-                        </button>
+                        </Button>
                       </div>
 
-                      <GlassSelect
+                      <TripSelect aria-label="地点类别"
                         value={row.category}
                         onValueChange={(nextValue) =>
                           setRows((prev) =>
@@ -468,16 +470,16 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             )
                           )
                         }
-                        className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50"
+                        className="px-2 text-xs"
                       >
                         {Object.entries(CATEGORY_META).map(([k, v]) => (
-                          <GlassOption key={k} value={k}>
+                          <Option key={k} value={k}>
                             {v.emoji} {v.shortLabel}
-                          </GlassOption>
+                          </Option>
                         ))}
-                      </GlassSelect>
+                      </TripSelect>
 
-                      <GlassSelect
+                      <TripSelect aria-label="地点优先级"
                         value={row.priority}
                         onValueChange={(nextValue) =>
                           setRows((prev) =>
@@ -491,11 +493,11 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             )
                           )
                         }
-                        className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50"
+                        className="px-2 text-xs"
                       >
-                        <GlassOption value="confirmed">⭐ 必去</GlassOption>
-                        <GlassOption value="candidate">🤔 备选</GlassOption>
-                      </GlassSelect>
+                        <Option value="confirmed">⭐ 必去</Option>
+                        <Option value="candidate">🤔 备选</Option>
+                      </TripSelect>
 
                       <div className="flex-1 min-w-[80%] sm:min-w-[190px]">
                         {row.searching ? (
@@ -503,7 +505,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             <Loader2 className="w-3.5 h-3.5 animate-spin" /> 搜索坐标中...
                           </span>
                         ) : row.options.length > 0 ? (
-                          <GlassSelect
+                          <TripSelect aria-label="匹配地点"
                             value={chosenPoi?.id || ''}
                             onValueChange={(nextValue) => {
                               const picked = row.options.find(
@@ -523,15 +525,15 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                                 )
                               );
                             }}
-                            className="w-full px-2.5 py-1 text-xs border border-emerald-200 bg-emerald-50/50 text-emerald-900 rounded-lg truncate"
+                            className="w-full px-2.5 text-xs text-emerald-900 truncate"
                           >
                             {row.options.map((opt) => (
-                              <GlassOption key={opt.id} value={opt.id}>
+                              <Option key={opt.id} value={opt.id}>
                                 📍 {opt.city ? `[${opt.city}] ` : ''}
                                 {opt.name} — {opt.address || opt.district}
-                              </GlassOption>
+                              </Option>
                             ))}
-                          </GlassSelect>
+                          </TripSelect>
                         ) : row.searched ? (
                           <span className="text-xs text-amber-600 flex items-center gap-1">
                             <MapPin className="w-3.5 h-3.5" /> 未搜到精确点（可改名重搜或配置高德Key）
@@ -539,17 +541,17 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         ) : null}
                       </div>
 
-                      <button
+                      <Button variant="danger-soft" isIconOnly size="sm"
                         type="button"
-                        onClick={() =>
+                        onPress={() =>
                           setRows((prev) =>
                             prev.filter((r) => r.rowId !== row.rowId)
                           )
                         }
-                        className="p-1 text-slate-400 hover:text-red-500 rounded cursor-pointer"
+                        className="p-1 text-slate-400 hover:text-red-500 min-w-0"
                       >
                         <Trash2 className="w-4 h-4" />
-                      </button>
+                      </Button>
                     </div>
 
                     {row.note && (
@@ -571,18 +573,18 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 支持单城或 1～5 城联游攻略智能拆词与分城归属
               </span>
               <div className="flex gap-2.5">
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 rounded-xl cursor-pointer"
+                  onPress={onClose}
+                  className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 min-w-0"
                 >
                   取消
-                </button>
-                <Button variant="default" size="custom"
+                </Button>
+                <Button variant="primary" size="sm"
                   type="button"
-                  disabled={!rawText.trim()}
-                  onClick={handleExtract}
-                  className="px-5 py-2 text-sm font-semibold disabled:opacity-40 flex gap-1.5 cursor-pointer"
+                  isDisabled={!rawText.trim()}
+                  onPress={handleExtract}
+                  className="text-sm flex gap-1.5"
                 >
                   <Sparkles className="w-4 h-4" /> 智能提取并定位
                 </Button>
@@ -591,33 +593,33 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           ) : (
             <>
               <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
-                <button
+                <Button variant="ghost" size="sm"
                   type="button"
-                  onClick={() => setStep('paste')}
-                  className="text-slate-600 hover:text-slate-900 underline mr-2 cursor-pointer"
+                  onPress={() => setStep('paste')}
+                  className="text-slate-600 hover:text-slate-900 underline mr-2"
                 >
                   ← 返回修改文本
-                </button>
+                </Button>
                 <span className="text-slate-700 font-medium">导入位置：</span>
-                <GlassSelect
+                <TripSelect aria-label="导入位置："
                   value={assignDayId}
                   onValueChange={(nextValue) => setAssignDayId(nextValue)}
-                  className="max-w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800"
+                  className="max-w-full px-2.5 font-medium"
                 >
-                  <GlassOption value="pool">📥 先放入「待定候选池」（推荐，看图后再排天）</GlassOption>
+                  <Option value="pool">📥 先放入「待定候选池」（推荐，看图后再排天）</Option>
                   {days.map((d) => (
-                    <GlassOption key={d.id} value={d.id}>
+                    <Option key={d.id} value={d.id}>
                       📅 直接追加到 Day {d.dayNumber} 末尾并自动连线
-                    </GlassOption>
+                    </Option>
                   ))}
-                </GlassSelect>
+                </TripSelect>
               </div>
 
-              <Button variant="default" size="custom"
+              <Button variant="primary" size="sm"
                 type="button"
-                disabled={matchedSelectedCount === 0 || batchSearching}
-                onClick={handleConfirmImport}
-                className="px-5 py-2 text-sm font-semibold disabled:opacity-40 flex gap-1.5 cursor-pointer"
+                isDisabled={matchedSelectedCount === 0 || batchSearching}
+                onPress={handleConfirmImport}
+                className="text-sm flex gap-1.5"
               >
                 <Check className="w-4 h-4" /> 一键落点到地图 ({matchedSelectedCount})
               </Button>

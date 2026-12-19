@@ -1,6 +1,5 @@
-import { Button } from '@/components/glass/button';
-import { toast } from 'sonner';
-import { Modal } from '@/components/glass/dialog';
+import { Button, Checkbox, toast } from '@heroui/react';
+import { Modal } from '@/components/ui/Modal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toPng } from 'html-to-image';
@@ -1124,7 +1123,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       triggerDownload(dataUrl, `${safeTripName}_A4行程卡${suffix}.png`);
     } catch (err) {
       console.error('Export A4 PNG failed:', err);
-      toast.error('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
+      toast.danger('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
     } finally {
       setExportingImg(false);
       setExportStatus('');
@@ -1158,7 +1157,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       }
     } catch (err) {
       console.error('Export all A4 PNGs failed:', err);
-      toast.error('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
+      toast.danger('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
     } finally {
       setExportingImg(false);
       setExportStatus('');
@@ -1196,7 +1195,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       triggerDownload(dataUrl, `${safeTripName}_完整长图行程单.png`);
     } catch (err) {
       console.error('Export long PNG failed:', err);
-      toast.error('导出高清长图失败，请重试');
+      toast.danger('导出高清长图失败，请重试');
     } finally {
       setExportingImg(false);
       setExportStatus('');
@@ -1234,7 +1233,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       onImportTripJson(imported);
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'JSON 文件格式不正确');
+      toast.danger(err instanceof Error ? err.message : 'JSON 文件格式不正确');
     }
   };
 
@@ -1253,10 +1252,9 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       <Modal
         title="导出行程"
         onDismiss={() => { if (!exportingImg) onClose(); }}
-        overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/24 p-3 sm:p-4"
         className="rounded-3xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh]"
       >
-          {/* Top Action Bar (Restrained Translucent Glass Bar) */}
+          {/* Top Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 bg-white/40 border-b border-slate-900/[0.08] shrink-0">
             <div className="flex items-center gap-3">
               <div>
@@ -1270,11 +1268,11 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               {viewMode === 'a4' ? (
                 <>
-                  <Button variant="default" size="custom"
+                  <Button variant="primary" size="sm"
                     type="button"
-                    onClick={handleDownloadAllA4Pages}
-                    disabled={exportingImg}
-                    className="px-3.5 py-2 text-xs font-semibold flex gap-1.5 cursor-pointer disabled:opacity-50"
+                    onPress={handleDownloadAllA4Pages}
+                    isDisabled={exportingImg}
+                    className="text-xs flex gap-1.5"
                   >
                     {exportingImg ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1288,22 +1286,22 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       : '下载 A4 高清图 (PNG)'}
                   </Button>
 
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={handlePrintA4}
-                    className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/65 hover:bg-white/95 border border-white/80 text-slate-800 flex items-center gap-1.5 cursor-pointer transition"
-                    title="直接调用系统打印或另存为精确 A4 分页 PDF"
+                    onPress={handlePrintA4}
+                    className="px-3.5 py-2 text-xs font-semibold bg-white/65 hover:bg-white/95 text-slate-800 flex items-center gap-1.5 min-w-0"
+                    aria-label="直接调用系统打印或另存为精确 A4 分页 PDF"
                   >
                     <Printer className="w-4 h-4 text-slate-600" />
                     打印 / 存 PDF
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <Button variant="default" size="custom"
+                <Button variant="primary" size="sm"
                   type="button"
-                  onClick={handleDownloadLongPng}
-                  disabled={exportingImg}
-                  className="px-4 py-2 text-xs font-semibold flex gap-1.5 cursor-pointer disabled:opacity-50"
+                  onPress={handleDownloadLongPng}
+                  isDisabled={exportingImg}
+                  className="text-xs flex gap-1.5"
                 >
                   {exportingImg ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1314,10 +1312,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 </Button>
               )}
 
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={handleCopyMarkdown}
-                className="px-3 py-2 rounded-xl text-xs font-semibold bg-white/55 hover:bg-white/85 border border-white/75 text-slate-800 flex items-center gap-1.5 cursor-pointer transition"
+                onPress={handleCopyMarkdown}
+                className="px-3 py-2 text-xs font-semibold bg-white/55 hover:bg-white/85 text-slate-800 flex items-center gap-1.5 min-w-0"
               >
                 {copiedMd ? (
                   <Check className="w-4 h-4 text-emerald-600" />
@@ -1325,16 +1323,16 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   <Copy className="w-4 h-4 text-slate-600" />
                 )}
                 {copiedMd ? '已复制' : '复制 Markdown'}
-              </button>
+              </Button>
 
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
-                onClick={handleDownloadJson}
-                className="px-2.5 py-2 rounded-xl text-xs font-medium bg-white/45 hover:bg-white/80 border border-white/70 text-slate-700 flex items-center gap-1 cursor-pointer transition"
-                title="备份工程文件"
+                onPress={handleDownloadJson}
+                className="px-2.5 py-2 text-xs font-medium bg-white/45 hover:bg-white/80 text-slate-700 flex items-center gap-1 min-w-0"
+                aria-label="备份工程文件"
               >
                 <Download className="w-3.5 h-3.5" /> JSON
-              </button>
+              </Button>
 
               <label
                 className="px-2.5 py-2 rounded-xl text-xs font-medium bg-white/45 hover:bg-white/80 border border-white/70 text-slate-700 flex items-center gap-1 cursor-pointer transition"
@@ -1349,14 +1347,14 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 />
               </label>
 
-              <button
+              <Button variant="ghost" isIconOnly size="sm"
                 type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 ml-0.5 cursor-pointer transition"
+                onPress={onClose}
+                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 ml-0.5 min-w-0"
                 aria-label="关闭导出弹窗"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -1365,9 +1363,9 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               {/* View Mode Tabs */}
               <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
-                <button
+                <Button variant="primary" size="sm"
                   type="button"
-                  onClick={() => setViewMode('a4')}
+                  onPress={() => setViewMode('a4')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                     viewMode === 'a4'
                       ? 'bg-slate-900 text-white shadow-2xs'
@@ -1385,10 +1383,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   >
                     {a4Plan.pages.length}页
                   </span>
-                </button>
-                <button
+                </Button>
+                <Button variant="primary" size="sm"
                   type="button"
-                  onClick={() => setViewMode('long')}
+                  onPress={() => setViewMode('long')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                     viewMode === 'long'
                       ? 'bg-slate-900 text-white shadow-2xs'
@@ -1397,7 +1395,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 >
                   <Smartphone className="w-3.5 h-3.5" />
                   手机高清长图
-                </button>
+                </Button>
               </div>
 
               {/* Options Controls */}
@@ -1406,9 +1404,9 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   <>
                     {/* Detail Mode */}
                     <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => setDetailMode('full')}
+                        onPress={() => setDetailMode('full')}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                           detailMode === 'full'
                             ? 'bg-white text-slate-900 shadow-2xs'
@@ -1416,10 +1414,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                         }`}
                       >
                         完整信息
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => setDetailMode('compact')}
+                        onPress={() => setDetailMode('compact')}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                           detailMode === 'compact'
                             ? 'bg-white text-slate-900 shadow-2xs'
@@ -1427,14 +1425,14 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                         }`}
                       >
                         精简版
-                      </button>
+                      </Button>
                     </div>
 
                     {/* Color Theme */}
                     <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => setColorTheme('eco')}
+                        onPress={() => setColorTheme('eco')}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                           colorTheme === 'eco'
                             ? 'bg-white text-slate-900 shadow-2xs'
@@ -1442,10 +1440,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                         }`}
                       >
                         省墨浅色
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => setColorTheme('vivid')}
+                        onPress={() => setColorTheme('vivid')}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
                           colorTheme === 'vivid'
                             ? 'bg-white text-slate-900 shadow-2xs'
@@ -1453,41 +1451,41 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                         }`}
                       >
                         彩色标题
-                      </button>
+                      </Button>
                     </div>
 
-                    <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={showCutLines}
-                        onChange={(e) => setShowCutLines(e.target.checked)}
-                        className="accent-slate-900"
-                      />
-                      <Scissors className="w-3 h-3 text-slate-500" />
+                    <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
+                      isSelected={showCutLines}
+                      onChange={selected => setShowCutLines(selected)}
+                    >
+                      <Checkbox.Content>
+                        <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                        <Scissors className="w-3 h-3 text-slate-500" />
                       裁切线与白边
-                    </label>
+                      </Checkbox.Content>
+                    </Checkbox>
 
-                    <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={showMemoBox}
-                        onChange={(e) => setShowMemoBox(e.target.checked)}
-                        className="accent-slate-900"
-                      />
-                      手写备忘区
-                    </label>
+                    <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
+                      isSelected={showMemoBox}
+                      onChange={selected => setShowMemoBox(selected)}
+                    >
+                      <Checkbox.Content>
+                        <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                        手写备忘区
+                      </Checkbox.Content>
+                    </Checkbox>
                   </>
                 )}
 
-                <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={showCost}
-                    onChange={(e) => setShowCost(e.target.checked)}
-                    className="accent-slate-900"
-                  />
-                  显示费用
-                </label>
+                <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
+                  isSelected={showCost}
+                  onChange={selected => setShowCost(selected)}
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                    显示费用
+                  </Checkbox.Content>
+                </Checkbox>
               </div>
             </div>
 
@@ -1502,10 +1500,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   const isWide = ctrl.effectiveSpan === 'wide';
                   const isManual = ctrl.override !== 'auto';
                   return (
-                    <button
+                    <Button variant="ghost" size="sm"
                       key={ctrl.cardKey}
                       type="button"
-                      onClick={() =>
+                      onPress={() =>
                         handleToggleCardSpan(
                           ctrl.cardKey,
                           ctrl.effectiveSpan,
@@ -1517,7 +1515,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                           ? 'bg-indigo-50 border-indigo-300 text-indigo-900'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
-                      title={`当前：${isWide ? '横向占两格（A5双栏）' : '四分之一格（A6竖卡）'}${
+                      aria-label={`当前：${isWide ? '横向占两格（A5双栏）' : '四分之一格（A6竖卡）'}${
                         isManual ? '（已手动切换）' : '（自动判定）'
                       }，点击切换`}
                     >
@@ -1543,18 +1541,18 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       {isManual && (
                         <span className="text-[9px] text-indigo-600">手</span>
                       )}
-                    </button>
+                    </Button>
                   );
                 })}
                 {hasManualOverride && (
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
-                    onClick={() => setSizeOverrides({})}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer ml-1"
+                    onPress={() => setSizeOverrides({})}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 ml-1 min-w-0"
                   >
                     <RotateCcw className="w-3 h-3" />
                     恢复自动
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -1573,15 +1571,15 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       <span className="font-bold text-slate-700">
                         📄 A4 第 {page.pageNumber} / {page.totalPages} 页（竖版 210×297mm · 300DPI）
                       </span>
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => handleDownloadSingleA4Page(idx)}
-                        disabled={exportingImg}
-                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-[11px] font-semibold text-slate-700 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        onPress={() => handleDownloadSingleA4Page(idx)}
+                        isDisabled={exportingImg}
+                        className="px-2.5 py-1 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 flex items-center gap-1 min-w-0"
                       >
                         <Download className="w-3 h-3" />
                         仅下载第 {page.pageNumber} 页 PNG
-                      </button>
+                      </Button>
                     </div>
 
                     <A4SheetView
