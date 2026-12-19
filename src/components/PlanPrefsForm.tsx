@@ -1,5 +1,4 @@
-import { Select } from 'radix-ui';
-import { Check, ChevronDown } from 'lucide-react';
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import type React from 'react';
 import type { PlanPrefs } from '../types/trip';
 
@@ -21,24 +20,11 @@ function PreferenceSelect<T extends string>({ label, value, options, onChange }:
   return (
     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
       <span className="w-14 shrink-0">{label}</span>
-      <Select.Root value={value} onValueChange={(next) => onChange(next as T)}>
-        <Select.Trigger aria-label={label} className={`${inputCls} flex flex-1 items-center justify-between gap-1`}>
-          <Select.Value />
-          <Select.Icon><ChevronDown size={14} /></Select.Icon>
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Content position="popper" sideOffset={4} className="glass-thick z-[2250] min-w-(--radix-select-trigger-width) rounded-xl p-1 shadow-lg">
-            <Select.Viewport>
-              {(Object.keys(options) as T[]).map((key) => (
-                <Select.Item key={key} value={key} className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-xs outline-none data-highlighted:bg-sky-100">
-                  <Select.ItemText>{options[key]}</Select.ItemText>
-                  <Select.ItemIndicator><Check size={14} /></Select.ItemIndicator>
-                </Select.Item>
-              ))}
-            </Select.Viewport>
-          </Select.Content>
-        </Select.Portal>
-      </Select.Root>
+      <GlassSelect aria-label={label} className={`${inputCls} flex-1`} value={value} onValueChange={(next) => onChange(next as T)}>
+        {(Object.keys(options) as T[]).map((key) => (
+          <GlassOption key={key} value={key}>{options[key]}</GlassOption>
+        ))}
+      </GlassSelect>
     </div>
   );
 }

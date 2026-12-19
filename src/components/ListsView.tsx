@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { Check, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -191,20 +192,20 @@ function GroupCard({
                 </span>
               )}
               {travelers.length > 0 && (
-                <select
+                <GlassSelect
                   className="max-w-20 cursor-pointer truncate rounded-full border border-white/60 bg-white/50 px-1 py-1 text-xs text-slate-700"
                   aria-label={`${item.text}的负责人`}
                   value={assignee?.id ?? ''}
                   style={{ borderColor: assignee?.color }}
-                  onChange={(e) => patch(item.id, { assigneeId: e.target.value || undefined })}
+                  onValueChange={(nextValue) => patch(item.id, { assigneeId: nextValue || undefined })}
                 >
-                  <option value="">未分配</option>
+                  <GlassOption value="">未分配</GlassOption>
                   {travelers.map((t) => (
-                    <option key={t.id} value={t.id}>
+                    <GlassOption key={t.id} value={t.id}>
                       {t.name}
-                    </option>
+                    </GlassOption>
                   ))}
-                </select>
+                </GlassSelect>
               )}
               <button
                 type="button"
@@ -362,11 +363,11 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
                 setCreating(false);
               }}
             >
-              <select name="icon" aria-label="分组图标" className={input}>
+              <GlassSelect name="icon" defaultValue="📋" aria-label="分组图标" className={input}>
                 {['📋', '🗓️', '🧳', '🛍️', '📷', '🎒', '💊', '🍜'].map((icon) => (
-                  <option key={icon}>{icon}</option>
+                  <GlassOption key={icon} value={icon}>{icon}</GlassOption>
                 ))}
-              </select>
+              </GlassSelect>
               <input
                 className={`${input} flex-1`}
                 name="title"

@@ -1,7 +1,9 @@
+import { GlassAutocomplete } from '@/components/glass/autocomplete';
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
@@ -125,7 +127,6 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
   onSyncAirport,
   onOpenFlightKeyModal,
 }) => {
-  const uid = useId();
   const [mode, setMode] = useState<BigTransportKind>(() =>
     isTrainTransport(flight) ? 'train' : 'flight'
   );
@@ -651,12 +652,12 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                   className="w-full text-lg font-black text-slate-900 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200"
                 />
                 {hasTrainStops ? (
-                  <select
+                  <GlassSelect
                     value={stripStationSuffix(flight.depAirport)}
-                    onChange={(e) => {
+                    onValueChange={(nextValue) => {
                       const next = applyTrainStopSelection(
                         flight,
-                        e.target.value,
+                        nextValue,
                         flight.arrAirport
                       );
                       onChange(next);
@@ -664,50 +665,42 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     className="w-full text-xs font-semibold text-slate-700 bg-violet-50/60 border border-violet-200 rounded-lg px-2 py-1"
                   >
                     {flight.stops!.slice(0, -1).map((s, idx) => (
-                      <option
+                      <GlassOption
                         key={`${s.stationName}_${idx}`}
                         value={stripStationSuffix(s.stationName)}
                       >
                         {ensureStationSuffix(s.stationName)} (
                         {s.startTime !== '----' ? `${s.startTime}开` : s.arriveTime}
                         )
-                      </option>
+                      </GlassOption>
                     ))}
-                  </select>
+                  </GlassSelect>
                 ) : isTrain ? (
-                  <>
-                    <input
-                      type="text"
-                      list={`${uid}_dep_stations`}
-                      value={flight.depAirport}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const picked = depStationChoices.find(
-                          (s) => s.name === val
-                        );
-                        updateField({
-                          depAirport: val,
-                          depCity: picked?.city || flight.depCity,
-                        });
-                      }}
-                      placeholder="如 上海虹桥站"
-                      className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
-                    />
-                    <datalist id={`${uid}_dep_stations`}>
-                      {depStationChoices.map((s) => (
-                        <option key={s.name} value={s.name} />
-                      ))}
-                    </datalist>
-                  </>
-                ) : depAirportChoices.length > 1 ? (
-                  <select
+                  <GlassAutocomplete
+                    label="出发站"
+                    options={depStationChoices.map((station) => station.name)}
                     value={flight.depAirport}
-                    onChange={(e) => {
-                      const picked = depAirportChoices.find(
-                        (a) => a.name === e.target.value
+                    onValueChange={(val) => {
+                      const picked = depStationChoices.find(
+                        (s) => s.name === val
                       );
                       updateField({
-                        depAirport: e.target.value,
+                        depAirport: val,
+                        depCity: picked?.city || flight.depCity,
+                      });
+                    }}
+                    placeholder="如 上海虹桥站"
+                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                  />
+                ) : depAirportChoices.length > 1 ? (
+                  <GlassSelect
+                    value={flight.depAirport}
+                    onValueChange={(nextValue) => {
+                      const picked = depAirportChoices.find(
+                        (a) => a.name === nextValue
+                      );
+                      updateField({
+                        depAirport: nextValue,
                         depIata: picked?.iata || flight.depIata,
                         depCity: picked?.city || flight.depCity,
                       });
@@ -715,11 +708,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
                   >
                     {depAirportChoices.map((a) => (
-                      <option key={a.iata} value={a.name}>
+                      <GlassOption key={a.iata} value={a.name}>
                         {a.name} ({a.iata})
-                      </option>
+                      </GlassOption>
                     ))}
-                  </select>
+                  </GlassSelect>
                 ) : (
                   <input
                     type="text"
@@ -770,18 +763,18 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     {isTrain ? '到站时间' : '到达时间'}
                   </span>
                   {isTrain ? (
-                    <select
+                    <GlassSelect
                       value={flight.arriveDayDiff || 0}
-                      onChange={(e) =>
-                        updateField({ arriveDayDiff: Number(e.target.value) || 0 })
+                      onValueChange={(nextValue) =>
+                        updateField({ arriveDayDiff: Number(nextValue) || 0 })
                       }
                       className="text-[10px] font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded border-0 cursor-pointer"
                       title="跨夜/跨天到达"
                     >
-                      <option value={0}>当日到达</option>
-                      <option value={1}>次日 (+1天)</option>
-                      <option value={2}>第三日 (+2天)</option>
-                    </select>
+                      <GlassOption value={0}>当日到达</GlassOption>
+                      <GlassOption value={1}>次日 (+1天)</GlassOption>
+                      <GlassOption value={2}>第三日 (+2天)</GlassOption>
+                    </GlassSelect>
                   ) : (
                     <input
                       type="text"
@@ -803,13 +796,13 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                   className="w-full text-lg font-black text-slate-900 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200"
                 />
                 {hasTrainStops ? (
-                  <select
+                  <GlassSelect
                     value={stripStationSuffix(flight.arrAirport)}
-                    onChange={(e) => {
+                    onValueChange={(nextValue) => {
                       const next = applyTrainStopSelection(
                         flight,
                         flight.depAirport,
-                        e.target.value
+                        nextValue
                       );
                       onChange(next);
                     }}
@@ -818,7 +811,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     {flight.stops!
                       .slice(Math.max(1, currentDepStopIdx + 1))
                       .map((s, idx) => (
-                        <option
+                        <GlassOption
                           key={`${s.stationName}_${idx}`}
                           value={stripStationSuffix(s.stationName)}
                         >
@@ -827,43 +820,35 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                             ? `${s.arriveTime}到`
                             : s.startTime}
                           {s.arriveDayDiff > 0 ? ` +${s.arriveDayDiff}天` : ''})
-                        </option>
+                        </GlassOption>
                       ))}
-                  </select>
+                  </GlassSelect>
                 ) : isTrain ? (
-                  <>
-                    <input
-                      type="text"
-                      list={`${uid}_arr_stations`}
-                      value={flight.arrAirport}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const picked = arrStationChoices.find(
-                          (s) => s.name === val
-                        );
-                        updateField({
-                          arrAirport: val,
-                          arrCity: picked?.city || flight.arrCity,
-                        });
-                      }}
-                      placeholder="如 泉州站"
-                      className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
-                    />
-                    <datalist id={`${uid}_arr_stations`}>
-                      {arrStationChoices.map((s) => (
-                        <option key={s.name} value={s.name} />
-                      ))}
-                    </datalist>
-                  </>
-                ) : arrAirportChoices.length > 1 ? (
-                  <select
+                  <GlassAutocomplete
+                    label="到达站"
+                    options={arrStationChoices.map((station) => station.name)}
                     value={flight.arrAirport}
-                    onChange={(e) => {
-                      const picked = arrAirportChoices.find(
-                        (a) => a.name === e.target.value
+                    onValueChange={(val) => {
+                      const picked = arrStationChoices.find(
+                        (s) => s.name === val
                       );
                       updateField({
-                        arrAirport: e.target.value,
+                        arrAirport: val,
+                        arrCity: picked?.city || flight.arrCity,
+                      });
+                    }}
+                    placeholder="如 泉州站"
+                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
+                  />
+                ) : arrAirportChoices.length > 1 ? (
+                  <GlassSelect
+                    value={flight.arrAirport}
+                    onValueChange={(nextValue) => {
+                      const picked = arrAirportChoices.find(
+                        (a) => a.name === nextValue
+                      );
+                      updateField({
+                        arrAirport: nextValue,
                         arrIata: picked?.iata || flight.arrIata,
                         arrCity: picked?.city || flight.arrCity,
                       });
@@ -871,11 +856,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1"
                   >
                     {arrAirportChoices.map((a) => (
-                      <option key={a.iata} value={a.name}>
+                      <GlassOption key={a.iata} value={a.name}>
                         {a.name} ({a.iata})
-                      </option>
+                      </GlassOption>
                     ))}
-                  </select>
+                  </GlassSelect>
                 ) : (
                   <input
                     type="text"

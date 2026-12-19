@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { ConfirmAction } from '@/components/glass/confirm-action';
 import { ArrowRight, Plus, RefreshCw, Route } from 'lucide-react';
@@ -216,27 +217,27 @@ function LegEditor({
             {field('title', '标题（必填）', 'text', 300)}
             <label className="space-y-1">
               <span>交通方式</span>
-              <select name="kind" className={input} defaultValue={leg.kind}>
+              <GlassSelect name="kind" className={input} defaultValue={leg.kind}>
                 {Object.entries(kinds).map(([id, label]) => (
-                  <option key={id} value={id}>
+                  <GlassOption key={id} value={id}>
                     {label}
-                  </option>
+                  </GlassOption>
                 ))}
-              </select>
+              </GlassSelect>
             </label>
             {field('code', '车次 / 航班号', 'text', 100)}
             {field('carrier', '承运方')}
             {field('date', '出发日期', 'date')}
             <label className="min-w-0 space-y-1">
               <span>关联行程</span>
-              <select name="dayId" className={input} defaultValue={leg.dayId}>
-                <option value="">不关联</option>
+              <GlassSelect name="dayId" className={input} defaultValue={leg.dayId}>
+                <GlassOption value="">不关联</GlassOption>
                 {trip.days.map((day) => (
-                  <option key={day.id} value={day.id}>
+                  <GlassOption key={day.id} value={day.id}>
                     第 {day.dayNumber} 天 · {day.date || day.title}
-                  </option>
+                  </GlassOption>
                 ))}
-              </select>
+              </GlassSelect>
             </label>
             {field('depLocation', '出发地', 'text', 300)}
             {field('arrLocation', '目的地', 'text', 300)}

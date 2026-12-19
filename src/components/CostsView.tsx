@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { Button } from '@/components/glass/button';
 import { toast } from 'sonner';
@@ -578,11 +579,11 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
         <h2 className={heading}><ReceiptText />账单明细 <span className={muted}>{filtered.length} 笔 · {money(groups.reduce((sum, g) => sum + g.total, 0))}</span></h2>
         <div className="flex items-center gap-2">
           {hasFilters && <button className="text-[#4A6FA5] cursor-pointer" type="button" onClick={() => onFilter({})}>清空筛选</button>}
-          <select aria-label="筛选日期" value={filters.day || ''} onChange={(e) => onFilter({ ...filters, day: e.target.value })}
+          <GlassSelect aria-label="筛选日期" value={filters.day || ''} onValueChange={(nextValue) => onFilter({ ...filters, day: nextValue })}
             className="tripmap-glass-input max-w-40 rounded-full px-3 py-1.5">
-            <option value="">全部日期</option>
-            {days.map((d) => <option key={d.key} value={d.key}>{d.label} {d.dayId ? d.date : d.subLabel}</option>)}
-          </select>
+            <GlassOption value="">全部日期</GlassOption>
+            {days.map((d) => <GlassOption key={d.key} value={d.key}>{d.label} {d.dayId ? d.date : d.subLabel}</GlassOption>)}
+          </GlassSelect>
         </div>
       </div>
       {stats.length > 0 && (

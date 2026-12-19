@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { ConfirmAction } from '@/components/glass/confirm-action';
 import { Button } from '@/components/glass/button';
 import { Modal } from '@/components/glass/dialog';
@@ -785,23 +786,23 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     placeholder="备注昵称（如：给小明，可选）"
                     className="sm:col-span-5 px-3 py-2 rounded-xl tripmap-glass-input text-xs text-slate-900"
                   />
-                  <select
+                  <GlassSelect
                     value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as UserRole)}
+                    onValueChange={(nextValue) => setInviteRole(nextValue as UserRole)}
                     className="sm:col-span-2 px-2.5 py-2 rounded-xl tripmap-glass-input text-xs text-slate-800"
                   >
-                    <option value="member">普通成员</option>
-                    <option value="admin">管理员</option>
-                  </select>
-                  <select
+                    <GlassOption value="member">普通成员</GlassOption>
+                    <GlassOption value="admin">管理员</GlassOption>
+                  </GlassSelect>
+                  <GlassSelect
                     value={inviteHours}
-                    onChange={(e) => setInviteHours(Number(e.target.value))}
+                    onValueChange={(nextValue) => setInviteHours(Number(nextValue))}
                     className="sm:col-span-2 px-2.5 py-2 rounded-xl tripmap-glass-input text-xs text-slate-800"
                   >
-                    <option value={24}>24小时有效</option>
-                    <option value={24 * 7}>7天有效</option>
-                    <option value={24 * 30}>30天有效</option>
-                  </select>
+                    <GlassOption value={24}>24小时有效</GlassOption>
+                    <GlassOption value={24 * 7}>7天有效</GlassOption>
+                    <GlassOption value={24 * 30}>30天有效</GlassOption>
+                  </GlassSelect>
                   <Button variant="default" size="custom"
                     type="submit"
                     disabled={creatingInvite}

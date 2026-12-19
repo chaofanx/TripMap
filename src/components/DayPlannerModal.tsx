@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { Modal } from '@/components/glass/dialog';
 import { planningDay } from '../utils/planning';
@@ -1515,17 +1516,17 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         {it.kind === 'search' && (
                           <div className="space-y-1">
                             {resolved?.options.length ? (
-                              <select
+                              <GlassSelect
                                 value={resolved.choice}
-                                onChange={(e) => setChoice(day.id, it.key, Number(e.target.value))}
+                                onValueChange={(nextValue) => setChoice(day.id, it.key, Number(nextValue))}
                                 className="w-full px-2 py-1 text-xs border border-emerald-300 rounded-lg bg-white"
                               >
                                 {resolved.options.map((o, oi) => (
-                                  <option key={o.id + oi} value={oi}>
+                                  <GlassOption key={o.id + oi} value={oi}>
                                     📍 {o.name} — {o.address || o.district}
-                                  </option>
+                                  </GlassOption>
                                 ))}
-                              </select>
+                              </GlassSelect>
                             ) : (
                               <div className="text-xs text-amber-700">
                                 没搜到「{it.searchKeyword}」的结果，无法加入（可配置高德 Key 后重试）

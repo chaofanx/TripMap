@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { useEffect, useRef, useState } from 'react';
 import type { AmapConfig, PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { computeRouteSegment } from '../services/mapService';
@@ -70,14 +71,14 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
       className="m-auto w-[min(94vw,960px)] max-h-[90dvh] overflow-auto rounded-3xl bg-slate-50 p-5 text-sm text-slate-800 shadow-xl backdrop:bg-slate-900/35">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto font-bold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
-        <select aria-label="选择日期" className="rounded-lg border bg-white p-2" value={dayId}
-          disabled={loading} onChange={e => {
-            setDayId(e.target.value);
+        <GlassSelect aria-label="选择日期" className="rounded-lg border bg-white p-2" value={dayId}
+          disabled={loading} onValueChange={(nextValue) => {
+            setDayId(nextValue);
             setOptions([]);
             setMessage('');
           }}>
-          {trip.days.map(d => <option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</option>)}
-        </select>
+          {trip.days.map(d => <GlassOption key={d.id} value={d.id}>D{d.dayNumber} {d.date}</GlassOption>)}
+        </GlassSelect>
         {!selected && <button type="button" className="rounded-xl bg-[#2E4D7B] px-4 py-2 text-white"
           disabled={loading} onClick={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</button>}
         <button type="button" className="px-2 py-2" onClick={onClose}>取消</button>

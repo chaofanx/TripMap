@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { useEffect, useState } from 'react';
 import { Navigation } from 'lucide-react';
@@ -69,14 +70,14 @@ function DayCard({ preview, storageKey, day, now, places, navigationUrl }: {
       </div>
       {stop ? (
         <>
-          <select className="block w-full min-w-0 truncate rounded-xl bg-white/75 p-2 text-sm font-bold"
-            aria-label="手选下一站" value={stop.id} onChange={e => save({ ...progress, selected: e.target.value })}>
+          <GlassSelect className="w-full min-w-0 truncate rounded-xl bg-white/75 p-2 text-sm font-bold"
+            aria-label="手选下一站" value={stop.id} onValueChange={(nextValue) => save({ ...progress, selected: nextValue })}>
             {day.stops.map((s, i) => (
-              <option key={s.id} value={s.id} disabled={progress.arrived.includes(s.id)}>
+              <GlassOption key={s.id} value={s.id} disabled={progress.arrived.includes(s.id)}>
                 {i + 1}. {s.timeSlot} {places[s.placeId]?.name || '地点已失效'}{progress.arrived.includes(s.id) && ' · 已到达'}
-              </option>
+              </GlassOption>
             ))}
-          </select>
+          </GlassSelect>
           {previous ? (
             <p>从 {places[previous.placeId]?.name || '上站'} 出发 · {leg
               ? `${TRANSPORT_META[leg.mode].short} ${formatDistance(leg.distanceMeters)} · ${formatDuration(leg.durationMinutes)}${!leg.isRealRoute && !leg.customDuration ? '（估算）' : ''}`

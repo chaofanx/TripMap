@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { toast } from 'sonner';
 import { Modal } from '@/components/glass/dialog';
@@ -152,10 +153,10 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 分类图标
               </label>
-              <select
+              <GlassSelect
                 value={draft.category}
-                onChange={(e) => {
-                  const nextCat = e.target.value as PlaceCategory;
+                onValueChange={(nextValue) => {
+                  const nextCat = nextValue as PlaceCategory;
                   setDraft({
                     ...draft,
                     category: nextCat,
@@ -168,27 +169,27 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl bg-white"
               >
                 {Object.entries(CATEGORY_META).map(([k, v]) => (
-                  <option key={k} value={k}>
+                  <GlassOption key={k} value={k}>
                     {v.emoji} {v.label}
-                  </option>
+                  </GlassOption>
                 ))}
-              </select>
+              </GlassSelect>
             </div>
 
             <div className="sm:col-span-3">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 想去程度
               </label>
-              <select
+              <GlassSelect
                 value={draft.priority}
-                onChange={(e) =>
-                  setDraft({ ...draft, priority: e.target.value as PlacePriority })
+                onValueChange={(nextValue) =>
+                  setDraft({ ...draft, priority: nextValue as PlacePriority })
                 }
                 className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl bg-white"
               >
-                <option value="confirmed">⭐ 必去 / 已定</option>
-                <option value="candidate">🤔 备选待定</option>
-              </select>
+                <GlassOption value="confirmed">⭐ 必去 / 已定</GlassOption>
+                <GlassOption value="candidate">🤔 备选待定</GlassOption>
+              </GlassSelect>
             </div>
           </div>
 

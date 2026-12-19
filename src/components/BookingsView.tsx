@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button, buttonVariants } from '@/components/glass/button';
 import { ConfirmAction } from '@/components/glass/confirm-action';
 import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
@@ -357,31 +358,31 @@ function BookingEditor({
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span>类别</span>
-                <select
+                <GlassSelect
                   className={input}
                   value={draft.category}
-                  onChange={(e) => update({ category: e.target.value as BookingCategory })}
+                  onValueChange={(nextValue) => update({ category: nextValue as BookingCategory })}
                 >
                   {Object.entries(categories).map(([key, label]) => (
-                    <option key={key} value={key}>
+                    <GlassOption key={key} value={key}>
                       {label}
-                    </option>
+                    </GlassOption>
                   ))}
-                </select>
+                </GlassSelect>
               </label>
               <label className="space-y-1">
                 <span>状态</span>
-                <select
+                <GlassSelect
                   className={input}
                   value={draft.status}
-                  onChange={(e) => update({ status: e.target.value as BookingStatus })}
+                  onValueChange={(nextValue) => update({ status: nextValue as BookingStatus })}
                 >
                   {statusKeys.map((key) => (
-                    <option key={key} value={key}>
+                    <GlassOption key={key} value={key}>
                       {statuses[key].label}
-                    </option>
+                    </GlassOption>
                   ))}
-                </select>
+                </GlassSelect>
               </label>
               {field('date', '开始日期', 'date')}
               {field('endDate', '结束日期', 'date')}
@@ -404,33 +405,33 @@ function BookingEditor({
               {field('provider', '预订平台 / 服务商')}
               <label className="min-w-0 space-y-1">
                 <span>关联地点</span>
-                <select
+                <GlassSelect
                   className={input}
                   value={draft.placeId || ''}
-                  onChange={(e) => update({ placeId: e.target.value || undefined })}
+                  onValueChange={(nextValue) => update({ placeId: nextValue || undefined })}
                 >
-                  <option value="">不关联</option>
+                  <GlassOption value="">不关联</GlassOption>
                   {trip.places.map((place) => (
-                    <option key={place.id} value={place.id}>
+                    <GlassOption key={place.id} value={place.id}>
                       {place.name}
-                    </option>
+                    </GlassOption>
                   ))}
-                </select>
+                </GlassSelect>
               </label>
               <label className="min-w-0 space-y-1">
                 <span>关联行程</span>
-                <select
+                <GlassSelect
                   className={input}
                   value={draft.dayId || ''}
-                  onChange={(e) => update({ dayId: e.target.value || undefined })}
+                  onValueChange={(nextValue) => update({ dayId: nextValue || undefined })}
                 >
-                  <option value="">不关联</option>
+                  <GlassOption value="">不关联</GlassOption>
                   {trip.days.map((day) => (
-                    <option key={day.id} value={day.id}>
+                    <GlassOption key={day.id} value={day.id}>
                       第 {day.dayNumber} 天 · {day.date || day.title}
-                    </option>
+                    </GlassOption>
                   ))}
-                </select>
+                </GlassSelect>
               </label>
             </div>
             {field('url', '预订链接', 'url')}
@@ -735,32 +736,32 @@ export const BookingsView = ({
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="mr-auto text-base font-bold">正式预订清单 · {visible.length}</h2>
-            <select
+            <GlassSelect
               aria-label="筛选预订状态"
               className="tripmap-glass-input rounded-full px-3 py-2 text-xs"
               value={status}
-              onChange={(e) => setStatus(e.target.value as typeof status)}
+              onValueChange={(nextValue) => setStatus(nextValue as typeof status)}
             >
-              <option value="all">全部状态</option>
+              <GlassOption value="all">全部状态</GlassOption>
               {statusKeys.map((key) => (
-                <option key={key} value={key}>
+                <GlassOption key={key} value={key}>
                   {statuses[key].label}
-                </option>
+                </GlassOption>
               ))}
-            </select>
-            <select
+            </GlassSelect>
+            <GlassSelect
               aria-label="筛选预订类别"
               className="tripmap-glass-input rounded-full px-3 py-2 text-xs"
               value={category}
-              onChange={(e) => setCategory(e.target.value as typeof category)}
+              onValueChange={(nextValue) => setCategory(nextValue as typeof category)}
             >
-              <option value="all">全部类别</option>
+              <GlassOption value="all">全部类别</GlassOption>
               {Object.entries(categories).map(([key, label]) => (
-                <option key={key} value={key}>
+                <GlassOption key={key} value={key}>
                   {label}
-                </option>
+                </GlassOption>
               ))}
-            </select>
+            </GlassSelect>
           </div>
           {!visible.length && (
             <p className="rounded-2xl border border-dashed border-slate-400/50 p-8 text-center text-slate-500">

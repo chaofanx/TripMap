@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button, buttonVariants } from '@/components/glass/button';
 import type React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -718,21 +719,21 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   >
                     归属行程天（选填）
                   </label>
-                  <select
+                  <GlassSelect
                     id={`${titleId}-day`}
                     value={dayId}
-                    onChange={(e) => handleDaySelect(e.target.value)}
+                    onValueChange={(nextValue) => handleDaySelect(nextValue)}
                     className="w-full min-w-0 px-2.5 py-2 rounded-xl tripmap-glass-input text-xs font-medium text-slate-800"
                   >
-                    <option value="">不指定 / 行前准备</option>
+                    <GlassOption value="">不指定 / 行前准备</GlassOption>
                     {days.map((d) => (
-                      <option key={d.id} value={d.id}>
+                      <GlassOption key={d.id} value={d.id}>
                         Day {d.dayNumber}
                         {d.date ? ` (${d.date.slice(5)})` : ''}
                         {d.title ? ` · ${d.title.slice(0, 8)}` : ''}
-                      </option>
+                      </GlassOption>
                     ))}
-                  </select>
+                  </GlassSelect>
                 </div>
 
                 <div className="min-w-0 space-y-1">
@@ -743,19 +744,19 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     <MapPin className="w-3 h-3 text-slate-400" />
                     关联地点（选填）
                   </label>
-                  <select
+                  <GlassSelect
                     id={`${titleId}-place`}
                     value={placeId}
-                    onChange={(e) => setPlaceId(e.target.value)}
+                    onValueChange={(nextValue) => setPlaceId(nextValue)}
                     className="w-full min-w-0 px-2.5 py-2 rounded-xl tripmap-glass-input text-xs font-medium text-slate-800"
                   >
-                    <option value="">不关联地点</option>
+                    <GlassOption value="">不关联地点</GlassOption>
                     {places.map((p) => (
-                      <option key={p.id} value={p.id}>
+                      <GlassOption key={p.id} value={p.id}>
                         {p.name}
-                      </option>
+                      </GlassOption>
                     ))}
-                  </select>
+                  </GlassSelect>
                 </div>
               </div>
 

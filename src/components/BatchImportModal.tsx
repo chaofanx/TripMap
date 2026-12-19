@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
@@ -416,25 +417,25 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         />
 
                         {cities.length > 1 && (
-                          <select
+                          <GlassSelect
                             value={row.targetCity}
-                            onChange={(e) =>
+                            onValueChange={(nextValue) =>
                               handleSingleReSearch(
                                 row.rowId,
                                 row.queryName,
-                                e.target.value
+                                nextValue
                               )
                             }
                             className="px-1.5 py-1 text-xs border border-orange-200 bg-orange-50 text-orange-800 font-semibold rounded-lg"
                             title="切换该地点所属城市"
                           >
-                            <option value="all">全选城</option>
+                            <GlassOption value="all">全选城</GlassOption>
                             {cities.map((c) => (
-                              <option key={c} value={c}>
+                              <GlassOption key={c} value={c}>
                                 {c}
-                              </option>
+                              </GlassOption>
                             ))}
-                          </select>
+                          </GlassSelect>
                         )}
 
                         <button
@@ -453,15 +454,15 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         </button>
                       </div>
 
-                      <select
+                      <GlassSelect
                         value={row.category}
-                        onChange={(e) =>
+                        onValueChange={(nextValue) =>
                           setRows((prev) =>
                             prev.map((r) =>
                               r.rowId === row.rowId
                                 ? {
                                     ...r,
-                                    category: e.target.value as PlaceCategory,
+                                    category: nextValue as PlaceCategory,
                                   }
                                 : r
                             )
@@ -470,21 +471,21 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50"
                       >
                         {Object.entries(CATEGORY_META).map(([k, v]) => (
-                          <option key={k} value={k}>
+                          <GlassOption key={k} value={k}>
                             {v.emoji} {v.shortLabel}
-                          </option>
+                          </GlassOption>
                         ))}
-                      </select>
+                      </GlassSelect>
 
-                      <select
+                      <GlassSelect
                         value={row.priority}
-                        onChange={(e) =>
+                        onValueChange={(nextValue) =>
                           setRows((prev) =>
                             prev.map((r) =>
                               r.rowId === row.rowId
                                 ? {
                                     ...r,
-                                    priority: e.target.value as PlacePriority,
+                                    priority: nextValue as PlacePriority,
                                   }
                                 : r
                             )
@@ -492,9 +493,9 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         }
                         className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-slate-50"
                       >
-                        <option value="confirmed">⭐ 必去</option>
-                        <option value="candidate">🤔 备选</option>
-                      </select>
+                        <GlassOption value="confirmed">⭐ 必去</GlassOption>
+                        <GlassOption value="candidate">🤔 备选</GlassOption>
+                      </GlassSelect>
 
                       <div className="flex-1 min-w-[80%] sm:min-w-[190px]">
                         {row.searching ? (
@@ -502,18 +503,18 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             <Loader2 className="w-3.5 h-3.5 animate-spin" /> 搜索坐标中...
                           </span>
                         ) : row.options.length > 0 ? (
-                          <select
+                          <GlassSelect
                             value={chosenPoi?.id || ''}
-                            onChange={(e) => {
+                            onValueChange={(nextValue) => {
                               const picked = row.options.find(
-                                (o) => o.id === e.target.value
+                                (o) => o.id === nextValue
                               );
                               setRows((prev) =>
                                 prev.map((r) =>
                                   r.rowId === row.rowId
                                     ? {
                                         ...r,
-                                        chosenOptionId: e.target.value,
+                                        chosenOptionId: nextValue,
                                         category: picked
                                           ? picked.category
                                           : r.category,
@@ -525,12 +526,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             className="w-full px-2.5 py-1 text-xs border border-emerald-200 bg-emerald-50/50 text-emerald-900 rounded-lg truncate"
                           >
                             {row.options.map((opt) => (
-                              <option key={opt.id} value={opt.id}>
+                              <GlassOption key={opt.id} value={opt.id}>
                                 📍 {opt.city ? `[${opt.city}] ` : ''}
                                 {opt.name} — {opt.address || opt.district}
-                              </option>
+                              </GlassOption>
                             ))}
-                          </select>
+                          </GlassSelect>
                         ) : row.searched ? (
                           <span className="text-xs text-amber-600 flex items-center gap-1">
                             <MapPin className="w-3.5 h-3.5" /> 未搜到精确点（可改名重搜或配置高德Key）
@@ -598,18 +599,18 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   ← 返回修改文本
                 </button>
                 <span className="text-slate-700 font-medium">导入位置：</span>
-                <select
+                <GlassSelect
                   value={assignDayId}
-                  onChange={(e) => setAssignDayId(e.target.value)}
+                  onValueChange={(nextValue) => setAssignDayId(nextValue)}
                   className="max-w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800"
                 >
-                  <option value="pool">📥 先放入「待定候选池」（推荐，看图后再排天）</option>
+                  <GlassOption value="pool">📥 先放入「待定候选池」（推荐，看图后再排天）</GlassOption>
                   {days.map((d) => (
-                    <option key={d.id} value={d.id}>
+                    <GlassOption key={d.id} value={d.id}>
                       📅 直接追加到 Day {d.dayNumber} 末尾并自动连线
-                    </option>
+                    </GlassOption>
                   ))}
-                </select>
+                </GlassSelect>
               </div>
 
               <Button variant="default" size="custom"

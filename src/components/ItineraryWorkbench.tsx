@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { DayList, DragHandle, StopRow } from './PlanDrag';
 import { Button } from '@/components/glass/button';
 import React, { useMemo, useState } from 'react';
@@ -543,22 +544,22 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1 shrink-0">
                         <BedDouble className="w-3.5 h-3.5 text-slate-500" /> 当晚住:
                       </span>
-                      <select
+                      <GlassSelect
                         value={day.stayHotelId || ''}
-                        onChange={(e) =>
+                        onValueChange={(nextValue) =>
                           onUpdateDayMeta(day.id, {
-                            stayHotelId: e.target.value || null,
+                            stayHotelId: nextValue || null,
                           })
                         }
                         className="flex-1 text-xs bg-white/60 border border-slate-900/10 rounded-lg px-2 py-1 text-slate-800 font-medium truncate"
                       >
-                        <option value="">-- 暂未定 / 返程不住宿 --</option>
+                        <GlassOption value="">-- 暂未定 / 返程不住宿 --</GlassOption>
                         {hotels.map((h) => (
-                          <option key={h.id} value={h.id}>
+                          <GlassOption key={h.id} value={h.id}>
                             {h.name} {h.cost ? `(¥${h.cost}/晚)` : ''}
-                          </option>
+                          </GlassOption>
                         ))}
-                      </select>
+                      </GlassSelect>
                     </div>
 
                     {/* Multi-night or Switch badge + 1-click Start/End buttons */}
@@ -1028,16 +1029,16 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   <section className="mx-3 mb-3 rounded-xl border border-dashed border-slate-300 bg-white/40 p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <strong className="shrink-0 text-slate-600">当天备选 · {day.alternativeIds?.length || 0}</strong>
-                      <select className="min-w-0 max-w-[60%] rounded-lg bg-white/80 p-1 text-[11px]"
+                      <GlassSelect className="min-w-0 max-w-[60%] rounded-lg bg-white/80 p-1 text-[11px]"
                         aria-label={`D${day.dayNumber} 添加备选`} value=""
-                        onChange={e => onUpdateDayMeta(day.id, {
-                          alternativeIds: [...(day.alternativeIds || []), e.target.value],
+                        onValueChange={(nextValue) => onUpdateDayMeta(day.id, {
+                          alternativeIds: [...(day.alternativeIds || []), nextValue],
                         })}>
-                        <option disabled value="">从候选池添加</option>
+                        <GlassOption disabled value="">从候选池添加</GlassOption>
                         {trip.places.filter(p => !day.stops.some(s => s.placeId === p.id) &&
                           !day.alternativeIds?.includes(p.id)).map(p =>
-                          <option key={p.id} value={p.id}>{p.name}</option>)}
-                      </select>
+                          <GlassOption key={p.id} value={p.id}>{p.name}</GlassOption>)}
+                      </GlassSelect>
                     </div>
                     {Boolean(day.alternativeIds?.length) && promoteAt === null && (
                       <p className="mt-2 text-amber-800">返程酒店前的路段不可拆分，已保留备选。可用「顺路插入」查看其他位置。</p>

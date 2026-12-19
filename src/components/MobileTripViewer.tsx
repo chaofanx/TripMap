@@ -1,3 +1,4 @@
+import { GlassOption, GlassSelect } from '@/components/glass/select';
 import { Button } from '@/components/glass/button';
 import { Modal } from '@/components/glass/dialog';
 import { ImagePreview } from '@/components/ImagePreview';
@@ -899,14 +900,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       <Button variant="tinted" size="custom" type="submit" className="ml-auto rounded-lg px-3 py-2">保存</Button>
                                     </form>
                                     <div className="flex gap-2 items-center justify-between">
-                                      <select aria-label="移到另一天" value="" className="bg-fill hover:bg-fill-strong rounded-lg p-2" onChange={e => {
-                                        const dest = trip.days.find(d => d.id === e.target.value);
+                                      <GlassSelect aria-label="移到另一天" value="" className="bg-fill hover:bg-fill-strong rounded-lg p-2" onValueChange={(nextValue) => {
+                                        const dest = trip.days.find(d => d.id === nextValue);
                                         if (dest) void onTransfer(day.id, stop.id, dest);
                                         setEditId('');
                                       }}>
-                                        <option value="" disabled>移到另一天</option>
-                                        {trip.days.filter(d => d !== day).map(d => <option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</option>)}
-                                      </select>
+                                        <GlassOption value="" disabled>移到另一天</GlassOption>
+                                        {trip.days.filter(d => d !== day).map(d => <GlassOption key={d.id} value={d.id}>D{d.dayNumber} {d.date}</GlassOption>)}
+                                      </GlassSelect>
                                       <button type="button" className="py-2 text-rose-700" onClick={() => void onRemove(day.id, stop.id)}>移回候选</button>
                                     </div>
                                   </div>
@@ -1029,10 +1030,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               <div className="flex gap-2 items-center flex-wrap">
                 <Button variant="secondary" size="custom" type="button" className="py-2 px-3 rounded-lg" onClick={onBatch}>批量导入攻略</Button>
                 <Button variant="secondary" size="custom" type="button" className="py-2 px-3 rounded-lg" onClick={() => handleSwitchTab('map', true)}>地图选点</Button>
-                {target ? <select aria-label="加入哪一天" className="ml-auto font-bold p-2 rounded-lg bg-white/75" value={target.id}
-                  onChange={e => onChangeFocusedDay(e.target.value)}>
-                  {trip.days.map(d => <option key={d.id} value={d.id}>D{d.dayNumber} {d.date?.slice(5)}</option>)}
-                </select> : <button type="button" onClick={onAddDay}>增加一天</button>}
+                {target ? <GlassSelect aria-label="加入哪一天" className="ml-auto font-bold p-2 rounded-lg bg-white/75" value={target.id}
+                  onValueChange={(nextValue) => onChangeFocusedDay(nextValue)}>
+                  {trip.days.map(d => <GlassOption key={d.id} value={d.id}>D{d.dayNumber} {d.date?.slice(5)}</GlassOption>)}
+                </GlassSelect> : <button type="button" onClick={onAddDay}>增加一天</button>}
               </div>
               {notice && <p role="status">{notice}</p>}
               {results.map((poi, index) => (
