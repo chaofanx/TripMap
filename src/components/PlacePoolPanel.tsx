@@ -230,7 +230,11 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               onPress={onTogglePickMode}
               variant={pickMode ? 'primary' : 'secondary'} size="sm" className="text-[11px] flex gap-1"
             >
-              <MapPinPlus className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
+              <MapPinPlus
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  pickMode ? 'text-white' : 'text-[#4A6FA5]'
+                }`}
+              />
               <span>{pickMode ? '点击地图落点' : '地图标点'}</span>
             </Button>
           ) : (
@@ -309,15 +313,15 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
             <div className="flex flex-wrap gap-1.5">
               {search.tripCities.length > 1 && (
-                <Button variant="primary" size="sm"
+                <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() => {
                     search.onChangeSearchScopeCity('all');
                     setShowCityPopover(false);
                   }}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  className={`h-7 px-2 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
                     search.searchScopeCity === 'all'
-                      ? 'bg-slate-900 text-white border-slate-900'
+                      ? 'bg-slate-900 text-white border-slate-900 hover:bg-slate-800'
                       : 'bg-white/60 text-slate-700 border-slate-200 hover:bg-white'
                   }`}
                 >
@@ -543,7 +547,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               onPress={() =>
                 setCatFilter(item.key as 'all' | 'unscheduled' | PlaceCategory)
               }
-              variant={catFilter === item.key ? 'primary' : 'secondary'} size="sm" className="text-[11px]"
+              variant={catFilter === item.key ? 'primary' : 'secondary'} size="sm" className="h-7 px-2.5 text-[11px]"
             >
               {item.label}
             </Button>
@@ -552,8 +556,10 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             type="button"
             onPress={() => setOnlyMustGo((v) => !v)}
             aria-label="仅看标记为「必去」的地点"
-            className={`px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer inline-flex items-center gap-0.5 ${
-              onlyMustGo ? 'bg-warning-soft text-warning-soft-foreground' : 'bg-default hover:bg-default'
+            className={`h-7 px-2.5 rounded-full text-[11px] font-medium cursor-pointer inline-flex items-center gap-0.5 border ${
+              onlyMustGo
+                ? 'bg-warning-soft text-warning-soft-foreground border-[#B8925A]/30'
+                : 'bg-default hover:bg-default-hover text-slate-700 border-white/75'
             }`}
           >
             <Star className="w-2.5 h-2.5" /> 必去

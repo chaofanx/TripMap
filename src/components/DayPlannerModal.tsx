@@ -761,7 +761,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     ? 'bg-emerald-600 text-white'
                     : badgeAccent === 'action'
                     ? 'bg-amber-600 text-white'
-                    : 'bg-default hover:bg-default'
+                    : 'bg-default hover:bg-default-hover border border-white/75 text-slate-700'
                 }`}
               >
                 <Maximize2 className="w-3 h-3" />

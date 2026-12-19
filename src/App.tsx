@@ -175,8 +175,8 @@ function parseWorkspaceTab(search: string): TripWorkspaceTab {
 }
 
 const lazyFallback = (
-  <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
-    <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+  <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
+    <Loader2 className="w-5 h-5 animate-spin text-[#4A6FA5]" />
     <span className="text-sm font-semibold">正在加载…</span>
   </div>
 );
@@ -1316,8 +1316,8 @@ export function App() {
 
   if (authChecking) {
     return (
-      <div className="h-dvh w-screen flex items-center justify-center bg-slate-50 text-slate-600 gap-2">
-        <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
+        <Loader2 className="w-5 h-5 animate-spin text-[#4A6FA5]" />
         <span className="text-sm font-semibold">正在检查登录状态...</span>
       </div>
     );
@@ -1383,7 +1383,7 @@ export function App() {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-700">
         <Surface className="shadow-surface px-5 py-3 rounded-2xl flex items-center gap-2.5">
-          <Loader2 className="w-5 h-5 animate-spin text-orange-500" />
+          <Loader2 className="w-5 h-5 animate-spin text-[#4A6FA5]" />
           <span className="text-sm font-semibold">正在从数据库加载 TripMap 行程...</span>
         </Surface>
       </div>
@@ -1870,7 +1870,7 @@ export function App() {
 
   return (
     <Suspense fallback={lazyFallback}>
-      <div className="tripmap-workspace relative h-dvh w-screen overflow-hidden bg-gradient-to-br from-[#EDF1F7] via-[#F6F7FA] to-[#ECE9E2]">
+      <div className="tripmap-workspace tripmap-ambient-bg relative h-dvh w-screen overflow-hidden">
       <input
         ref={headerImportInputRef}
         type="file"
@@ -2064,13 +2064,13 @@ export function App() {
             {workspaceTabs.map((tab) => {
               const active = workspaceTab === tab.id;
               return (
-                <Button variant="primary" size="sm"
+                <Button variant="ghost" size="sm"
                   key={tab.id}
                   type="button"
                   onPress={() => setWorkspaceTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
+                  className={`h-7 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-slate-900 text-white shadow-sm'
+                      ? 'bg-slate-900 text-white shadow-sm hover:bg-slate-800'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-white/65'
                   }`}
                 >
@@ -2110,7 +2110,13 @@ export function App() {
                   : '使用 AI 规划当日空白时段与交通方式'
               }
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#4A6FA5]" />
+              <Sparkles
+                className={`w-3.5 h-3.5 ${
+                  showAiPlannerModal && aiPlannerMinimized
+                    ? 'text-white'
+                    : 'text-[#4A6FA5]'
+                }`}
+              />
               <span className="hidden lg:inline">
                 {showAiPlannerModal && aiPlannerMinimized ? 'AI 规划中' : 'AI 规划'}
               </span>
@@ -2281,7 +2287,7 @@ export function App() {
                 type="button"
                 onPress={() => setShowWorkbenchColumn(true)}
                 aria-label="展开每日排程面板"
-                className="pointer-events-auto px-3 py-2 bg-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:brightness-105 min-w-0"
+                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
               >
                 <PanelLeftOpen className="w-4 h-4 text-[#4A6FA5]" />
                 <CalendarDays className="w-3.5 h-3.5 text-[#4A6FA5]" />
@@ -2374,7 +2380,7 @@ export function App() {
                 type="button"
                 onPress={() => setShowPoolColumn(true)}
                 aria-label="展开候选地点池"
-                className="pointer-events-auto px-3 py-2 bg-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:brightness-105 min-w-0"
+                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
               >
                 <PanelRightOpen className="w-4 h-4 text-[#4A6FA5]" />
                 <span>候选池 ({activeTrip.places.length})</span>

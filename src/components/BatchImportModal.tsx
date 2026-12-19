@@ -284,28 +284,28 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
         {step === 'paste' ? (
           <div className="p-6 space-y-4 overflow-y-auto">
             {cities.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 bg-orange-50/70 border border-orange-200/80 px-3 py-2 rounded-xl text-xs">
-                <span className="font-bold text-orange-900">默认检索城市范围：</span>
-                <Button variant="primary" size="sm"
+              <div className="flex flex-wrap items-center gap-1.5 bg-[#4A6FA5]/10 border border-[#4A6FA5]/22 px-3 py-2 rounded-xl text-xs">
+                <span className="font-bold text-[#2E4D7B]">默认检索城市范围：</span>
+                <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() => setScopeCity('all')}
-                  className={`px-2.5 py-0.5 rounded-lg font-bold transition cursor-pointer ${
+                  className={`h-7 px-2.5 rounded-lg font-bold transition cursor-pointer ${
                     scopeCity === 'all'
-                      ? 'bg-orange-600 text-white'
-                      : 'bg-white text-slate-700 border border-slate-200'
+                      ? 'bg-[#4A6FA5] text-white hover:bg-[#3B5D8F]'
+                      : 'bg-white/75 text-slate-700 border border-white/80 hover:bg-white'
                   }`}
                 >
                   全部 {cities.length} 城智能联搜
                 </Button>
                 {cities.map((c) => (
-                  <Button variant="primary" size="sm"
+                  <Button variant="ghost" size="sm"
                     key={c}
                     type="button"
                     onPress={() => setScopeCity(c)}
-                    className={`px-2.5 py-0.5 rounded-lg font-bold transition cursor-pointer ${
+                    className={`h-7 px-2.5 rounded-lg font-bold transition cursor-pointer ${
                       scopeCity === c
-                        ? 'bg-orange-600 text-white'
-                        : 'bg-white text-slate-700 border border-slate-200'
+                        ? 'bg-[#4A6FA5] text-white hover:bg-[#3B5D8F]'
+                        : 'bg-white/75 text-slate-700 border border-white/80 hover:bg-white'
                     }`}
                   >
                     仅 {c}

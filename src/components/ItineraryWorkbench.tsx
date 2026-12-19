@@ -283,12 +283,12 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       {activeTab === 'days' && (
         <>
           {/* Day Filter Bar */}
-          <div className="px-2 py-2 bg-white/10 border-b border-slate-900/[0.06] flex items-center gap-0.5 shrink-0">
-            <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar">
+          <div className="px-2 py-2 bg-white/10 border-b border-slate-900/[0.06] flex items-center gap-1 shrink-0">
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
               <Button
                 type="button"
                 onPress={() => onChangeFocusedDay('all')}
-                variant={focusedDayId === 'all' ? 'primary' : 'secondary'} size="sm" className="text-[11px] shrink-0"
+                variant={focusedDayId === 'all' ? 'primary' : 'secondary'} size="sm" className="h-7 px-2.5 text-[11px] shrink-0"
               >
                 全部
               </Button>
@@ -300,7 +300,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     key={d.id}
                     type="button"
                     onPress={() => onChangeFocusedDay(d.id)}
-                    variant={active ? 'primary' : 'secondary'} size="sm" className="text-[11px] shrink-0 gap-1"
+                    variant={active ? 'primary' : 'secondary'} size="sm" className="h-7 px-2.5 text-[11px] shrink-0 gap-1"
                   >
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -316,18 +316,18 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
               type="button"
               onPress={onAddDay}
               aria-label="增加一天"
-              className="text-[11px] shrink-0 gap-0.5"
+              className="h-7 px-2 text-[11px] shrink-0 gap-0.5"
             >
               <Plus className="w-3 h-3" /> 加一天
             </Button>
 
             {hasAmapKey && (
-              <Button variant="secondary" size="sm"
+              <Button variant="secondary" isIconOnly size="sm"
                 type="button"
                 onPress={onRefreshAllRealRoutes}
                 isDisabled={refreshingRoutes}
                 aria-label="使用高德 API 刷新全部真实路线耗时"
-                className="shrink-0"
+                className="h-7 w-7 shrink-0 min-w-0"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${refreshingRoutes ? 'animate-spin' : ''}`}
@@ -343,7 +343,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 )
               }
               aria-label="使用 AI 补全游玩时段、停留时长与交通方式，并支持建议增删景点"
-              className="ml-auto text-[11px] shrink-0 gap-1"
+              className="ml-auto h-7 px-2.5 text-[11px] shrink-0 gap-1"
             >
               <Sparkles className="w-3 h-3 text-[#4A6FA5]" /> AI 规划
             </Button>
@@ -354,7 +354,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onOpenFlightManager}
-              className="w-full text-left bg-default hover:bg-default px-3 py-2 flex items-center justify-between gap-2 min-w-0"
+              className="w-full h-auto text-left bg-white/55 hover:bg-white/80 border border-white/75 rounded-xl px-3 py-2 flex items-center justify-between gap-2 min-w-0"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="text-[11px] font-semibold text-slate-800 flex items-center gap-1.5">

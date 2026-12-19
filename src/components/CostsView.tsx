@@ -206,11 +206,11 @@ function TravelerBar({
                 aria-label="同行人备注"
                 placeholder="备注(选填)"
               />
-              <Button variant="primary" isIconOnly size="sm"
+              <Button variant="ghost" isIconOnly size="sm"
                 type="submit"
                 isDisabled={!name.trim()}
                 aria-label="确认添加同行人"
-                className="bg-[#4A6FA5]/12 p-1 text-[#4A6FA5] min-w-0"
+                className="bg-[#4A6FA5]/12 hover:bg-[#4A6FA5]/22 p-1 text-[#4A6FA5] min-w-0"
               >
                 <Plus className="size-4" />
               </Button>

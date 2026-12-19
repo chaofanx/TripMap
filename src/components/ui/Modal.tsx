@@ -17,6 +17,7 @@ export function Modal({
 }: ModalProps) {
   return (
     <HeroModal.Backdrop
+      variant="blur"
       isOpen
       isDismissable={closeOnBackdrop && !locked}
       isKeyboardDismissDisabled={locked}

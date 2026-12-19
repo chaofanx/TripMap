@@ -393,7 +393,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       }`}
     >
       {/* Compact Mobile Frosted Header */}
-      <header className="sticky top-0 z-[1000] bg-surface safe-pt rounded-none border-x-0 border-t-0">
+      <header className="sticky top-0 z-[1000] bg-surface backdrop-blur-xl border-b border-white/75 shadow-surface safe-pt rounded-none border-x-0 border-t-0">
         <div className="px-3 h-14 flex items-center justify-between gap-2">
           <Button variant="ghost" isIconOnly size="sm"
             type="button"
@@ -561,7 +561,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             </div>
             <div key={focusedDayId} className="p-3 space-y-3.5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
               {phase.kind === 'review' && !preview && (
-                <Button variant="ghost" size="sm" type="button" onPress={() => handleSwitchTab('costs')} className="w-full bg-default hover:bg-default p-4 text-left text-sm font-semibold min-w-0">
+                <Button variant="ghost" size="sm" type="button" onPress={() => handleSwitchTab('costs')} className="w-full h-auto bg-default hover:bg-default-hover border border-white/75 p-4 text-left text-sm font-semibold min-w-0">
                   路线回顾 · {trip.days.length} 天 {trip.days.reduce((n, d) => n + d.stops.length, 0)} 站
                   <span className="block mt-1 text-sky-800">实际开销 ¥{calcExpenseCategoryStats(trip.expenses || []).total.toFixed(2)} · 查看账本 →</span>
                 </Button>
@@ -1128,13 +1128,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 ).map((item) => {
                   const active = moreSection === item.id;
                   return (
-                    <Button variant="primary" size="sm"
+                    <Button variant="ghost" size="sm"
                       key={item.id}
                       type="button"
                       onPress={() => setMoreSection(item.id)}
                       className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
                         active
-                          ? 'bg-slate-900 text-white shadow-xs'
+                          ? 'bg-slate-900 text-white shadow-xs hover:bg-slate-800'
                           : 'text-slate-600 hover:bg-white/60'
                       }`}
                     >

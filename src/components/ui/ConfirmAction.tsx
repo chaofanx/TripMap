@@ -15,7 +15,7 @@ export function ConfirmAction({
   title, description, action, onConfirm, children, open, onOpenChange,
 }: ConfirmActionProps) {
   const dialog = (
-    <AlertDialog.Backdrop isOpen={open} onOpenChange={onOpenChange} className="z-[2500]">
+    <AlertDialog.Backdrop variant="blur" isOpen={open} onOpenChange={onOpenChange} className="z-[2500]">
       <AlertDialog.Container>
         <AlertDialog.Dialog className="max-w-sm">
           <AlertDialog.Header>

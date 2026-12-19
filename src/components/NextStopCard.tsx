@@ -86,7 +86,7 @@ function DayCard({ preview, storageKey, day, now, places, navigationUrl }: {
             <p className="rounded-lg bg-amber-50 p-2 text-amber-900">预约提醒 · {place.bookingNote || '需提前预约'}</p>
           )}
           <div className="flex gap-2">
-            {place && <a className="bg-default hover:bg-default flex flex-1 items-center justify-center gap-1 rounded-full py-2.5"
+            {place && <a className="bg-default hover:bg-default-hover border border-white/75 text-slate-800 flex flex-1 items-center justify-center gap-1 rounded-full py-2.5 transition"
               href={navigationUrl(place)} target="_blank" rel="noreferrer">
               <Navigation className="h-3.5 w-3.5" /> 高德导航
             </a>}

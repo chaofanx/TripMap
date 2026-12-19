@@ -554,7 +554,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         <Button variant="primary" size="sm"
                           type="button"
                           onPress={() => onOpenTrip(trip.id)}
-                          className="flex-1 hover:!bg-[#4A6FA5]/20 text-xs gap-1.5"
+                          className="flex-1 text-xs gap-1.5"
                         >
                           <FolderOpen className="w-3.5 h-3.5" />
                           打开行程
