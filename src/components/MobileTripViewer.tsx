@@ -199,6 +199,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     }
   };
   const [activeTab, setActiveTab] = useState<MobileTab>('schedule');
+  const [mapMounted, setMapMounted] = useState(false);
   const [showTripMenu, setShowTripMenu] = useState(false);
   const [showBigTransport, setShowBigTransport] = useState(false);
   const [showUnscheduled, setShowUnscheduled] = useState(false);
@@ -298,6 +299,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
   const handleSwitchTab = (nextTab: MobileTab) => {
     if (nextTab === activeTab) return;
+    if (nextTab === 'map') {
+      setMapMounted(true);
+    }
     if (activeTab === 'schedule' || activeTab === 'info') {
       tabScrollRef.current[activeTab] = window.scrollY;
     }
@@ -329,7 +333,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   return (
     <div
       className={`w-full flex flex-col tripmap-ambient-bg ${
-        activeTab === 'map' ? 'h-dvh overflow-hidden' : 'min-h-dvh'
+        activeTab === 'map' ? 'h-dvh overflow-hidden' : 'min-h-svh'
       }`}
     >
       {/* Compact Mobile Frosted Header */}
@@ -418,25 +422,27 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         </>
       )}
 
-      {/* Keep Map Mounted in a fixed viewport layer so Leaflet dimensions & panTo stay instant */}
-      <div
-        aria-hidden={activeTab !== 'map'}
-        className={`fixed inset-x-0 bottom-0 top-[calc(3.5rem+env(safe-area-inset-top,0px))] transition-opacity duration-150 ${
-          activeTab === 'map'
-            ? 'z-[500] opacity-100 pointer-events-auto visible'
-            : 'z-0 opacity-0 pointer-events-none invisible'
-        }`}
-      >
-        <TripMapCanvas
-          trip={trip}
-          focusedDayId={focusedDayId}
-          selectedPlaceId={selectedPlaceId}
-          readOnly
-          onChangeFocusedDay={onChangeFocusedDay}
-          onSelectPlace={onSelectPlace}
-          onViewPlaceDetail={(p) => setDetailPlace(p)}
-        />
-      </div>
+      {/* Lazy-mount Map on first visit, then keep mounted so Leaflet dimensions & panTo stay instant */}
+      {mapMounted && (
+        <div
+          aria-hidden={activeTab !== 'map'}
+          className={`fixed inset-x-0 bottom-0 top-[calc(3.5rem+env(safe-area-inset-top,0px))] transition-opacity duration-150 ${
+            activeTab === 'map'
+              ? 'z-[500] opacity-100 pointer-events-auto visible'
+              : 'z-0 opacity-0 pointer-events-none invisible'
+          }`}
+        >
+          <TripMapCanvas
+            trip={trip}
+            focusedDayId={focusedDayId}
+            selectedPlaceId={selectedPlaceId}
+            readOnly
+            onChangeFocusedDay={onChangeFocusedDay}
+            onSelectPlace={onSelectPlace}
+            onViewPlaceDetail={(p) => setDetailPlace(p)}
+          />
+        </div>
+      )}
 
       {/* Main Tab Viewport (Document Flow Scrolling for Schedule & Info) */}
       <main className="relative z-10 flex-1 flex flex-col">
@@ -1081,8 +1087,20 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         )}
       </main>
 
+      {/* Soft Bottom Scrim on scrollable tabs so cards blend seamlessly into the gesture bar */}
+      {activeTab !== 'map' && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-x-0 bottom-0 h-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[950] pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(to top, #e6ecf3 0%, rgba(230, 236, 243, 0.92) 40%, rgba(230, 236, 243, 0) 100%)',
+          }}
+        />
+      )}
+
       {/* Bottom Floating Liquid Glass Tab Bar */}
-      <div className="fixed inset-x-0 bottom-0 px-3 pt-1 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] z-[1000] pointer-events-none bg-transparent">
+      <div className="fixed inset-x-0 bottom-[calc(0.625rem+env(safe-area-inset-bottom,0px))] px-3 z-[1000] pointer-events-none bg-transparent">
         <Glass
           variant="liquid"
           className="pointer-events-auto rounded-2xl grid grid-cols-3 p-1"

@@ -163,7 +163,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   };
 
   return (
-    <div className="min-h-dvh w-full tripmap-ambient-bg flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+    <div className="min-h-svh w-full tripmap-ambient-bg flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
       {/* Hidden shared JSON file input */}
       {!readOnly && (
         <input
