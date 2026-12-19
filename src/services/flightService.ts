@@ -6,6 +6,7 @@ import {
   getAirlineNameByFlightNo,
 } from '../data/airports';
 import { calcStraightDistanceMeters } from '../utils/geo';
+import { api } from './http';
 
 /** Compute duration in minutes between two HH:mm strings (supports +1/+2 overnight) */
 export function calcFlightDurationMinutes(
@@ -150,10 +151,10 @@ export async function testFlightApiKey(
   provider: 'airlabs' | 'aviationstack',
   key: string
 ): Promise<{ ok: boolean; message: string }> {
-  const resp = await fetch(
+  const result = await api.get<{ ok: boolean; message: string }>(
     `/api/flight/test?provider=${provider}&key=${encodeURIComponent(key.trim())}`
   );
-  return resp.json();
+  return result.offline ? { ok: false, message: '网络异常，请重试' } : result.data;
 }
 
 /**
@@ -198,13 +199,13 @@ export async function lookupFlightSchedule(
 
   // 3. Call backend live schedule API (AirLabs / Aviationstack)
   try {
-    const resp = await fetch(
+    const result = await api.get(
       `/api/flight/lookup?flightNo=${encodeURIComponent(
         flightNo
       )}&date=${encodeURIComponent(date)}`
     );
-    if (resp.ok) {
-      const data = await resp.json();
+    if (result.ok) {
+      const data = result.data;
       if (data.ok && data.flight) {
         const f = data.flight;
         const depObj =

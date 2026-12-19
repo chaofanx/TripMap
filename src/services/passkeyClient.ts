@@ -1,5 +1,6 @@
 import 'webauthn-polyfills';
 import type { AuthUser, PasskeyCredentialItem } from './authService';
+import { api } from './http';
 
 interface ClientCapabilities {
   conditionalGet?: boolean;
@@ -178,16 +179,11 @@ export async function startConditionalPasskeyLogin(
   }
 
   let optionsJson: Record<string, unknown>;
-  try {
-    const optResp = await fetch('/api/auth/passkey/login/options', { method: 'POST' });
-    const optData = await optResp.json().catch(() => ({}));
-    if (!optResp.ok || !optData.ok || !optData.options) {
-      return { ok: false, silent: true };
-    }
-    optionsJson = optData.options;
-  } catch {
+  const optResult = await api.post('/api/auth/passkey/login/options');
+  if (!optResult.ok || !optResult.data.ok || !optResult.data.options) {
     return { ok: false, silent: true };
   }
+  optionsJson = optResult.data.options;
 
   const publicKey = PKC.parseRequestOptionsFromJSON(optionsJson);
   let credential: Credential | null = null;
@@ -210,27 +206,19 @@ export async function startConditionalPasskeyLogin(
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  try {
-    const verifyResp = await fetch('/api/auth/passkey/login/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(encoded),
-    });
-    const verifyData = await verifyResp.json().catch(() => ({}));
-    if (verifyResp.ok && verifyData.ok && verifyData.user) {
-      return { ok: true, user: verifyData.user };
-    }
-    if (verifyResp.status === 404) {
-      await safeSignalUnknownCredential(publicKey.rpId, encoded.id);
-    }
-    return {
-      ok: false,
-      silent: false,
-      message: verifyData.message || '通行密钥登录失败',
-    };
-  } catch {
-    return { ok: false, silent: false, message: '网络异常，通行密钥验证失败' };
+  const verifyResult = await api.post('/api/auth/passkey/login/verify', encoded);
+  const verifyData = verifyResult.data;
+  if (verifyResult.ok && verifyData.ok && verifyData.user) {
+    return { ok: true, user: verifyData.user };
   }
+  if (verifyResult.status === 404) {
+    await safeSignalUnknownCredential(publicKey.rpId, encoded.id);
+  }
+  return {
+    ok: false,
+    silent: false,
+    message: verifyResult.offline ? '网络异常，通行密钥验证失败' : verifyData.message || '通行密钥登录失败',
+  };
 }
 
 /** Explicit button-triggered discoverable passkey login */
@@ -242,10 +230,13 @@ export async function loginWithPasskeyButton(
     return { ok: false, message: '当前浏览器不支持通行密钥，请使用账号密码登录' };
   }
 
-  const optResp = await fetch('/api/auth/passkey/login/options', { method: 'POST' });
-  const optData = await optResp.json().catch(() => ({}));
-  if (!optResp.ok || !optData.ok || !optData.options) {
-    return { ok: false, message: optData.message || '无法发起通行密钥登录' };
+  const optResult = await api.post('/api/auth/passkey/login/options');
+  const optData = optResult.data;
+  if (!optResult.ok || !optData.ok || !optData.options) {
+    return {
+      ok: false,
+      message: optResult.offline ? '网络异常，请重试' : optData.message || '无法发起通行密钥登录',
+    };
   }
 
   const publicKey = PKC.parseRequestOptionsFromJSON(optData.options);
@@ -265,26 +256,20 @@ export async function loginWithPasskeyButton(
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  try {
-    const verifyResp = await fetch('/api/auth/passkey/login/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(encoded),
-    });
-    const verifyData = await verifyResp.json().catch(() => ({}));
-    if (verifyResp.ok && verifyData.ok && verifyData.user) {
-      return { ok: true, user: verifyData.user };
-    }
-    if (verifyResp.status === 404) {
-      await safeSignalUnknownCredential(publicKey.rpId, encoded.id);
-    }
-    return { ok: false, message: verifyData.message || '通行密钥验证失败' };
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? `验证请求失败：${err.message}` : '验证请求失败',
-    };
+  const verifyResult = await api.post('/api/auth/passkey/login/verify', encoded);
+  const verifyData = verifyResult.data;
+  if (verifyResult.ok && verifyData.ok && verifyData.user) {
+    return { ok: true, user: verifyData.user };
   }
+  if (verifyResult.status === 404) {
+    await safeSignalUnknownCredential(publicKey.rpId, encoded.id);
+  }
+  return {
+    ok: false,
+    message: verifyResult.offline
+      ? '验证请求失败：网络异常'
+      : verifyData.message || '通行密钥验证失败',
+  };
 }
 
 /** Register a new passkey for the currently signed-in user */
@@ -301,14 +286,13 @@ export async function registerNewPasskey(promotion = false): Promise<{
     return { ok: false, message: '当前浏览器不支持创建通行密钥' };
   }
 
-  const optResp = await fetch('/api/account/passkeys/register/options', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ promotion }),
-  });
-  const optData = await optResp.json().catch(() => ({}));
-  if (!optResp.ok || !optData.ok || !optData.options) {
-    return { ok: false, message: optData.message || '无法获取通行密钥注册参数' };
+  const optResult = await api.post('/api/account/passkeys/register/options', { promotion });
+  const optData = optResult.data;
+  if (!optResult.ok || !optData.ok || !optData.options) {
+    return {
+      ok: false,
+      message: optResult.offline ? '网络异常，请重试' : optData.message || '无法获取通行密钥注册参数',
+    };
   }
 
   const publicKey = PKC.parseCreationOptionsFromJSON(optData.options);
@@ -325,30 +309,23 @@ export async function registerNewPasskey(promotion = false): Promise<{
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  try {
-    const verifyResp = await fetch('/api/account/passkeys/register/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(encoded),
-    });
-    const verifyData = await verifyResp.json().catch(() => ({}));
-    if (!verifyResp.ok || !verifyData.ok) {
-      await safeSignalUnknownCredential(publicKey.rp?.id, encoded.id);
-      return { ok: false, message: verifyData.message || '通行密钥绑定校验失败' };
-    }
-    return {
-      ok: true,
-      passkey: verifyData.passkey,
-      credentials: verifyData.credentials,
-      user: verifyData.user,
-    };
-  } catch (err) {
+  const verifyResult = await api.post('/api/account/passkeys/register/verify', encoded);
+  const verifyData = verifyResult.data;
+  if (!verifyResult.ok || !verifyData.ok) {
     await safeSignalUnknownCredential(publicKey.rp?.id, encoded.id);
     return {
       ok: false,
-      message: err instanceof Error ? `绑定请求失败：${err.message}` : '绑定请求失败',
+      message: verifyResult.offline
+        ? '绑定请求失败：网络异常'
+        : verifyData.message || '通行密钥绑定校验失败',
     };
   }
+  return {
+    ok: true,
+    passkey: verifyData.passkey,
+    credentials: verifyData.credentials,
+    user: verifyData.user,
+  };
 }
 
 /** One-step passwordless invite acceptance with Passkey */
@@ -362,14 +339,13 @@ export async function joinInviteWithPasskey(input: {
     return { ok: false, message: '当前浏览器不支持通行密钥，请切换到密码加入' };
   }
 
-  const optResp = await fetch('/api/auth/passkey/invite/options', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  const optData = await optResp.json().catch(() => ({}));
-  if (!optResp.ok || !optData.ok || !optData.options) {
-    return { ok: false, message: optData.message || '无法发起通行密钥加入' };
+  const optResult = await api.post('/api/auth/passkey/invite/options', input);
+  const optData = optResult.data;
+  if (!optResult.ok || !optData.ok || !optData.options) {
+    return {
+      ok: false,
+      message: optResult.offline ? '网络异常，请重试' : optData.message || '无法发起通行密钥加入',
+    };
   }
 
   const publicKey = PKC.parseCreationOptionsFromJSON(optData.options);
@@ -386,23 +362,16 @@ export async function joinInviteWithPasskey(input: {
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  try {
-    const verifyResp = await fetch('/api/auth/passkey/invite/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(encoded),
-    });
-    const verifyData = await verifyResp.json().catch(() => ({}));
-    if (!verifyResp.ok || !verifyData.ok || !verifyData.user) {
-      await safeSignalUnknownCredential(publicKey.rp?.id, encoded.id);
-      return { ok: false, message: verifyData.message || '通行密钥加入校验失败' };
-    }
-    return { ok: true, user: verifyData.user };
-  } catch (err) {
+  const verifyResult = await api.post('/api/auth/passkey/invite/verify', encoded);
+  const verifyData = verifyResult.data;
+  if (!verifyResult.ok || !verifyData.ok || !verifyData.user) {
     await safeSignalUnknownCredential(publicKey.rp?.id, encoded.id);
     return {
       ok: false,
-      message: err instanceof Error ? `加入请求失败：${err.message}` : '加入请求失败',
+      message: verifyResult.offline
+        ? '加入请求失败：网络异常'
+        : verifyData.message || '通行密钥加入校验失败',
     };
   }
+  return { ok: true, user: verifyData.user };
 }

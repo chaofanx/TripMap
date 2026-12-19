@@ -13,6 +13,7 @@ import {
   calcFlightDurationMinutes,
   type FlightLookupOutcome,
 } from './flightService';
+import { api } from './http';
 import { isLlmConfigured } from './llmService';
 
 /** Estimate realistic Chinese railway travel time (minutes) between two stations */
@@ -374,18 +375,14 @@ async function parseTrainTextWithLlm(
   defaultArrCity: string
 ): Promise<FlightInfo | null> {
   try {
-    const resp = await fetch('/api/llm/respond', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonMode: true,
-        instructions:
-          '你是中国火车票订单信息提取助手。仅从用户粘贴的文本中提取真实出现的字段，严格输出 JSON，不要编造文本中未出现的时间或价格。JSON 字段：{"trainNo":"","date":"YYYY-MM-DD","depStation":"","arrStation":"","depTime":"HH:mm","arrTime":"HH:mm","arriveDayDiff":0,"gate":"","seatInfo":"","cost":0}。未出现的字符串留空""，未出现的数字填0。',
-        input: `默认日期：${defaultDate}\n默认出发城市：${defaultDepCity}\n默认到达城市：${defaultArrCity}\n\n粘贴文本：\n${rawText}`,
-      }),
+    const result = await api.post('/api/llm/respond', {
+      jsonMode: true,
+      instructions:
+        '你是中国火车票订单信息提取助手。仅从用户粘贴的文本中提取真实出现的字段，严格输出 JSON，不要编造文本中未出现的时间或价格。JSON 字段：{"trainNo":"","date":"YYYY-MM-DD","depStation":"","arrStation":"","depTime":"HH:mm","arrTime":"HH:mm","arriveDayDiff":0,"gate":"","seatInfo":"","cost":0}。未出现的字符串留空""，未出现的数字填0。',
+      input: `默认日期：${defaultDate}\n默认出发城市：${defaultDepCity}\n默认到达城市：${defaultArrCity}\n\n粘贴文本：\n${rawText}`,
     });
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as { ok?: boolean; text?: string };
+    if (!result.ok) return null;
+    const data = result.data as { ok?: boolean; text?: string };
     if (!data.ok || !data.text) return null;
     const cleaned = data.text
       .trim()
@@ -529,9 +526,9 @@ export async function lookupTrainSchedule(
   let unreachable12306 = false;
 
   try {
-    const resp = await fetch(`/api/train/lookup?${qs.toString()}`);
-    if (resp.ok) {
-      const data = await resp.json();
+    const result = await api.get(`/api/train/lookup?${qs.toString()}`);
+    if (result.ok) {
+      const data = result.data;
       if (data.ok && data.train) {
         if (data.source === '12306' && Array.isArray(data.train.stops)) {
           const stops: TrainStopInfo[] = data.train.stops;

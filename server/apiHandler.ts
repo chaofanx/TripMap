@@ -28,7 +28,6 @@ import {
   handlePublicAuthRoutes,
 } from './authRoutes.js';
 import {
-  getStorageMode,
   loadSavedTrips,
   loadStoredConfig,
   loadUploadedImage,
@@ -39,6 +38,7 @@ import {
   saveUserPlanPrefs,
   type StoredConfig,
 } from './storage.js';
+import { wgs84ToGcj02 } from '../src/utils/geo.js';
 
 /** Never send the LLM api key back to the page; hide all server-side API keys from non-admin members. */
 function sanitizeConfigForClient(
@@ -48,7 +48,6 @@ function sanitizeConfigForClient(
 ) {
   const { llmApiKey, ...rest } = cfg;
   const key = typeof llmApiKey === 'string' ? llmApiKey : '';
-  const planPrefs = userPlanPrefs ?? cfg.planPrefs;
   if (!isAdmin) {
     return {
       amapWebServiceKey: '',
@@ -62,7 +61,7 @@ function sanitizeConfigForClient(
       llmModel: cfg.llmModel || '',
       llmApiKeyConfigured: Boolean(key),
       llmApiKeyHint: '',
-      planPrefs,
+      planPrefs: userPlanPrefs,
       sharedByAdmin: true,
     };
   }
@@ -72,7 +71,7 @@ function sanitizeConfigForClient(
     flightApiConfigured: Boolean(cfg.airlabsApiKey || cfg.aviationstackKey),
     llmApiKeyConfigured: Boolean(key),
     llmApiKeyHint: key ? `••••${key.slice(-4)}` : '',
-    planPrefs,
+    planPrefs: userPlanPrefs,
     sharedByAdmin: false,
   };
 }
@@ -210,40 +209,6 @@ function enforceRateLimit(
     return false;
   }
   return true;
-}
-
-// WGS-84 to GCJ-02 helper for OSM fallback
-function wgs84ToGcj02Server(lng: number, lat: number): [number, number] {
-  const PI = Math.PI;
-  const AXIS = 6378245.0;
-  // biome-ignore lint/correctness/noPrecisionLoss: standard GCJ-02 offset constant
-  const OFFSET = 0.00669342162296594323;
-  if (lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271) {
-    return [lng, lat];
-  }
-  const transformLat = (x: number, y: number) => {
-    let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
-    ret += ((20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0) / 3.0;
-    ret += ((20.0 * Math.sin(y * PI) + 40.0 * Math.sin((y / 3.0) * PI)) * 2.0) / 3.0;
-    ret += ((160.0 * Math.sin((y / 12.0) * PI) + 320 * Math.sin((y * PI) / 30.0)) * 2.0) / 3.0;
-    return ret;
-  };
-  const transformLng = (x: number, y: number) => {
-    let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
-    ret += ((20.0 * Math.sin(6.0 * x * PI) + 20.0 * Math.sin(2.0 * x * PI)) * 2.0) / 3.0;
-    ret += ((20.0 * Math.sin(x * PI) + 40.0 * Math.sin((x / 3.0) * PI)) * 2.0) / 3.0;
-    ret += ((150.0 * Math.sin((x / 12.0) * PI) + 300.0 * Math.sin((x / 30.0) * PI)) * 2.0) / 3.0;
-    return ret;
-  };
-  let dLat = transformLat(lng - 105.0, lat - 35.0);
-  let dLng = transformLng(lng - 105.0, lat - 35.0);
-  const radLat = (lat / 180.0) * PI;
-  let magic = Math.sin(radLat);
-  magic = 1 - OFFSET * magic * magic;
-  const sqrtMagic = Math.sqrt(magic);
-  dLat = (dLat * 180.0) / (((AXIS * (1 - OFFSET)) / (magic * sqrtMagic)) * PI);
-  dLng = (dLng * 180.0) / ((AXIS / sqrtMagic) * Math.cos(radLat) * PI);
-  return [Number((lng + dLng).toFixed(6)), Number((lat + dLat).toFixed(6))];
 }
 
 function parseAmapPolyline(polyStr: string): [number, number][] {
@@ -433,7 +398,6 @@ export async function handleTripMapRequest(
       const bootstrap = await getAuthBootstrapState();
       sendJson(res, 200, {
         ok: true,
-        storageMode: getStorageMode(),
         needsSetup: bootstrap.needsSetup,
         authMisconfigured: bootstrap.misconfigured,
       });
@@ -603,7 +567,6 @@ export async function handleTripMapRequest(
         llmModel: String(body.llmModel ?? prev.llmModel ?? '').trim(),
       };
       if (body.planPrefs) {
-        nextConfig.planPrefs = body.planPrefs;
         await saveUserPlanPrefs(currentUser.id, body.planPrefs);
       }
       if (body.clearLlmApiKey) {
@@ -1297,7 +1260,7 @@ export async function handleTripMapRequest(
               const wgsLng = Number(item.lon);
               const wgsLat = Number(item.lat);
               if (Number.isNaN(wgsLng) || Number.isNaN(wgsLat)) return null;
-              const [lng, lat] = wgs84ToGcj02Server(wgsLng, wgsLat);
+              const [lng, lat] = wgs84ToGcj02(wgsLng, wgsLat);
               const display = String(item.display_name || '');
               const shortName = String(item.name || display.split(',')[0] || keywords);
               return {

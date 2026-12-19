@@ -592,7 +592,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   接入 LLM，让 AI 帮你补全每天的行程
                 </div>
                 <p>
-                  支持任何兼容 <strong>OpenAI Responses API</strong>（<code>POST /responses</code>）的服务。请求由本机后端转发，<strong>api_key 只保存在本机 data/config.json，不会回传到页面</strong>。
+                  支持任何兼容 <strong>OpenAI Responses API</strong>（<code>POST /responses</code>）的服务。请求由本机后端转发，<strong>api_key 只保存在本站数据库，不会回传到页面</strong>。
                 </p>
               </div>
 
@@ -746,7 +746,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
         <div className="flex items-center justify-between px-6 py-4 bg-white/45 border-t border-white/70">
           <span className="text-xs text-slate-600">
-            密钥仅保存在本机 data/config.json，不会上传任何第三方
+            密钥仅保存在本站数据库，不会上传任何第三方（由后端转发调用）
           </span>
           <div className="flex gap-2.5">
             <button

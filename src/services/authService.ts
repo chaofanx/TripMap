@@ -1,3 +1,5 @@
+import { api, apiError, failure } from './http';
+
 export type UserRole = 'admin' | 'member';
 export type OAuthProvider = 'github' | 'google';
 
@@ -28,7 +30,6 @@ export interface AuthStatus {
   oauthProviders: OAuthProvider[];
   rpId: string;
   user: AuthUser | null;
-  storageMode: 'postgres';
   error?: string;
 }
 
@@ -88,51 +89,35 @@ export interface AdminInviteItem {
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatus> {
-  try {
-    const resp = await fetch('/api/auth/status');
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok) {
-      return {
-        ok: true,
-        authenticated: Boolean(data.authenticated),
-        needsSetup: Boolean(data.needsSetup),
-        setupRequiresAccessCode: Boolean(data.setupRequiresAccessCode),
-        misconfigured: Boolean(data.misconfigured),
-        legacyTripCount: Number(data.legacyTripCount) || 0,
-        oauthProviders: Array.isArray(data.oauthProviders) ? data.oauthProviders : [],
-        rpId: String(data.rpId || ''),
-        user: data.user || null,
-        storageMode: 'postgres',
-      };
-    }
+  const result = await api.get('/api/auth/status');
+  const data = result.data;
+  if (result.ok) {
     return {
-      ok: false,
-      authenticated: false,
-      needsSetup: false,
-      setupRequiresAccessCode: false,
-      misconfigured: false,
-      legacyTripCount: 0,
-      oauthProviders: [],
-      rpId: '',
-      user: null,
-      storageMode: 'postgres',
-      error: data.message || data.error || `认证状态检查失败 (HTTP ${resp.status})`,
-    };
-  } catch (e) {
-    return {
-      ok: false,
-      authenticated: false,
-      needsSetup: false,
-      setupRequiresAccessCode: false,
-      misconfigured: false,
-      legacyTripCount: 0,
-      oauthProviders: [],
-      rpId: '',
-      user: null,
-      storageMode: 'postgres',
-      error: e instanceof Error ? `无法连接后端服务：${e.message}` : '无法连接后端服务',
+      ok: true,
+      authenticated: Boolean(data.authenticated),
+      needsSetup: Boolean(data.needsSetup),
+      setupRequiresAccessCode: Boolean(data.setupRequiresAccessCode),
+      misconfigured: Boolean(data.misconfigured),
+      legacyTripCount: Number(data.legacyTripCount) || 0,
+      oauthProviders: Array.isArray(data.oauthProviders) ? data.oauthProviders : [],
+      rpId: String(data.rpId || ''),
+      user: data.user || null,
     };
   }
+  return {
+    ok: false,
+    authenticated: false,
+    needsSetup: false,
+    setupRequiresAccessCode: false,
+    misconfigured: false,
+    legacyTripCount: 0,
+    oauthProviders: [],
+    rpId: '',
+    user: null,
+    error: result.offline
+      ? '无法连接后端服务：网络异常，请重试'
+      : apiError(result, `认证状态检查失败 (HTTP ${result.status})`),
+  };
 }
 
 export async function setupInitialAdmin(input: {
@@ -141,119 +126,70 @@ export async function setupInitialAdmin(input: {
   displayName: string;
   password: string;
 }): Promise<{ ok: boolean; user?: AuthUser; migratedTrips?: number; message?: string }> {
-  try {
-    const resp = await fetch('/api/auth/setup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.ok) {
-      return { ok: true, user: data.user, migratedTrips: data.migratedTrips };
-    }
-    return { ok: false, message: data.message || data.error || '初始化管理员失败' };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : '网络请求失败，请重试' };
+  const result = await api.post('/api/auth/setup', input);
+  if (result.ok && result.data.ok) {
+    return { ok: true, user: result.data.user, migratedTrips: result.data.migratedTrips };
   }
+  return failure(result, '初始化管理员失败');
 }
 
 export async function loginWithPassword(
   username: string,
   password: string
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  try {
-    const resp = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.ok) {
-      return { ok: true, user: data.user };
-    }
-    return { ok: false, message: data.message || '登录名或密码不正确' };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : '网络请求失败，请重试' };
+  const result = await api.post('/api/auth/login', { username, password });
+  if (result.ok && result.data.ok) {
+    return { ok: true, user: result.data.user };
   }
+  return failure(result, '登录名或密码不正确');
 }
 
 export async function logoutSession(): Promise<void> {
-  try {
-    await fetch('/api/auth/logout', { method: 'POST' });
-  } catch {
-    // ignore
-  }
+  await api.post('/api/auth/logout');
 }
 
 export async function fetchInviteInfo(code: string): Promise<InviteInfo> {
-  try {
-    const resp = await fetch(`/api/auth/invite/${encodeURIComponent(code)}`);
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.valid) {
-      return {
-        ok: true,
-        valid: true,
-        kind: data.kind,
-        label: data.label,
-        role: data.role,
-        inviterName: data.inviterName,
-        expiresAt: data.expiresAt,
-        targetDisplayName: data.targetDisplayName,
-        targetUsername: data.targetUsername,
-        oauthProviders: Array.isArray(data.oauthProviders) ? data.oauthProviders : [],
-      };
-    }
+  const result = await api.get(`/api/auth/invite/${encodeURIComponent(code)}`);
+  const data = result.data;
+  if (result.ok && data.valid) {
     return {
-      ok: false,
-      valid: false,
-      message: data.message || '邀请链接无效、已使用或已过期',
-    };
-  } catch (e) {
-    return {
-      ok: false,
-      valid: false,
-      message: e instanceof Error ? e.message : '验证邀请链接失败',
+      ok: true,
+      valid: true,
+      kind: data.kind,
+      label: data.label,
+      role: data.role,
+      inviterName: data.inviterName,
+      expiresAt: data.expiresAt,
+      targetDisplayName: data.targetDisplayName,
+      targetUsername: data.targetUsername,
+      oauthProviders: Array.isArray(data.oauthProviders) ? data.oauthProviders : [],
     };
   }
+  return {
+    valid: false,
+    ...failure(result, '邀请链接无效、已使用或已过期'),
+  };
 }
 
 export async function acceptInviteWithPassword(
   code: string,
   payload: { displayName: string; username: string; password: string }
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  try {
-    const resp = await fetch(`/api/auth/invite/${encodeURIComponent(code)}/accept`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.ok) {
-      return { ok: true, user: data.user };
-    }
-    return { ok: false, message: data.message || '接受邀请失败' };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : '网络异常，请重试' };
+  const result = await api.post(`/api/auth/invite/${encodeURIComponent(code)}/accept`, payload);
+  if (result.ok && result.data.ok) {
+    return { ok: true, user: result.data.user };
   }
+  return failure(result, '接受邀请失败');
 }
 
 export async function acceptRecoveryInvite(
   code: string
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  try {
-    const resp = await fetch(`/api/auth/invite/${encodeURIComponent(code)}/accept`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.ok) {
-      return { ok: true, user: data.user };
-    }
-    return { ok: false, message: data.message || '快捷登录链接已失效' };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : '网络异常，请重试' };
+  const result = await api.post(`/api/auth/invite/${encodeURIComponent(code)}/accept`, {});
+  if (result.ok && result.data.ok) {
+    return { ok: true, user: result.data.user };
   }
+  return failure(result, '快捷登录链接已失效');
 }
 
 export async function fetchCurrentAccount(): Promise<{
@@ -262,13 +198,12 @@ export async function fetchCurrentAccount(): Promise<{
   rpId?: string;
   oauthProviders?: OAuthProvider[];
 }> {
-  const resp = await fetch('/api/account/me');
-  if (resp.status === 401) {
-    window.dispatchEvent(new Event('tripmap-auth-required'));
+  const result = await api.get('/api/account/me');
+  if (result.status === 401) {
     return { ok: false };
   }
-  const data = await resp.json().catch(() => ({}));
-  return resp.ok && data.ok
+  const data = result.data;
+  return result.ok && data.ok
     ? {
         ok: true,
         user: data.user,
@@ -282,13 +217,9 @@ export async function updateAccountProfile(payload: {
   displayName: string;
   username: string;
 }): Promise<{ ok: boolean; user?: AuthUser; rpId?: string; userId?: string; message?: string }> {
-  const resp = await fetch('/api/account/profile', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
+  const result = await api.put('/api/account/profile', payload);
+  const data = result.data;
+  if (result.ok && data.ok) {
     return {
       ok: true,
       user: data.user,
@@ -296,23 +227,18 @@ export async function updateAccountProfile(payload: {
       userId: data.userId,
     };
   }
-  return { ok: false, message: data.message || '更新资料失败' };
+  return failure(result, '更新资料失败');
 }
 
 export async function updateAccountPassword(payload: {
   currentPassword?: string;
   newPassword: string;
 }): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const resp = await fetch('/api/account/password', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
-    return { ok: true, user: data.user };
+  const result = await api.put('/api/account/password', payload);
+  if (result.ok && result.data.ok) {
+    return { ok: true, user: result.data.user };
   }
-  return { ok: false, message: data.message || '修改密码失败' };
+  return failure(result, '修改密码失败');
 }
 
 export async function fetchUserPasskeys(): Promise<{
@@ -321,9 +247,9 @@ export async function fetchUserPasskeys(): Promise<{
   userId: string;
   credentials: PasskeyCredentialItem[];
 }> {
-  const resp = await fetch('/api/account/passkeys');
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
+  const result = await api.get('/api/account/passkeys');
+  const data = result.data;
+  if (result.ok && data.ok) {
     return {
       ok: true,
       rpId: String(data.rpId || ''),
@@ -338,16 +264,11 @@ export async function renameUserPasskey(
   id: string,
   name: string
 ): Promise<{ ok: boolean; credentials?: PasskeyCredentialItem[]; message?: string }> {
-  const resp = await fetch(`/api/account/passkeys/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
-    return { ok: true, credentials: data.credentials };
+  const result = await api.put(`/api/account/passkeys/${encodeURIComponent(id)}`, { name });
+  if (result.ok && result.data.ok) {
+    return { ok: true, credentials: result.data.credentials };
   }
-  return { ok: false, message: data.message || '重命名失败' };
+  return failure(result, '重命名失败');
 }
 
 export async function deleteUserPasskey(id: string): Promise<{
@@ -358,11 +279,9 @@ export async function deleteUserPasskey(id: string): Promise<{
   userId?: string;
   message?: string;
 }> {
-  const resp = await fetch(`/api/account/passkeys/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
+  const result = await api.delete(`/api/account/passkeys/${encodeURIComponent(id)}`);
+  const data = result.data;
+  if (result.ok && data.ok) {
     return {
       ok: true,
       credentials: data.credentials,
@@ -371,20 +290,17 @@ export async function deleteUserPasskey(id: string): Promise<{
       userId: data.userId,
     };
   }
-  return { ok: false, message: data.message || '删除通行密钥失败' };
+  return failure(result, '删除通行密钥失败');
 }
 
 export async function unbindOAuthAccount(
   provider: OAuthProvider
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const resp = await fetch(`/api/account/oauth/${encodeURIComponent(provider)}`, {
-    method: 'DELETE',
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
-    return { ok: true, user: data.user };
+  const result = await api.delete(`/api/account/oauth/${encodeURIComponent(provider)}`);
+  if (result.ok && result.data.ok) {
+    return { ok: true, user: result.data.user };
   }
-  return { ok: false, message: data.message || '解绑失败' };
+  return failure(result, '解绑失败');
 }
 
 export async function fetchAdminOverview(): Promise<{
@@ -393,16 +309,16 @@ export async function fetchAdminOverview(): Promise<{
   invites: AdminInviteItem[];
   message?: string;
 }> {
-  const resp = await fetch('/api/admin/overview');
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
+  const result = await api.get('/api/admin/overview');
+  const data = result.data;
+  if (result.ok && data.ok) {
     return {
       ok: true,
       users: Array.isArray(data.users) ? data.users : [],
       invites: Array.isArray(data.invites) ? data.invites : [],
     };
   }
-  return { ok: false, users: [], invites: [], message: data.message || '读取成员列表失败' };
+  return { users: [], invites: [], ...failure(result, '读取成员列表失败') };
 }
 
 export async function createAdminInvite(payload: {
@@ -416,41 +332,24 @@ export async function createAdminInvite(payload: {
   invite?: { id: string; code: string; inviteUrl: string; label: string; expiresAt: string };
   message?: string;
 }> {
-  const resp = await fetch('/api/admin/invites', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (resp.ok && data.ok) {
-    return { ok: true, invite: data.invite };
+  const result = await api.post('/api/admin/invites', payload);
+  if (result.ok && result.data.ok) {
+    return { ok: true, invite: result.data.invite };
   }
-  return { ok: false, message: data.message || '生成邀请链接失败' };
+  return failure(result, '生成邀请链接失败');
 }
 
 export async function revokeAdminInvite(id: string): Promise<{ ok: boolean; message?: string }> {
-  const resp = await fetch(`/api/admin/invites/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  });
-  const data = await resp.json().catch(() => ({}));
-  return resp.ok && data.ok
-    ? { ok: true }
-    : { ok: false, message: data.message || '撤销邀请失败' };
+  const result = await api.delete(`/api/admin/invites/${encodeURIComponent(id)}`);
+  return result.ok && result.data.ok ? { ok: true } : failure(result, '撤销邀请失败');
 }
 
 export async function updateAdminUser(
   userId: string,
   patch: { role?: UserRole; disabled?: boolean }
 ): Promise<{ ok: boolean; message?: string }> {
-  const resp = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  });
-  const data = await resp.json().catch(() => ({}));
-  return resp.ok && data.ok
-    ? { ok: true }
-    : { ok: false, message: data.message || '更新成员状态失败' };
+  const result = await api.patch(`/api/admin/users/${encodeURIComponent(userId)}`, patch);
+  return result.ok && result.data.ok ? { ok: true } : failure(result, '更新成员状态失败');
 }
 
 export function getOAuthStartUrl(

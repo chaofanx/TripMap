@@ -18,7 +18,6 @@ export interface StoredConfig {
   llmBaseUrl?: string;
   llmApiKey?: string;
   llmModel?: string;
-  planPrefs?: Record<string, any>;
 }
 
 const DEFAULT_CONFIG: StoredConfig = {
@@ -31,10 +30,6 @@ const DEFAULT_CONFIG: StoredConfig = {
   llmApiKey: '',
   llmModel: '',
 };
-
-export function getStorageMode(): 'postgres' {
-  return 'postgres';
-}
 
 export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPayload | null> {
   const prisma = getPrisma();
@@ -115,7 +110,6 @@ export async function loadStoredConfig(): Promise<StoredConfig> {
     llmBaseUrl: row.llmBaseUrl,
     llmApiKey: row.llmApiKey,
     llmModel: row.llmModel,
-    planPrefs: (row.planPrefs as Record<string, any> | null) ?? undefined,
   };
 }
 
@@ -133,7 +127,6 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       llmModel: nextConfig.llmModel || '',
-      planPrefs: nextConfig.planPrefs ?? undefined,
     },
     update: {
       amapWebServiceKey: nextConfig.amapWebServiceKey || '',
@@ -144,7 +137,6 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       llmModel: nextConfig.llmModel || '',
-      planPrefs: nextConfig.planPrefs ?? undefined,
     },
   });
 }

@@ -134,7 +134,6 @@ model AppConfig {
   llmBaseUrl        String   @default("")
   llmApiKey         String   @default("")
   llmModel          String   @default("")
-  planPrefs         Json?
   updatedAt         DateTime @updatedAt
 }
 

@@ -11,6 +11,7 @@ import {
   estimateFallbackSegment,
   inferCategoryFromPoi,
 } from '../utils/geo';
+import { api } from './http';
 
 declare global {
   interface Window {
@@ -32,39 +33,32 @@ export async function loadInitialState(expectedWorkspace?: string): Promise<{
   savedTrips: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
   config: AmapConfig;
 }> {
-  try {
-    const resp = await fetch('/api/state', { cache: 'no-store' });
-    if (resp.status === 401) {
-      return {
-        ok: false,
-        authRequired: true,
-        savedTrips: null,
-        config: { ...EMPTY_CONFIG },
-      };
-    }
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data || (data.savedTrips !== null && !Array.isArray(data.savedTrips?.trips)) ||
-      (expectedWorkspace && data.workspaceId !== expectedWorkspace)) {
-      return {
-        ok: false,
-        error: data?.error || data?.message || '无法确认云端工作区，请检查登录状态后重试。',
-        savedTrips: null,
-        config: { ...EMPTY_CONFIG },
-      };
-    }
-    return {
-      ok: true,
-      savedTrips: data.savedTrips || null,
-      config: data.config || { ...EMPTY_CONFIG },
-    };
-  } catch (e) {
+  const result = await api.get('/api/state', { cache: 'no-store' });
+  if (result.status === 401) {
     return {
       ok: false,
-      error: e instanceof Error ? `无法连接后端服务：${e.message}` : '无法连接后端服务',
+      authRequired: true,
       savedTrips: null,
       config: { ...EMPTY_CONFIG },
     };
   }
+  const data = result.data;
+  if (!result.ok || (data.savedTrips !== null && !Array.isArray(data.savedTrips?.trips)) ||
+    (expectedWorkspace && data.workspaceId !== expectedWorkspace)) {
+    return {
+      ok: false,
+      error: result.offline
+        ? '无法连接后端服务：网络异常，请重试'
+        : data.error || data.message || '无法确认云端工作区，请检查登录状态后重试。',
+      savedTrips: null,
+      config: { ...EMPTY_CONFIG },
+    };
+  }
+  return {
+    ok: true,
+    savedTrips: data.savedTrips || null,
+    config: data.config || { ...EMPTY_CONFIG },
+  };
 }
 
 export async function persistTripsState(
@@ -74,46 +68,35 @@ export async function persistTripsState(
     activeTripId: string;
   }
 ): Promise<{ ok: boolean; versions?: Record<string, number>; conflict?: boolean; error?: string; authRequired?: boolean }> {
-  try {
-    const resp = await fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (resp.status === 401) {
-      window.dispatchEvent(new Event('tripmap-auth-required'));
-      return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
-    }
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data.ok || !data.versions) {
-      return {
-        ok: false,
-        conflict: resp.status === 409,
-        error: data.error || data.message || `保存行程到数据库失败 (HTTP ${resp.status})`,
-      };
-    }
-    return { ok: true, versions: data.versions };
-  } catch (e) {
+  const result = await api.post('/api/state', payload);
+  if (result.status === 401) {
+    return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
+  }
+  const data = result.data;
+  if (!result.ok || !data.ok || !data.versions) {
     return {
       ok: false,
-      error: e instanceof Error ? `保存失败：${e.message}` : '保存失败：网络异常',
+      conflict: result.status === 409,
+      error: result.offline
+        ? '保存失败：网络异常'
+        : data.error || data.message || `保存行程到数据库失败 (HTTP ${result.status})`,
     };
   }
+  return { ok: true, versions: data.versions };
 }
 
 export async function saveAmapConfig(config: AmapConfig): Promise<AmapConfig> {
-  const resp = await fetch('/api/config', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config),
-  });
-  if (resp.status === 401) {
-    window.dispatchEvent(new Event('tripmap-auth-required'));
+  const result = await api.post('/api/config', config);
+  if (result.status === 401) {
     throw new Error('访问会话已过期，请重新验证口令');
   }
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok || data.ok === false) {
-    throw new Error(data.error || data.message || `保存配置到数据库失败 (HTTP ${resp.status})`);
+  const data = result.data;
+  if (!result.ok || data.ok === false) {
+    throw new Error(
+      result.offline
+        ? '保存配置失败：网络异常'
+        : data.error || data.message || `保存配置到数据库失败 (HTTP ${result.status})`
+    );
   }
   return data.config;
 }
@@ -123,8 +106,10 @@ export async function testAmapWebServiceKey(key: string): Promise<{
   message?: string;
   hint?: string;
 }> {
-  const resp = await fetch(`/api/amap/test?key=${encodeURIComponent(key.trim())}`);
-  return resp.json();
+  const result = await api.get<{ ok: boolean; message?: string; hint?: string }>(
+    `/api/amap/test?key=${encodeURIComponent(key.trim())}`
+  );
+  return result.offline ? { ok: false, message: '网络异常，请重试' } : result.data;
 }
 
 export async function uploadGuideImage(file: File): Promise<string> {
@@ -135,18 +120,17 @@ export async function uploadGuideImage(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  const resp = await fetch('/api/upload', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dataUrl, filename: file.name }),
-  });
-  if (resp.status === 401) {
-    window.dispatchEvent(new Event('tripmap-auth-required'));
+  const result = await api.post('/api/upload', { dataUrl, filename: file.name });
+  if (result.status === 401) {
     throw new Error('访问会话已过期，请重新验证口令');
   }
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok || !data.ok || !data.url) {
-    throw new Error(data.error || data.message || `上传图片到数据库失败 (HTTP ${resp.status})`);
+  const data = result.data;
+  if (!result.ok || !data.ok || !data.url) {
+    throw new Error(
+      result.offline
+        ? '上传图片失败：网络异常'
+        : data.error || data.message || `上传图片到数据库失败 (HTTP ${result.status})`
+    );
   }
   return data.url;
 }
@@ -200,36 +184,33 @@ export async function searchPois(
 
   // 1. If WebService Key is configured (or try server proxy which also handles OSM fallback)
   if (config.amapWebServiceKey || config.amapWebServiceConfigured || !config.amapJsKey) {
-    try {
-      const url = `/api/amap/search?keywords=${encodeURIComponent(
-        q
-      )}&city=${encodeURIComponent(city)}&citylimit=${citylimit ? 'true' : 'false'}`;
-      const resp = await fetch(url);
-      if (resp.ok) {
-        const data = await resp.json();
-        if (Array.isArray(data.items) && data.items.length > 0) {
-          const mapped: SearchPoiResult[] = data.items.map((raw: Record<string, any>) => ({
-            id: String(raw.id),
-            name: String(raw.name),
-            address: String(raw.address || ''),
-            district: String(raw.district || ''),
-            city: String(raw.city || city),
-            lng: Number(raw.lng),
-            lat: Number(raw.lat),
-            category: inferCategoryFromPoi(
-              String(raw.name || ''),
-              String(raw.rawType || ''),
-              String(raw.typecode || '')
-            ),
-            rawType: String(raw.rawType || ''),
-            cost: raw.cost ? Number(raw.cost) : undefined,
-            source: raw.source === 'amap' ? 'amap' : 'osm',
-          }));
-          return { items: mapped, source: data.source || 'amap', notice: data.notice };
-        }
+    const result = await api.get(
+      `/api/amap/search?keywords=${encodeURIComponent(q)}&city=${encodeURIComponent(
+        city
+      )}&citylimit=${citylimit ? 'true' : 'false'}`
+    );
+    if (result.ok) {
+      const data = result.data;
+      if (Array.isArray(data.items) && data.items.length > 0) {
+        const mapped: SearchPoiResult[] = data.items.map((raw: Record<string, any>) => ({
+          id: String(raw.id),
+          name: String(raw.name),
+          address: String(raw.address || ''),
+          district: String(raw.district || ''),
+          city: String(raw.city || city),
+          lng: Number(raw.lng),
+          lat: Number(raw.lat),
+          category: inferCategoryFromPoi(
+            String(raw.name || ''),
+            String(raw.rawType || ''),
+            String(raw.typecode || '')
+          ),
+          rawType: String(raw.rawType || ''),
+          cost: raw.cost ? Number(raw.cost) : undefined,
+          source: raw.source === 'amap' ? 'amap' : 'osm',
+        }));
+        return { items: mapped, source: data.source || 'amap', notice: data.notice };
       }
-    } catch {
-      // continue to JS SDK or city preset fallback
     }
   }
 
@@ -389,16 +370,9 @@ export async function reverseGeocode(
   lat: number,
   config: AmapConfig
 ): Promise<{ address: string; district: string }> {
-  try {
-    const resp = await fetch(`/api/amap/regeo?lng=${lng}&lat=${lat}`);
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.ok && data.address) {
-        return { address: data.address, district: data.district || '' };
-      }
-    }
-  } catch {
-    // ignore
+  const result = await api.get(`/api/amap/regeo?lng=${lng}&lat=${lat}`);
+  if (result.ok && result.data.ok && result.data.address) {
+    return { address: result.data.address, district: result.data.district || '' };
   }
 
   if (config.amapJsKey) {
@@ -461,42 +435,36 @@ export async function computeRouteSegment(
 
   // Try AMap WebService route
   if (config.amapWebServiceKey || config.amapWebServiceConfigured) {
-    try {
-      const origin = `${p1.lng.toFixed(6)},${p1.lat.toFixed(6)}`;
-      const destination = `${p2.lng.toFixed(6)},${p2.lat.toFixed(6)}`;
-      const resp = await fetch(
-        `/api/amap/route?mode=${mode}&origin=${encodeURIComponent(
-          origin
-        )}&destination=${encodeURIComponent(destination)}&city=${encodeURIComponent(city)}`
-      );
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data.ok) {
-          const nextCost =
-            prevSegment?.costUserSet || (prevSegment?.cost && prevSegment.cost > 0)
-              ? prevSegment.cost ?? 0
-              : mode === 'taxi' && data.estimatedTaxiCost
-              ? data.estimatedTaxiCost
-              : data.cost || 0;
-          return {
-            mode,
-            ...provenance,
-            distanceMeters: data.distanceMeters || fallback.distanceMeters,
-            durationMinutes: prevSegment?.customDuration
-              ? prevSegment.durationMinutes || data.durationMinutes
-              : data.durationMinutes || fallback.durationMinutes,
-            customDuration: prevSegment?.customDuration,
-            cost: nextCost,
-            estimatedTaxiCost: data.estimatedTaxiCost,
-            transportNote: prevSegment?.transportNote || '',
-            autoSummary: data.autoSummary || fallback.autoSummary,
-            polyline: Array.isArray(data.polyline) && data.polyline.length > 1 ? data.polyline : undefined,
-            isRealRoute: Boolean(data.durationMinutes && data.distanceMeters),
-          };
-        }
-      }
-    } catch {
-      // fallback below
+    const origin = `${p1.lng.toFixed(6)},${p1.lat.toFixed(6)}`;
+    const destination = `${p2.lng.toFixed(6)},${p2.lat.toFixed(6)}`;
+    const result = await api.get(
+      `/api/amap/route?mode=${mode}&origin=${encodeURIComponent(
+        origin
+      )}&destination=${encodeURIComponent(destination)}&city=${encodeURIComponent(city)}`
+    );
+    if (result.ok && result.data.ok) {
+      const data = result.data;
+      const nextCost =
+        prevSegment?.costUserSet || (prevSegment?.cost && prevSegment.cost > 0)
+          ? prevSegment.cost ?? 0
+          : mode === 'taxi' && data.estimatedTaxiCost
+          ? data.estimatedTaxiCost
+          : data.cost || 0;
+      return {
+        mode,
+        ...provenance,
+        distanceMeters: data.distanceMeters || fallback.distanceMeters,
+        durationMinutes: prevSegment?.customDuration
+          ? prevSegment.durationMinutes || data.durationMinutes
+          : data.durationMinutes || fallback.durationMinutes,
+        customDuration: prevSegment?.customDuration,
+        cost: nextCost,
+        estimatedTaxiCost: data.estimatedTaxiCost,
+        transportNote: prevSegment?.transportNote || '',
+        autoSummary: data.autoSummary || fallback.autoSummary,
+        polyline: Array.isArray(data.polyline) && data.polyline.length > 1 ? data.polyline : undefined,
+        isRealRoute: Boolean(data.durationMinutes && data.distanceMeters),
+      };
     }
   }
 

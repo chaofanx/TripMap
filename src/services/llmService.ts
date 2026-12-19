@@ -10,6 +10,7 @@ import type {
 } from '../types/trip.ts';
 import { getStopMinutes, isTrainTransport } from '../types/trip.ts';
 import { calcStraightDistanceMeters, estimateFallbackSegment } from '../utils/geo.ts';
+import { api } from './http.ts';
 
 /* -------------------------------------------------------------------------- */
 /*  Connection helpers (all calls go through the local proxy: /api/llm/*)     */
@@ -23,16 +24,11 @@ export async function fetchLlmModels(
   baseUrl: string,
   apiKey: string
 ): Promise<{ ok: boolean; models?: string[]; message?: string }> {
-  try {
-    const resp = await fetch('/api/llm/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ baseUrl, apiKey }),
-    });
-    return await resp.json();
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : '请求失败' };
-  }
+  const result = await api.post<{ ok: boolean; models?: string[]; message?: string }>(
+    '/api/llm/models',
+    { baseUrl, apiKey }
+  );
+  return result.offline ? { ok: false, message: '网络异常，请重试' } : result.data;
 }
 
 async function callLlm(
@@ -41,17 +37,16 @@ async function callLlm(
   overrides?: { baseUrl?: string; apiKey?: string; model?: string },
   jsonMode = true
 ): Promise<string> {
-  let data: { ok: boolean; text?: string; message?: string };
-  try {
-    const resp = await fetch('/api/llm/respond', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ instructions, input, jsonMode, ...overrides }),
-    });
-    data = await resp.json();
-  } catch (e) {
-    throw new Error(e instanceof Error ? e.message : '无法连接本地服务');
+  const result = await api.post('/api/llm/respond', {
+    instructions,
+    input,
+    jsonMode,
+    ...overrides,
+  });
+  if (result.offline) {
+    throw new Error('无法连接本地服务');
   }
+  const data = result.data as { ok?: boolean; text?: string; message?: string };
   if (!data.ok || !data.text) {
     throw new Error(data.message || '模型没有返回内容');
   }

@@ -1,22 +1,19 @@
 import type { TripExpense, TripPlan } from '../types/trip';
+import { api } from './http';
 
 export async function persistExpense(
   tripId: string, previous: TripExpense | null, expense: TripExpense | null
 ): Promise<{ trip: TripPlan; previousVersion: number; version: number }> {
-  const response = await fetch('/api/expense', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tripId, previous, expense }),
-  }).catch(() => {
+  const result = await api.post('/api/expense', { tripId, previous, expense });
+  if (result.offline) {
     throw new Error('网络异常，无法确认是否已保存，请重试。');
-  });
-  if (response.status === 401) {
-    window.dispatchEvent(new Event('tripmap-auth-required'));
+  }
+  if (result.status === 401) {
     throw new Error('登录已过期，请重新登录。');
   }
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.ok || data.trip?.id !== tripId) {
+  const data = result.data;
+  if (!result.ok || !data.ok || data.trip?.id !== tripId) {
     throw new Error(data?.error || '无法确认账目是否已保存，请重试。');
   }
-  return data;
+  return data as { trip: TripPlan; previousVersion: number; version: number };
 }

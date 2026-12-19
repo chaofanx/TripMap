@@ -48,7 +48,6 @@ import {
   handleOAuthCallback,
   startOAuthFlow,
 } from './oauth.js';
-import { getStorageMode } from './storage.js';
 
 export interface RouteHelpers {
   readJsonBody: (req: IncomingMessage, maxBytes?: number) => Promise<Record<string, any>>;
@@ -88,7 +87,6 @@ export async function handlePublicAuthRoutes(
       oauthProviders: getConfiguredOAuthProviders(),
       rpId: getWebAuthnRpId(req),
       user: ctx?.user ?? null,
-      storageMode: getStorageMode(),
     });
     return true;
   }
