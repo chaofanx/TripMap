@@ -397,9 +397,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
         <div className="bg-white/35 border-b border-slate-900/[0.08] px-7 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl glass-btn-primary flex items-center justify-center font-bold text-base">
-                图
-              </div>
+              <img src="/tripmap.svg" alt="" className="size-9 shrink-0" />
               <div>
                 <div className="font-bold text-base text-slate-900 leading-tight">
                   TripMap 旅行路书

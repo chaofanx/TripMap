@@ -1753,9 +1753,7 @@ export function App() {
               className="flex items-center gap-1.5 cursor-pointer pl-0.5"
               title="返回行程主页"
             >
-              <div className="w-7 h-7 rounded-xl glass-btn-primary flex items-center justify-center font-bold text-xs tracking-tight">
-                图
-              </div>
+              <img src="/tripmap.svg" alt="返回行程主页" className="size-7" />
             </button>
 
             {/* Trip Selector Dropdown */}

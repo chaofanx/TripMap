@@ -182,9 +182,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
           className="max-w-6xl mx-auto rounded-2xl px-4 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4"
         >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl glass-btn-primary flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
-              图
-            </div>
+            <img src="/tripmap.svg" alt="" className="size-8 sm:size-9 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-bold tracking-tight text-sm sm:text-base text-slate-900 truncate">
@@ -382,9 +380,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
             intensity="default"
             className="rounded-3xl p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto mt-6"
           >
-            <div className="w-14 h-14 rounded-2xl bg-slate-900/90 text-white flex items-center justify-center font-bold text-xl mx-auto shadow-sm">
-              图
-            </div>
+            <img src="/tripmap.svg" alt="" className="size-14 mx-auto drop-shadow-sm" />
             <div className="space-y-2">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                 欢迎来到 TripMap
