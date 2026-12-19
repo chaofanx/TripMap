@@ -521,6 +521,7 @@ export async function handleTripMapRequest(
         loadUserPlanPrefs(currentUser.id),
       ]);
       sendJson(res, 200, {
+        workspaceId: currentUser.id,
         savedTrips,
         config: sanitizeConfigForClient(config, isAdmin, userPlanPrefs),
       });

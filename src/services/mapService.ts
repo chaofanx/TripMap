@@ -25,7 +25,7 @@ const EMPTY_CONFIG: AmapConfig = {
   amapSecurityCode: '',
 };
 
-export async function loadInitialState(): Promise<{
+export async function loadInitialState(expectedWorkspace?: string): Promise<{
   ok: boolean;
   authRequired?: boolean;
   error?: string;
@@ -33,7 +33,7 @@ export async function loadInitialState(): Promise<{
   config: AmapConfig;
 }> {
   try {
-    const resp = await fetch('/api/state');
+    const resp = await fetch('/api/state', { cache: 'no-store' });
     if (resp.status === 401) {
       return {
         ok: false,
@@ -43,10 +43,11 @@ export async function loadInitialState(): Promise<{
       };
     }
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
+    if (!resp.ok || !data || (data.savedTrips !== null && !Array.isArray(data.savedTrips?.trips)) ||
+      (expectedWorkspace && data.workspaceId !== expectedWorkspace)) {
       return {
         ok: false,
-        error: data.error || data.message || `读取数据库失败 (HTTP ${resp.status})`,
+        error: data?.error || data?.message || '无法确认云端工作区，请检查登录状态后重试。',
         savedTrips: null,
         config: { ...EMPTY_CONFIG },
       };

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { PrismaClient, Prisma } from './generated/prisma/client';
 import type { TripChanges } from './schemas';
 
@@ -29,11 +30,28 @@ export async function applyTripChanges(
     };
     if (version === null) {
       // A collision, including another workspace's id, must never become an update.
-      await records.create({ data: { id, workspaceId, ...fields } });
+      const created = await records.createMany({
+        data: [{ id, workspaceId, ...fields }], skipDuplicates: true,
+      });
+      if (!created.count) {
+        // PostgreSQL aborts the transaction on P2002. ON CONFLICT DO NOTHING
+        // lets us check whether this is an exact retry after a lost response.
+        const existing = await records.findFirst({
+          where: { id, workspaceId }, select: { data: true, updatedAt: true },
+        });
+        if (!existing || !isDeepStrictEqual(existing.data, trip)) throw new TripConflict();
+        versions[id] = existing.updatedAt.getTime();
+        continue;
+      }
     } else {
+      const where = { id, workspaceId, updatedAt: new Date(version) };
+      const existing = await records.findFirst({ where, select: { data: true } });
+      const current = existing?.data;
+      if (!current || typeof current !== 'object' || Array.isArray(current)) throw new TripConflict();
+      // Only the single-expense endpoint may change an existing ledger.
       const result = await records.updateMany({
-        where: { id, workspaceId, updatedAt: new Date(version) },
-        data: fields,
+        where,
+        data: { ...fields, data: { ...fields.data, expenses: current.expenses ?? [] } },
       });
       if (result.count !== 1) throw new TripConflict();
     }

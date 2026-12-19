@@ -168,7 +168,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     try {
       const qs = await generatePlanningQuestions({
         trip,
-        days: orderedSelected,
+        days: orderedSelected.map(day => planningDay(day, userId, trip.id)),
         prefs,
       });
       setQuestions(qs);
@@ -924,7 +924,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           {stage === 'setup' && (
             <>
               <span className="text-[11px] text-slate-500">
-                保留本机已到达和锁定站点，预览后勾选应用
+                锁定站点会保留。到达记录仅存本机，AI 无法识别其他设备的打卡。
               </span>
               <button
                 type="button"

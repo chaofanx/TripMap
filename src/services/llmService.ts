@@ -1,4 +1,4 @@
-import { protectedStopIds } from '../utils/planning.ts';
+import { type PlanningDay, protectedStopIds } from '../utils/planning.ts';
 import type {
   AmapConfig,
   PlaceCategory,
@@ -185,7 +185,7 @@ export function buildTripBrief(trip: TripPlan) {
 
 export function buildDayContext(
   trip: TripPlan,
-  day: TripDay,
+  day: PlanningDay,
   excludePlaceIds: Set<string> = new Set()
 ) {
   const placeById = new Map(trip.places.map((p) => [p.id, p]));
@@ -198,6 +198,7 @@ export function buildDayContext(
   const startHotel = startHotelId ? placeById.get(startHotelId) : undefined;
   const endHotel = day.stayHotelId ? placeById.get(day.stayHotelId) : undefined;
 
+  const fixed = protectedStopIds(day);
   const stops = day.stops.map((s) => {
     const p = placeById.get(s.placeId);
     return {
@@ -205,8 +206,9 @@ export function buildDayContext(
       ...(p ? brief(p) : { placeId: s.placeId, name: '未知地点' }),
       stayMinutes: p ? getStopMinutes(s, p) : 60,
       currentTimeSlot: s.timeSlot || '',
-      protectedStop: Boolean(s.locked),
-      timeSlotLocked: Boolean(s.locked || (s.timeSlot?.trim() && !s.aiPlanned)),
+      arrived: Boolean(day.arrivedStopIds?.has(s.id)),
+      protectedStop: fixed.has(s.id),
+      timeSlotLocked: Boolean(fixed.has(s.id) || (s.timeSlot?.trim() && !s.aiPlanned)),
       currentMemo: s.stopMemo || '',
     };
   });
@@ -378,7 +380,7 @@ const QUESTION_INSTRUCTIONS = `你是一个谨慎的旅行行程规划助手。�
 
 export async function generatePlanningQuestions(args: {
   trip: TripPlan;
-  days: TripDay[];
+  days: PlanningDay[];
   prefs: PlanPrefs;
 }): Promise<PlanQuestion[]> {
   const { trip, days, prefs } = args;
@@ -447,7 +449,7 @@ const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，只�
 
 硬规则：
 1. 已有站点的相对顺序不能改，也不能凭空重排。
-2. protectedStop 为 true 的站点已到达或已锁定，不得移除、修改或在它之前加站。timeSlotLocked 为 true 的站点，时间由用户定好了：它的 startTime/endTime 输出 null，其他站点的时间必须围绕它安排。
+2. protectedStop 为 true 的站点保留原顺序、时间、停留时长和备注，不得移除。最后一个 arrived 为 true 的站点及之前属于已走过的路段，不在这段加站。其余路段可在锁定站点前后加站。timeSlotLocked 为 true 的站点，时间由用户定好了：它的 startTime/endTime 输出 null，其他站点的时间必须围绕它安排。
 3. 其余每个站点给出 startTime / endTime（24 小时制 HH:mm）和 stayMinutes（合理的停留分钟数，结合景点类型与用户节奏偏好）。
 4. 对 modeLocked 为 false 的相邻站点，在 modeToNext 选择交通方式：taxi / transit / walk / train / flight，依据距离、durationMinutesByMode、用户交通偏好；modeLocked 为 true 的保持 currentMode。noteToNext 只写有把握的短说明（≤20 字），不确定的地铁线路号、车次、航班号不要编造，留空即可。
 5. 时间可行：下一站 startTime ≥ 上一站 endTime + 所选交通方式耗时（参考 durationMinutesByMode），并留 5-10 分钟缓冲。整天落在用户的每天开始/结束时间内（航班约束优先）。
@@ -489,7 +491,7 @@ const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，只�
 
 export async function planOneDay(args: {
   trip: TripPlan;
-  day: TripDay;
+  day: PlanningDay;
   prefs: PlanPrefs;
   answers: PlanAnswer[];
   excludePlaceIds?: Set<string>;
@@ -513,7 +515,7 @@ export async function planOneDay(args: {
 /** Validate + repair the model output so the UI can trust it */
 export function normalizeDayPlan(
   raw: any,
-  day: TripDay,
+  day: PlanningDay,
   ctx: ReturnType<typeof buildDayContext>
 ): DayPlanResult {
   const warnings: string[] = Array.isArray(raw?.warnings)
@@ -642,23 +644,16 @@ export function normalizeDayPlan(
     warnings.push('模型试图调整已有景点的顺序，已按你原来的顺序还原（只采纳时间、交通等补全内容）');
   }
 
-  const items: PlanItem[] = [...(addsAfter.get('START') || [])];
-  for (const s of day.stops) {
-    const anchoredToRemoved = addsAfter.get(s.id) || [];
-    if (!removedMap.has(s.id)) {
-      const it = byKey.get(s.id);
-      if (it) items.push(it);
-    }
-    items.push(...anchoredToRemoved);
-  }
-
-  // Discard additions in the protected part of the route before showing the preview.
-  let protectedAhead = fixed.size;
-  for (let i = 0; i < items.length && protectedAhead; i++) {
-    const item = items[i];
-    if (item.kind !== 'existing') items.splice(i--, 1);
-    else if (item.stopId && fixed.has(item.stopId)) protectedAhead--;
-  }
+  // A future lock fixes a stop, not the gaps around it. Only the travelled
+  // prefix through the last arrival is closed to additions.
+  const lastArrival = day.stops.reduce((last, stop, index) =>
+    day.arrivedStopIds?.has(stop.id) ? index : last, -1);
+  const items: PlanItem[] = lastArrival < 0 ? [...(addsAfter.get('START') || [])] : [];
+  day.stops.forEach((stop, index) => {
+    const item = byKey.get(stop.id);
+    if (item && !removedMap.has(stop.id)) items.push(item);
+    if (index >= lastArrival) items.push(...(addsAfter.get(stop.id) || []));
+  });
 
   // Locked transport modes must not change
   for (let i = 0; i < items.length - 1; i++) {
@@ -706,7 +701,7 @@ const REFINE_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，用
 - 如果用户要求调整、增删站点、改时间、改交通方式或增加某类安排（例如："太赶了去掉一个点"、"中午帮我加一家野生菌火锅"、"改10点出发，全程打车"），请把 "didUpdatePlan" 设为 true，在 "reply" 里简明说明你改了什么，并在 "updatedPlan" 中给出完整更新后的当天方案。
 
 如果输出 updatedPlan，必须严格遵守：
-1. 已有站点（kind="existing"）的相对顺序不能改；timeSlotLocked 为 true 的站点保持 startTime/endTime 为 null；modeLocked 为 true 的相邻段保持原交通方式。
+1. 已有站点（kind="existing"）的相对顺序不能改；protectedStop 为 true 的站点不得修改或移除；只禁止在最后一个 arrived 为 true 的站点之前加站，其余锁定站点前后可加站；timeSlotLocked 为 true 的站点保持 startTime/endTime 为 null；modeLocked 为 true 的相邻段保持原交通方式。
 2. 允许基于 currentPlan 保留未受影响的部分，再按用户新要求增删或重算时间。
 3. 新增站点只能用 kind="pool"（candidatePool 里的 placeId）、kind="hotel"（startHotel/endHotel 的 placeId）或 kind="search"（给 searchKeyword 和 category，不要编造具体店名坐标）。
 4. 相邻站点时间可行：下一站 startTime >= 上一站 endTime + 交通耗时。
@@ -760,7 +755,7 @@ function serializeCurrentPlanForLlm(plan: DayPlanResult, day: TripDay, trip: Tri
 
 export async function refineDayPlan(args: {
   trip: TripPlan;
-  day: TripDay;
+  day: PlanningDay;
   prefs: PlanPrefs;
   answers: PlanAnswer[];
   currentPlan: DayPlanResult;

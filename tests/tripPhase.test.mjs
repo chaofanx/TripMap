@@ -46,3 +46,25 @@ test('planner cannot remove or change arrived and locked stops, even with hostil
     else delete globalThis.localStorage;
   }
 });
+
+test('a locked evening stop allows additions on both sides, after the last local arrival', () => {
+  const dinner = { id: 'dinner', locked: true, timeSlot: '18:00', stayMinutes: 90, stopMemo: '预约' };
+  const day = { stops: [{ id: 'start' }, { id: 'museum' }, dinner], arrivedStopIds: new Set(['start']) };
+  const extra = searchKeyword => ({ kind: 'search', searchKeyword });
+  const timeline = [
+    extra('before-arrival'), { kind: 'existing', ref: 'start' }, extra('coffee'),
+    { kind: 'existing', ref: 'museum' }, extra('park'),
+    { kind: 'existing', ref: dinner.id, stayMinutes: 10, startTime: '14:00', memo: 'change' },
+    extra('night'),
+  ];
+  const context = { stops: [], segments: [], candidatePool: [] };
+  const raw = { timeline, removed: [{ ref: dinner.id }] };
+  const result = normalizeDayPlan(raw, day, context);
+  assert.deepEqual(result.items.map(i => i.stopId || i.searchKeyword),
+    ['start', 'coffee', 'museum', 'park', 'dinner', 'night']);
+  const locked = result.items.find(i => i.stopId === dinner.id);
+  assert.deepEqual([locked.startTime, locked.stayMinutes, locked.memo], [null, null, '']);
+  assert.equal(result.removed.length, 0);
+  const unstarted = normalizeDayPlan(raw, { stops: day.stops }, context);
+  assert.equal(unstarted.items[0].searchKeyword, 'before-arrival');
+});

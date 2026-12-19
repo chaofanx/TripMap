@@ -455,7 +455,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
                         {/* Title (or Inline Rename) */}
                         {renamingId === trip.id ? (
-                          <form
+                          <form data-trip-draft
                             onSubmit={(e) => {
                               e.preventDefault();
                               const trimmed = renameDraft.trim();

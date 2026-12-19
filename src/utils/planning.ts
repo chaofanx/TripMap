@@ -1,15 +1,14 @@
 import type { TripDay } from '../types/trip';
 import { progressKey, readProgress } from './nextStop.ts';
 
-// This projection is only sent to the planner. Arrival state stays on this device.
-export function planningDay(day: TripDay, userId: string, tripId: string) {
+// Only the planner receives this projection. Never persist local arrivals as locks.
+export type PlanningDay = TripDay & { arrivedStopIds?: ReadonlySet<string> };
+
+export function planningDay(day: TripDay, userId: string, tripId: string): PlanningDay {
   const { arrived } = readProgress(progressKey(userId, tripId, day.id));
-  return {
-    ...day,
-    stops: day.stops.map(stop => arrived.includes(stop.id) ? { ...stop, locked: true } : stop),
-  };
+  return { ...day, arrivedStopIds: new Set(arrived) };
 }
 
-export function protectedStopIds(day: TripDay) {
-  return new Set(day.stops.filter(s => s.locked).map(s => s.id));
+export function protectedStopIds(day: PlanningDay) {
+  return new Set(day.stops.filter(s => s.locked || day.arrivedStopIds?.has(s.id)).map(s => s.id));
 }

@@ -201,6 +201,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   const current = phase.current;
   const [focusedDayId, setFocusedDayId] = useState(() =>
     current?.id || (trip.days.some(d => d.id === initialFocus) ? initialFocus : 'all'));
+  React.useEffect(() => {
+    if (focusedDayId !== 'all' && !trip.days.some(d => d.id === focusedDayId)) {
+      setFocusedDayId(current?.id || 'all');
+    }
+  }, [trip.days, focusedDayId, current?.id]);
   const [preview, setPreview] = useState(false);
   const [picking, setPicking] = useState(false);
   const [editId, setEditId] = useState('');
@@ -805,7 +810,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                 </div>
 
                                 {editId === stop.id && (
-                                  <div className="rounded-xl bg-white/75 p-3 space-y-3 text-xs">
+                                  <div data-trip-draft className="rounded-xl bg-white/75 p-3 space-y-3 text-xs">
                                     <div className="flex gap-2">
                                       <button type="button" className="glass-btn flex-1 rounded-lg py-2 disabled:opacity-40" disabled={!idx}
                                         onClick={() => void onMove(day.id, idx, -1)}>↑ 上移</button>

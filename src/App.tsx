@@ -2,7 +2,7 @@ import { useBeijingDate } from './hooks/useBeijingDate';
 import { tripPhase } from './utils/tripPhase';
 import { TripSync } from './utils/tripSync';
 import type React from 'react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -173,7 +173,7 @@ export function App() {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [showPoolColumn, setShowPoolColumn] = useState(true);
   const [showWorkbenchColumn, setShowWorkbenchColumn] = useState(true);
-  const [editingRoute, setEditingRoute] = useState(false);
+  const [routeEdits, setRouteEdits] = useState(0);
   const [pickMode, setPickMode] = useState(false);
   const [refreshingRoutes, setRefreshingRoutes] = useState(false);
 
@@ -214,6 +214,9 @@ export function App() {
     prefill?: ExpensePrefill | null;
   } | null>(null);
   const syncRef = useRef(new TripSync([], {}));
+  const [resolving, setResolving] = useState(false);
+  const latestTrips = useRef(trips);
+  useLayoutEffect(() => { latestTrips.current = trips; }, [trips]);
 
   const loadWorkspaceState = useCallback(async () => {
     setHydrated(false);
@@ -251,33 +254,57 @@ export function App() {
     setHydrated(true);
   }, []);
 
+  const readCloud = useCallback(async () => {
+    if (!currentUser) throw new Error('请先登录。');
+    const res = await loadInitialState(currentUser.id);
+    if (!res.ok) throw new Error(res.error || '读取云端行程失败，请重试。');
+    const trips = (res.savedTrips?.trips || []).map(normalizeAlternatives);
+    const versions = res.savedTrips?.versions || {};
+    return { trips, versions, sync: new TripSync(trips, versions) };
+  }, [currentUser]);
+
   const flushPersistToDb = useCallback((list: TripPlan[], activeId: string) => {
     const sync = syncRef.current;
+    if (sync.conflict) return sync.queue;
     sync.queue = sync.queue.then(async () => {
       if (sync !== syncRef.current || sync.conflict) return;
-      const delta = sync.changes(list);
-      if (!delta) {
-        setDbSaveError(null);
-        return;
-      }
-      setSavingDb(true);
       try {
-        const res = await persistTripsState({ ...delta, activeTripId: activeId });
-        if (sync !== syncRef.current) return;
-        if (!res.ok || !res.versions) {
-          sync.conflict = Boolean(res.conflict);
-          setDbSaveError(res.error || '保存失败');
+        for (let attempt = 0; ; attempt++) {
+          const delta = sync.changes(list);
+          if (!delta) {
+            setDbSaveError(null);
+            return;
+          }
+          setSavingDb(true);
+          const res = await persistTripsState({ ...delta, activeTripId: activeId });
+          if (sync !== syncRef.current) return;
+          if (res.conflict && attempt < 2) {
+            const cloud = await readCloud();
+            if (sync !== syncRef.current) return;
+            const refreshed = sync.reconcileExpenses(list, cloud.trips, cloud.versions);
+            if (refreshed) {
+              // Keep edits made while the original request was in flight.
+              setTrips(current => current.map(t => refreshed.has(t.id)
+                ? { ...t, expenses: refreshed.get(t.id)?.expenses } : t));
+              continue;
+            }
+          }
+          if (!res.ok || !res.versions) {
+            sync.conflict = Boolean(res.conflict);
+            setDbSaveError(res.error || '保存失败');
+            return;
+          }
+          sync.accept(delta.changes.map(c => c.trip), res.versions);
+          for (const item of delta.removed) sync.remove(item.id);
+          setDbSaveError(null);
           return;
         }
-        sync.accept(delta.changes.map(c => c.trip), res.versions);
-        for (const item of delta.removed) sync.remove(item.id);
-        setDbSaveError(null);
       } finally {
         setSavingDb(false);
       }
     }).catch(() => setDbSaveError('无法确认行程版本，请重试。'));
     return sync.queue;
-  }, []);
+  }, [readCloud]);
 
   // Check account session + load saved state on mount
   useEffect(() => {
@@ -357,9 +384,12 @@ export function App() {
   // Recompute against the last acknowledged versions when the queue drains.
   useEffect(() => {
     if (!hydrated) return;
-    const timer = setTimeout(() => void flushPersistToDb(trips, activeTripId), 400);
+    const sync = syncRef.current;
+    const timer = setTimeout(() => {
+      if (syncRef.current === sync) void flushPersistToDb(trips, activeTripId);
+    }, 400);
     const warn = (event: BeforeUnloadEvent) => {
-      if (syncRef.current.conflict || syncRef.current.changes(trips)) {
+      if (syncRef.current.changes(trips)) {
         event.preventDefault();
         event.returnValue = true;
       }
@@ -414,6 +444,92 @@ export function App() {
   const [undo, setUndo] = useState<{
     before: TripDay; after: TripDay; places: PlaceItem[];
   } | null>(null);
+
+  const installCloud = useCallback((sync: TripSync, list: TripPlan[]) => {
+    syncRef.current = sync;
+    setTrips(list);
+    setActiveTripId(id => list.some(t => t.id === id) ? id : list[0]?.id || '');
+    setDbSaveError(null);
+    setUndo(null);
+    setPreview(null);
+  }, []);
+
+  const busyEditing = Boolean(routeEdits || refreshingRoutes || editingPlaceState || expenseModalState ||
+    showAiPlannerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
+  const editing = useRef(busyEditing);
+  useLayoutEffect(() => { editing.current = busyEditing; }, [busyEditing]);
+  useEffect(() => {
+    if (!hydrated || savingDb || resolving || busyEditing) return;
+    const sync = syncRef.current;
+    let cancelled = false;
+    let fetching = false;
+    const idle = () => !cancelled && !editing.current && sync === syncRef.current && !sync.conflict &&
+      latestTrips.current === trips && !sync.changes(trips) && !document.querySelector('[data-trip-draft]');
+    const refresh = async () => {
+      if (fetching || document.hidden || !idle()) return;
+      fetching = true;
+      try {
+        const queue = sync.queue;
+        await queue;
+        if (!idle() || queue !== sync.queue) return;
+        const cloud = await readCloud();
+        if (idle() && queue === sync.queue && !sync.matches(cloud.versions)) {
+          installCloud(cloud.sync, cloud.trips);
+        }
+      } catch {
+        // Keep the current screen on transient errors. Writes still compare versions.
+      } finally {
+        fetching = false;
+      }
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [hydrated, savingDb, resolving, busyEditing, trips, readCloud, installCloud]);
+
+  const resolveConflict = async (useLocal: boolean) => {
+    const sync = syncRef.current;
+    if (resolving || !sync.conflict) return;
+    if (!window.confirm(useLocal
+      ? '准备使用本机修改覆盖云端行程。建议先备份，继续核对吗？'
+      : '载入云端版本将放弃本页所有未保存修改。已备份或确认放弃？')) return;
+    setResolving(true);
+    try {
+      const queue = sync.queue;
+      await queue;
+      const cloud = await readCloud();
+      if (editing.current || syncRef.current !== sync || queue !== sync.queue || latestTrips.current !== trips) {
+        setDbSaveError('处理期间本机内容有变化，请重新核对。');
+        return;
+      }
+      if (!useLocal) {
+        installCloud(cloud.sync, cloud.trips);
+        return;
+      }
+      const list = sync.reapply(trips, cloud.trips);
+      const delta = cloud.sync.changes(list);
+      if (delta) {
+        const affected = delta.changes.map(c => c.trip.name);
+        const deleted = delta.removed.map(r => cloud.trips.find(t => t.id === r.id)?.name);
+        const message = [
+          affected.length ? `将写入或恢复「${affected.join('」、「')}」。已有行程保留云端账目。` : '',
+          deleted.length ? `将删除「${deleted.join('」、「')}」及全部账目。` : '',
+          '确定按以上内容覆盖云端版本？',
+        ].filter(Boolean).join('\n');
+        if (!window.confirm(message)) return;
+      }
+      installCloud(cloud.sync, list);
+      if (delta) await flushPersistToDb(list, activeTripId);
+    } catch (error) {
+      setDbSaveError(error instanceof Error ? error.message : '读取云端失败，请重试。');
+    } finally {
+      setResolving(false);
+    }
+  };
 
   const tripCities = useMemo(
     () => (activeTrip ? getTripCities(activeTrip) : ['北京']),
@@ -1451,11 +1567,17 @@ export function App() {
 
   const saveNotice = dbSaveError && (
     <div role="alert" className="flex flex-wrap items-center gap-2 bg-rose-50 text-rose-900 px-3 py-2 text-xs rounded-xl shadow pointer-events-auto">
-      <span className="flex-1 min-w-40">{dbSaveError} {syncRef.current.conflict && '已暂停自动保存。本页保留修改，请先备份，再打开新版核对并手动合并。'}</span>
+      <span className="flex-1 min-w-40">{dbSaveError} {syncRef.current.conflict && '已暂停自动保存。本机修改已保留，请核对后选择要保留的版本。'}</span>
       {syncRef.current.conflict ? (
         <>
           <button type="button" className="font-bold py-2" onClick={() => downloadAllTripsJson(trips, activeTripId)}>备份本地</button>
           <a className="font-bold py-2 underline" target="_blank" rel="noreferrer" href={location.pathname}>查看新版</a>
+          <button type="button" disabled={resolving || busyEditing} className="font-bold py-2 disabled:opacity-50"
+            onClick={() => void resolveConflict(false)}>{resolving ? '处理中…' : '载入云端版本'}</button>
+          {syncRef.current.changes(trips) && (
+            <button type="button" disabled={resolving || busyEditing} className="rounded-lg bg-rose-800 text-white p-2 font-bold disabled:opacity-50"
+              onClick={() => void resolveConflict(true)}>用本机版本覆盖</button>
+          )}
         </>
       ) : <button type="button" className="font-bold" onClick={() => void flushPersistToDb(trips, activeTripId)}>重试保存</button>}
     </div>
@@ -1517,6 +1639,7 @@ export function App() {
               ...JSON.parse(JSON.stringify(src)),
               id: `trip_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               name: `${src.name} (副本)`,
+              expenses: [],
               updatedAt: Date.now(),
             };
             setTrips((prev) => [copy, ...prev]);
@@ -1576,7 +1699,7 @@ export function App() {
             if (sync !== syncRef.current || !sync.has(activeTrip.id)) throw new Error('请先保存新行程，再重试记账。');
             const result = await persistExpense(activeTrip.id, previous, saved);
             if (sync !== syncRef.current) return;
-            if (!sync.acceptExpense(result.trip, result.previousVersion, result.version)) {
+            if (!sync.acceptExpense(normalizeAlternatives(result.trip), result.previousVersion, result.version)) {
               sync.conflict = true;
               setDbSaveError('账目已保存，云端行程有更新。');
             }
@@ -1590,14 +1713,17 @@ export function App() {
     </Suspense>
   ) : null;
 
-  const editRoute = async (action: () => Promise<void>) => {
-    setEditingRoute(true);
-    try {
-      await action();
-    } finally {
-      setEditingRoute(false);
-    }
-  };
+  // Route calculations can finish after focus returns, before any trip has
+  // changed in React. Keep the original version until all calculations settle.
+  const editRoute = <Args extends unknown[]>(action: (...args: Args) => Promise<void>) =>
+    async (...args: Args) => {
+      setRouteEdits(n => n + 1);
+      try {
+        await action(...args);
+      } finally {
+        setRouteEdits(n => n - 1);
+      }
+    };
 
   const planningModals = (
     <>
@@ -1617,7 +1743,7 @@ export function App() {
           const saved = await saveAmapConfig({ ...config, planPrefs });
           setConfig(saved);
         }}
-        onApply={handleApplyAiPlan}
+        onApply={editRoute(handleApplyAiPlan)}
       />
 
       <BatchImportModal
@@ -1626,7 +1752,7 @@ export function App() {
         config={config}
         days={activeTrip.days}
         onClose={() => setShowBatchModal(false)}
-        onImportPlaces={(places, day) => void editRoute(() => handleBatchImportPlaces(places, day))}
+        onImportPlaces={editRoute(handleBatchImportPlaces)}
       />
 
       <PlaceDetailModal
@@ -1635,7 +1761,7 @@ export function App() {
         isNew={editingPlaceState?.isNew}
         onClose={() => setEditingPlaceState(null)}
         onSave={handleSavePlaceModal}
-        onDelete={id => void editRoute(() => handleDeletePlace(id))}
+        onDelete={editRoute(handleDeletePlace)}
       />
 
     </>
@@ -1644,13 +1770,13 @@ export function App() {
   if (isMobile) {
     return (
       <Suspense fallback={lazyFallback}>
-        {editingRoute && <div className="fixed inset-0 z-[3000] bg-slate-900/20 grid place-items-center"><span className="rounded-full bg-white p-4 text-sm">正在更新路线…</span></div>}
+        {routeEdits > 0 && <div className="fixed inset-0 z-[3000] bg-slate-900/20 grid place-items-center"><span className="rounded-full bg-white p-4 text-sm">正在更新路线…</span></div>}
         <MobileTripViewer
           today={today}
           saveNotice={saveNotice}
           saving={savingDb}
           config={config}
-          onPick={(lng, lat) => void editRoute(() => handleMapPickPoint(lng, lat))}
+          onPick={editRoute(handleMapPickPoint)}
           onBatch={() => setShowBatchModal(true)}
           onPlan={id => {
             setAiPlannerDayId(id);
@@ -1662,13 +1788,13 @@ export function App() {
             startDate: t.days[0]?.id === id ? date : t.startDate,
             days: t.days.map(d => d.id === id ? { ...d, date } : d),
           }))}
-          onAdd={(poi, day) => editRoute(() => handleAddSearchResult(poi, day))}
-          onSchedule={(id, day) => editRoute(() => handleQuickAddPlaceToDay(id, day))}
+          onAdd={editRoute(handleAddSearchResult)}
+          onSchedule={editRoute(handleQuickAddPlaceToDay)}
           onEditPlace={place => setEditingPlaceState({ place, isNew: false })}
-          onMove={(id, index, delta) => editRoute(() => handleMoveStopOrder(id, index, delta))}
-          onTransfer={(fromDayId, stopId, day) => editRoute(() =>
+          onMove={editRoute(handleMoveStopOrder)}
+          onTransfer={editRoute((fromDayId: string, stopId: string, day: TripDay) =>
             handleDropItemToDay({ type: 'day_stop', fromDayId, stopId }, day.id, day.stops.length))}
-          onRemove={(day, stop) => editRoute(() => handleRemoveStop(day, stop))}
+          onRemove={editRoute(handleRemoveStop)}
           onPatch={(day, id, patch) => updateActiveTrip(t => ({
             ...t,
             days: t.days.map(d => d.id === day ? {
@@ -1764,12 +1890,12 @@ export function App() {
           leftInsetPx={mapLeftInsetPx}
           topInsetPx={mapTopInsetPx}
           onTogglePickMode={() => setPickMode(!pickMode)}
-          onMapPickPoint={handleMapPickPoint}
+          onMapPickPoint={editRoute(handleMapPickPoint)}
           onSelectPlace={setSelectedPlaceId}
           onEditPlace={(place) =>
             setEditingPlaceState({ place, isNew: false })
           }
-          onQuickAddToDay={handleQuickAddPlaceToDay}
+          onQuickAddToDay={editRoute(handleQuickAddPlaceToDay)}
           onToggleHotelCircle={(placeId, km) =>
             updateActiveTrip((prev) => ({
               ...prev,
@@ -2213,7 +2339,7 @@ export function App() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleAddSearchResult(poi, activeTargetDay.id)
+                            editRoute(handleAddSearchResult)(poi, activeTargetDay.id)
                           }
                           className="px-2.5 py-1 rounded-lg text-xs font-bold text-white cursor-pointer"
                           style={{ backgroundColor: activeTargetDay.color }}
@@ -2374,7 +2500,7 @@ export function App() {
                 }))
               }
               onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
-              onAddPlaceToDay={handleQuickAddPlaceToDay}
+              onAddPlaceToDay={editRoute(handleQuickAddPlaceToDay)}
               onOpenBatchModal={() => setShowBatchModal(true)}
             />
           </div>
@@ -2400,9 +2526,9 @@ export function App() {
                   ),
                 }))
               }
-              onDropItemToDay={handleDropItemToDay}
-              onMoveStopOrder={handleMoveStopOrder}
-              onRemoveStop={handleRemoveStop}
+              onDropItemToDay={editRoute(handleDropItemToDay)}
+              onMoveStopOrder={editRoute(handleMoveStopOrder)}
+              onRemoveStop={editRoute(handleRemoveStop)}
               onUpdateStopTimeSlot={(dayId, stopId, timeSlot) =>
                 updateActiveTrip((prev) => ({
                   ...prev,
@@ -2418,7 +2544,7 @@ export function App() {
                   ),
                 }))
               }
-              onChangeSegmentMode={handleChangeSegmentMode}
+              onChangeSegmentMode={editRoute(handleChangeSegmentMode)}
               onUpdateSegmentPatch={(dayId, segKey, patch) =>
                 updateActiveTrip((prev) => ({
                   ...prev,
@@ -2451,7 +2577,7 @@ export function App() {
                   }),
                 }))
               }
-              onSetHotelAsDayEndpoint={handleSetHotelAsDayEndpoint}
+              onSetHotelAsDayEndpoint={editRoute(handleSetHotelAsDayEndpoint)}
               onUpdateTravelersCount={(count) =>
                 updateActiveTrip((prev) => ({ ...prev, travelersCount: count }))
               }
@@ -2492,7 +2618,7 @@ export function App() {
             returnFlight,
           }));
         }}
-        onSyncAirportToItinerary={handleSyncAirportToItinerary}
+        onSyncAirportToItinerary={editRoute(handleSyncAirportToItinerary)}
         onOpenApiKeySettings={(tab) => {
           setKeyModalInitialTab(tab);
           setShowKeyModal(true);
