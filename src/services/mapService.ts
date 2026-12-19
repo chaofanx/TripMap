@@ -25,15 +25,15 @@ const EMPTY_CONFIG: AmapConfig = {
   amapSecurityCode: '',
 };
 
-export async function loadInitialState(): Promise<{
+export async function loadInitialState(expectedWorkspace?: string): Promise<{
   ok: boolean;
   authRequired?: boolean;
   error?: string;
-  savedTrips: { trips: TripPlan[]; activeTripId: string } | null;
+  savedTrips: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
   config: AmapConfig;
 }> {
   try {
-    const resp = await fetch('/api/state');
+    const resp = await fetch('/api/state', { cache: 'no-store' });
     if (resp.status === 401) {
       return {
         ok: false,
@@ -43,10 +43,11 @@ export async function loadInitialState(): Promise<{
       };
     }
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
+    if (!resp.ok || !data || (data.savedTrips !== null && !Array.isArray(data.savedTrips?.trips)) ||
+      (expectedWorkspace && data.workspaceId !== expectedWorkspace)) {
       return {
         ok: false,
-        error: data.error || data.message || `读取数据库失败 (HTTP ${resp.status})`,
+        error: data?.error || data?.message || '无法确认云端工作区，请检查登录状态后重试。',
         savedTrips: null,
         config: { ...EMPTY_CONFIG },
       };
@@ -67,10 +68,12 @@ export async function loadInitialState(): Promise<{
 }
 
 export async function persistTripsState(
-  trips: TripPlan[],
-  activeTripId: string
-): Promise<{ ok: boolean; error?: string; authRequired?: boolean }> {
-  const payload = { trips, activeTripId };
+  payload: {
+    changes: { trip: TripPlan; version: number | null; sortOrder: number }[];
+    removed: { id: string; version: number }[];
+    activeTripId: string;
+  }
+): Promise<{ ok: boolean; versions?: Record<string, number>; conflict?: boolean; error?: string; authRequired?: boolean }> {
   try {
     const resp = await fetch('/api/state', {
       method: 'POST',
@@ -82,13 +85,14 @@ export async function persistTripsState(
       return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
     }
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || data.ok === false) {
+    if (!resp.ok || !data.ok || !data.versions) {
       return {
         ok: false,
+        conflict: resp.status === 409,
         error: data.error || data.message || `保存行程到数据库失败 (HTTP ${resp.status})`,
       };
     }
-    return { ok: true };
+    return { ok: true, versions: data.versions };
   } catch (e) {
     return {
       ok: false,

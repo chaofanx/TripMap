@@ -35,7 +35,7 @@ interface TripMapCanvasProps {
   selectedPlaceId: string | null;
   flyTarget?: { lng: number; lat: number; zoom?: number; seq: number } | null;
   pickMode?: boolean;
-  readOnly?: boolean;
+  mobileLayout?: boolean;
   /** Desktop floating side-panel left inset in px so map controls & fitBounds never collide with floating panels */
   leftInsetPx?: number;
   /** Desktop floating header top inset in px */
@@ -64,7 +64,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   selectedPlaceId,
   flyTarget,
   pickMode = false,
-  readOnly = false,
+  mobileLayout = false,
   leftInsetPx = 0,
   topInsetPx = 0,
   onChangeFocusedDay,
@@ -152,7 +152,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (!map) return;
 
     const handleClick = (e: L.LeafletMouseEvent) => {
-      if (!readOnly && pickMode && onMapPickPoint) {
+      if (pickMode && onMapPickPoint) {
         onMapPickPoint(
           Number(e.latlng.lng.toFixed(6)),
           Number(e.latlng.lat.toFixed(6))
@@ -163,7 +163,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     };
 
     const handleContextMenu = (e: L.LeafletMouseEvent) => {
-      if (readOnly || !onMapPickPoint) return;
+      if (mobileLayout || !onMapPickPoint) return;
       e.originalEvent.preventDefault();
       onMapPickPoint(
         Number(e.latlng.lng.toFixed(6)),
@@ -177,7 +177,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       map.off('click', handleClick);
       map.off('contextmenu', handleContextMenu);
     };
-  }, [pickMode, readOnly, onMapPickPoint, onSelectPlace]);
+  }, [pickMode, mobileLayout, onMapPickPoint, onSelectPlace]);
 
   // Fly to trip center when active trip changes
   useEffect(() => {
@@ -512,7 +512,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
     map.fitBounds(bounds, {
       paddingTopLeft: [leftInsetPx + 40, topInsetPx + 56],
-      paddingBottomRight: [48, readOnly ? 124 : 56],
+      paddingBottomRight: [48, mobileLayout ? 124 : 56],
       maxZoom: 15,
     });
   };
@@ -524,15 +524,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   return (
     <div
       className={`relative w-full h-full select-none ${
-        !readOnly && pickMode ? 'cursor-crosshair' : ''
-      } ${readOnly ? 'tripmap-readonly-map' : ''}`}
+        pickMode ? 'cursor-crosshair' : ''
+      } ${mobileLayout ? 'tripmap-readonly-map' : ''}`}
     >
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
       {/* Top Floating Controls on Map */}
-      {readOnly ? (
+      {mobileLayout ? (
         <>
-          {/* Mobile Read-Only: Single-row Horizontal Day Filter Pills */}
+          {/* Mobile: Single-row Horizontal Day Filter Pills */}
           <div className="absolute top-3 left-3 right-14 z-[500] pointer-events-none">
             <Glass
               variant="liquid"
@@ -579,7 +579,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             </Glass>
           </div>
 
-          {/* Mobile Read-Only: Compact Vertical Icon Tool Rail (Top Right) */}
+          {/* Mobile: Compact Vertical Icon Tool Rail (Top Right) */}
           <div className="absolute top-3 right-3 z-[500] flex flex-col gap-2">
             <button
               type="button"
@@ -716,7 +716,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         </div>
       )}
 
-      {!readOnly && pickMode && (
+      {!mobileLayout && pickMode && (
         <div
           className="absolute z-[500] bg-orange-600/95 backdrop-blur-md text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg pointer-events-none"
           style={{
@@ -734,12 +734,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         <Glass
           intensity="thick"
           className={`absolute z-[600] rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-[left] duration-200 ${
-            readOnly
+            mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto'
               : 'bottom-4 right-14 sm:right-auto sm:w-[400px]'
           }`}
           style={
-            !readOnly
+            !mobileLayout
               ? { left: `${leftInsetPx > 0 ? leftInsetPx + 14 : 16}px` }
               : undefined
           }
@@ -826,7 +826,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             </p>
           )}
 
-          {!readOnly && selectedPlace.category === 'hotel' && onToggleHotelCircle && (
+          {!mobileLayout && selectedPlace.category === 'hotel' && onToggleHotelCircle && (
             <div className="flex items-center gap-1.5 pt-0.5">
               <span className="text-[11px] font-medium text-slate-600">
                 距离参考圈
@@ -850,7 +850,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-900/[0.06]">
-            {readOnly ? (
+            {mobileLayout ? (
               <>
                 <a
                   href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
@@ -923,15 +923,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         <Glass
           variant="liquid"
           className={`absolute z-[400] text-[11px] text-slate-700 px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
-            readOnly
+            mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
               : 'bottom-3'
           }`}
           style={{
-            left: `${!readOnly && leftInsetPx > 0 ? leftInsetPx + 14 : 12}px`,
+            left: `${!mobileLayout && leftInsetPx > 0 ? leftInsetPx + 14 : 12}px`,
           }}
         >
-          {readOnly
+          {mobileLayout
             ? `点击标点查看攻略与导航 · 共 ${trip.places.length} 个收藏点`
             : `高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 ${trip.places.length} 个收藏点`}
         </Glass>

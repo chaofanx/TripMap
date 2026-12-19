@@ -1,8 +1,10 @@
-import crypto from 'node:crypto';
+import type { TripChanges } from './schemas';
+import { applyTripChanges, TripConflict } from './tripChanges.js';
 import path from 'node:path';
 import { getPrisma } from './prismaClient.js';
 
 export interface SavedTripsPayload {
+  versions: Record<string, number>;
   trips: Array<Record<string, any>>;
   activeTripId: string;
 }
@@ -47,92 +49,27 @@ export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPay
   if (rows.length === 0) return null;
 
   return {
+    versions: Object.fromEntries(rows.map(r => [r.id, r.updatedAt.getTime()])),
     trips: rows.map((r) => r.data as Record<string, any>),
     activeTripId: ws?.activeTripId || rows[0].id,
   };
 }
 
-export async function saveTripsState(
-  workspaceId: string,
-  payload: SavedTripsPayload
-): Promise<void> {
-  const rawTrips = Array.isArray(payload.trips) ? payload.trips : [];
-  let activeTripId = String(payload.activeTripId || '');
-  const prisma = getPrisma();
-
-  const initialNormalized = rawTrips.map((trip, i) => ({
-    id: String(trip.id || `trip_${Date.now()}_${i}`),
-    trip,
-    sortOrder: i,
-  }));
-  const incomingIds = initialNormalized.map((x) => x.id);
-
-  // Guard against cross-user TripRecord.id collision (e.g., two users importing the same exported JSON)
-  const collidingRows = incomingIds.length
-    ? await prisma.tripRecord.findMany({
-        where: {
-          id: { in: incomingIds },
-          workspaceId: { not: workspaceId },
-        },
-        select: { id: true },
-      })
-    : [];
-  const collidingSet = new Set(collidingRows.map((r) => r.id));
-
-  const normalized = initialNormalized.map(({ id, trip, sortOrder }) => {
-    if (!collidingSet.has(id)) {
-      return { id, trip, sortOrder };
-    }
-    const freshId = `${id}_${crypto.randomBytes(3).toString('hex')}`;
-    if (activeTripId === id) {
-      activeTripId = freshId;
-    }
-    return {
-      id: freshId,
-      trip: { ...trip, id: freshId },
-      sortOrder,
-    };
-  });
-
-  const ids = normalized.map((x) => x.id);
-
-  // Batch array $transaction pipelines queries atomically without Prisma's 5s interactive TX timeout
-  await prisma.$transaction([
-    prisma.workspaceState.upsert({
-      where: { id: workspaceId },
-      create: { id: workspaceId, activeTripId },
-      update: { activeTripId },
-    }),
-    prisma.tripRecord.deleteMany({
-      where: {
-        workspaceId,
-        id: { notIn: ids.length ? ids : ['__none__'] },
-      },
-    }),
-    ...normalized.map(({ id, trip, sortOrder }) => {
-      const cities = Array.isArray(trip.cities)
-        ? trip.cities.map(String)
-        : trip.city
-        ? [String(trip.city)]
-        : [];
-      const rowData = {
-        workspaceId,
-        name: String(trip.name || '未命名行程'),
-        departureCity: String(trip.departureCity || ''),
-        city: String(trip.city || cities[0] || ''),
-        cities,
-        startDate: String(trip.startDate || ''),
-        travelersCount: Math.max(1, Number(trip.travelersCount) || 2),
-        data: trip,
-        sortOrder,
-      };
-      return prisma.tripRecord.upsert({
-        where: { id },
-        create: { id, ...rowData },
-        update: rowData,
+export async function saveTripsState(workspaceId: string, payload: TripChanges) {
+  try {
+    return await getPrisma().$transaction(async tx => {
+      const { activeTripId } = payload;
+      await tx.workspaceState.upsert({
+        where: { id: workspaceId },
+        create: { id: workspaceId, activeTripId },
+        update: { activeTripId },
       });
-    }),
-  ]);
+      return applyTripChanges(tx.tripRecord, workspaceId, payload);
+    }, { timeout: 30000 });
+  } catch (error) {
+    if (error instanceof TripConflict || (error as { code?: string }).code === 'P2002') return null;
+    throw error;
+  }
 }
 
 export async function loadUserPlanPrefs(

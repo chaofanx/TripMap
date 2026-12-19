@@ -1,3 +1,4 @@
+import { planningDay } from '../utils/planning';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -66,6 +67,7 @@ interface DayPlannerModalProps {
   isOpen: boolean;
   trip: TripPlan;
   config: AmapConfig;
+  userId: string;
   initialDayId: string;
   onClose: () => void;
   onOpenLlmSettings: () => void;
@@ -97,6 +99,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   isOpen,
   trip,
   config,
+  userId,
   initialDayId,
   onClose,
   onOpenLlmSettings,
@@ -165,7 +168,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     try {
       const qs = await generatePlanningQuestions({
         trip,
-        days: orderedSelected,
+        days: orderedSelected.map(day => planningDay(day, userId, trip.id)),
         prefs,
       });
       setQuestions(qs);
@@ -225,7 +228,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     try {
       const plan = await planOneDay({
         trip,
-        day,
+        day: planningDay(day, userId, trip.id),
         prefs,
         answers: answerList,
         excludePlaceIds: exclude,
@@ -316,7 +319,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     try {
       const outcome = await refineDayPlan({
         trip,
-        day,
+        day: planningDay(day, userId, trip.id),
         prefs,
         answers: collectAnswers(),
         currentPlan: curRun.plan,
@@ -454,6 +457,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     const plan = run?.plan;
     if (!plan) return null;
     const s = sel[day.id] || {};
+    if (!Object.values(s).some(Boolean)) return null;
     const removedChecked = new Set(plan.removed.filter((r) => s[`rm:${r.stopId}`]).map((r) => r.stopId));
     const itemByStop = new Map(
       plan.items.filter((i) => i.kind === 'existing' && i.stopId).map((i) => [i.stopId!, i])
@@ -599,10 +603,10 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
       : '预览建议，勾选需要的改动后应用';
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 sm:p-4">
       <Glass
         intensity="thick"
-        className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="sm:rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col h-dvh sm:h-auto sm:max-h-[92vh]"
       >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
@@ -623,7 +627,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
           {stage === 'setup' && (
             <>
               {!configured && (
@@ -898,7 +902,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 placeholder={`针对 Day ${
                   trip.days.find((d) => d.id === previewDay)?.dayNumber || ''
                 } 继续提问或提修改建议（如：中午加个菌子火锅 / 改10点出发）...`}
-                className="flex-1 px-3 py-1.5 text-xs bg-white border border-violet-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60"
+                className="min-w-0 flex-1 px-3 py-1.5 text-xs bg-white border border-violet-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60"
               />
               <button
                 type="submit"
@@ -916,11 +920,11 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between px-6 py-4 bg-white/50 border-t border-white/75 shrink-0">
+        <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 safe-pb bg-white/50 border-t border-white/75 shrink-0">
           {stage === 'setup' && (
             <>
               <span className="text-[11px] text-slate-500">
-                规划结果不会直接写入，先预览再决定
+                锁定站点会保留。到达记录仅存本机，AI 无法识别其他设备的打卡。
               </span>
               <button
                 type="button"
