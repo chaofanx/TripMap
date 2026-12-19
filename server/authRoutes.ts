@@ -1,14 +1,18 @@
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ZodType } from 'zod';
 import { getPrisma } from './prismaClient.js';
 import {
   acceptInviteSchema,
+  authenticationSchema,
+  registrationSchema,
   adminUpdateUserSchema,
   createInviteSchema,
   invitePasskeyOptionsSchema,
   passkeyRegisterOptionsSchema,
   passkeyRenameSchema,
   passwordLoginSchema,
+  oauthModeSchema,
   setupAdminSchema,
   updatePasswordSchema,
   updateProfileSchema,
@@ -16,7 +20,6 @@ import {
 import {
   createInitialAdminUser,
   createInviteLinkRecord,
-  createUserSession,
   generatePasskeyUserId,
   generateUserId,
   getAuthBootstrapState,
@@ -24,30 +27,25 @@ import {
   getSessionContext,
   getValidInviteByCode,
   getWebAuthnRpId,
-  hashPassword,
   isValidUsername,
   loadUserDtoById,
   normalizeUsername,
   revokeAllUserSessions,
-  revokeCurrentSession,
   verifyPassword,
   verifySetupAccessCode,
   type AuthenticatedContext,
 } from './auth.js';
 import {
   beginInvitePasskeyRegistration,
-  beginPasskeyAuthentication,
-  beginPasskeyRegistration,
   finishInvitePasskeyRegistration,
-  finishPasskeyAuthentication,
-  finishPasskeyRegistration,
   listUserPasskeys,
 } from './passkey.js';
+import { hashPassword, verifyPassword as verifyCredential } from 'better-auth/crypto';
 import {
-  getConfiguredOAuthProviders,
-  handleOAuthCallback,
-  startOAuthFlow,
-} from './oauth.js';
+  createUserSession, revokeCurrentSession, getAuth, internalEmail, requestOptions,
+  forwardCookies, getConfiguredOAuthProviders,
+} from './betterAuth.js';
+import { handleOAuthCallback, startOAuthFlow } from './oauth.js';
 
 export interface RouteHelpers {
   readJsonBody: (req: IncomingMessage, maxBytes?: number) => Promise<Record<string, any>>;
@@ -148,25 +146,25 @@ export async function handlePublicAuthRoutes(
     const prisma = getPrisma();
     const userRow = await prisma.user.findUnique({ where: { username } });
 
-    if (!userRow || !userRow.passwordHash) {
-      await new Promise((r) => setTimeout(r, 350));
-      sendJson(res, 401, { ok: false, message: '登录名或密码不正确' });
+    // Upgrade a legacy password only after successful verification, keeping the workspace ID.
+    if (userRow?.passwordHash && !userRow.disabled && await verifyPassword(body.password, userRow.passwordHash)) {
+      await prisma.user.update({
+        where: { id: userRow.id, passwordHash: userRow.passwordHash },
+        data: {
+          email: internalEmail(userRow.id), passwordHash: null,
+          accounts: { create: { providerId: 'credential', accountId: userRow.id, password: await hashPassword(body.password) } },
+        },
+      });
+    }
+    const response = await getAuth(req).api.signInEmail({
+      ...requestOptions(req),
+      body: { email: internalEmail(userRow?.id ?? 'missing'), password: body.password },
+    });
+    if (!response.ok || !userRow || userRow.disabled) {
+      sendJson(res, 401, { ok: false, message: '登录名或密码不正确，或账号已停用' });
       return true;
     }
-
-    const valid = await verifyPassword(body.password, userRow.passwordHash);
-    if (!valid) {
-      await new Promise((r) => setTimeout(r, 350));
-      sendJson(res, 401, { ok: false, message: '登录名或密码不正确' });
-      return true;
-    }
-
-    if (userRow.disabled) {
-      sendJson(res, 403, { ok: false, message: '该账号已被管理员停用' });
-      return true;
-    }
-
-    await createUserSession(req, res, userRow.id);
+    forwardCookies(res, response);
     const user = await loadUserDtoById(userRow.id);
     sendJson(res, 200, { ok: true, user });
     return true;
@@ -246,7 +244,7 @@ export async function handlePublicAuthRoutes(
         return true;
       }
       await prisma.inviteToken.update({
-        where: { id: invite.id },
+        where: { id: invite.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
         data: { usedAt: new Date(), usedById: targetUser.id },
       });
       await createUserSession(req, res, targetUser.id);
@@ -297,11 +295,12 @@ export async function handlePublicAuthRoutes(
           username,
           displayName,
           role: invite.role === 'admin' ? 'admin' : 'member',
-          passwordHash,
+          email: internalEmail(userId),
+          accounts: { create: { providerId: 'credential', accountId: userId, password: passwordHash } },
         },
       }),
       prisma.inviteToken.update({
-        where: { id: invite.id },
+        where: { id: invite.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
         data: { usedAt: new Date(), usedById: userId },
       }),
     ]);
@@ -315,7 +314,13 @@ export async function handlePublicAuthRoutes(
   // POST /api/auth/passkey/login/options
   if (pathname === '/api/auth/passkey/login/options' && req.method === 'POST') {
     if (!enforceRateLimit(req, res, 'auth-passkey-opt', 30, 5 * 60_000)) return true;
-    const options = await beginPasskeyAuthentication(req, res);
+    const response = await getAuth(req).api.generatePasskeyAuthenticationOptions(requestOptions(req));
+    forwardCookies(res, response);
+    if (!response.ok) {
+      sendJson(res, 400, { ok: false, message: '无法发起通行密钥验证' });
+      return true;
+    }
+    const options = await response.json();
     sendJson(res, 200, { ok: true, options });
     return true;
   }
@@ -323,18 +328,22 @@ export async function handlePublicAuthRoutes(
   // POST /api/auth/passkey/login/verify
   if (pathname === '/api/auth/passkey/login/verify' && req.method === 'POST') {
     if (!enforceRateLimit(req, res, 'auth-passkey-verify', 20, 5 * 60_000)) return true;
-    const rawBody = await readJsonBody(req, 64 * 1024);
-    const result = await finishPasskeyAuthentication(req, res, rawBody as any);
-    if (!result.ok) {
-      sendJson(res, result.status, {
-        ok: false,
-        code: result.code,
-        message: result.message,
-      });
+    const rawBody = parseOr400(res, authenticationSchema, await readJsonBody(req, 64 * 1024));
+    if (!rawBody) return true;
+    const response = await getAuth(req).api.verifyPasskeyAuthentication({
+      ...requestOptions(req), body: { response: rawBody as AuthenticationResponseJSON },
+    });
+    const result = await response.json();
+    const user = response.ok && result.user?.id && await loadUserDtoById(result.user.id);
+    if (!user) {
+      sendJson(res, 401, { ok: false, message: '通行密钥验证失败，请重新登录' });
       return true;
     }
-    await createUserSession(req, res, result.user.id);
-    sendJson(res, 200, { ok: true, user: result.user });
+    forwardCookies(res, response);
+    await getPrisma().passkey.updateMany({
+      where: { userId: user.id, credentialID: String(rawBody.id) }, data: { lastUsedAt: new Date() },
+    });
+    sendJson(res, 200, { ok: true, user });
     return true;
   }
 
@@ -370,8 +379,9 @@ export async function handlePublicAuthRoutes(
   // POST /api/auth/passkey/invite/verify
   if (pathname === '/api/auth/passkey/invite/verify' && req.method === 'POST') {
     if (!enforceRateLimit(req, res, 'auth-passkey-invite', 15, 5 * 60_000)) return true;
-    const rawBody = await readJsonBody(req, 64 * 1024);
-    const result = await finishInvitePasskeyRegistration(req, res, rawBody as any);
+    const rawBody = parseOr400(res, registrationSchema, await readJsonBody(req, 64 * 1024));
+    if (!rawBody) return true;
+    const result = await finishInvitePasskeyRegistration(req, res, rawBody as RegistrationResponseJSON);
     if (!result.ok) {
       sendJson(res, result.status, { ok: false, message: result.message });
       return true;
@@ -385,12 +395,14 @@ export async function handlePublicAuthRoutes(
   const oauthStartMatch = pathname.match(/^\/api\/auth\/oauth\/(github|google)\/start$/);
   if (oauthStartMatch && req.method === 'GET') {
     if (!enforceRateLimit(req, res, 'auth-oauth', 20, 5 * 60_000)) return true;
-    await startOAuthFlow(req, res, oauthStartMatch[1], parsedUrl);
+    const mode = parseOr400(res, oauthModeSchema, parsedUrl.searchParams.get('mode'));
+    if (!mode) return true;
+    await startOAuthFlow(req, res, oauthStartMatch[1], mode);
     return true;
   }
 
-  // GET /api/auth/oauth/:provider/callback
-  const oauthCallbackMatch = pathname.match(/^\/api\/auth\/oauth\/(github|google)\/callback$/);
+  // GET /api/auth/callback/:provider
+  const oauthCallbackMatch = pathname.match(/^\/api\/auth\/callback\/(github|google)$/);
   if (oauthCallbackMatch && req.method === 'GET') {
     await handleOAuthCallback(req, res, oauthCallbackMatch[1], parsedUrl);
     return true;
@@ -473,14 +485,16 @@ export async function handleProtectedAccountRoutes(
 
     const row = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { passwordHash: true },
+      select: { passwordHash: true, accounts: { where: { providerId: 'credential' }, select: { password: true } } },
     });
-    if (row?.passwordHash) {
+    const hash = row?.accounts[0]?.password;
+    if (hash || row?.passwordHash) {
       if (!body.currentPassword) {
         sendJson(res, 400, { ok: false, message: '请输入当前密码' });
         return true;
       }
-      const ok = await verifyPassword(body.currentPassword, row.passwordHash);
+      const ok = hash ? await verifyCredential({ password: body.currentPassword, hash })
+        : await verifyPassword(body.currentPassword, row?.passwordHash);
       if (!ok) {
         sendJson(res, 401, { ok: false, message: '当前密码不正确' });
         return true;
@@ -490,7 +504,15 @@ export async function handleProtectedAccountRoutes(
     const nextHash = await hashPassword(body.newPassword);
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: nextHash },
+      data: {
+        passwordHash: null,
+        accounts: { upsert: {
+          where: { userId_providerId: { userId: user.id, providerId: 'credential' } },
+          create: { providerId: 'credential', accountId: user.id, password: nextHash },
+          update: { password: nextHash },
+        } },
+        sessions: { deleteMany: { id: { not: ctx.sessionId } } },
+      },
     });
     const updated = await loadUserDtoById(user.id);
     sendJson(res, 200, { ok: true, user: updated });
@@ -514,19 +536,30 @@ export async function handleProtectedAccountRoutes(
     const rawBody = await readJsonBody(req, 16 * 1024);
     const body = parseOr400(res, passkeyRegisterOptionsSchema, rawBody);
     if (!body) return true;
-    const options = await beginPasskeyRegistration(req, res, user, {
-      promotion: body.promotion,
-    });
+    const response = await getAuth(req).api.generatePasskeyRegistrationOptions(requestOptions(req));
+    forwardCookies(res, response);
+    if (!response.ok) {
+      sendJson(res, 400, { ok: false, message: '无法发起通行密钥验证' });
+      return true;
+    }
+    const options = await response.json();
+    // Keep the stable handle used by the browser credential synchronization APIs.
+    options.user.id = user.passkeyUserId;
+    options.user.name = user.username;
     sendJson(res, 200, { ok: true, options });
     return true;
   }
 
   // POST /api/account/passkeys/register/verify
   if (pathname === '/api/account/passkeys/register/verify' && req.method === 'POST') {
-    const rawBody = await readJsonBody(req, 64 * 1024);
-    const result = await finishPasskeyRegistration(req, res, user, rawBody as any);
-    if (!result.ok) {
-      sendJson(res, result.status, { ok: false, message: result.message });
+    const rawBody = parseOr400(res, registrationSchema, await readJsonBody(req, 64 * 1024));
+    if (!rawBody) return true;
+    const response = await getAuth(req).api.verifyPasskeyRegistration({
+      ...requestOptions(req), body: { response: rawBody as RegistrationResponseJSON },
+    });
+    forwardCookies(res, response);
+    if (!response.ok) {
+      sendJson(res, 400, { ok: false, message: '通行密钥注册失败，请重试' });
       return true;
     }
     const [credentials, updatedUser] = await Promise.all([
@@ -535,7 +568,7 @@ export async function handleProtectedAccountRoutes(
     ]);
     sendJson(res, 200, {
       ok: true,
-      passkey: result.passkey,
+      passkey: credentials.find(c => c.id === rawBody.id),
       credentials,
       user: updatedUser,
       rpId: getWebAuthnRpId(req),
@@ -552,13 +585,13 @@ export async function handleProtectedAccountRoutes(
     const body = parseOr400(res, passkeyRenameSchema, rawBody);
     if (!body) return true;
 
-    const existing = await prisma.passkeyCredential.findUnique({ where: { id: credId } });
+    const existing = await prisma.passkey.findUnique({ where: { credentialID: credId } });
     if (!existing || existing.userId !== user.id) {
       sendJson(res, 404, { ok: false, message: '未找到该通行密钥' });
       return true;
     }
-    await prisma.passkeyCredential.update({
-      where: { id: credId },
+    await prisma.passkey.update({
+      where: { credentialID: credId },
       data: { name: body.name },
     });
     const credentials = await listUserPasskeys(user.id);
@@ -574,7 +607,7 @@ export async function handleProtectedAccountRoutes(
   // DELETE /api/account/passkeys/:id
   if (passkeyItemMatch && req.method === 'DELETE') {
     const credId = decodeURIComponent(passkeyItemMatch[1]);
-    const existing = await prisma.passkeyCredential.findUnique({ where: { id: credId } });
+    const existing = await prisma.passkey.findUnique({ where: { credentialID: credId } });
     if (!existing || existing.userId !== user.id) {
       sendJson(res, 404, { ok: false, message: '未找到该通行密钥' });
       return true;
@@ -590,7 +623,7 @@ export async function handleProtectedAccountRoutes(
       return true;
     }
 
-    await prisma.passkeyCredential.delete({ where: { id: credId } });
+    await prisma.passkey.delete({ where: { credentialID: credId } });
     const [credentials, updatedUser] = await Promise.all([
       listUserPasskeys(user.id),
       loadUserDtoById(user.id),
@@ -618,8 +651,8 @@ export async function handleProtectedAccountRoutes(
       });
       return true;
     }
-    await prisma.oAuthAccount.deleteMany({
-      where: { userId: user.id, provider },
+    await prisma.account.deleteMany({
+      where: { userId: user.id, providerId: provider },
     });
     const updatedUser = await loadUserDtoById(user.id);
     sendJson(res, 200, { ok: true, user: updatedUser });
@@ -640,11 +673,11 @@ export async function handleProtectedAccountRoutes(
           orderBy: { createdAt: 'asc' },
           include: {
             _count: { select: { passkeys: true } },
-            oauthAccounts: { select: { provider: true, providerEmail: true } },
+            accounts: { select: { providerId: true } },
             sessions: {
-              orderBy: { lastSeenAt: 'desc' },
+              orderBy: { updatedAt: 'desc' },
               take: 1,
-              select: { lastSeenAt: true },
+              select: { updatedAt: true },
             },
           },
         }),
@@ -678,11 +711,11 @@ export async function handleProtectedAccountRoutes(
           avatarUrl: u.avatarUrl,
           role: u.role === 'admin' ? 'admin' : 'member',
           disabled: u.disabled,
-          hasPassword: Boolean(u.passwordHash),
+          hasPassword: Boolean(u.passwordHash) || u.accounts.some(a => a.providerId === 'credential'),
           passkeyCount: u._count.passkeys,
-          oauthProviders: u.oauthAccounts.map((a) => a.provider),
+          oauthProviders: u.accounts.map(a => a.providerId).filter(p => p !== 'credential'),
           tripCount: tripCountMap.get(u.id) || 0,
-          lastSeenAt: u.sessions[0]?.lastSeenAt?.toISOString() ?? null,
+          lastSeenAt: u.sessions[0]?.updatedAt?.toISOString() ?? null,
           createdAt: u.createdAt.toISOString(),
         })),
         invites: invites.map((inv) => {

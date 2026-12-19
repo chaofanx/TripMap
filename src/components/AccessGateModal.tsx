@@ -341,22 +341,11 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
     }
   };
 
-  const activeOAuthProviders =
-    inviteCode && inviteInfo?.oauthProviders ? inviteInfo.oauthProviders : oauthProviders;
-
-  const renderOAuthButtons = (mode: 'login' | 'invite' | 'setup') => {
-    if (activeOAuthProviders.length === 0) return null;
-    const actionLabel = mode === 'invite' ? '一键加入' : mode === 'setup' ? '初始化管理员' : '登录';
-
+  const activeOAuthProviders = oauthProviders;
+  const renderOAuthButtons = () => {
+    if (!activeOAuthProviders.length) return null;
     const handleOAuthClick = (provider: OAuthProvider) => {
-      if (mode === 'setup' && setupRequiresAccessCode && !accessCode.trim()) {
-        setError('请先在上方输入部署口令（APP_ACCESS_CODE），再使用第三方账号初始化');
-        return;
-      }
-      window.location.href = getOAuthStartUrl(provider, mode, {
-        invite: mode === 'invite' && inviteCode ? inviteCode : undefined,
-        setupCode: mode === 'setup' ? accessCode.trim() : undefined,
-      });
+      window.location.href = getOAuthStartUrl(provider, 'login');
     };
 
     return (
@@ -373,7 +362,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               className="py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-800 flex gap-2 cursor-pointer"
             >
               <GitHubIcon className="w-4 h-4 text-slate-900 shrink-0" />
-              <span>GitHub {actionLabel}</span>
+              <span>GitHub 登录</span>
             </Button>
           )}
           {activeOAuthProviders.includes('google') && (
@@ -383,7 +372,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               className="py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-800 flex gap-2 cursor-pointer"
             >
               <GoogleIcon className="w-4 h-4 shrink-0" />
-              <span>Google {actionLabel}</span>
+              <span>Google 登录</span>
             </Button>
           )}
         </div>
@@ -540,16 +529,6 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     <strong>{inviteInfo.inviterName}</strong> 邀请你加入 TripMap，拥有自己独立的行程空间，并直接共享地图与 AI 规划服务。
                   </div>
                 </div>
-
-                {renderOAuthButtons('invite')}
-
-                {activeOAuthProviders.length > 0 && (
-                  <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                    <div className="flex-1 h-px bg-slate-900/10" />
-                    <span>或直接创建免密/密码账号</span>
-                    <div className="flex-1 h-px bg-slate-900/10" />
-                  </div>
-                )}
 
                 {caps.platformAuthenticator && caps.conditionalGet && (
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
@@ -755,17 +734,6 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 </div>
               )}
 
-              {activeOAuthProviders.length > 0 && (
-                <>
-                  {renderOAuthButtons('setup')}
-                  <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                    <div className="flex-1 h-px bg-slate-900/10" />
-                    <span>或使用账号密码初始化</span>
-                    <div className="flex-1 h-px bg-slate-900/10" />
-                  </div>
-                </>
-              )}
-
               <div className="space-y-1">
                 <label
                   htmlFor="setup-display-name"
@@ -901,7 +869,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   </Button>
                 )}
 
-                {renderOAuthButtons('login')}
+                {renderOAuthButtons()}
 
                 <div className="flex items-center gap-3 text-[11px] text-slate-400 pt-1">
                   <div className="flex-1 h-px bg-slate-900/10" />

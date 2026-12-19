@@ -1,3 +1,4 @@
+import { DayList, DragHandle, StopRow } from './PlanDrag';
 import { Button } from '@/components/glass/button';
 import React, { useMemo, useState } from 'react';
 import {
@@ -13,7 +14,7 @@ import {
   ChevronUp,
   Clock,
   Compass,
-  GripVertical,
+
   Lightbulb,
   Luggage,
   Moon,
@@ -158,7 +159,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'days' | 'hotels'>('days');
   const [expandedSegKey, setExpandedSegKey] = useState<string | null>(null);
-  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+
   const [segFlightLookingKey, setSegFlightLookingKey] = useState<string | null>(null);
 
   const placeById = useMemo(
@@ -231,35 +232,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
     focusedDayId === 'all'
       ? trip.days
       : trip.days.filter((d) => d.id === focusedDayId);
-
-  const handleStopDragStart = (
-    e: React.DragEvent,
-    dayId: string,
-    stopId: string
-  ) => {
-    e.dataTransfer.setData(
-      'application/tripmap-dnd',
-      JSON.stringify({ type: 'day_stop', fromDayId: dayId, stopId })
-    );
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handleDropOnTarget = (
-    e: React.DragEvent,
-    targetDayId: string,
-    targetIndex: number
-  ) => {
-    e.preventDefault();
-    setDragOverKey(null);
-    const raw = e.dataTransfer.getData('application/tripmap-dnd');
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw);
-      onDropItemToDay(parsed, targetDayId, targetIndex);
-    } catch {
-      // ignore invalid dnd data
-    }
-  };
 
   return (
     <Glass
@@ -649,22 +621,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   </div>
 
                   {/* Stops & Connected Segments List */}
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragOverKey(`${day.id}__end`);
-                    }}
-                    onDragLeave={() => setDragOverKey(null)}
-                    onDrop={(e) => handleDropOnTarget(e, day.id, day.stops.length)}
-                    className="p-3 space-y-1 min-h-[84px]"
-                  >
+                  <DayList dayId={day.id} stops={day.stops}>
                     {day.stops.length === 0 ? (
                       <div
-                        className={`border-2 border-dashed rounded-xl p-5 text-center text-xs transition ${
-                          dragOverKey === `${day.id}__end`
-                            ? 'border-orange-400 bg-orange-50 text-orange-700'
-                            : 'border-slate-200 text-slate-400'
-                        }`}
+                        className="border-2 border-dashed rounded-xl p-5 text-center text-xs transition border-slate-200 text-slate-400"
                       >
                         把右侧「候选地点池」的地点拖到这里，或点击地图标点加入 Day{' '}
                         {day.dayNumber}
@@ -680,31 +640,12 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           : '';
                         const seg = segKey ? day.segments[segKey] : undefined;
                         const isSegExpanded = expandedSegKey === `${day.id}_${segKey}`;
-                        const dropHighlight = dragOverKey === `${day.id}__${idx}`;
-
                         return (
-                          <React.Fragment key={stop.id}>
+                          <StopRow key={stop.id} id={stop.id} dayId={day.id} index={idx} label={place.name}>
                             {/* Stop Card */}
                             <div
-                              draggable
-                              onDragStart={(e) =>
-                                handleStopDragStart(e, day.id, stop.id)
-                              }
-                              onDragOver={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setDragOverKey(`${day.id}__${idx}`);
-                              }}
-                              onDrop={(e) => {
-                                e.stopPropagation();
-                                handleDropOnTarget(e, day.id, idx);
-                              }}
                               onClick={() => onSelectPlace(place.id)}
-                              className={`group rounded-xl border p-2.5 bg-white/55 hover:bg-white/80 transition cursor-pointer ${
-                                dropHighlight
-                                  ? 'border-t-4 border-t-slate-900 border-white/70'
-                                  : 'border-white/70'
-                              }`}
+                              className="group rounded-xl border p-2.5 bg-white/55 hover:bg-white/80 transition cursor-pointer border-white/70"
                             >
                               <div className="flex items-start gap-2">
                                 <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0">
@@ -714,7 +655,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                   >
                                     {idx + 1}
                                   </span>
-                                  <GripVertical className="w-3.5 h-3.5 text-slate-300 cursor-grab" />
+                                  <DragHandle />
                                 </div>
 
                                 <div className="flex-1 min-w-0">
@@ -1078,11 +1019,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                 </div>
                               </div>
                             )}
-                          </React.Fragment>
+                          </StopRow>
                         );
                       })
                     )}
-                  </div>
+                  </DayList>
 
                   <section className="mx-3 mb-3 rounded-xl border border-dashed border-slate-300 bg-white/40 p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">

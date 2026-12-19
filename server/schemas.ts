@@ -198,3 +198,20 @@ export function formatZodIssues(error: z.ZodError): string {
     })
     .join('；');
 }
+
+const webAuthnResponseSchema = z.object({
+  id: z.string().min(1),
+  rawId: z.string().min(1),
+  type: z.literal('public-key'),
+  clientExtensionResults: z.looseObject({}),
+  response: z.looseObject({ clientDataJSON: z.string().min(1) }),
+}).passthrough();
+
+export const authenticationSchema = webAuthnResponseSchema.extend({
+  response: z.looseObject({ clientDataJSON: z.string(), authenticatorData: z.string(), signature: z.string() }),
+});
+export const registrationSchema = webAuthnResponseSchema.extend({
+  response: z.looseObject({ clientDataJSON: z.string(), attestationObject: z.string() }),
+});
+
+export const oauthModeSchema = z.enum(['link', 'login']);

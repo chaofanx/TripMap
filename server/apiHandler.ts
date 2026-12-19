@@ -1,5 +1,7 @@
+import { Hono } from 'hono';
+import { authOrigin, authSecret } from './betterAuth.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { getAuthBootstrapState, getSessionContext } from './auth.js';
+import { type AuthenticatedContext, getAuthBootstrapState, getSessionContext } from './auth.js';
 import {
   handleProtectedAccountRoutes,
   handlePublicAuthRoutes,
@@ -11,7 +13,7 @@ import {
   readJsonBody,
   sendJson,
 } from './routeUtils.js';
-import { type RouteContext, dispatchRoutes } from './routes/types.js';
+import type { RouteContext } from './routes/types.js';
 import { stateRoutes } from './routes/state.js';
 import { configRoutes } from './routes/config.js';
 import { llmRoutes } from './routes/llm.js';
@@ -36,125 +38,110 @@ function resolveRequestUrl(req: IncomingMessage): URL {
   return parsedUrl;
 }
 
-/**
- * Shared handler for both Vite dev middleware and Vercel Serverless Function.
- * Returns true if the request was handled, false if caller should fall through (Vite static routes).
- */
-export async function handleTripMapRequest(
-  req: IncomingMessage,
-  res: ServerResponse
-): Promise<boolean> {
-  const parsedUrl = resolveRequestUrl(req);
-  const pathname = parsedUrl.pathname;
+type Bindings = { req: IncomingMessage; res: ServerResponse; parsedUrl: URL };
+const app = new Hono<{ Bindings: Bindings; Variables: { auth: AuthenticatedContext } }>();
+const helpers = { readJsonBody, sendJson, parseOr400, enforceRateLimit };
 
-  if (!pathname.startsWith('/api/') && !pathname.startsWith('/uploads/')) {
-    return false;
-  }
+// HTTP bodies and streaming responses stay on the original Node streams.
+const done = () => new Response(null, { status: 204 });
 
+app.use('*', async (c, next) => {
+  const { req, res } = c.env;
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=()');
+  res.setHeader('Cache-Control', 'no-store');
   try {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader(
-      'Permissions-Policy',
-      'camera=(), microphone=(), geolocation=(self), payment=()'
-    );
-
-    // Public health endpoint
-    if (pathname === '/api/health' && req.method === 'GET') {
-      const bootstrap = await getAuthBootstrapState();
-      sendJson(res, 200, {
-        ok: true,
-        needsSetup: bootstrap.needsSetup,
-        authMisconfigured: bootstrap.misconfigured,
-      });
-      return true;
+    authSecret();
+    const origin = authOrigin(req);
+    if (req.method !== 'GET' && req.headers.origin && req.headers.origin !== origin) {
+      sendJson(res, 403, { ok: false, message: '请求来源不匹配' });
+      return done();
     }
-
-    const routeHelpers = {
-      readJsonBody,
-      sendJson,
-      parseOr400,
-      enforceRateLimit,
-    };
-
-    // Public auth endpoints (status, setup, login, logout, invite, passkey, OAuth)
-    if (pathname.startsWith('/api/auth/')) {
-      const handled = await handlePublicAuthRoutes(
-        req,
-        res,
-        pathname,
-        parsedUrl,
-        routeHelpers
-      );
-      if (handled) return true;
-    }
-
-    // Require valid user session for all data, account, upload, and external-API proxy routes
-    const authCtx = await getSessionContext(req);
-    if (!authCtx) {
-      const bootstrap = await getAuthBootstrapState();
-      if (bootstrap.misconfigured) {
-        sendJson(res, 503, {
-          ok: false,
-          authMisconfigured: true,
-          message: '生产环境尚未设置 APP_ACCESS_CODE，已拒绝访问以保护数据与密钥',
-        });
-        return true;
-      }
-      sendJson(res, 401, {
-        ok: false,
-        authRequired: true,
-        needsSetup: bootstrap.needsSetup,
-        message: bootstrap.needsSetup
-          ? '请先创建管理员账号以完成站点初始化'
-          : '请先登录账号后再访问',
-      });
-      return true;
-    }
-
-    const currentUser = authCtx.user;
-    const isAdmin = currentUser.role === 'admin';
-
-    // Authenticated account & admin management routes
-    if (pathname.startsWith('/api/account/') || pathname.startsWith('/api/admin/')) {
-      const handled = await handleProtectedAccountRoutes(
-        req,
-        res,
-        pathname,
-        authCtx,
-        routeHelpers
-      );
-      if (handled) return true;
-    }
-
-    const ctx: RouteContext = { req, res, pathname, parsedUrl, currentUser, isAdmin };
-
-    // Serve uploaded screenshots from /uploads/*
-    if (await handleUploadAssetRoute(ctx)) return true;
-
-    // Core data, config, LLM and upload routes
-    if (await dispatchRoutes(coreRoutes, ctx)) return true;
-
-    // External API proxy routes (flight, train, AMap) share a per-client rate limit
-    if (!enforceRateLimit(req, res, 'external-api', 240, 60_000)) return true;
-    if (await dispatchRoutes(externalRoutes, ctx)) return true;
-
-    sendJson(res, 404, { error: 'API route not found' });
-    return true;
-  } catch (err) {
-    if (err instanceof PayloadTooLargeError) {
-      sendJson(res, 413, { ok: false, error: '请求体积过大' });
-      return true;
-    }
-    if (err instanceof SyntaxError) {
-      sendJson(res, 400, { ok: false, error: '请求 JSON 格式不正确' });
-      return true;
-    }
-    sendJson(res, 500, {
-      ok: false,
-      error: err instanceof Error ? err.message : 'Internal server error',
-    });
-    return true;
+  } catch {
+    sendJson(res, 503, { ok: false, authMisconfigured: true, message: '请检查 BETTER_AUTH_SECRET 和 APP_ORIGIN' });
+    return done();
   }
+  await next();
+});
+
+app.get('/api/health', async c => {
+  const bootstrap = await getAuthBootstrapState();
+  sendJson(c.env.res, 200, { ok: true, needsSetup: bootstrap.needsSetup, authMisconfigured: bootstrap.misconfigured });
+  return done();
+});
+
+app.all('/api/auth/*', async c => {
+  const { req, res, parsedUrl } = c.env;
+  if (!await handlePublicAuthRoutes(req, res, parsedUrl.pathname, parsedUrl, helpers)) {
+    sendJson(res, 404, { ok: false, message: '未知认证接口' });
+  }
+  return done();
+});
+
+app.use('*', async (c, next) => {
+  const { req, res } = c.env;
+  const auth = await getSessionContext(req);
+  if (!auth) {
+    const bootstrap = await getAuthBootstrapState();
+    sendJson(res, bootstrap.misconfigured ? 503 : 401, {
+      ok: false,
+      authMisconfigured: bootstrap.misconfigured,
+      authRequired: true,
+      needsSetup: bootstrap.needsSetup,
+      message: bootstrap.misconfigured ? '请配置 APP_ACCESS_CODE'
+        : bootstrap.needsSetup ? '请先创建管理员账号以完成站点初始化' : '请先登录账号后再访问',
+    });
+    return done();
+  }
+  c.set('auth', auth);
+  await next();
+});
+
+for (const prefix of ['/api/account/*', '/api/admin/*']) {
+  app.all(prefix, async (c, next) => {
+    const { req, res, parsedUrl } = c.env;
+    if (await handleProtectedAccountRoutes(req, res, parsedUrl.pathname, c.get('auth'), helpers)) return done();
+    await next();
+  });
+}
+
+function context(env: Bindings, { user }: AuthenticatedContext): RouteContext {
+  return { ...env, pathname: env.parsedUrl.pathname, currentUser: user, isAdmin: user.role === 'admin' };
+}
+
+app.get('/uploads/*', async c => {
+  await handleUploadAssetRoute(context(c.env, c.get('auth')));
+  return done();
+});
+
+for (const route of [...coreRoutes, ...externalRoutes]) {
+  app.on(route.method, route.path, async c => {
+    const { req, res } = c.env;
+    if (externalRoutes.includes(route) && !enforceRateLimit(req, res, 'external-api', 240, 60_000)) return done();
+    await route.handle(context(c.env, c.get('auth')));
+    return done();
+  });
+}
+
+app.notFound(c => {
+  sendJson(c.env.res, 404, { error: 'API route not found' });
+  return done();
+});
+
+app.onError((err, c) => {
+  const { res } = c.env;
+  if (res.headersSent) res.end();
+  else if (err instanceof PayloadTooLargeError) sendJson(res, 413, { ok: false, error: '请求体积过大' });
+  else if (err instanceof SyntaxError) sendJson(res, 400, { ok: false, error: '请求 JSON 格式不正确' });
+  else sendJson(res, 500, { ok: false, error: '服务器内部错误' });
+  return done();
+});
+
+export async function handleTripMapRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  const parsedUrl = resolveRequestUrl(req);
+  if (!parsedUrl.pathname.startsWith('/api/') && !parsedUrl.pathname.startsWith('/uploads/')) return false;
+  await app.fetch(new Request(parsedUrl, { method: req.method }), { req, res, parsedUrl });
+  return true;
 }

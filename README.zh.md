@@ -56,10 +56,11 @@ cp .env.example .env.local
 | `DATABASE_URL` | 是 | PostgreSQL 连接字符串 |
 | `DATABASE_URL_POOLED` | 否 | 连接池 URL（Serverless 环境优先使用） |
 | `APP_ACCESS_CODE` | 首次初始化必填（生产） | 仅在首次创建管理员账号时用于校验部署者身份，防陌生人抢注；初始化后日常登录不再使用口令 |
-| `APP_ORIGIN` | 否 | 站点规范访问地址（如 `https://tripmap.example.com`），用于 OAuth 回调与 Passkey 校验（缺省时自动识别） |
+| `BETTER_AUTH_SECRET` | 生产必填 | 使用 `openssl rand -hex 32` 独立生成，所有实例使用相同的值。开发时缺省则重启后会话失效 |
+| `APP_ORIGIN` | 生产建议显式设置 | 站点公开地址，如 `https://tripmap.example.com`，用于校验请求来源、OAuth 和 Passkey。仅 Vercel 可回退到当前部署域名 |
 | `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_NAME` | 否 | 通行密钥（Passkey）域名与显示名（缺省时自动使用站点域名） |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 否 | 配置后自动开启 GitHub 一键登录/绑定（回调地址：`{APP_ORIGIN}/api/auth/oauth/github/callback`） |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 否 | 配置后自动开启 Google 一键登录/绑定（回调地址：`{APP_ORIGIN}/api/auth/oauth/google/callback`） |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 否 | 配置后自动开启 GitHub 一键登录/绑定（回调地址：`{APP_ORIGIN}/api/auth/callback/github`） |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 否 | 配置后自动开启 Google 一键登录/绑定（回调地址：`{APP_ORIGIN}/api/auth/callback/google`） |
 | `ALLOW_UNAUTHENTICATED` | 否 | 设为 `true` 时允许生产环境在无 `APP_ACCESS_CODE` 下完成首次管理员初始化（不建议公开部署使用） |
 
 ### 3. 初始化数据库表结构
@@ -80,7 +81,7 @@ pnpm dev
 
 1. 将本仓库 Fork 或导入到 Vercel。
 2. 在 Vercel 项目中绑定或填入 PostgreSQL 数据库连接变量（`DATABASE_URL` / `DATABASE_URL_POOLED`）。
-3. **务必设置环境变量 `APP_ACCESS_CODE`**（使用强口令）。生产环境下若未配置 `APP_ACCESS_CODE`，所有数据与接口默认拒绝访问。
+3. 设置 `APP_ACCESS_CODE`、`BETTER_AUTH_SECRET` 和 `APP_ORIGIN`。升级前确认管理员可使用密码登录，备份数据库后执行 `pnpm db:push`，先核对差异。旧会话失效，首次密码登录会将密码凭据转入 Better Auth，保留用户名和工作区。请更新上表中的 OAuth 回调地址，登录后在账号设置重新绑定第三方账号和通行密钥。新用户需先通过邀请加入，第三方账号仅用于绑定后登录。
 4. 构建命令使用默认 `pnpm build`（会自动执行 `prisma generate && tsc -b && vite build`）。
 5. 部署前或在本地指向生产数据库执行一次表结构同步：
 

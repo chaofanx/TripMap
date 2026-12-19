@@ -15,14 +15,3 @@ export interface RouteDefinition {
   path: string;
   handle: (ctx: RouteContext) => void | Promise<void>;
 }
-
-/** Runs the matching route for this request; returns false when no route matched. */
-export async function dispatchRoutes(
-  routes: RouteDefinition[],
-  ctx: RouteContext
-): Promise<boolean> {
-  const route = routes.find((r) => r.path === ctx.pathname && r.method === ctx.req.method);
-  if (!route) return false;
-  await route.handle(ctx);
-  return true;
-}

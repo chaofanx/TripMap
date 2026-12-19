@@ -1,12 +1,9 @@
+import { internalEmail } from './betterAuth.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  generateAuthenticationOptions,
   generateRegistrationOptions,
   getDefaultSupportedAlgorithmIDs,
-  verifyAuthenticationResponse,
   verifyRegistrationResponse,
-  type AuthenticationResponseJSON,
-  type AuthenticatorTransport,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { getPrisma } from './prismaClient.js';
@@ -78,160 +75,20 @@ export interface PasskeyItemDTO {
 
 export async function listUserPasskeys(userId: string): Promise<PasskeyItemDTO[]> {
   const prisma = getPrisma();
-  const rows = await prisma.passkeyCredential.findMany({
+  const rows = await prisma.passkey.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },
   });
   return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    aaguid: r.aaguid,
+    id: r.credentialID,
+    name: r.name || '通行密钥',
+    aaguid: r.aaguid || ZERO_AAGUID,
     deviceType: r.deviceType,
     backedUp: r.backedUp,
-    transports: Array.isArray(r.transports) ? r.transports.map(String) : [],
+    transports: r.transports?.split(',').filter(Boolean) ?? [],
     registeredAt: r.createdAt.getTime(),
     lastUsedAt: r.lastUsedAt ? r.lastUsedAt.getTime() : null,
   }));
-}
-
-export async function beginPasskeyRegistration(
-  req: IncomingMessage,
-  res: ServerResponse,
-  user: AuthUserDTO,
-  opts: { promotion?: boolean } = {}
-) {
-  const prisma = getPrisma();
-  const existing = await prisma.passkeyCredential.findMany({
-    where: { userId: user.id },
-    select: { id: true, transports: true },
-  });
-
-  const rpID = getWebAuthnRpId(req);
-  const rpName = getWebAuthnRpName();
-  const supportedAlgorithmIDs = getDefaultSupportedAlgorithmIDs();
-
-  const options = await generateRegistrationOptions({
-    rpName,
-    rpID,
-    userID: new Uint8Array(Buffer.from(user.passkeyUserId, 'base64url')),
-    userName: user.username,
-    userDisplayName: user.displayName,
-    attestationType: 'none',
-    supportedAlgorithmIDs,
-    excludeCredentials: existing.map((cred) => ({
-      id: cred.id,
-      transports: Array.isArray(cred.transports)
-        ? (cred.transports.map(String) as AuthenticatorTransport[])
-        : undefined,
-    })),
-    authenticatorSelection: {
-      residentKey: 'required',
-      requireResidentKey: true,
-      userVerification: 'preferred',
-      ...(opts.promotion ? { authenticatorAttachment: 'platform' as const } : {}),
-    },
-  });
-
-  const challengeId = await createAuthChallenge({
-    kind: 'webauthn_reg',
-    challenge: options.challenge,
-    userId: user.id,
-    metadata: {
-      rpID,
-      supportedAlgorithmIDs,
-    },
-  });
-
-  setCookie(req, res, WEBAUTHN_COOKIE_NAME, challengeId, 600);
-  return options;
-}
-
-export async function finishPasskeyRegistration(
-  req: IncomingMessage,
-  res: ServerResponse,
-  user: AuthUserDTO,
-  responseBody: RegistrationResponseJSON
-): Promise<{ ok: true; passkey: PasskeyItemDTO } | { ok: false; status: number; message: string }> {
-  const cookies = parseCookies(req);
-  const challengeId = cookies[WEBAUTHN_COOKIE_NAME];
-  clearCookie(req, res, WEBAUTHN_COOKIE_NAME);
-
-  const stored = await consumeAuthChallenge(challengeId, 'webauthn_reg');
-  if (!stored || stored.userId !== user.id) {
-    return { ok: false, status: 400, message: '通行密钥验证已过期，请重新发起绑定' };
-  }
-
-  const expectedRPID = String(stored.metadata?.rpID || getWebAuthnRpId(req));
-  const supportedAlgorithmIDs = Array.isArray(stored.metadata?.supportedAlgorithmIDs)
-    ? stored.metadata.supportedAlgorithmIDs.map(Number)
-    : getDefaultSupportedAlgorithmIDs();
-
-  try {
-    const verification = await verifyRegistrationResponse({
-      response: responseBody,
-      expectedChallenge: stored.challenge,
-      expectedOrigin: getWebAuthnExpectedOrigins(req),
-      expectedRPID,
-      requireUserPresence: true,
-      requireUserVerification: false,
-      supportedAlgorithmIDs,
-    });
-
-    if (!verification.verified || !verification.registrationInfo) {
-      return { ok: false, status: 400, message: '通行密钥签名校验失败' };
-    }
-
-    const { credential, credentialDeviceType, credentialBackedUp, aaguid } =
-      verification.registrationInfo;
-    const ua = String(req.headers['user-agent'] || '');
-    const friendlyName = resolvePasskeyDisplayName(aaguid, ua);
-    const transports = Array.isArray(credential.transports)
-      ? credential.transports.map(String)
-      : [];
-
-    const prisma = getPrisma();
-    const existingCred = await prisma.passkeyCredential.findUnique({
-      where: { id: credential.id },
-      select: { id: true },
-    });
-    if (existingCred) {
-      return { ok: false, status: 409, message: '该通行密钥已经绑定过了' };
-    }
-
-    const created = await prisma.passkeyCredential.create({
-      data: {
-        id: credential.id,
-        userId: user.id,
-        publicKey: new Uint8Array(credential.publicKey),
-        counter: BigInt(credential.counter),
-        deviceType: credentialDeviceType,
-        backedUp: credentialBackedUp,
-        aaguid: aaguid || ZERO_AAGUID,
-        name: friendlyName,
-        transports,
-      },
-    });
-
-    return {
-      ok: true,
-      passkey: {
-        id: created.id,
-        name: created.name,
-        aaguid: created.aaguid,
-        deviceType: created.deviceType,
-        backedUp: created.backedUp,
-        transports,
-        registeredAt: created.createdAt.getTime(),
-        lastUsedAt: null,
-      },
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 400,
-      message: err instanceof Error ? `通行密钥绑定失败：${err.message}` : '通行密钥绑定失败',
-    };
-  }
 }
 
 /**
@@ -362,24 +219,24 @@ export async function finishInvitePasskeyRegistration(
           username: String(meta.username),
           displayName: String(meta.displayName),
           role: meta.role === 'admin' ? 'admin' : 'member',
-          passwordHash: null,
+          email: internalEmail(userId),
         },
       }),
-      prisma.passkeyCredential.create({
+      prisma.passkey.create({
         data: {
-          id: credential.id,
+          credentialID: credential.id,
           userId,
-          publicKey: new Uint8Array(credential.publicKey),
-          counter: BigInt(credential.counter),
+          publicKey: Buffer.from(credential.publicKey).toString('base64'),
+          counter: credential.counter,
           deviceType: credentialDeviceType,
           backedUp: credentialBackedUp,
           aaguid: aaguid || ZERO_AAGUID,
           name: friendlyName,
-          transports,
+          transports: transports.join(','),
         },
       }),
       prisma.inviteToken.update({
-        where: { id: invite.id },
+        where: { id: invite.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
         data: { usedAt: new Date(), usedById: userId },
       }),
     ]);
@@ -394,118 +251,6 @@ export async function finishInvitePasskeyRegistration(
       ok: false,
       status: 400,
       message: err instanceof Error ? `通行密钥加入失败：${err.message}` : '通行密钥加入失败',
-    };
-  }
-}
-
-export async function beginPasskeyAuthentication(
-  req: IncomingMessage,
-  res: ServerResponse
-) {
-  const rpID = getWebAuthnRpId(req);
-  const expectedUserVerification = 'preferred' as const;
-
-  const options = await generateAuthenticationOptions({
-    rpID,
-    allowCredentials: [], // Discoverable credentials (supports Conditional UI & button login)
-    userVerification: expectedUserVerification,
-  });
-
-  const challengeId = await createAuthChallenge({
-    kind: 'webauthn_auth',
-    challenge: options.challenge,
-    metadata: {
-      rpID,
-      expectedUserVerification,
-    },
-  });
-
-  setCookie(req, res, WEBAUTHN_COOKIE_NAME, challengeId, 600);
-  return options;
-}
-
-export async function finishPasskeyAuthentication(
-  req: IncomingMessage,
-  res: ServerResponse,
-  responseBody: AuthenticationResponseJSON
-): Promise<
-  | { ok: true; user: AuthUserDTO }
-  | { ok: false; status: number; code?: string; message: string }
-> {
-  const cookies = parseCookies(req);
-  const challengeId = cookies[WEBAUTHN_COOKIE_NAME];
-  clearCookie(req, res, WEBAUTHN_COOKIE_NAME);
-
-  const stored = await consumeAuthChallenge(challengeId, 'webauthn_auth');
-  if (!stored) {
-    return { ok: false, status: 400, message: '登录挑战已过期，请再试一次' };
-  }
-
-  const credentialId = String(responseBody?.id || '').trim();
-  const prisma = getPrisma();
-  const cred = await prisma.passkeyCredential.findUnique({
-    where: { id: credentialId },
-    include: { user: true },
-  });
-
-  // Explicit HTTP 404 when credential is unknown so client can notify password manager via Signal API
-  if (!cred) {
-    return {
-      ok: false,
-      status: 404,
-      code: 'credential_not_found',
-      message: '未找到对应的通行密钥记录（可能已被移除），请改用其他方式登录',
-    };
-  }
-
-  if (cred.user.disabled) {
-    return { ok: false, status: 403, message: '该账号已被管理员停用' };
-  }
-
-  const expectedRPID = String(stored.metadata?.rpID || getWebAuthnRpId(req));
-  const expectedUV = String(stored.metadata?.expectedUserVerification || 'preferred');
-
-  try {
-    const verification = await verifyAuthenticationResponse({
-      response: responseBody,
-      expectedChallenge: stored.challenge,
-      expectedOrigin: getWebAuthnExpectedOrigins(req),
-      expectedRPID,
-      requireUserVerification: expectedUV === 'required',
-      credential: {
-        id: cred.id,
-        publicKey: new Uint8Array(cred.publicKey),
-        counter: Number(cred.counter),
-        transports: Array.isArray(cred.transports)
-          ? (cred.transports.map(String) as AuthenticatorTransport[])
-          : undefined,
-      },
-    });
-
-    if (!verification.verified) {
-      return { ok: false, status: 401, message: '通行密钥验证未通过' };
-    }
-
-    await prisma.passkeyCredential.update({
-      where: { id: cred.id },
-      data: {
-        counter: BigInt(verification.authenticationInfo.newCounter),
-        deviceType: verification.authenticationInfo.credentialDeviceType,
-        backedUp: verification.authenticationInfo.credentialBackedUp,
-        lastUsedAt: new Date(),
-      },
-    });
-
-    const userDto = await loadUserDtoById(cred.userId);
-    if (!userDto) {
-      return { ok: false, status: 403, message: '该账号当前不可用' };
-    }
-    return { ok: true, user: userDto };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 401,
-      message: err instanceof Error ? `通行密钥校验失败：${err.message}` : '通行密钥校验失败',
     };
   }
 }

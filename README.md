@@ -56,10 +56,11 @@ Environment variables:
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `DATABASE_URL_POOLED` | No | Pooled connection URL (preferred in serverless environments) |
 | `APP_ACCESS_CODE` | Required in production (first setup) | Initial setup secret verified once when creating the first admin account (prevents strangers from claiming a fresh deployment) |
-| `APP_ORIGIN` | No | Canonical public origin (e.g. `https://tripmap.example.com`) used for OAuth callbacks and Passkey checks (auto-detected if omitted) |
+| `BETTER_AUTH_SECRET` | Required in production | Generate once with `openssl rand -hex 32` and share across instances. Local sessions expire on restart if omitted |
+| `APP_ORIGIN` | Set in production | Public origin for request validation, OAuth and Passkeys. Vercel can fall back to the deployment domain |
 | `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_NAME` | No | Passkey Relying Party domain and display name (auto-derived from `APP_ORIGIN` / host if omitted) |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No | Enables GitHub OAuth sign-in / linking (callback: `{APP_ORIGIN}/api/auth/oauth/github/callback`) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Enables Google OAuth sign-in / linking (callback: `{APP_ORIGIN}/api/auth/oauth/google/callback`) |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No | Enables GitHub OAuth sign-in / linking (callback: `{APP_ORIGIN}/api/auth/callback/github`) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Enables Google OAuth sign-in / linking (callback: `{APP_ORIGIN}/api/auth/callback/google`) |
 | `ALLOW_UNAUTHENTICATED` | No | Set to `true` to allow first-time admin setup in production without `APP_ACCESS_CODE` (not recommended for public deployments) |
 
 ### 3. Initialize database schema
@@ -80,7 +81,7 @@ Open `http://127.0.0.1:5173` in your browser.
 
 1. Fork or import this repository into Vercel.
 2. Bind or fill in the PostgreSQL connection variables (`DATABASE_URL` / `DATABASE_URL_POOLED`) in the Vercel project.
-3. **Make sure to set `APP_ACCESS_CODE`** (use a strong passphrase). Without it, all data and APIs are denied in production by default.
+3. Set `APP_ACCESS_CODE`, `BETTER_AUTH_SECRET` and `APP_ORIGIN`. Before upgrading, confirm admin password access, back up the database, and review the changes from `pnpm db:push`. Existing sessions expire. First password login upgrades the credential while retaining the workspace. Update OAuth callbacks as listed above and link social accounts and passkeys again in settings. New users must redeem an invitation before linking social accounts.
 4. Use the default build command `pnpm build` (runs `prisma generate && tsc -b && vite build`).
 5. Sync the schema once before deployment, or locally against the production database:
 

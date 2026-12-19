@@ -46,7 +46,7 @@ const { uploadRoutes } = await import('../server/routes/upload.ts');
 const { amapRoutes } = await import('../server/routes/amap.ts');
 const { flightRoutes } = await import('../server/routes/flight.ts');
 const { trainRoutes } = await import('../server/routes/train.ts');
-const { dispatchRoutes } = await import('../server/routes/types.ts');
+import { Hono } from 'hono';
 const { enforceRateLimit } = await import('../server/routeUtils.ts');
 
 let ipCounter = 0;
@@ -83,7 +83,14 @@ async function call(routes, { method = 'GET', url, body, user = { id: 'user_1', 
   const parsedUrl = new URL(url, 'http://127.0.0.1');
   const req = makeReq(method, url, body);
   const res = makeRes();
-  const handled = await dispatchRoutes(routes, {
+  const router = new Hono();
+  for (const route of routes) {
+    router.on(route.method, route.path, async c => {
+      await route.handle(c.env);
+      return c.body(null, 204);
+    });
+  }
+  const response = await router.fetch(new Request(parsedUrl, { method }), {
     req,
     res,
     pathname: parsedUrl.pathname,
@@ -91,7 +98,7 @@ async function call(routes, { method = 'GET', url, body, user = { id: 'user_1', 
     currentUser: user,
     isAdmin: user.role === 'admin',
   });
-  return { handled, res, json: res.body ? JSON.parse(res.body) : null };
+  return { handled: response.status === 204, res, json: res.body ? JSON.parse(res.body) : null };
 }
 
 const allRoutes = [...stateRoutes, ...configRoutes, ...uploadRoutes, ...amapRoutes, ...flightRoutes, ...trainRoutes];

@@ -1,3 +1,4 @@
+import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { Button } from '@/components/glass/button';
 import { toast } from 'sonner';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
@@ -359,38 +360,20 @@ function CategoryChart({ stats, total, selected, onSelect }: {
   onSelect: (category: ExpenseCategory) => void;
 }) {
   const active = stats.find((s) => s.category === selected);
-  let offset = 0;
+
   return (
     <Glass className={card}>
       <h2 className={heading}><ChartPie />消费类型统计</h2>
       <div className="flex flex-col sm:flex-row items-center gap-4 min-h-48">
         <div className="relative size-36 shrink-0">
-          <svg viewBox="0 0 120 120" className="size-full -rotate-90" fill="none" strokeWidth={13}>
-            <title>消费占比，选择分类筛选账单</title>
-            <circle cx={60} cy={60} r={50} stroke="#94a3b826" />
-            {stats.map((s) => {
-              const start = offset;
-              const length = total ? 100 * s.amount / total : 0;
-              offset += length;
-              return (
-                <circle key={s.category} cx={60} cy={60} r={50} pathLength={100}
-                  stroke={s.color} strokeDashoffset={-start}
-                  strokeDasharray={`${stats.length > 1 ? length - Math.min(length / 4, 0.65) : length} 100`}
-                  className="cursor-pointer transition-all hover:stroke-[16]"
-                  opacity={active && active !== s ? 0.25 : 1}
-                  role="button" tabIndex={0} aria-pressed={active === s} aria-label={`筛选${s.label}`}
-                  onClick={() => onSelect(s.category)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelect(s.category);
-                    }
-                  }}>
-                  <title>{s.label} · {s.percent}% · {money(s.amount)}</title>
-                </circle>
-              );
-            })}
-          </svg>
+          <PieChart width={144} height={144}>
+            <Pie data={stats.map(s => ({ ...s, fill: s.color, opacity: active && active !== s ? 0.25 : 1 }))}
+              dataKey="amount" nameKey="label" startAngle={90} endAngle={-270}
+              innerRadius={51} outerRadius={68} stroke="transparent" paddingAngle={1}
+              isAnimationActive={false} className="cursor-pointer"
+              onClick={(_, index) => onSelect(stats[index].category)} />
+            <Tooltip formatter={value => money(Number(value))} />
+          </PieChart>
           <div className="absolute inset-5 flex flex-col items-center justify-center gap-1 text-center pointer-events-none">
             <span className={muted}>{active?.label ?? '总支出'}</span>
             <strong className="max-w-full wrap-anywhere text-sm text-slate-900">{money(active?.amount ?? total)}</strong>
@@ -417,24 +400,27 @@ function CategoryChart({ stats, total, selected, onSelect }: {
 }
 
 function DailyChart({ days }: { days: DailyExpenseStat[] }) {
-  const peak = Math.max(0, ...days.map((d) => d.total));
   return (
     <Glass className={`${card} flex flex-col`}>
       <h2 className={heading}><ChartNoAxesColumn />按日支出趋势</h2>
       <div className="flex flex-1 items-end overflow-x-auto">
         {!days.length && <p className="m-auto text-slate-500">暂无每日支出</p>}
-        {days.map((day) => (
-          <div key={day.key} className="group flex-1 min-w-16 text-center"
-            title={`${day.date || day.label} · ${day.count} 笔 · ${money(day.total)}`}>
-            <div className="flex h-40 flex-col items-center justify-end gap-1 border-b border-slate-300/60 bg-[linear-gradient(to_top,rgba(148,163,184,.14)_1px,transparent_1px)] bg-size-[100%_25%]">
-              <span className="text-[11px] font-semibold text-[#2E4D7B]">{money(day.total)}</span>
-              <div className="w-1/2 max-w-10 rounded-t-lg bg-linear-to-t from-[#4A6FA5]/55 to-[#4A6FA5] transition-opacity group-hover:opacity-75"
-                style={{ height: peak ? `${day.total / peak * 82}%` : 0, minHeight: day.total ? 2 : 0 }} />
-            </div>
-            <p className="pt-2 font-semibold">{day.label}</p>
-            <p className="h-4 truncate text-[11px] text-slate-500">{day.subLabel}</p>
+        {!!days.length && (
+          <div className="h-52 w-full" style={{ minWidth: days.length * 76 }}>
+            <ResponsiveContainer>
+              <BarChart data={days} margin={{ top: 24, right: 8, left: 8 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 4" />
+                <XAxis dataKey="label" interval={0} fontSize={12} />
+                <XAxis xAxisId="date" dataKey="subLabel" interval={0} fontSize={11} axisLine={false} tickLine={false} />
+                <Tooltip formatter={value => money(Number(value))}
+                  labelFormatter={(label, entries) => `${label} · ${entries[0]?.payload.count} 笔`} />
+                <Bar dataKey="total" name="支出" fill="#4A6FA5" maxBarSize={40} radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="total" position="top" fontSize={11} formatter={value => money(Number(value))} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-        ))}
+        )}
       </div>
     </Glass>
   );

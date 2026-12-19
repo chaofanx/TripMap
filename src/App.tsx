@@ -96,6 +96,7 @@ const RoutePreview = lazy(() => import('./components/RoutePreview'));
 const TripMapCanvas = lazy(() =>
   import('./components/TripMapCanvas').then((m) => ({ default: m.TripMapCanvas }))
 );
+const PlanDrag = lazy(() => import('./components/PlanDrag').then(m => ({ default: m.PlanDrag })));
 const PlacePoolPanel = lazy(() =>
   import('./components/PlacePoolPanel').then((m) => ({ default: m.PlacePoolPanel }))
 );
@@ -2221,7 +2222,7 @@ export function App() {
 
       {/* PLAN TAB: FLOATING LEFT SCHEDULE + FLOATING RIGHT CANDIDATE POOL */}
       {workspaceTab === 'plan' && (
-        <>
+        <PlanDrag onMove={editRoute(handleDropItemToDay)}>
           {showPoolColumn && isTablet && (
             <div
               className="absolute inset-0 z-[1050] bg-slate-900/20"
@@ -2427,7 +2428,7 @@ export function App() {
               </button>
             )}
           </div>
-        </>
+        </PlanDrag>
       )}
 
       {/* DEDICATED VERTICAL MODULE VIEWS */}

@@ -1,9 +1,10 @@
+import { DragHandle, PoolCard } from './PlanDrag';
 import { Button } from '@/components/glass/button';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
-  GripVertical,
+
   Loader2,
   MapPin,
   MapPinPlus,
@@ -153,14 +154,6 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
   const targetDay =
     days.find((d) => d.id === focusedDayId) || days[0] || null;
-
-  const handleDragStart = (e: React.DragEvent, placeId: string) => {
-    e.dataTransfer.setData(
-      'application/tripmap-dnd',
-      JSON.stringify({ type: 'pool_place', placeId })
-    );
-    e.dataTransfer.effectAllowed = 'copyMove';
-  };
 
   return (
     <Glass
@@ -575,7 +568,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
       {/* Subtle Drag Tip */}
       <div className="px-3.5 py-1.5 border-b border-slate-900/[0.05] text-[10px] text-slate-500 flex items-center justify-between">
-        <span>拖拽卡片至左侧日程即可自动连线</span>
+        <span>拖动卡片或左侧手柄到日程，自动连线</span>
         {filteredPlaces.length !== places.length && (
           <span className="tabular-nums font-medium text-[#2E4D7B]">
             显示 {filteredPlaces.length}/{places.length}
@@ -607,19 +600,16 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             const isSelected = selectedPlaceId === place.id;
 
             return (
-              <div
-                key={place.id}
-                draggable
-                onDragStart={(e) => handleDragStart(e, place.id)}
+              <PoolCard key={place.id} id={place.id} label={place.name}
                 onClick={() => onSelectPlace(place.id)}
-                className={`group rounded-xl p-2.5 border transition cursor-grab active:cursor-grabbing ${
+                className={`group rounded-xl p-2.5 border transition cursor-pointer ${
                   isSelected
                     ? 'border-[#4A6FA5]/45 bg-white/82 shadow-sm'
                     : 'border-white/60 bg-white/44 hover:bg-white/68 hover:border-white/80'
                 }`}
               >
                 <div className="flex items-start gap-1.5">
-                  <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 mt-0.5 shrink-0" />
+                  <DragHandle />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span
@@ -729,7 +719,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     </Button>
                   )}
                 </div>
-              </div>
+              </PoolCard>
             );
           })
         )}

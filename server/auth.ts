@@ -1,12 +1,10 @@
+import { getAuth, internalEmail, requestOptions, authOrigin } from './betterAuth.js';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getPrisma } from './prismaClient.js';
 
-export const SESSION_COOKIE_NAME = 'tripmap_session';
 export const WEBAUTHN_COOKIE_NAME = 'tripmap_webauthn';
-export const OAUTH_STATE_COOKIE_NAME = 'tripmap_oauth';
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 
 export type UserRole = 'admin' | 'member';
@@ -57,23 +55,7 @@ export function isHttpsRequest(req: IncomingMessage): boolean {
 }
 
 export function getRequestOrigin(req: IncomingMessage): string {
-  const configured = String(process.env.APP_ORIGIN || '').trim();
-  if (configured) {
-    try {
-      const u = new URL(configured);
-      if (u.protocol === 'http:' || u.protocol === 'https:') {
-        return u.origin;
-      }
-    } catch {
-      // ignore invalid APP_ORIGIN
-    }
-  }
-  const proto = isHttpsRequest(req) ? 'https' : 'http';
-  const xfHost = String(req.headers['x-forwarded-host'] || '')
-    .split(',')[0]
-    .trim();
-  const host = xfHost || String(req.headers.host || '127.0.0.1:5173').trim();
-  return `${proto}://${host}`;
+  return authOrigin(req);
 }
 
 export function getWebAuthnRpId(req: IncomingMessage): string {
@@ -91,31 +73,7 @@ export function getWebAuthnRpName(): string {
 }
 
 export function getWebAuthnExpectedOrigins(req: IncomingMessage): string[] {
-  const origins = new Set<string>([getRequestOrigin(req)]);
-  const configured = String(process.env.APP_ORIGIN || '').trim();
-  if (configured) {
-    try {
-      origins.add(new URL(configured).origin);
-    } catch {
-      // ignore
-    }
-  }
-  const reqOrigin = String(req.headers.origin || '').trim();
-  if (reqOrigin) {
-    try {
-      const parsedReq = new URL(reqOrigin);
-      const rpId = getWebAuthnRpId(req);
-      if (
-        (parsedReq.protocol === 'https:' || parsedReq.hostname === 'localhost') &&
-        (parsedReq.hostname === rpId || parsedReq.hostname.endsWith(`.${rpId}`))
-      ) {
-        origins.add(parsedReq.origin);
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return Array.from(origins);
+  return [getRequestOrigin(req)];
 }
 
 export function timingSafeEqualStr(a: string, b: string): boolean {
@@ -131,10 +89,6 @@ export function verifySetupAccessCode(candidate: string): boolean {
   return timingSafeEqualStr(String(candidate || '').trim(), expected);
 }
 
-export function hashToken(raw: string): string {
-  return crypto.createHash('sha256').update(raw).digest('hex');
-}
-
 export function generateOpaqueToken(bytes = 32): string {
   return crypto.randomBytes(bytes).toString('base64url');
 }
@@ -146,19 +100,6 @@ export function generateUserId(): string {
 export function generatePasskeyUserId(): string {
   // Unpadded Base64URL string (32 random bytes -> 43 chars, valid for WebAuthn & Signal API)
   return crypto.randomBytes(32).toString('base64url');
-}
-
-export function hashPassword(password: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const salt = crypto.randomBytes(16);
-    crypto.scrypt(password, salt, 64, (err, derived) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(`scrypt$${salt.toString('base64url')}$${derived.toString('base64url')}`);
-    });
-  });
 }
 
 export function verifyPassword(password: string, storedHash: string | null | undefined): Promise<boolean> {
@@ -192,27 +133,6 @@ export function isValidUsername(username: string): boolean {
   return /^[\p{L}\p{N}._@-]+$/u.test(username);
 }
 
-export function suggestUniqueUsernameBase(raw: string): string {
-  const cleaned = normalizeUsername(raw).replace(/[^\p{L}\p{N}._@-]/gu, '');
-  if (cleaned.length >= 2) return cleaned.slice(0, 30);
-  return `user_${crypto.randomBytes(3).toString('hex')}`;
-}
-
-export async function ensureUniqueUsername(desired: string): Promise<string> {
-  const prisma = getPrisma();
-  const base = suggestUniqueUsernameBase(desired);
-  let candidate = base;
-  for (let i = 0; i < 8; i++) {
-    const exists = await prisma.user.findUnique({
-      where: { username: candidate },
-      select: { id: true },
-    });
-    if (!exists) return candidate;
-    candidate = `${base.slice(0, 28)}_${crypto.randomBytes(2).toString('hex')}`;
-  }
-  return `u_${crypto.randomBytes(6).toString('hex')}`;
-}
-
 export function parseCookies(req: IncomingMessage) {
   return parseCookie(req.headers.cookie ?? '');
 }
@@ -239,50 +159,9 @@ export function clearCookie(req: IncomingMessage, res: ServerResponse, name: str
   setCookie(req, res, name, '', 0);
 }
 
-export function clearSessionCookie(req: IncomingMessage, res: ServerResponse): void {
-  clearCookie(req, res, SESSION_COOKIE_NAME);
-}
-
-export async function createUserSession(
-  req: IncomingMessage,
-  res: ServerResponse,
-  userId: string
-): Promise<string> {
-  const prisma = getPrisma();
-  const rawToken = generateOpaqueToken(32);
-  const sessionId = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
-  const userAgent = String(req.headers['user-agent'] || '').slice(0, 300);
-
-  await prisma.userSession.create({
-    data: {
-      id: sessionId,
-      userId,
-      userAgent,
-      expiresAt,
-    },
-  });
-
-  setCookie(req, res, SESSION_COOKIE_NAME, rawToken, SESSION_TTL_SECONDS);
-  return sessionId;
-}
-
-export async function revokeCurrentSession(
-  req: IncomingMessage,
-  res: ServerResponse
-): Promise<void> {
-  const cookies = parseCookies(req);
-  const raw = cookies[SESSION_COOKIE_NAME];
-  clearSessionCookie(req, res);
-  if (!raw) return;
-  const prisma = getPrisma();
-  const sessionId = hashToken(raw);
-  await prisma.userSession.deleteMany({ where: { id: sessionId } }).catch(() => {});
-}
-
 export async function revokeAllUserSessions(userId: string): Promise<void> {
   const prisma = getPrisma();
-  await prisma.userSession.deleteMany({ where: { userId } });
+  await prisma.session.deleteMany({ where: { userId } });
 }
 
 export function serializeUser(row: {
@@ -295,11 +174,7 @@ export function serializeUser(row: {
   passwordHash: string | null;
   createdAt: Date;
   _count?: { passkeys?: number };
-  oauthAccounts?: Array<{
-    provider: string;
-    providerEmail: string;
-    providerName: string;
-  }>;
+  accounts: Array<{ providerId: string }>;
 }): AuthUserDTO {
   return {
     id: row.id,
@@ -308,12 +183,12 @@ export function serializeUser(row: {
     displayName: row.displayName,
     avatarUrl: row.avatarUrl || '',
     role: row.role === 'admin' ? 'admin' : 'member',
-    hasPassword: Boolean(row.passwordHash),
     passkeyCount: row._count?.passkeys ?? 0,
-    oauthAccounts: (row.oauthAccounts || []).map((a) => ({
-      provider: a.provider,
-      providerEmail: a.providerEmail,
-      providerName: a.providerName,
+    hasPassword: Boolean(row.passwordHash) || row.accounts.some(a => a.providerId === 'credential'),
+    oauthAccounts: row.accounts.filter(a => a.providerId !== 'credential').map(a => ({
+      provider: a.providerId,
+      providerEmail: '',
+      providerName: '',
     })),
     createdAt: row.createdAt.toISOString(),
   };
@@ -325,9 +200,7 @@ export async function loadUserDtoById(userId: string): Promise<AuthUserDTO | nul
     where: { id: userId },
     include: {
       _count: { select: { passkeys: true } },
-      oauthAccounts: {
-        select: { provider: true, providerEmail: true, providerName: true },
-      },
+      accounts: { select: { providerId: true } },
     },
   });
   if (!row || row.disabled) return null;
@@ -337,47 +210,11 @@ export async function loadUserDtoById(userId: string): Promise<AuthUserDTO | nul
 export async function getSessionContext(
   req: IncomingMessage
 ): Promise<AuthenticatedContext | null> {
-  const cookies = parseCookies(req);
-  const rawToken = cookies[SESSION_COOKIE_NAME];
-  if (!rawToken) return null;
-
-  const prisma = getPrisma();
-  const sessionId = hashToken(rawToken);
-  const session = await prisma.userSession.findUnique({
-    where: { id: sessionId },
-    include: {
-      user: {
-        include: {
-          _count: { select: { passkeys: true } },
-          oauthAccounts: {
-            select: { provider: true, providerEmail: true, providerName: true },
-          },
-        },
-      },
-    },
-  });
-
+  if (!req.headers.cookie) return null;
+  const session = await getAuth(req).api.getSession({ headers: requestOptions(req).headers });
   if (!session) return null;
-  const now = new Date();
-  if (session.expiresAt <= now || session.user.disabled) {
-    await prisma.userSession.deleteMany({ where: { id: sessionId } }).catch(() => {});
-    return null;
-  }
-
-  // Opportunistically refresh lastSeenAt at most once per 10 minutes
-  if (now.getTime() - session.lastSeenAt.getTime() > 10 * 60 * 1000) {
-    void prisma.userSession
-      .update({
-        where: { id: sessionId },
-        data: { lastSeenAt: now },
-      })
-      .catch(() => {});
-  }
-
-  return {
-    sessionId,
-    user: serializeUser(session.user),
-  };
+  const user = await loadUserDtoById(session.user.id);
+  return user ? { sessionId: session.session.id, user } : null;
 }
 
 export async function getUserCount(): Promise<number> {
@@ -424,22 +261,16 @@ export async function getAuthBootstrapState(): Promise<{
 export async function createInitialAdminUser(input: {
   username: string;
   displayName: string;
-  passwordHash?: string | null;
+  passwordHash: string;
   avatarUrl?: string;
 }): Promise<AuthUserDTO> {
   const prisma = getPrisma();
   const userId = generateUserId();
   const passkeyUserId = generatePasskeyUserId();
 
-  const existingCount = await prisma.user.count();
-  if (existingCount > 0) {
-    throw new Error('站点已完成管理员初始化，请直接登录');
-  }
-
-  const legacyWs = await prisma.workspaceState.findUnique({ where: { id: 'default' } });
-
-  await prisma.$transaction([
-    prisma.user.create({
+  await prisma.$transaction(async tx => {
+    if (await tx.user.count()) throw new Error('站点已完成管理员初始化，请直接登录');
+    await tx.user.create({
       data: {
         id: userId,
         passkeyUserId,
@@ -447,30 +278,21 @@ export async function createInitialAdminUser(input: {
         displayName: input.displayName,
         avatarUrl: input.avatarUrl || '',
         role: 'admin',
-        passwordHash: input.passwordHash ?? null,
+        email: internalEmail(userId),
+        accounts: { create: { providerId: 'credential', accountId: userId, password: input.passwordHash } },
       },
-    }),
-    prisma.tripRecord.updateMany({
+    });
+    await tx.tripRecord.updateMany({
       where: { workspaceId: 'default' },
       data: { workspaceId: userId },
-    }),
-    ...(legacyWs
-      ? [
-          prisma.workspaceState.upsert({
-            where: { id: userId },
-            create: {
-              id: userId,
-              activeTripId: legacyWs.activeTripId,
-              planPrefs: legacyWs.planPrefs ?? undefined,
-            },
-            update: {
-              activeTripId: legacyWs.activeTripId,
-              planPrefs: legacyWs.planPrefs ?? undefined,
-            },
-          }),
-        ]
-      : []),
-  ]);
+    });
+    const legacy = await tx.workspaceState.findUnique({ where: { id: 'default' } });
+    if (legacy) {
+      await tx.workspaceState.create({
+        data: { id: userId, activeTripId: legacy.activeTripId, planPrefs: legacy.planPrefs ?? undefined },
+      });
+    }
+  }, { isolationLevel: 'Serializable' });
 
   const created = await loadUserDtoById(userId);
   if (!created) {
@@ -480,7 +302,7 @@ export async function createInitialAdminUser(input: {
 }
 
 export async function createAuthChallenge(input: {
-  kind: 'webauthn_reg' | 'webauthn_auth' | 'webauthn_invite' | 'oauth_state';
+  kind: 'webauthn_invite';
   challenge: string;
   userId?: string | null;
   metadata?: Record<string, unknown>;
@@ -519,7 +341,7 @@ export async function consumeAuthChallenge(
   const prisma = getPrisma();
   const row = await prisma.authChallenge.findUnique({ where: { id } });
   if (!row) return null;
-  await prisma.authChallenge.deleteMany({ where: { id } }).catch(() => {});
+  if (!(await prisma.authChallenge.deleteMany({ where: { id } })).count) return null;
   if (row.kind !== expectedKind || row.expiresAt <= new Date()) {
     return null;
   }

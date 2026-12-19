@@ -427,18 +427,16 @@ export async function updateAdminUser(
 
 export function getOAuthStartUrl(
   provider: OAuthProvider,
-  mode: 'login' | 'invite' | 'link' | 'setup',
-  extra?: { invite?: string; setupCode?: string }
+  mode: 'login' | 'link'
 ): string {
   const params = new URLSearchParams({ mode });
-  if (extra?.invite) params.set('invite', extra.invite);
-  if (extra?.setupCode) params.set('setupCode', extra.setupCode);
   return `/api/auth/oauth/${provider}/start?${params.toString()}`;
 }
 
 export function formatAuthErrorCode(code: string | null): string {
   if (!code) return '';
   const map: Record<string, string> = {
+    oauth_failed: '第三方认证失败，请先用密码登录并在账号设置中绑定第三方账号',
     oauth_not_configured: '该第三方登录尚未在环境变量中配置',
     oauth_cancelled: '已取消第三方登录授权',
     oauth_state_mismatch: '第三方登录安全校验未通过，请重试',
