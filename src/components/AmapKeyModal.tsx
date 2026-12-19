@@ -1,3 +1,6 @@
+import { Button } from '@/components/glass/button';
+import { toast } from 'sonner';
+import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -18,7 +21,6 @@ import { testAmapWebServiceKey } from '../services/mapService';
 import { testFlightApiKey } from '../services/flightService';
 import { fetchLlmModels, testLlmConnection } from '../services/llmService';
 import { PlanPrefsForm } from './PlanPrefsForm';
-import { Glass } from '@/components/glass/glass';
 
 type KeyTab = 'amap' | 'flight' | 'llm';
 
@@ -210,7 +212,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       });
       onClose();
     } catch (err) {
-      alert(err instanceof Error ? err.message : '保存配置到数据库失败');
+      toast.error(err instanceof Error ? err.message : '保存配置到数据库失败');
     }
   };
 
@@ -224,8 +226,12 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
     const llmReady = Boolean(config.llmApiKeyConfigured && config.llmModel);
 
     return (
-      <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/22 p-4">
-        <Glass intensity="thick" className="rounded-3xl w-full max-w-xl overflow-hidden">
+      <Modal
+        title="API 数据源"
+        onDismiss={onClose}
+        overlayClassName="z-[2100] flex items-center justify-center bg-slate-900/22 p-4"
+        className="rounded-3xl w-full max-w-xl overflow-hidden"
+      >
           <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
             <div className="flex items-center gap-2.5">
               <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
@@ -240,6 +246,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             </div>
             <button
               type="button"
+              aria-label="关闭"
               onClick={onClose}
               className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
             >
@@ -300,29 +307,32 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           </div>
 
           <div className="px-6 py-3.5 bg-white/30 border-t border-slate-900/[0.08] flex justify-end gap-2">
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 rounded-full glass-btn text-xs font-semibold text-slate-700 cursor-pointer"
+              className="px-4 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size="custom"
               type="button"
               onClick={() => void handleSave()}
-              className="px-4 py-1.5 rounded-full glass-btn-primary text-xs font-semibold cursor-pointer"
+              className="px-4 py-1.5 text-xs font-semibold cursor-pointer"
             >
               保存我的偏好
-            </button>
+            </Button>
           </div>
-        </Glass>
-      </div>
+      </Modal>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/22 p-4">
-      <Glass intensity="thick" className="rounded-3xl w-full max-w-xl overflow-hidden">
+    <Modal
+      title="API 数据源"
+      onDismiss={onClose}
+      overlayClassName="z-[2100] flex items-center justify-center bg-slate-900/22 p-4"
+      className="rounded-3xl w-full max-w-xl overflow-hidden"
+    >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
@@ -332,6 +342,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           </div>
           <button
             type="button"
+            aria-label="关闭"
             onClick={onClose}
             className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
           >
@@ -756,16 +767,15 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             >
               取消
             </button>
-            <button
+            <Button variant="default" size="custom"
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 text-sm font-semibold glass-btn-primary rounded-full cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold cursor-pointer"
             >
               保存并应用
-            </button>
+            </Button>
           </div>
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };

@@ -32,8 +32,8 @@ import { formatTripCitiesLabel, getTripCities } from '../utils/geo';
 import {
   downloadAllTripsJson,
   downloadTripJson,
-  parseImportedTripsJson,
-} from '../utils/tripImport';
+  readTripFile,
+} from '../utils/tripFiles';
 import { isLlmConfigured } from '../services/llmService';
 import { Glass } from '@/components/glass/glass';
 import { Button } from '@/components/glass/button';
@@ -128,37 +128,27 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
     return { totalDays, totalPlaces };
   }, [trips]);
 
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const existingIds = new Set(trips.map((t) => t.id));
-        const imported = parseImportedTripsJson(
-          String(reader.result || ''),
-          existingIds
-        );
-        onImportTrips(imported);
-        setImportNotice({
-          ok: true,
-          text:
-            imported.length === 1
-              ? `已成功导入行程「${imported[0].name}」并同步到数据库`
-              : `已成功导入 ${imported.length} 个行程并同步到数据库`,
-        });
-      } catch (err) {
-        setImportNotice({
-          ok: false,
-          text: err instanceof Error ? err.message : '导入 JSON 文件失败',
-        });
-      }
-    };
-    reader.onerror = () => {
-      setImportNotice({ ok: false, text: '读取本地文件失败，请重试' });
-    };
-    reader.readAsText(file, 'utf-8');
     e.target.value = '';
+    try {
+      const existingIds = new Set(trips.map((t) => t.id));
+      const imported = await readTripFile(file, existingIds);
+      onImportTrips(imported);
+      setImportNotice({
+        ok: true,
+        text:
+          imported.length === 1
+            ? `已成功导入行程「${imported[0].name}」并同步到数据库`
+            : `已成功导入 ${imported.length} 个行程并同步到数据库`,
+      });
+    } catch (err) {
+      setImportNotice({
+        ok: false,
+        text: err instanceof Error ? err.message : '导入 JSON 文件失败',
+      });
+    }
   };
 
   return (
@@ -202,31 +192,31 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
           </div>
 
             <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 aria-label="导入 JSON" onClick={() => fileInputRef.current?.click()}
-                className="px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5 text-[#4A6FA5]" />
                 <span className="hidden sm:inline">导入 JSON</span>
-              </button>
+              </Button>
 
               {trips.length > 0 && (
-                <button
+                <Button variant="secondary" size="custom"
                   type="button"
                   onClick={() => downloadAllTripsJson(trips, activeTripId)}
-                  className="hidden md:inline-flex px-3 py-1.5 rounded-full glass-btn text-xs font-medium items-center gap-1.5 cursor-pointer"
+                  className="hidden md:inline-flex px-3 py-1.5 text-xs font-medium gap-1.5 cursor-pointer"
                   title="将当前全部行程打包下载为一份 JSON 备份"
                 >
                   <Download className="w-3.5 h-3.5 text-slate-500" />
                   全部备份
-                </button>
+                </Button>
               )}
 
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 aria-label="API 配置" onClick={onOpenKeySettings}
-                className="px-3 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer"
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
@@ -237,35 +227,35 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 <span className="hidden sm:inline">
                   {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
                 </span>
-              </button>
+              </Button>
 
               {isAdmin && (
-                <button
+                <Button variant="secondary" size="custom"
                   type="button"
                   onClick={() => onOpenAccountSettings('admin')}
                   title="生成邀请链接、管理熟人成员"
-                  className="hidden sm:inline-flex px-3 py-1.5 rounded-full glass-btn text-xs font-semibold items-center gap-1.5 cursor-pointer"
+                  className="hidden sm:inline-flex px-3 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-[#4A6FA5]" />
                   邀请熟人
-                </button>
+                </Button>
               )}
 
-              <button
+              <Button variant="default" size="custom"
                 type="button"
                 onClick={onCreateNewTrip}
-                className="px-3.5 py-1.5 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 新建行程
-              </button>
+              </Button>
 
               {currentUser && (
-                <button
+                <Button variant="secondary" size="custom"
                   type="button"
                   onClick={() => onOpenAccountSettings('profile')}
                   title={`${currentUser.displayName} (@${currentUser.username}) · 账号与通行密钥设置`}
-                  className="pl-1.5 pr-3 py-1 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="pl-1.5 pr-3 py-1 text-xs font-semibold gap-1.5 cursor-pointer"
                 >
                   {currentUser.avatarUrl ? (
                     <img
@@ -282,7 +272,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                     {currentUser.displayName}
                   </span>
                   {isAdmin && <Crown className="w-3 h-3 text-amber-600 hidden lg:inline" />}
-                </button>
+                </Button>
               )}
             </div>
         </Glass>
@@ -571,33 +561,33 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
                       {/* Card Footer Actions */}
                       <div className="px-5 py-3 bg-white/22 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
-                        <button
+                        <Button variant="tinted" size="custom"
                           type="button"
                           onClick={() => onOpenTrip(trip.id)}
-                          className="flex-1 py-2 px-3 rounded-full glass-btn-active hover:!bg-[#4A6FA5]/20 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="flex-1 py-2 px-3 hover:!bg-[#4A6FA5]/20 text-xs font-semibold gap-1.5 cursor-pointer"
                         >
                           <FolderOpen className="w-3.5 h-3.5" />
                           打开行程
-                        </button>
+                        </Button>
 
                         <>
-                          <button
+                          <Button variant="secondary" size="custom"
                             type="button"
                             onClick={() => downloadTripJson(trip)}
                             title="导出此行程的 JSON 文件"
-                            className="p-2 rounded-full glass-btn text-slate-600 cursor-pointer"
+                            className="p-2 text-slate-600 cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
-                          </button>
+                          </Button>
 
-                          <button
+                          <Button variant="secondary" size="custom"
                             type="button"
                             onClick={() => onDuplicateTrip(trip)}
                             title="复制一份行程方案"
-                            className="p-2 rounded-full glass-btn text-slate-600 cursor-pointer"
+                            className="p-2 text-slate-600 cursor-pointer"
                           >
                             <Copy className="w-3.5 h-3.5" />
-                          </button>
+                          </Button>
 
                           {confirmDeleteId === trip.id ? (
                             <button
@@ -612,14 +602,14 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               确认删
                             </button>
                           ) : (
-                            <button
+                            <Button variant="secondary" size="custom"
                               type="button"
                               onClick={() => setConfirmDeleteId(trip.id)}
                               title="删除行程"
-                              className="p-2 rounded-full glass-btn text-slate-500 hover:text-rose-600 cursor-pointer"
+                              className="p-2 text-slate-500 hover:text-rose-600 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            </Button>
                           )}
                         </>
                       </div>

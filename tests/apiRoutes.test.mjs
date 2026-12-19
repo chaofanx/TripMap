@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { ServerResponse } from 'node:http';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -37,6 +38,8 @@ registerHooks({
   },
 });
 
+const { llmRoutes } = await import('../server/routes/llm.ts');
+const { setCookie, clearCookie, parseCookies } = await import('../server/auth.ts');
 const { stateRoutes } = await import('../server/routes/state.ts');
 const { configRoutes } = await import('../server/routes/config.ts');
 const { uploadRoutes } = await import('../server/routes/upload.ts');
@@ -334,4 +337,97 @@ test('enforceRateLimit returns 429 with rate limit headers after the limit is ex
   assert.equal(enforceRateLimit(req, res2, 'test-limit', 1, 60_000), false);
   assert.equal(res2.statusCode, 429);
   assert.equal(res2.headers['x-ratelimit-remaining'], '0');
+});
+
+test('cookie helpers append independent headers and round-trip encoded values', () => {
+  const req = makeReq('GET', '/');
+  const res = new ServerResponse(req);
+  setCookie(req, res, 'session', 'a=b; 测试', 60);
+  req.headers['x-forwarded-proto'] = 'https';
+  clearCookie(req, res, 'challenge');
+  const headers = res.getHeader('Set-Cookie');
+  assert.equal(headers.length, 2);
+  assert.match(headers[0], /Max-Age=60/);
+  assert.doesNotMatch(headers[0], /Secure/);
+  assert.match(headers[1], /Max-Age=0/);
+  assert.match(headers[1], /Secure/);
+  for (const header of headers) {
+    assert.match(header, /Path=\//);
+    assert.match(header, /HttpOnly/);
+    assert.match(header, /SameSite=Lax/);
+  }
+  req.headers.cookie = headers[0].split(';')[0] + '; raw=%zz';
+  assert.equal(parseCookies(req).session, 'a=b; 测试');
+  assert.equal(parseCookies(req).raw, '%zz');
+});
+
+function mockLlm(handler) {
+  Object.assign(fake.config, {
+    llmBaseUrl: 'https://models.example/v1',
+    llmApiKey: 'test-key',
+    llmModel: 'test-model',
+  });
+  globalThis.fetch = async (input, init) => handler(new Request(input, init));
+}
+
+test('Responses SDK uses saved settings for members and extracts text from messages', async () => {
+  let request;
+  mockLlm((req) => {
+    request = req;
+    return Response.json({
+      object: 'response', status: 'completed', model: 'served-model',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: 'plan' }] }],
+    });
+  });
+  const result = await call(llmRoutes, {
+    method: 'POST', url: '/api/llm/respond',
+    body: { input: 'test', jsonMode: true, baseUrl: 'https://other.example', model: 'other', apiKey: 'other' },
+  });
+  assert.deepEqual(result.json, { ok: true, text: 'plan', model: 'served-model' });
+  assert.equal(request.url, 'https://models.example/v1/responses');
+  assert.equal(request.headers.get('authorization'), 'Bearer test-key');
+  const payload = await request.json();
+  assert.equal(payload.model, 'test-model');
+  assert.equal(payload.text.format.type, 'json_object');
+});
+
+test('model listing is admin-only and returns unique model IDs', async () => {
+  let calls = 0;
+  mockLlm(() => {
+    calls++;
+    return Response.json({ object: 'list', data: [{ id: 'b' }, { id: 'a' }, { id: 'a' }] });
+  });
+  const options = { method: 'POST', url: '/api/llm/models', body: {} };
+  assert.equal((await call(llmRoutes, options)).res.statusCode, 403);
+  assert.deepEqual((await call(llmRoutes, { ...options, user: admin })).json.models, ['a', 'b']);
+  assert.equal(calls, 1);
+});
+
+test('model errors are not retried and never echo provider secrets', async () => {
+  for (const status of [400, 401, 429, 503]) {
+    let calls = 0;
+    mockLlm(() => {
+      calls++;
+      return Response.json({ error: { message: 'secret test-key' } }, { status });
+    });
+    const { json } = await call(llmRoutes, {
+      method: 'POST', url: '/api/llm/respond', body: { input: 'test', jsonMode: true },
+    });
+    assert.equal(json.ok, false);
+    assert.doesNotMatch(json.message, /test-key/);
+    assert.equal(calls, 1);
+  }
+});
+
+test('truncated model output is rejected even if it contains partial text', async () => {
+  mockLlm(() => Response.json({
+    object: 'response', status: 'incomplete',
+    output: [{ type: 'message', content: [{ type: 'output_text', text: 'partial' }] }],
+  }));
+  const { json } = await call(llmRoutes, {
+    method: 'POST', url: '/api/llm/respond', body: { input: 'test' },
+  });
+  assert.equal(json.ok, false);
+  assert.match(json.message, /截断/);
+  assert.equal(json.text, undefined);
 });

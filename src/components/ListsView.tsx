@@ -1,3 +1,4 @@
+import { Button } from '@/components/glass/button';
 import { Check, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Glass } from '@/components/glass/glass';
@@ -23,8 +24,6 @@ const recommendations = [
   { title: '购物伴手礼', icon: '🛍️', items: ['当地特产', '伴手礼清单'] },
 ];
 
-const primary =
-  'glass-btn-primary rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-50';
 const input = 'tripmap-glass-input min-w-0 rounded-xl px-3 py-2 text-sm';
 const remove =
   'shrink-0 rounded-full p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700';
@@ -259,13 +258,13 @@ function GroupCard({
             className={`${input} w-16`}
             placeholder="数量"
           />
-          <button
+          <Button variant="tinted" size="custom"
             type="submit"
-            className="glass-btn-active rounded-full p-2"
+            className="p-2"
             aria-label="添加条目"
           >
             <Plus size={16} />
-          </button>
+          </Button>
         </form>
       )}
     </Glass>
@@ -301,23 +300,23 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
             <ListChecks className="text-[#4A6FA5]" />
             旅行清单
           </h1>
-          <button
+          <Button variant="secondary" size="custom"
             type="button"
-            className="glass-btn inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-50"
+            className="gap-1 px-3 py-2 text-xs font-semibold disabled:opacity-50"
             disabled={full || !missing.length}
             onClick={generate}
           >
             <Sparkles size={14} />
             一键生成推荐清单
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className={primary}
+            variant="default" size="sm"
             disabled={full}
             onClick={() => setCreating(true)}
           >
             + 新建分组
-          </button>
+          </Button>
         </div>
         <Glass className="space-y-3 rounded-3xl p-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -384,9 +383,9 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
               >
                 取消
               </button>
-              <button className={primary} type="submit">
+              <Button variant="default" size="sm" type="submit">
                 创建分组
-              </button>
+              </Button>
             </form>
           </Glass>
         )}

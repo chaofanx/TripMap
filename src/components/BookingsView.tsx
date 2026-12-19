@@ -1,3 +1,5 @@
+import { Button, buttonVariants } from '@/components/glass/button';
+import { ConfirmAction } from '@/components/glass/confirm-action';
 import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Glass } from '@/components/glass/glass';
@@ -43,9 +45,6 @@ const statuses = {
   cancelled: { label: '已取消', style: 'bg-slate-200/75 text-slate-600', next: 'pending' },
 } as const;
 const statusKeys = Object.keys(statuses) as BookingStatus[];
-const button = 'glass-btn rounded-full px-3 py-2 text-xs font-semibold';
-const primary =
-  'glass-btn-primary rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-50';
 const input = 'tripmap-glass-input w-full min-w-0 rounded-xl px-3 py-2 text-sm';
 const action = 'py-1 text-xs font-semibold text-[#4A6FA5] hover:underline';
 
@@ -452,9 +451,7 @@ function BookingEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label
-              className={
-                `${button} relative inline-flex items-center gap-1 focus-within:ring-2`
-              }
+              className={buttonVariants({ variant: 'secondary', size: 'sm', className: 'focus-within:ring-2' })}
             >
               <ImagePlus size={15} />
               {uploading ? '正在上传…' : '上传凭证'}
@@ -496,16 +493,16 @@ function BookingEditor({
             </label>
           )}
           <div className="flex justify-end gap-2">
-            <button className={button} type="button" onClick={close}>
+            <Button variant="secondary" size="sm" type="button" onClick={close}>
               取消
-            </button>
-            <button
-              className={primary}
+            </Button>
+            <Button
+              variant="default" size="sm"
               type="submit"
               disabled={uploading || !draft.title.trim() || !validLink}
             >
               保存预订
-            </button>
+            </Button>
           </div>
         </form>
       </Glass>
@@ -618,8 +615,8 @@ export const BookingsView = ({
             <CalendarCheck className="text-[#4A6FA5]" />
             行程预订
           </h1>
-          <button
-            className={primary}
+          <Button
+            variant="default" size="sm"
             type="button"
             onClick={() =>
               setEditing({
@@ -632,7 +629,7 @@ export const BookingsView = ({
             }
           >
             + 新建预订
-          </button>
+          </Button>
         </div>
         <Glass className="flex flex-wrap items-center gap-3 rounded-3xl p-4">
           {statusKeys.map((key) => (
@@ -645,17 +642,17 @@ export const BookingsView = ({
           ))}
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {unrecordedBooked.length > 0 && onQuickRecordBookings && (
-              <button
+              <Button variant="tinted" size="custom"
                 type="button"
                 disabled={syncingBookings}
                 onClick={() => void syncToLedger(unrecordedBooked)}
-                className="glass-btn-active rounded-full px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Wallet size={13} />
                 {syncingBookings
                   ? '正在同步入账…'
                   : `同步 ${unrecordedBooked.length} 笔已订费用入账 (¥${formatMoney(unrecordedTotal)})`}
-              </button>
+              </Button>
             )}
             <div className="text-xs text-slate-500">
               预订总额（不含已取消）{' '}
@@ -689,8 +686,8 @@ export const BookingsView = ({
                       <p className="line-clamp-2 text-xs text-slate-500">{item.note}</p>
                     )}
                     <div className="mt-auto flex flex-wrap items-center gap-3">
-                      <button
-                        className="glass-btn-active rounded-full px-3 py-2 text-xs font-semibold"
+                      <Button variant="tinted" size="custom"
+                        className="px-3 py-2 text-xs font-semibold"
                         type="button"
                         onClick={() =>
                           save({
@@ -703,7 +700,7 @@ export const BookingsView = ({
                         }
                       >
                         转为正式预订
-                      </button>
+                      </Button>
                       {place ? (
                         <>
                           <button
@@ -830,30 +827,28 @@ export const BookingsView = ({
                     <button className={action} type="button" onClick={() => setEditing(item)}>
                       编辑
                     </button>
-                    <button
-                      className="py-1 text-xs text-rose-700"
-                      type="button"
-                      onClick={() => {
-                        if (window.confirm(`删除预订「${item.title}」？`))
-                          onSaveBookings(bookings.filter((b) => b.id !== item.id));
-                      }}
+                    <ConfirmAction
+                      title="删除预订"
+                      description={`确定删除预订「${item.title}」？`}
+                      action="删除"
+                      onConfirm={() => onSaveBookings(bookings.filter((b) => b.id !== item.id))}
                     >
-                      删除
-                    </button>
+                      <button type="button" className="py-1 text-xs text-rose-700">删除</button>
+                    </ConfirmAction>
                     {isBookingRecordedInExpenses(item, expenses) ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
                         <Check size={13} /> 已计入账单
                       </span>
                     ) : (
-                      <button
+                      <Button
                         type="button"
-                        className={item.status === 'booked' && (item.cost || 0) > 0 ? 'glass-btn-active rounded-full px-3 py-2 text-xs font-semibold cursor-pointer' : button}
+                        variant={item.status === 'booked' && (item.cost || 0) > 0 ? 'tinted' : 'secondary'} size="sm"
                         onClick={() =>
                           onOpenAddExpense(buildExpensePrefillFromBooking(item, trip))
                         }
                       >
                         记入账单
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </Glass>

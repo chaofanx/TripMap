@@ -1,7 +1,8 @@
+import { Button } from '@/components/glass/button';
+import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { Check, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
-import { Glass } from '@/components/glass/glass';
 import type { TripPlan, TripTraveler } from '@/types/trip';
 import {
   createDefaultTravelers,
@@ -41,15 +42,6 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
     setColorPickerId(null);
     setErrorMsg('');
   }, [isOpen, trip.travelers]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -149,15 +141,12 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/25 p-3 sm:p-4"
-      onClick={onClose}
+    <Modal
+      title="同行人管理"
+      onDismiss={onClose} closeOnBackdrop
+      overlayClassName="z-[2100] flex items-center justify-center bg-slate-900/25 p-3 sm:p-4"
+      className="w-full max-w-xl rounded-3xl overflow-hidden flex flex-col max-h-[88dvh]"
     >
-      <Glass
-        intensity="thick"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-3xl overflow-hidden flex flex-col max-h-[88dvh]"
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
@@ -191,23 +180,23 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 当前行程尚未配置具名同行人（默认按 {trip.travelersCount} 人计算人均）。
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
+                <Button variant="default" size="custom"
                   type="button"
                   onClick={handleQuickInit}
-                  className="px-3.5 py-1.5 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   一键初始化 {Math.min(20, Math.max(1, trip.travelersCount))} 位同行人
-                </button>
+                </Button>
                 {currentUser && (
-                  <button
+                  <Button variant="secondary" size="custom"
                     type="button"
                     onClick={handleAddCurrentUser}
-                    className="px-3 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     先添加我 ({currentUser.displayName})
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -366,13 +355,13 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 placeholder="备注（选填）"
                 className="flex-1 min-w-[110px] px-3 py-1.5 rounded-xl tripmap-glass-input text-xs text-slate-700"
               />
-              <button
+              <Button variant="default" size="custom"
                 type="submit"
                 disabled={!newName.trim()}
-                className="px-3.5 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer shrink-0"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold gap-1 disabled:opacity-40 cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" /> 添加
-              </button>
+              </Button>
             </div>
           </form>
 
@@ -390,24 +379,23 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
             {draft.length === 0 ? `（保留默认 ${trip.travelersCount} 人）` : ''}
           </span>
           <div className="flex items-center gap-2">
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full glass-btn text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold cursor-pointer"
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size="custom"
               type="button"
               onClick={handleCommit}
-              className="px-5 py-2 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="px-5 py-2 text-xs font-semibold gap-1 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" /> 保存同行人
-            </button>
+            </Button>
           </div>
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };
 

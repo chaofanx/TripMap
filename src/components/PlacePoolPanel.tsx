@@ -1,3 +1,4 @@
+import { Button } from '@/components/glass/button';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -188,14 +189,14 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
           <div className="flex items-center gap-1 shrink-0">
             {search && (
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 onClick={() => {
                   search.onChangeShowSearchDropdown(false);
                   setShowCityPopover((v) => !v);
                 }}
                 title="切换搜索城市范围或增删目的地城市（支持 1～5 个）"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-full glass-btn text-[11px] font-semibold text-slate-700 hover:text-[#2E4D7B] cursor-pointer"
+                className="gap-1 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:text-[#2E4D7B] cursor-pointer"
               >
                 <MapPin className="w-3 h-3 text-[#4A6FA5] shrink-0" />
                 <span className="max-w-[70px] truncate">
@@ -206,7 +207,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     : `${search.tripCities.length}城`}
                 </span>
                 <ChevronDown className="w-3 h-3 text-slate-400" />
-              </button>
+              </Button>
             )}
 
             {onCollapse && (
@@ -225,25 +226,23 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
         {/* Quick Actions Row: Batch Import + Map Pick */}
         <div className="grid grid-cols-2 gap-1.5">
-          <button
+          <Button variant="default" size="custom"
             type="button"
             onClick={onOpenBatchModal}
-            className="py-1.5 px-2.5 rounded-xl glass-btn-primary text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+            className="py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex gap-1 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>粘贴攻略识点</span>
-          </button>
+          </Button>
           {onTogglePickMode ? (
-            <button
+            <Button
               type="button"
               onClick={onTogglePickMode}
-              className={`py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition ${
-                pickMode ? 'glass-btn-active' : 'glass-btn'
-              }`}
+              variant={pickMode ? 'tinted' : 'secondary'} size="custom" className="py-1.5 px-2.5 rounded-xl text-[11px] font-semibold flex gap-1 cursor-pointer transition"
             >
               <MapPinPlus className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
               <span>{pickMode ? '点击地图落点' : '地图标点'}</span>
-            </button>
+            </Button>
           ) : (
             <div />
           )}
@@ -286,17 +285,17 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 <X className="w-3 h-3" />
               </button>
             )}
-            <button
+            <Button variant="tinted" size="custom"
               type="submit"
               disabled={search.searching || !search.searchQuery.trim()}
-              className="px-2 py-0.5 rounded-lg glass-btn-active text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-45 shrink-0"
+              className="px-2 py-0.5 rounded-lg text-[11px] font-semibold flex gap-1 cursor-pointer disabled:opacity-45 shrink-0"
             >
               {search.searching ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
               ) : (
                 '搜点'
               )}
-            </button>
+            </Button>
           </form>
         )}
 
@@ -550,25 +549,23 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             { key: 'photo', label: '机位' },
             { key: 'transport_hub', label: '交通' },
           ].map((item) => (
-            <button
+            <Button
               key={item.key}
               type="button"
               onClick={() =>
                 setCatFilter(item.key as 'all' | 'unscheduled' | PlaceCategory)
               }
-              className={`px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer ${
-                catFilter === item.key ? 'glass-btn-active' : 'glass-btn'
-              }`}
+              variant={catFilter === item.key ? 'tinted' : 'secondary'} size="custom" className="px-2 py-0.5 text-[11px] font-medium cursor-pointer"
             >
               {item.label}
-            </button>
+            </Button>
           ))}
           <button
             type="button"
             onClick={() => setOnlyMustGo((v) => !v)}
             title="仅看标记为「必去」的地点"
             className={`px-2 py-0.5 rounded-full text-[11px] font-medium cursor-pointer inline-flex items-center gap-0.5 ${
-              onlyMustGo ? 'glass-pill-sand' : 'glass-btn'
+              onlyMustGo ? 'glass-pill-sand' : 'bg-fill hover:bg-fill-strong'
             }`}
           >
             <Star className="w-2.5 h-2.5" /> 必去
@@ -716,20 +713,20 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     </button>
                   )}
                   {targetDay && (
-                    <button
+                    <Button variant="secondary" size="custom"
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onAddPlaceToDay(place.id, targetDay.id);
                       }}
-                      className="text-[11px] font-semibold px-2 py-0.5 rounded-full glass-btn hover:!bg-[#4A6FA5]/15 hover:!text-[#2E4D7B] hover:!border-[#4A6FA5]/35 inline-flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] font-semibold px-2 py-0.5 hover:!bg-[#4A6FA5]/15 hover:!text-[#2E4D7B] hover:!border-[#4A6FA5]/35 gap-1 cursor-pointer"
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{ backgroundColor: targetDay.color }}
                       />
                       <Plus className="w-2.5 h-2.5" /> D{targetDay.dayNumber}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>

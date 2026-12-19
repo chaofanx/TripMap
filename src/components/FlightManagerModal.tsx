@@ -1,3 +1,5 @@
+import { Button } from '@/components/glass/button';
+import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
 import { useEffect, useId, useState } from 'react';
 import {
@@ -45,7 +47,6 @@ import {
   lookupTrainSchedule,
 } from '../services/trainService';
 import { formatDuration, getTripCities } from '../utils/geo';
-import { Glass } from '@/components/glass/glass';
 
 interface FlightManagerModalProps {
   isOpen: boolean;
@@ -990,11 +991,12 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
-      <Glass
-        intensity="thick"
-        className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
-      >
+    <Modal
+      title="大交通安排"
+      onDismiss={onClose}
+      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
+      className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
+    >
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
@@ -1027,6 +1029,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             </button>
             <button
               type="button"
+              aria-label="关闭"
               onClick={onClose}
               className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
             >
@@ -1125,16 +1128,15 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             >
               取消
             </button>
-            <button
+            <Button variant="default" size="custom"
               type="button"
               onClick={handleSaveAndClose}
-              className="px-5 py-2 text-sm font-semibold glass-btn-primary rounded-full cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold cursor-pointer"
             >
               保存大交通安排
-            </button>
+            </Button>
           </div>
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };

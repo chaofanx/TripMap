@@ -131,14 +131,6 @@ export async function syncCurrentUserPasskeyDetails(
   }
 }
 
-function serializeCredentialToJson(cred: PublicKeyCredential): Record<string, any> {
-  const withToJson = cred as PublicKeyCredential & { toJSON?: () => Record<string, any> };
-  if (typeof withToJson.toJSON === 'function') {
-    return withToJson.toJSON();
-  }
-  throw new Error('当前浏览器不支持通行密钥序列化，请升级浏览器后重试');
-}
-
 function explainWebAuthnError(err: unknown): { cancelled: boolean; message: string } {
   const name = err instanceof Error ? err.name : '';
   if (name === 'NotAllowedError') {
@@ -225,7 +217,7 @@ export async function startConditionalPasskeyLogin(
     return { ok: false, silent: true };
   }
 
-  const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
+  const encoded = (credential as PublicKeyCredential).toJSON();
   const verifyResult = await api.post<PasskeyLoginResponse>('/api/auth/passkey/login/verify', encoded);
   const verifyData = verifyResult.data;
   if (verifyResult.ok && verifyData.ok && verifyData.user) {
@@ -275,7 +267,7 @@ export async function loginWithPasskeyButton(
     return { ok: false, cancelled: true, message: '未选择通行密钥' };
   }
 
-  const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
+  const encoded = (credential as PublicKeyCredential).toJSON();
   const verifyResult = await api.post<PasskeyLoginResponse>('/api/auth/passkey/login/verify', encoded);
   const verifyData = verifyResult.data;
   if (verifyResult.ok && verifyData.ok && verifyData.user) {
@@ -328,7 +320,7 @@ export async function registerNewPasskey(promotion = false): Promise<{
     return { ok: false, cancelled: true, message: '未完成通行密钥创建' };
   }
 
-  const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
+  const encoded = (credential as PublicKeyCredential).toJSON();
   const verifyResult = await api.post<PasskeyRegisterResponse>('/api/account/passkeys/register/verify', encoded);
   const verifyData = verifyResult.data;
   if (!verifyResult.ok || !verifyData.ok) {
@@ -381,7 +373,7 @@ export async function joinInviteWithPasskey(input: {
     return { ok: false, cancelled: true, message: '已取消通行密钥创建' };
   }
 
-  const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
+  const encoded = (credential as PublicKeyCredential).toJSON();
   const verifyResult = await api.post<PasskeyLoginResponse>('/api/auth/passkey/invite/verify', encoded);
   const verifyData = verifyResult.data;
   if (!verifyResult.ok || !verifyData.ok || !verifyData.user) {

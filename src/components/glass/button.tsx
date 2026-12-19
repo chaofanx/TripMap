@@ -38,6 +38,7 @@ const buttonVariants = cva(
         link: `text-primary-label underline-offset-4 hover:underline ${dim}`,
       },
       size: {
+        custom: "", // Caller supplies dimensions for dense or responsive layouts.
         default: "h-control gap-2 px-pad text-sm has-data-[icon=inline-end]:pe-4 has-data-[icon=inline-start]:ps-4",
         xs: "h-control-xs gap-1 px-pad-xs hit-area text-xs [&_svg:not([class*='size-'])]:size-3",
         sm: "h-control-sm gap-1.5 px-pad-sm hit-area text-[0.8rem] [&_svg:not([class*='size-'])]:size-3.5",

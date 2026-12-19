@@ -195,15 +195,14 @@ export function useTripStore({
   const resolveConflict = async (useLocal: boolean) => {
     const sync = syncRef.current;
     if (resolving || !sync.conflict) return;
-    if (!window.confirm(useLocal
-      ? '准备使用本机修改覆盖云端行程。建议先备份，继续核对吗？'
-      : '载入云端版本将放弃本页所有未保存修改。已备份或确认放弃？')) return;
     setResolving(true);
     try {
       const queue = sync.queue;
       await queue;
       const cloud = await readCloud();
-      if (editing.current || syncRef.current !== sync || queue !== sync.queue || latestTrips.current !== trips) {
+      const isCurrent = () => !editing.current && syncRef.current === sync &&
+        sync.conflict && queue === sync.queue && latestTrips.current === trips;
+      if (!isCurrent()) {
         setDbSaveError('处理期间本机内容有变化，请重新核对。');
         return;
       }
@@ -221,10 +220,20 @@ export function useTripStore({
           deleted.length ? `将删除「${deleted.join('」、「')}」及全部账目。` : '',
           '确定按以上内容覆盖云端版本？',
         ].filter(Boolean).join('\n');
-        if (!window.confirm(message)) return;
+        // The confirmation stays open while other tabs or local edits may change the data.
+        return {
+          message,
+          apply: async () => {
+            if (!isCurrent()) {
+              setDbSaveError('确认期间本机内容有变化，请重新核对。');
+              return;
+            }
+            installCloud(cloud.sync, list);
+            await flushPersistToDb(list, activeTripId);
+          },
+        };
       }
       installCloud(cloud.sync, list);
-      if (delta) await flushPersistToDb(list, activeTripId);
     } catch (error) {
       setDbSaveError(error instanceof Error ? error.message : '读取云端失败，请重试。');
     } finally {

@@ -1,3 +1,4 @@
+import { parseCookie, stringifySetCookie } from 'cookie';
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getPrisma } from './prismaClient.js';
@@ -212,33 +213,8 @@ export async function ensureUniqueUsername(desired: string): Promise<string> {
   return `u_${crypto.randomBytes(6).toString('hex')}`;
 }
 
-export function parseCookies(req: IncomingMessage): Record<string, string> {
-  const header = req.headers.cookie;
-  if (!header) return {};
-  const result: Record<string, string> = {};
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    const key = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
-    try {
-      result[key] = decodeURIComponent(val);
-    } catch {
-      result[key] = val;
-    }
-  }
-  return result;
-}
-
-export function appendSetCookie(res: ServerResponse, cookieValue: string): void {
-  const existing = res.getHeader('Set-Cookie');
-  if (!existing) {
-    res.setHeader('Set-Cookie', cookieValue);
-  } else if (Array.isArray(existing)) {
-    res.setHeader('Set-Cookie', [...existing, cookieValue]);
-  } else {
-    res.setHeader('Set-Cookie', [String(existing), cookieValue]);
-  }
+export function parseCookies(req: IncomingMessage) {
+  return parseCookie(req.headers.cookie ?? '');
 }
 
 export function setCookie(
@@ -248,17 +224,15 @@ export function setCookie(
   value: string,
   maxAgeSeconds: number
 ): void {
-  const parts = [
-    `${name}=${encodeURIComponent(value)}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${maxAgeSeconds}`,
-  ];
-  if (isHttpsRequest(req)) {
-    parts.push('Secure');
-  }
-  appendSetCookie(res, parts.join('; '));
+  res.appendHeader('Set-Cookie', stringifySetCookie({
+    name,
+    value,
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: maxAgeSeconds,
+    secure: isHttpsRequest(req),
+  }, { encode: encodeURIComponent }));
 }
 
 export function clearCookie(req: IncomingMessage, res: ServerResponse, name: string): void {
@@ -533,7 +507,7 @@ export async function createAuthChallenge(input: {
 }
 
 export async function consumeAuthChallenge(
-  id: string,
+  id: string | undefined,
   expectedKind: string
 ): Promise<{
   id: string;

@@ -1,3 +1,4 @@
+import { Button } from '@/components/glass/button';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -691,7 +692,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 onClick={() => setActiveCategories([])}
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
                   activeCategories.length === 0
-                    ? 'glass-btn-active'
+                    ? 'bg-primary/16 text-primary-ink'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -899,7 +900,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 title={pickMode ? '点击地图落点 (ESC取消)' : '在地图上点击添加自定义地点'}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                   pickMode
-                    ? 'glass-btn-primary ring-4 ring-[#4A6FA5]/20'
+                    ? 'bg-primary text-primary-foreground shadow-glass-accent ring-4 ring-[#4A6FA5]/20'
                     : 'glass-liquid hover:brightness-105 text-slate-800'
                 }`}
               >
@@ -1006,7 +1007,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full glass-btn-active inline-flex items-center gap-1">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/16 text-primary-ink inline-flex items-center gap-1">
                   <CategoryIcon category={selectedPlace.category} className="w-3 h-3" />
                   {CATEGORY_META[selectedPlace.category].shortLabel}
                 </span>
@@ -1093,16 +1094,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               {[1, 3, 5].map((km) => {
                 const on = (selectedPlace.radiusCircles || []).includes(km);
                 return (
-                  <button
+                  <Button
                     key={km}
                     type="button"
                     onClick={() => onToggleHotelCircle(selectedPlace.id, km)}
-                    className={`px-2.5 py-0.5 text-[11px] rounded-full font-semibold cursor-pointer ${
-                      on ? 'glass-btn-active' : 'glass-btn'
-                    }`}
+                    variant={on ? 'tinted' : 'secondary'} size="custom" className="px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer"
                   >
                     {km}km
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -1117,47 +1116,47 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold glass-btn-primary flex items-center justify-center gap-1.5"
+                  className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground shadow-glass-accent flex items-center justify-center gap-1.5"
                 >
                   <Navigation className="w-3.5 h-3.5" /> 高德导航
                 </a>
 
                 {onViewPlaceDetail && (
-                  <button
+                  <Button variant="secondary" size="custom"
                     type="button"
                     onClick={() => onViewPlaceDetail(selectedPlace)}
-                    className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold glass-btn flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 px-3 py-2.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     攻略详情
                     {selectedPlace.images.length > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full glass-btn-active">
+                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-primary/16 text-primary-ink">
                         {selectedPlace.images.length}图
                       </span>
                     )}
-                  </button>
+                  </Button>
                 )}
               </>
             ) : (
               <>
                 {activeTargetDay && onQuickAddToDay && (
-                  <button
+                  <Button variant="default" size="custom"
                     type="button"
                     onClick={() => onQuickAddToDay(selectedPlace.id, activeTargetDay.id)}
-                    className="flex-1 px-3 py-1.5 rounded-full text-xs font-semibold glass-btn-primary flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 px-3 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> 加入 Day {activeTargetDay.dayNumber}
-                  </button>
+                  </Button>
                 )}
 
                 {onEditPlace && (
-                  <button
+                  <Button variant="secondary" size="custom"
                     type="button"
                     onClick={() => onEditPlace(selectedPlace)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold glass-btn flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold flex gap-1 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" /> 编辑卡片
-                  </button>
+                  </Button>
                 )}
 
                 <a
@@ -1166,7 +1165,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold glass-btn flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-fill hover:bg-fill-strong flex items-center gap-1"
                   title="唤起高德地图查看详情或导航"
                 >
                   <Navigation className="w-3.5 h-3.5 text-[#4A6FA5]" /> 导航

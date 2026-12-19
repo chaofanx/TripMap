@@ -1,3 +1,5 @@
+import { Button } from '@/components/glass/button';
+import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
 import { useState } from 'react';
 import { Calendar, Compass, MapPin, PlaneTakeoff, Plus, Sparkles, X } from 'lucide-react';
@@ -5,7 +7,6 @@ import { CHINA_HOT_CITIES, DAY_PALETTE } from '../utils/geo';
 import { POPULAR_DEPARTURE_CITIES } from '../data/airports';
 import type { AmapConfig, TripDay, TripPlan } from '../types/trip';
 import { searchPois } from '../services/mapService';
-import { Glass } from '@/components/glass/glass';
 
 interface NewTripModalProps {
   isOpen: boolean;
@@ -229,8 +230,12 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     cities.length + (customCityInput.trim() && cities.length < 5 ? 1 : 0);
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
-      <Glass intensity="thick" className="rounded-3xl w-full max-w-2xl overflow-hidden max-h-[95dvh] flex flex-col">
+    <Modal
+      title="新建旅行行程"
+      onDismiss={() => { if (!creating) onClose(); }}
+      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
+      className="rounded-3xl w-full max-w-2xl overflow-hidden max-h-[95dvh] flex flex-col"
+    >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
@@ -240,6 +245,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
           <button
             type="button"
+            aria-label="关闭"
             onClick={onClose}
             className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
           >
@@ -492,18 +498,17 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             >
               取消
             </button>
-            <button
+            <Button variant="default" size="custom"
               type="button"
               disabled={creating || effectiveCount === 0}
               onClick={handleCreate}
-              className="px-5 py-2 text-sm font-semibold glass-btn-primary disabled:opacity-40 rounded-full flex items-center gap-1.5 cursor-pointer"
+              className="px-5 py-2 text-sm font-semibold disabled:opacity-40 flex gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />{' '}
               {creating ? '定位城市中...' : `创建行程 (${Math.min(5, effectiveCount)}城)`}
-            </button>
+            </Button>
           </div>
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };

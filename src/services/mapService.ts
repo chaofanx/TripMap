@@ -16,7 +16,6 @@ import { api } from './http';
 declare global {
   interface Window {
     _AMapSecurityConfig?: { securityJsCode: string };
-    AMap?: Record<string, any>;
   }
 }
 
@@ -188,38 +187,37 @@ export async function uploadGuideImage(file: File): Promise<string> {
   return data.url;
 }
 
-let amapJsLoadingPromise: Promise<any> | null = null;
-let loadedJsKey = '';
+// The loader's runtime exposes reset(), but its bundled declarations omit it.
+declare module '@amap/amap-jsapi-loader' {
+  export function reset(): void;
+}
 
-async function ensureAmapJsSdk(jsKey: string, securityCode: string): Promise<any | null> {
-  if (!jsKey) return null;
-  if (window.AMap && loadedJsKey === jsKey) return window.AMap;
+let sdkConfig: { key: string; securityCode: string } | undefined;
+let sdkQueue: Promise<unknown> = Promise.resolve();
 
-  if (amapJsLoadingPromise && loadedJsKey === jsKey) {
-    return amapJsLoadingPromise;
-  }
-
-  loadedJsKey = jsKey;
-  window._AMapSecurityConfig = {
-    securityJsCode: securityCode || '',
-  };
-
-  amapJsLoadingPromise = new Promise((resolve) => {
-    const existing = document.getElementById('amap-js-sdk');
-    if (existing) existing.remove();
-
-    const script = document.createElement('script');
-    script.id = 'amap-js-sdk';
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(
-      jsKey
-    )}&plugin=AMap.PlaceSearch,AMap.AutoComplete,AMap.Driving,AMap.Walking,AMap.Transfer,AMap.Geocoder`;
-    script.async = true;
-    script.onload = () => resolve(window.AMap || null);
-    script.onerror = () => resolve(null);
-    document.head.appendChild(script);
-  });
-
-  return amapJsLoadingPromise;
+async function ensureAmapJsSdk(key: string, securityCode: string) {
+  if (!key) return null;
+  // The SDK is a singleton. Never reset it while a previous key is still loading.
+  const ready = sdkQueue.then(async () => {
+    const { default: loader } = await import('@amap/amap-jsapi-loader');
+    if (sdkConfig && (sdkConfig.key !== key || sdkConfig.securityCode !== securityCode)) {
+      loader.reset();
+    }
+    sdkConfig = { key, securityCode };
+    window._AMapSecurityConfig = { securityJsCode: securityCode };
+    try {
+      return await loader.load({
+        key,
+        version: '2.0',
+        plugins: ['AMap.PlaceSearch', 'AMap.Geocoder'],
+      });
+    } catch {
+      loader.reset();
+      return null;
+    }
+  }).catch(() => null);
+  sdkQueue = ready;
+  return ready;
 }
 
 export async function searchPois(

@@ -1,3 +1,5 @@
+import { Select } from 'radix-ui';
+import { Check, ChevronDown } from 'lucide-react';
 import type React from 'react';
 import type { PlanPrefs } from '../types/trip';
 
@@ -9,6 +11,37 @@ interface PlanPrefsFormProps {
 
 const inputCls =
   'px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-500';
+
+function PreferenceSelect<T extends string>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+      <span className="w-14 shrink-0">{label}</span>
+      <Select.Root value={value} onValueChange={(next) => onChange(next as T)}>
+        <Select.Trigger aria-label={label} className={`${inputCls} flex flex-1 items-center justify-between gap-1`}>
+          <Select.Value />
+          <Select.Icon><ChevronDown size={14} /></Select.Icon>
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Content position="popper" sideOffset={4} className="glass-thick z-[2250] min-w-(--radix-select-trigger-width) rounded-xl p-1 shadow-lg">
+            <Select.Viewport>
+              {(Object.keys(options) as T[]).map((key) => (
+                <Select.Item key={key} value={key} className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-xs outline-none data-highlighted:bg-sky-100">
+                  <Select.ItemText>{options[key]}</Select.ItemText>
+                  <Select.ItemIndicator><Check size={14} /></Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Portal>
+      </Select.Root>
+    </div>
+  );
+}
 
 const TimeRange: React.FC<{
   label: string;
@@ -56,32 +89,18 @@ export const PlanPrefsForm: React.FC<PlanPrefsFormProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-          <span className="w-14 shrink-0">游玩节奏</span>
-          <select
-            value={value.pace}
-            onChange={(e) => set('pace', e.target.value as PlanPrefs['pace'])}
-            className={`${inputCls} flex-1`}
-          >
-            <option value="relaxed">轻松（少而精）</option>
-            <option value="normal">适中</option>
-            <option value="packed">紧凑（尽量多逛）</option>
-          </select>
-        </label>
-        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-          <span className="w-14 shrink-0">交通偏好</span>
-          <select
-            value={value.transportPref}
-            onChange={(e) =>
-              set('transportPref', e.target.value as PlanPrefs['transportPref'])
-            }
-            className={`${inputCls} flex-1`}
-          >
-            <option value="prefer_walk">近距离尽量步行</option>
-            <option value="balanced">综合选择</option>
-            <option value="prefer_taxi">尽量打车</option>
-          </select>
-        </label>
+        <PreferenceSelect
+          label="游玩节奏"
+          value={value.pace}
+          options={{ relaxed: '轻松（少而精）', normal: '适中', packed: '紧凑（尽量多逛）' }}
+          onChange={(pace) => set('pace', pace)}
+        />
+        <PreferenceSelect
+          label="交通偏好"
+          value={value.transportPref}
+          options={{ prefer_walk: '近距离尽量步行', balanced: '综合选择', prefer_taxi: '尽量打车' }}
+          onChange={(pref) => set('transportPref', pref)}
+        />
       </div>
 
       <label className="flex items-start gap-1.5 text-[11px] font-semibold text-slate-600">

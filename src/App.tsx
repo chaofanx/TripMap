@@ -1,3 +1,5 @@
+import { Button } from '@/components/glass/button';
+import { toast } from 'sonner';
 import { useBeijingDate } from './hooks/useBeijingDate';
 import { useAuth } from './hooks/useAuth';
 import { useTripStore } from './hooks/useTripStore';
@@ -85,10 +87,11 @@ import {
   findTrainStationByName,
   stripStationSuffix,
 } from './data/trainStations';
-import { downloadAllTripsJson, parseImportedTripsJson } from './utils/tripImport';
+import { downloadAllTripsJson, readTripFile } from './utils/tripFiles';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 
 // Heavy views and modals are split into async chunks so the initial bundle stays small.
+const ConflictActions = lazy(() => import('./components/ConflictActions'));
 const RoutePreview = lazy(() => import('./components/RoutePreview'));
 const TripMapCanvas = lazy(() =>
   import('./components/TripMapCanvas').then((m) => ({ default: m.TripMapCanvas }))
@@ -378,7 +381,7 @@ export function App() {
   // ESC cancels pickMode or dropdowns
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         setPickMode(false);
         setShowSearchDropdown(false);
         setShowTripMenu(false);
@@ -1288,29 +1291,25 @@ export function App() {
     }
   };
 
-  const handleHeaderImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleHeaderImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const imported = parseImportedTripsJson(
-          String(reader.result || ''),
-          new Set(trips.map((t) => t.id))
-        );
-        handleImportTripsList(imported, true);
-        setShowTripMenu(false);
-      } catch (err) {
-        alert(err instanceof Error ? err.message : '导入 JSON 失败');
-      }
-    };
-    reader.readAsText(file, 'utf-8');
     e.target.value = '';
+    try {
+      const imported = await readTripFile(file, new Set(trips.map((t) => t.id)));
+      handleImportTripsList(imported, true);
+      setShowTripMenu(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '导入 JSON 失败');
+    }
+  };
+
+  const hasUnsavedChanges = async () => {
+    await flushPersistToDb(trips, activeTripId);
+    return Boolean(syncRef.current.changes(trips));
   };
 
   const handleSignOut = async () => {
-    await flushPersistToDb(trips, activeTripId);
-    if (syncRef.current.changes(trips) && !window.confirm('还有未保存的行程修改，退出会丢失这些修改。确定退出？')) return;
     resetSync();
     await logoutSession();
     setShowAccountModal(false);
@@ -1399,14 +1398,14 @@ export function App() {
 
   const isAdmin = currentUser?.role === 'admin';
 
-  const accountModalNode = currentUser ? (
+  const accountModalNode = currentUser && showAccountModal ? (
     <AccountModal
-      isOpen={showAccountModal}
       user={currentUser}
       oauthProviders={oauthProviders}
       initialTab={accountModalTab}
       onClose={() => setShowAccountModal(false)}
       onUserUpdated={(nextUser) => setCurrentUser(nextUser)}
+      hasUnsavedChanges={hasUnsavedChanges}
       onLogout={handleSignOut}
     />
   ) : null;
@@ -1418,12 +1417,14 @@ export function App() {
         <>
           <button type="button" className="font-bold py-2" onClick={() => downloadAllTripsJson(trips, activeTripId)}>备份本地</button>
           <a className="font-bold py-2 underline" target="_blank" rel="noreferrer" href={location.pathname}>查看新版</a>
-          <button type="button" disabled={resolving || busyEditing} className="font-bold py-2 disabled:opacity-50"
-            onClick={() => void resolveConflict(false)}>{resolving ? '处理中…' : '载入云端版本'}</button>
-          {syncRef.current.changes(trips) && (
-            <button type="button" disabled={resolving || busyEditing} className="rounded-lg bg-rose-800 text-white p-2 font-bold disabled:opacity-50"
-              onClick={() => void resolveConflict(true)}>用本机版本覆盖</button>
-          )}
+          <Suspense fallback={null}>
+            <ConflictActions
+              resolving={resolving}
+              busyEditing={busyEditing}
+              hasLocalChanges={Boolean(syncRef.current.changes(trips))}
+              resolveConflict={resolveConflict}
+            />
+          </Suspense>
         </>
       ) : <button type="button" className="font-bold" onClick={() => void flushPersistToDb(trips, activeTripId)}>重试保存</button>}
     </div>
@@ -1967,26 +1968,26 @@ export function App() {
               <img src="/tripmap.svg" alt="返回行程主页" className="size-7" />
             </button>
 
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={() => navigate('/')}
               title="返回行程管理主页"
-              className="px-2 py-1.5 rounded-full glass-btn text-xs font-semibold hidden 2xl:inline-flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1.5 text-xs font-semibold hidden 2xl:inline-flex gap-1 cursor-pointer"
             >
               <Home className="w-3.5 h-3.5 text-[#4A6FA5]" />
               <span>主页</span>
-            </button>
+            </Button>
 
             {/* Trip Selector Dropdown */}
             <div className="relative">
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 onClick={() => setShowTripMenu(!showTripMenu)}
-                className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 max-w-[190px] xl:max-w-[230px] cursor-pointer"
+                className="px-2.5 py-1.5 text-xs font-semibold flex gap-1.5 max-w-[190px] xl:max-w-[230px] cursor-pointer"
               >
                 <span className="truncate">{activeTrip.name} · {tripPhase(activeTrip.days, today).label}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              </button>
+              </Button>
 
               {showTripMenu && (
                 <Glass
@@ -2079,26 +2080,26 @@ export function App() {
               )}
             </div>
 
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={() => setShowTravelerModal(true)}
               title="管理同行人昵称、备注与色标"
-              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-semibold gap-1 cursor-pointer"
             >
               <Users className="w-3.5 h-3.5 text-[#4A6FA5]" />
               <span className="hidden xl:inline">同行人</span>
               <span className="text-[11px] text-slate-500 tabular-nums">
                 {activeTrip.travelers?.length || activeTrip.travelersCount}
               </span>
-            </button>
+            </Button>
 
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={() => setShowNewTripModal(true)}
-              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold hidden 2xl:inline-flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-semibold hidden 2xl:inline-flex gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-[#4A6FA5]" /> 新建
-            </button>
+            </Button>
           </div>
 
           {/* Center: 5 Vertical Module Tabs */}
@@ -2139,18 +2140,14 @@ export function App() {
 
           {/* Right Actions: AI Planner, API Config, Export, Account */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
+            <Button
               type="button"
               onClick={() =>
                 openAiPlanner(
                   focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
                 )
               }
-              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer ${
-                showAiPlannerModal && aiPlannerMinimized
-                  ? 'glass-btn-active'
-                  : 'glass-btn'
-              }`}
+              variant={showAiPlannerModal && aiPlannerMinimized ? 'tinted' : 'secondary'} size="custom" className="px-2.5 py-1.5 text-xs font-semibold flex gap-1 cursor-pointer"
               title={
                 showAiPlannerModal && aiPlannerMinimized
                   ? '恢复已收起的 AI 规划窗口'
@@ -2163,15 +2160,15 @@ export function App() {
               <span className="hidden lg:inline">
                 {showAiPlannerModal && aiPlannerMinimized ? 'AI 规划中' : 'AI 规划'}
               </span>
-            </button>
+            </Button>
 
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={() => {
                 setKeyModalInitialTab('amap');
                 setShowKeyModal(true);
               }}
-              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
@@ -2182,25 +2179,25 @@ export function App() {
               <span className="hidden xl:inline">
                 {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
               </span>
-            </button>
+            </Button>
 
-            <button
+            <Button variant="default" size="custom"
               type="button"
               onClick={() => setShowExportModal(true)}
-              className="px-3 py-1.5 rounded-full glass-btn-primary text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span className="hidden md:inline">导出行程单</span>
-            </button>
+            </Button>
 
             {currentUser && (
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 onClick={() => {
                   openAccountModal('profile');
                 }}
                 title={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
-                className="pl-1 pr-2.5 py-1 rounded-full glass-btn text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="pl-1 pr-2.5 py-1 text-xs font-semibold flex gap-1.5 cursor-pointer"
               >
                 {currentUser.avatarUrl ? (
                   <img
@@ -2216,7 +2213,7 @@ export function App() {
                 <span className="hidden 2xl:inline max-w-[76px] truncate text-slate-800">
                   {currentUser.displayName}
                 </span>
-              </button>
+              </Button>
             )}
           </div>
         </Glass>

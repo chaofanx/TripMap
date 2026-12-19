@@ -1,3 +1,6 @@
+import { ConfirmAction } from '@/components/glass/confirm-action';
+import { Button } from '@/components/glass/button';
+import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -48,15 +51,14 @@ import {
   syncCurrentUserPasskeyDetails,
   type PasskeyCapabilities,
 } from '../services/passkeyClient';
-import { Glass } from '@/components/glass/glass';
 
 interface AccountModalProps {
-  isOpen: boolean;
   user: AuthUser;
   oauthProviders: OAuthProvider[];
   initialTab?: 'profile' | 'admin';
   onClose: () => void;
   onUserUpdated: (user: AuthUser) => void;
+  hasUnsavedChanges: () => Promise<boolean>;
   onLogout: () => Promise<void>;
 }
 
@@ -76,14 +78,15 @@ function formatDateTime(ts: number | string | null | undefined): string {
 }
 
 export const AccountModal: React.FC<AccountModalProps> = ({
-  isOpen,
   user,
   oauthProviders,
   initialTab = 'profile',
   onClose,
   onUserUpdated,
+  hasUnsavedChanges,
   onLogout,
 }) => {
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const isAdmin = user.role === 'admin';
   const [tab, setTab] = useState<'profile' | 'admin'>(initialTab);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -151,7 +154,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!isOpen) return;
     setTab(isAdmin ? initialTab : 'profile');
     setDisplayName(user.displayName);
     setUsername(user.username);
@@ -165,9 +167,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     if (isAdmin) {
       void loadAdminData();
     }
-  }, [isOpen, initialTab, isAdmin, user.displayName, user.username, loadPasskeys, loadAdminData]);
-
-  if (!isOpen) return null;
+  }, [initialTab, isAdmin, user.displayName, user.username, loadPasskeys, loadAdminData]);
 
   const copyText = async (text: string, key: string) => {
     try {
@@ -357,15 +357,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const activeInvites = adminInvites.filter((i) => i.status === 'active');
 
   return (
-    <div
-      className="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/28 p-4"
-      onClick={onClose}
+    <Modal
+      title="账户管理"
+      onDismiss={onClose} closeOnBackdrop
+      overlayClassName="z-[2100] flex items-center justify-center bg-slate-900/28 p-4"
+      className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
     >
-      <Glass
-        intensity="thick"
-        className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -376,7 +373,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 className="w-10 h-10 rounded-2xl object-cover border border-white/80 shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-2xl glass-btn-primary flex items-center justify-center font-bold text-sm shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-primary text-primary-foreground shadow-glass-accent flex items-center justify-center font-bold text-sm shrink-0">
                 {user.displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
@@ -400,42 +397,38 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
           </div>
 
-          <button
+          <Button variant="secondary" size="custom"
             type="button"
             onClick={onClose}
             aria-label="关闭账号设置"
-            className="p-2 rounded-full glass-btn text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="p-2 text-slate-500 hover:text-slate-900 cursor-pointer"
           >
             <X className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
 
         {/* Tabs */}
         {isAdmin && (
           <div className="px-6 pt-3 pb-2 bg-white/20 border-b border-slate-900/[0.06] flex items-center gap-2 shrink-0">
-            <button
+            <Button
               type="button"
               onClick={() => setTab('profile')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
-                tab === 'profile' ? 'glass-btn-active' : 'glass-btn text-slate-600'
-              }`}
+              variant={tab === 'profile' ? 'tinted' : 'secondary'} size="custom" className="px-3.5 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer transition"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               个人账号与通行密钥
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => {
                 setTab('admin');
                 void loadAdminData();
               }}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
-                tab === 'admin' ? 'glass-btn-active' : 'glass-btn text-slate-600'
-              }`}
+              variant={tab === 'admin' ? 'tinted' : 'secondary'} size="custom" className="px-3.5 py-1.5 text-xs font-semibold flex gap-1.5 cursor-pointer transition"
             >
               <Users className="w-3.5 h-3.5" />
               邀请熟人与成员管理 ({adminUsers.length || '…'})
-            </button>
+            </Button>
           </div>
         )}
 
@@ -475,11 +468,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     </p>
                   </div>
                   {caps.platformAuthenticator && (
-                    <button
+                    <Button variant="default" size="custom"
                       type="button"
                       disabled={addingPasskey}
                       onClick={handleAddPasskey}
-                      className="px-3 py-1.5 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 text-xs font-semibold gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       {addingPasskey ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -487,7 +480,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         <Plus className="w-3.5 h-3.5" />
                       )}
                       添加通行密钥
-                    </button>
+                    </Button>
                   )}
                 </div>
 
@@ -618,17 +611,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               </div>
                             </div>
                             {account ? (
-                              <button
+                              <Button variant="secondary" size="custom"
                                 type="button"
                                 onClick={() => void handleUnbindOAuth(provider)}
-                                className="px-3 py-1 rounded-full glass-btn text-xs font-semibold text-rose-600 cursor-pointer shrink-0"
+                                className="px-3 py-1 text-xs font-semibold text-rose-600 cursor-pointer shrink-0"
                               >
                                 解绑
-                              </button>
+                              </Button>
                             ) : (
                               <a
                                 href={getOAuthStartUrl(provider, 'link')}
-                                className="px-3 py-1 rounded-full glass-btn-active text-xs font-semibold shrink-0"
+                                className="px-3 py-1 rounded-full bg-primary/16 text-primary-ink text-xs font-semibold shrink-0"
                               >
                                 绑定 {label}
                               </a>
@@ -682,14 +675,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     />
                   </div>
                   <div className="sm:col-span-2 flex justify-end">
-                    <button
+                    <Button variant="tinted" size="custom"
                       type="submit"
                       disabled={savingProfile}
-                      className="px-4 py-1.5 rounded-full glass-btn-active text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-4 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {savingProfile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       保存资料
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -757,14 +750,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     </div>
                   </div>
                   <div className="flex justify-end">
-                    <button
+                    <Button variant="secondary" size="custom"
                       type="submit"
                       disabled={savingPassword}
-                      className="px-4 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-4 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {savingPassword && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                       {user.hasPassword ? '更新密码' : '保存密码'}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </section>
@@ -809,10 +802,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     <option value={24 * 7}>7天有效</option>
                     <option value={24 * 30}>30天有效</option>
                   </select>
-                  <button
+                  <Button variant="default" size="custom"
                     type="submit"
                     disabled={creatingInvite}
-                    className="sm:col-span-3 py-2 px-3 rounded-xl glass-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="sm:col-span-3 py-2 px-3 rounded-xl text-xs font-semibold flex gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {creatingInvite ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -820,7 +813,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       <Plus className="w-3.5 h-3.5" />
                     )}
                     生成邀请链接
-                  </button>
+                  </Button>
                 </form>
 
                 {latestCreatedUrl && (
@@ -895,10 +888,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <button
+                          <Button variant="secondary" size="custom"
                             type="button"
                             onClick={() => void copyText(inv.inviteUrl, `inv_${inv.id}`)}
-                            className="px-2.5 py-1 rounded-lg glass-btn text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold gap-1 cursor-pointer"
                           >
                             {copiedKey === `inv_${inv.id}` ? (
                               <Check className="w-3 h-3 text-emerald-600" />
@@ -906,7 +899,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               <Copy className="w-3 h-3" />
                             )}
                             {copiedKey === `inv_${inv.id}` ? '已复制' : '复制'}
-                          </button>
+                          </Button>
                           <button
                             type="button"
                             onClick={() => void handleRevokeInvite(inv.id)}
@@ -927,14 +920,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">
                     已加入成员 ({adminUsers.length})
                   </h3>
-                  <button
+                  <Button variant="secondary" size="custom"
                     type="button"
                     onClick={() => void loadAdminData()}
-                    className="p-1.5 rounded-lg glass-btn text-slate-500 cursor-pointer"
+                    className="p-1.5 rounded-lg text-slate-500 cursor-pointer"
                     title="刷新成员列表"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${loadingAdmin ? 'animate-spin' : ''}`} />
-                  </button>
+                  </Button>
                 </div>
 
                 {loadingAdmin && adminUsers.length === 0 ? (
@@ -987,28 +980,28 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             {!m.disabled && (
-                              <button
+                              <Button variant="secondary" size="custom"
                                 type="button"
                                 onClick={() => void handleCreateRecoveryLink(m)}
                                 title="生成 24 小时有效的一次性免密登录链接（忘记密码或换设备时发给 TA）"
-                                className="px-2.5 py-1 rounded-lg glass-btn text-[11px] font-semibold text-[#2E4D7B] cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2E4D7B] cursor-pointer"
                               >
                                 {copiedKey === `recovery_${m.id}` ? '已复制链接' : '发登录链接'}
-                              </button>
+                              </Button>
                             )}
                             {!isSelf && (
                               <>
-                                <button
+                                <Button variant="secondary" size="custom"
                                   type="button"
                                   onClick={() =>
                                     void handleToggleUserPatch(m, {
                                       role: m.role === 'admin' ? 'member' : 'admin',
                                     })
                                   }
-                                  className="px-2 py-1 rounded-lg glass-btn text-[11px] text-slate-600 cursor-pointer"
+                                  className="px-2 py-1 rounded-lg text-[11px] text-slate-600 cursor-pointer"
                                 >
                                   {m.role === 'admin' ? '降为成员' : '设为管理员'}
-                                </button>
+                                </Button>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1040,25 +1033,36 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           )}
         </div>
 
+        <ConfirmAction
+          open={confirmLogout}
+          onOpenChange={setConfirmLogout}
+          title="退出登录"
+          description="还有未保存的行程修改，退出会丢失这些修改。确定退出？"
+          action="仍然退出"
+          onConfirm={() => void onLogout()}
+        />
+
         {/* Footer */}
         <div className="px-6 py-3.5 bg-white/30 border-t border-slate-900/[0.08] flex items-center justify-between shrink-0">
-          <button
+          <Button variant="secondary" size="custom"
             type="button"
-            onClick={() => void onLogout()}
-            className="px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold text-rose-600 inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={async () => {
+              if (await hasUnsavedChanges()) setConfirmLogout(true);
+              else await onLogout();
+            }}
+            className="px-3.5 py-1.5 text-xs font-semibold text-rose-600 gap-1.5 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             退出当前账号
-          </button>
-          <button
+          </Button>
+          <Button variant="secondary" size="custom"
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-full glass-btn text-xs font-semibold text-slate-700 cursor-pointer"
+            className="px-4 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
           >
             完成
-          </button>
+          </Button>
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };

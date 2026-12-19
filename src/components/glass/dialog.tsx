@@ -7,6 +7,7 @@ import { GlassPortal } from "@/lib/glass-portal"
 import { XIcon } from "lucide-react"
 import { GlassMorphContext, useGlassMorphRef, useGlassPresentation } from "@/lib/glass-transitions"
 
+import { Glass } from "@/components/glass/glass"
 import { Button } from "@/components/glass/button"
 
 /**
@@ -125,3 +126,43 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
 }
 
 export { Dialog, DialogBody, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger }
+
+/** Conditionally mounted dialogs keep their own header, scroll region and actions. */
+export function Modal({
+  title, onDismiss, closeOnBackdrop = false, overlayClassName, className, children,
+  plain = false, ...props
+}: React.ComponentProps<"div"> & {
+  title: string
+  onDismiss: () => void
+  closeOnBackdrop?: boolean
+  overlayClassName: string
+  plain?: boolean
+}) {
+  const returnFocus = React.useRef<HTMLElement | null>(null)
+  const Panel = plain ? "div" : Glass
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onDismiss() }}>
+      <DialogPortal>
+        <DialogOverlay className={cn("print:hidden!", overlayClassName)}>
+          <DialogPrimitive.Content
+            asChild
+            aria-describedby={undefined}
+            onOpenAutoFocus={() => {
+              returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              returnFocus.current?.focus({ preventScroll: true })
+            }}
+            onPointerDownOutside={(event) => { if (!closeOnBackdrop) event.preventDefault() }}
+          >
+            <Panel {...(plain ? {} : { intensity: "thick" as const })} className={cn("outline-none", className)} {...props}>
+              <DialogPrimitive.Title asChild><span className="sr-only">{title}</span></DialogPrimitive.Title>
+              {children}
+            </Panel>
+          </DialogPrimitive.Content>
+        </DialogOverlay>
+      </DialogPortal>
+    </Dialog>
+  )
+}

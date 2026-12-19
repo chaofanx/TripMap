@@ -1,12 +1,14 @@
 import type { TripPlan } from '../types/trip';
+import { tripPlanSchema } from '../types/tripSchema.ts';
 import { normalizeAlternatives } from './alternatives.ts';
 
-/**
- * Parse TripMap JSON exports of any supported shape:
- * 1) Single TripPlan object: { name, days: [...], places: [...] }
- * 2) Workspace / data/trips.json backup: { trips: TripPlan[], activeTripId?: string }
- * 3) Array of TripPlan objects: TripPlan[]
- */
+// A backup must explicitly contain its itinerary, even when both lists are empty.
+const importedTrip = tripPlanSchema.extend({
+  name: tripPlanSchema.shape.name.removeDefault(),
+  days: tripPlanSchema.shape.days.removeDefault(),
+  places: tripPlanSchema.shape.places.removeDefault(),
+});
+
 export function parseImportedTripsJson(
   rawText: string,
   existingIds: Set<string> = new Set()
@@ -19,96 +21,24 @@ export function parseImportedTripsJson(
   }
 
   let candidates: unknown[];
-  if (Array.isArray(parsed)) {
-    candidates = parsed;
-  } else if (parsed && typeof parsed === 'object') {
-    const obj = parsed as Record<string, unknown>;
-    if (Array.isArray(obj.trips)) {
-      candidates = obj.trips;
-    } else if (Array.isArray(obj.days) && Array.isArray(obj.places)) {
-      candidates = [obj];
-    } else {
-      throw new Error(
-        'JSON 结构不支持：未找到 trips 数组或有效的 days / places 行程字段'
-      );
-    }
+  if (parsed && typeof parsed === 'object' && 'trips' in parsed) {
+    if (!Array.isArray(parsed.trips)) throw new Error('备份中的 trips 必须是数组');
+    candidates = parsed.trips;
   } else {
-    throw new Error('JSON 根结构无效');
+    candidates = Array.isArray(parsed) ? parsed : [parsed];
   }
-
-  if (candidates.length === 0) {
-    throw new Error('JSON 文件中没有包含任何行程');
-  }
+  if (!candidates.length) throw new Error('JSON 文件中没有包含任何行程');
 
   const usedIds = new Set(existingIds);
-  const now = Date.now();
-
-  return candidates.map((item, idx) => {
-    if (!item || typeof item !== 'object') {
-      throw new Error(`第 ${idx + 1} 条行程格式无效`);
+  return candidates.map((candidate, index) => {
+    const result = importedTrip.safeParse(candidate);
+    if (!result.success) {
+      const field = result.error.issues[0].path.join('.');
+      throw new Error(`第 ${index + 1} 条行程格式无效${field ? `，请检查 ${field}` : ''}`);
     }
-    const raw = item as Record<string, any>;
-    if (!Array.isArray(raw.days) || !Array.isArray(raw.places)) {
-      throw new Error(
-        `行程「${String(raw.name || idx + 1)}」缺少 days 或 places 数组`
-      );
-    }
-
-    const baseId =
-      typeof raw.id === 'string' && raw.id.trim()
-        ? raw.id.trim()
-        : `trip_${now}_${idx}`;
-    let finalId = baseId;
-    if (usedIds.has(finalId)) {
-      finalId = `trip_${now}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
-    }
-    usedIds.add(finalId);
-
-    const cities =
-      Array.isArray(raw.cities) && raw.cities.length > 0
-        ? raw.cities.map(String)
-        : raw.city
-        ? [String(raw.city)]
-        : ['未指定'];
-
-    return normalizeAlternatives({
-      ...(raw as TripPlan),
-      id: finalId,
-      name: String(raw.name || `导入行程 ${idx + 1}`),
-      city: String(raw.city || cities[0]),
-      cities,
-      travelersCount: Math.max(1, Number(raw.travelersCount) || 2),
-      updatedAt: now,
-    });
+    const trip = result.data;
+    const id = usedIds.has(trip.id) ? `trip_${crypto.randomUUID()}` : trip.id;
+    usedIds.add(id);
+    return normalizeAlternatives({ ...trip, id, updatedAt: Date.now() });
   });
-}
-
-export function downloadTripJson(trip: TripPlan): void {
-  const safeName = (trip.name || '行程').replace(/[\\/:*?"<>|]/g, '_');
-  const blob = new Blob([JSON.stringify(trip, null, 2)], {
-    type: 'application/json',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${safeName}_tripmap.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-export function downloadAllTripsJson(
-  trips: TripPlan[],
-  activeTripId: string
-): void {
-  const blob = new Blob(
-    [JSON.stringify({ trips, activeTripId }, null, 2)],
-    { type: 'application/json' }
-  );
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  const dateTag = new Date().toISOString().slice(0, 10);
-  a.download = `tripmap_全部行程备份_${dateTag}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
 }

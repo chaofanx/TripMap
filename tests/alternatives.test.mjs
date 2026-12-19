@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readTripFile } from '../src/utils/tripFiles.ts';
 import { parseImportedTripsJson } from '../src/utils/tripImport.ts';
 import { bookingPlaces, normalizeAlternatives } from '../src/utils/alternatives.ts';
 import { insertOptions, promotionIndex } from '../src/utils/routePreview.ts';
@@ -13,8 +14,8 @@ const day = { id: 'one', stops: [{ id: '1', placeId: 'a', locked: true }, { id: 
   segments: {}, alternativeIds: ['a','c','c','gone'] };
 const trip = { id:'t', name:'trip', places, days: [day, { id: 'two', stops: [], segments: {}, alternativeIds: ['c'] }] };
 
-test('single, workspace and legacy import, deduplication, bookings and promotion', async () => {
-  for (const raw of [trip, { trips:[trip] }]) {
+test('single, workspace and array import, deduplication, bookings and promotion', async () => {
+  for (const raw of [trip, [trip], { trips:[trip] }]) {
     const [copy] = parseImportedTripsJson(JSON.stringify(raw));
     assert.deepEqual(copy.days[0].alternativeIds, ['c']);
     assert.equal(copy.days[0].stops[0].locked, true);
@@ -28,8 +29,31 @@ test('single, workspace and legacy import, deduplication, bookings and promotion
     assert.equal(result.days[0], option.day);
     assert.equal(bookingPlaces(result).length, 3);
   }
-  const [legacy] = parseImportedTripsJson(JSON.stringify({ ...trip, days:[{ stops:[], segments:{} }] }));
-  assert.equal(legacy.days[0].alternativeIds, undefined);
+});
+
+test('import rejects malformed trips and keeps duplicate IDs distinct', () => {
+  for (const [bad, path] of [
+    [{ ...trip, days: [{ stops: [], segments: {} }] }, /days\.0\.id/],
+    [{ ...trip, places: [{ ...places[0], lat: 91 }] }, /places\.0\.lat/],
+    [{ ...trip, id: undefined }, /id/],
+    [{ ...trip, days: undefined }, /days/],
+    [{ ...trip, places: undefined }, /places/],
+  ]) {
+    assert.throws(() => parseImportedTripsJson(JSON.stringify([trip, bad])), path);
+  }
+  const ids = new Set([trip.id]);
+  const copies = parseImportedTripsJson(JSON.stringify([trip, trip]), ids);
+  assert.equal(new Set([trip.id, ...copies.map((copy) => copy.id)]).size, 3);
+  assert.equal(ids.size, 1);
+});
+
+test('file imports require a valid backup envelope and fail atomically', async () => {
+  const file = (data) => new File([JSON.stringify(data)], 'trips.json');
+  const [copy] = await readTripFile(file({ trips: [trip] }));
+  assert.equal(copy.id, trip.id);
+  await assert.rejects(readTripFile(file({ trips: trip })), /trips/);
+  await assert.rejects(readTripFile(file({ trips: [] })), /没有包含/);
+  await assert.rejects(readTripFile(file([trip, { ...trip, id: '' }])), /第 2 条/);
 });
 
 test('promotion goes before the return hotel without splitting protected legs', () => {

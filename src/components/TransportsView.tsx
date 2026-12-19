@@ -1,3 +1,5 @@
+import { Button } from '@/components/glass/button';
+import { ConfirmAction } from '@/components/glass/confirm-action';
 import { ArrowRight, Plus, RefreshCw, Route } from 'lucide-react';
 import { useState } from 'react';
 import { Glass } from '@/components/glass/glass';
@@ -35,8 +37,6 @@ const kinds: Record<ExtraTransportKind, string> = {
   ferry: '渡轮',
   other: '其他',
 };
-const button = 'glass-btn rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-50';
-const primary = 'glass-btn-primary rounded-full px-4 py-2 text-xs font-semibold';
 const input = 'tripmap-glass-input w-full min-w-0 rounded-xl px-3 py-2 text-sm';
 const action = 'text-xs font-semibold text-[#4A6FA5] hover:underline py-1';
 
@@ -111,8 +111,8 @@ function BoardingPass({
         <strong className="ml-auto">
           {amount == null ? '费用待定' : `¥${formatMoney(amount)} / ${count}人`}
         </strong>
-        <button
-          className={button}
+        <Button
+          variant="secondary" size="sm"
           type="button"
           onClick={() =>
             expense({
@@ -126,7 +126,7 @@ function BoardingPass({
           }
         >
           记入账单
-        </button>
+        </Button>
       </div>
     </Glass>
   );
@@ -250,12 +250,12 @@ function LegEditor({
             {field('note', '备注', 'text', 2000)}
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" className={button} onClick={close}>
+            <Button type="button" variant="secondary" size="sm" onClick={close}>
               取消
-            </button>
-            <button type="submit" className={primary}>
+            </Button>
+            <Button type="submit" variant="default" size="sm">
               保存交通段
-            </button>
+            </Button>
           </div>
         </form>
       </Glass>
@@ -330,11 +330,11 @@ export const TransportsView = ({
             <Route className="text-[#4A6FA5]" />
             交通安排
           </h1>
-          <button className={button} type="button" onClick={onOpenFlightManager}>
+          <Button variant="secondary" size="sm" type="button" onClick={onOpenFlightManager}>
             管理往返大交通
-          </button>
-          <button
-            className={button}
+          </Button>
+          <Button
+            variant="secondary" size="sm"
             type="button"
             disabled={!hasAmapKey || refreshingRoutes}
             title={hasAmapKey ? undefined : '请先配置高德 Web 服务 Key'}
@@ -345,10 +345,10 @@ export const TransportsView = ({
               className={refreshingRoutes ? 'mr-1 inline animate-spin' : 'mr-1 inline'}
             />
             {refreshingRoutes ? '刷新中…' : '刷新高德真实路线'}
-          </button>
-          <button type="button" className={primary} onClick={add}>
+          </Button>
+          <Button type="button" variant="default" size="sm" onClick={add}>
             + 添加城际/补充交通
-          </button>
+          </Button>
         </div>
         <Glass className="grid grid-cols-2 gap-4 rounded-3xl p-5 sm:grid-cols-4">
           {metrics.map(([label, value]) => (
@@ -424,19 +424,17 @@ export const TransportsView = ({
                 <button type="button" className={action} onClick={() => setEditing(leg)}>
                   编辑
                 </button>
-                <button
-                  type="button"
-                  className="py-1 text-xs text-rose-700"
-                  onClick={() => {
-                    if (window.confirm(`删除交通段「${leg.title}」？`))
-                      onSaveExtraTransports(legs.filter((l) => l.id !== leg.id));
-                  }}
+                <ConfirmAction
+                  title="删除交通段"
+                  description={`确定删除交通段「${leg.title}」？`}
+                  action="删除"
+                  onConfirm={() => onSaveExtraTransports(legs.filter((l) => l.id !== leg.id))}
                 >
-                  删除
-                </button>
-                <button
+                  <button type="button" className="py-1 text-xs text-rose-700">删除</button>
+                </ConfirmAction>
+                <Button
                   type="button"
-                  className={button}
+                  variant="secondary" size="sm"
                   onClick={() =>
                     onOpenAddExpense({
                       category: 'transport',
@@ -449,7 +447,7 @@ export const TransportsView = ({
                   }
                 >
                   记入账单
-                </button>
+                </Button>
               </Glass>
             ))}
         </section>

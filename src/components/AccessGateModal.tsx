@@ -1,3 +1,4 @@
+import { Button } from '@/components/glass/button';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -366,24 +367,24 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
           }`}
         >
           {activeOAuthProviders.includes('github') && (
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={() => handleOAuthClick('github')}
-              className="py-2.5 px-3 rounded-xl glass-btn text-xs font-semibold text-slate-800 flex items-center justify-center gap-2 cursor-pointer"
+              className="py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-800 flex gap-2 cursor-pointer"
             >
               <GitHubIcon className="w-4 h-4 text-slate-900 shrink-0" />
               <span>GitHub {actionLabel}</span>
-            </button>
+            </Button>
           )}
           {activeOAuthProviders.includes('google') && (
-            <button
+            <Button variant="secondary" size="custom"
               type="button"
               onClick={() => handleOAuthClick('google')}
-              className="py-2.5 px-3 rounded-xl glass-btn text-xs font-semibold text-slate-800 flex items-center justify-center gap-2 cursor-pointer"
+              className="py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-800 flex gap-2 cursor-pointer"
             >
               <GoogleIcon className="w-4 h-4 shrink-0" />
               <span>Google {actionLabel}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -434,11 +435,11 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               </p>
             )}
             <div className="space-y-2.5">
-              <button
+              <Button variant="default" size="custom"
                 type="button"
                 disabled={promotingPasskey}
                 onClick={handleBindPromotedPasskey}
-                className="w-full py-2.5 rounded-full glass-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 text-sm font-semibold flex gap-2 cursor-pointer disabled:opacity-50"
               >
                 {promotingPasskey ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -446,14 +447,14 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   <Fingerprint className="w-4 h-4" />
                 )}
                 {promotingPasskey ? '请在系统弹窗中验证...' : '开启面容 / 指纹免密登录'}
-              </button>
-              <button
+              </Button>
+              <Button variant="secondary" size="custom"
                 type="button"
                 onClick={() => onUnlocked(promotedUser)}
-                className="w-full py-2 rounded-full glass-btn text-xs font-semibold text-slate-600 cursor-pointer"
+                className="w-full py-2 text-xs font-semibold text-slate-600 cursor-pointer"
               >
                 暂时跳过，直接进入行程
-              </button>
+              </Button>
             </div>
           </div>
         ) : misconfigured ? (
@@ -495,13 +496,13 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   </p>
                 </div>
                 {onExitInvite && (
-                  <button
+                  <Button variant="secondary" size="custom"
                     type="button"
                     onClick={onExitInvite}
-                    className="w-full py-2.5 rounded-full glass-btn text-xs font-semibold text-slate-700 cursor-pointer"
+                    className="w-full py-2.5 text-xs font-semibold text-slate-700 cursor-pointer"
                   >
                     返回登录页
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : inviteInfo.kind === 'recovery' ? (
@@ -516,11 +517,11 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   </div>
                 </div>
                 {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
-                <button
+                <Button variant="default" size="custom"
                   type="button"
                   disabled={submitting}
                   onClick={handleAcceptRecovery}
-                  className="w-full py-2.5 rounded-full glass-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full py-2.5 text-sm font-semibold flex gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -528,7 +529,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   )}
                   {submitting ? '正在登录...' : `一键登录 ${inviteInfo.targetDisplayName}`}
-                </button>
+                </Button>
               </div>
             ) : (
               /* 3b. New Member Invite Join */
@@ -678,10 +679,10 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     <p className="text-xs font-semibold text-rose-600">{error}</p>
                   )}
 
-                  <button
+                  <Button variant="default" size="custom"
                     type="submit"
                     disabled={submitting || passkeyBusy}
-                    className="w-full py-2.5 rounded-full glass-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full py-2.5 text-sm font-semibold flex gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {submitting || passkeyBusy ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -697,7 +698,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       : submitting
                       ? '正在创建账号...'
                       : '接受邀请并进入'}
-                  </button>
+                  </Button>
                 </form>
               </div>
             )}
@@ -853,10 +854,10 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
 
               {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
 
-              <button
+              <Button variant="default" size="custom"
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-full glass-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 text-sm font-semibold flex gap-2 cursor-pointer disabled:opacity-50"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -864,7 +865,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   <ShieldCheck className="w-4 h-4" />
                 )}
                 {submitting ? '正在创建管理员...' : '创建管理员账号并进入'}
-              </button>
+              </Button>
             </form>
           </div>
         ) : (
@@ -885,11 +886,11 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             {(caps.supported || activeOAuthProviders.length > 0) && (
               <div className="space-y-2.5">
                 {caps.supported && (
-                  <button
+                  <Button variant="default" size="custom"
                     type="button"
                     disabled={passkeyBusy}
                     onClick={handlePasskeyLogin}
-                    className="w-full py-2.5 px-4 rounded-full glass-btn-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full py-2.5 px-4 text-sm font-semibold flex gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {passkeyBusy ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -897,7 +898,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       <Fingerprint className="w-4 h-4" />
                     )}
                     {passkeyBusy ? '正在验证通行密钥...' : '使用面容 / 指纹通行密钥登录'}
-                  </button>
+                  </Button>
                 )}
 
                 {renderOAuthButtons('login')}
@@ -982,7 +983,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 type="submit"
                 disabled={submitting}
                 className={`w-full py-2.5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
-                  caps.supported ? 'glass-btn text-slate-900' : 'glass-btn-primary'
+                  caps.supported ? 'bg-fill hover:bg-fill-strong text-slate-900' : 'bg-primary text-primary-foreground shadow-glass-accent'
                 }`}
               >
                 {submitting ? (

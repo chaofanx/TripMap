@@ -22,8 +22,8 @@ A web app for travel in mainland China (single-city or multi-city trips) that tu
 
 ## Tech Stack
 
-- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Zod + Leaflet (AMap tiles / JS API) + `html-to-image`
-- **Backend**: Shared Node HTTP handler layer (mounted both as Vite dev middleware and as the Vercel Serverless Function `api/index.ts`), with Zod request validation and built-in IP-based rate limiting
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Radix UI + Lucide + Sonner + Zod + Leaflet (AMap tiles / official JS API loader) + `html-to-image`
+- **Backend**: Shared Node HTTP handler layer (mounted both as Vite dev middleware and as the Vercel Serverless Function `api/index.ts`), with Zod request validation, cookie parsing via `cookie`, the OpenAI Node SDK, and built-in IP-based rate limiting
 - **Database**: PostgreSQL + Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), storing trips, system config and uploaded screenshots
 - **Code quality**: TypeScript + Biome (lint, `biome.json`)
 
@@ -95,7 +95,7 @@ Open **"API 数据源"** (API Data Sources) at the top right of the app and conf
 - **AMap (recommended)**:
   - **Web Service Key**: used server-side for accurate AMap POI search, reverse geocoding and driving/walking/transit route estimates (falls back to OpenStreetMap Nominatim if not configured).
   - **Web JS API Key + Security Key** (optional): used as a browser-side fallback for AMap JS SDK search and geolocation.
-- **LLM (optional)**: Fill in the `base_url`, `api_key` and model name of an OpenAI Responses API-compatible service (`/v1/models`, `/v1/responses`) to enable AI planning. The `api_key` is stored only in the backend database and never returned in plain text to the frontend.
+- **LLM (optional)**: Fill in the `base_url`, `api_key` and model name of an OpenAI Responses API-compatible service (`/v1/models`, `/v1/responses`) to enable AI planning. Planning requests use JSON mode. Choose a model that supports `text.format.type = json_object`. The `api_key` is stored only in the backend database and never returned in plain text to the frontend.
 - **Flight lookup (optional)**: Fill in an AirLabs or Aviationstack free API key to fetch arrival/departure times and terminals from a flight number.
 
 ## Security Notes

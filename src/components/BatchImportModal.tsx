@@ -1,3 +1,5 @@
+import { Button } from '@/components/glass/button';
+import { Modal } from '@/components/glass/dialog';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -25,7 +27,6 @@ import {
   searchPoisAcrossCities,
 } from '../services/mapService';
 import { CATEGORY_META } from '../constants/ui';
-import { Glass } from '@/components/glass/glass';
 
 interface BatchImportModalProps {
   isOpen: boolean;
@@ -252,11 +253,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   ).length;
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4">
-      <Glass
-        intensity="thick"
-        className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
-      >
+    <Modal
+      title="批量导入攻略"
+      onDismiss={onClose}
+      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
+      className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
+    >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
@@ -271,6 +273,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           </div>
           <button
             type="button"
+            aria-label="关闭"
             onClick={onClose}
             className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
           >
@@ -574,14 +577,14 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 >
                   取消
                 </button>
-                <button
+                <Button variant="default" size="custom"
                   type="button"
                   disabled={!rawText.trim()}
                   onClick={handleExtract}
-                  className="px-5 py-2 text-sm font-semibold glass-btn-primary disabled:opacity-40 rounded-full flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2 text-sm font-semibold disabled:opacity-40 flex gap-1.5 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4" /> 智能提取并定位
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -609,18 +612,17 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 </select>
               </div>
 
-              <button
+              <Button variant="default" size="custom"
                 type="button"
                 disabled={matchedSelectedCount === 0 || batchSearching}
                 onClick={handleConfirmImport}
-                className="px-5 py-2 text-sm font-semibold glass-btn-primary disabled:opacity-40 rounded-full flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 text-sm font-semibold disabled:opacity-40 flex gap-1.5 cursor-pointer"
               >
                 <Check className="w-4 h-4" /> 一键落点到地图 ({matchedSelectedCount})
-              </button>
+              </Button>
             </>
           )}
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };

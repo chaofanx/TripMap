@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@/components/glass/button';
+import { toast } from 'sonner';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
   Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet, X,
@@ -35,8 +37,6 @@ export interface CostsViewProps {
 
 const card = 'min-w-0 rounded-3xl p-4 sm:p-5 space-y-4';
 const heading = 'flex items-center gap-2 text-sm font-bold text-slate-900 [&>svg]:size-4 [&>svg]:text-[#4A6FA5]';
-const button = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default';
-const secondary = `${button} glass-btn`;
 const muted = 'text-xs text-slate-500';
 const money = (amount: number) => `¥${formatMoney(amount)}`;
 
@@ -46,10 +46,10 @@ function Pill({ active, onClick, children }: {
   children: ReactNode;
 }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active}
-      className={`${button} ${active ? 'glass-btn-active' : 'glass-btn'}`}>
+    <Button type="button" onClick={onClick} aria-pressed={active}
+      variant={active ? 'tinted' : 'secondary'} size="sm">
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -172,13 +172,13 @@ function TravelerBar({
           );
         })}
         {!travelers.length && (
-          <button
+          <Button
             type="button"
-            className={secondary}
+            variant="secondary" size="sm"
             onClick={() => update(createDefaultTravelers(trip.travelersCount, currentUser))}
           >
             快速初始化同行人 ({Math.min(20, Math.max(1, trip.travelersCount))}人)
-          </button>
+          </Button>
         )}
         {travelers.length < 100 && (
           <>
@@ -216,24 +216,26 @@ function TravelerBar({
               </button>
             </form>
             {currentUser && !travelers.some((t) => t.userId === currentUser.id) && (
-              <button
+              <Button
                 type="button"
-                className={secondary}
+                variant="secondary" size="sm"
                 onClick={() => add(currentUser.displayName, currentUser.id)}
               >
                 <Plus className="size-3" />添加我
-              </button>
+              </Button>
             )}
           </>
         )}
         {onOpenTravelerManager && (
-          <button
+          <Button
             type="button"
             onClick={onOpenTravelerManager}
-            className={`${secondary} ml-auto`}
+            variant="secondary"
+            size="sm"
+            className="ml-auto"
           >
             <Pencil className="size-3" />管理同行人
-          </button>
+          </Button>
         )}
       </div>
 
@@ -276,20 +278,20 @@ function TravelerBar({
             className="tripmap-glass-input flex-1 min-w-[140px] rounded-xl px-2.5 py-1.5 text-xs text-slate-700"
           />
           <div className="flex items-center gap-1.5 ml-auto">
-            <button
+            <Button
               type="button"
               onClick={() => setEditingId(null)}
-              className={secondary}
+              variant="secondary" size="sm"
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={!editName.trim()}
-              className={`${button} glass-btn-primary`}
+              variant="default" size="sm"
             >
               <Check className="size-3.5" />保存
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -491,19 +493,12 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
   members: MemberLookup;
   showUnassigned: () => void;
 }) {
-  const [toast, setToast] = useState('');
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(''), 2400);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(formatSettlementShareText(trip, summary));
-      setToast('结算单已复制');
+      toast.success('结算单已复制');
     } catch {
-      setToast('复制失败，请检查剪贴板权限');
+      toast.error('复制失败，请检查剪贴板权限');
     }
   };
   const transfer = ({ fromId, toId, amount }: Pick<TripSettlement, 'fromId' | 'toId' | 'amount'>) => (
@@ -521,12 +516,9 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className={heading}><ArrowRightLeft />智能分账结算方案</h2>
         <div className="relative">
-          <button type="button" className={secondary} onClick={copy}>
+          <Button type="button" variant="secondary" size="sm" onClick={copy}>
             <Copy className="size-3.5" />复制结算单
-          </button>
-          {toast && (
-            <div role="status" className="absolute top-full right-0 z-10 mt-1 w-max max-w-52 rounded-xl bg-slate-800 px-3 py-2 text-white shadow-lg">{toast}</div>
-          )}
+          </Button>
         </div>
       </div>
       {summary.unassignedCount > 0 && (
@@ -544,10 +536,10 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
         {summary.transfers.map((t) => (
           <div className="flex items-center gap-2 py-2.5" key={`${t.fromId}_${t.toId}`}>
             {transfer(t)}
-            <button type="button" className={secondary}
+            <Button type="button" variant="secondary" size="sm"
               onClick={() => onAddSettlement({ ...t, id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
               标记已结清
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -558,7 +550,7 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
             <div key={s.id} className="flex items-center gap-2 pt-3">
               <span className="hidden sm:block text-slate-500">{new Date(s.settledAt).toLocaleDateString('zh-CN')}</span>
               {transfer(s)}
-              <button type="button" className={secondary} onClick={() => onRemoveSettlement(s.id)}>撤销</button>
+              <Button type="button" variant="secondary" size="sm" onClick={() => onRemoveSettlement(s.id)}>撤销</Button>
             </div>
           ))}
         </details>
@@ -729,7 +721,7 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
               <div key={line.key} className="mt-2 flex items-center gap-2 border-t border-slate-900/6 pt-2">
                 <span className="flex-1 wrap-anywhere">{line.label}</span>
                 <strong>{money(line.amount)}</strong>
-                <button type="button" className={secondary} onClick={() => onOpenAddExpense(line.prefill)}>转为实账</button>
+                <Button type="button" variant="secondary" size="sm" onClick={() => onOpenAddExpense(line.prefill)}>转为实账</Button>
               </div>
             ))}
           </div>
@@ -787,13 +779,13 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
               <Pill active={estimate} onClick={() => { setEstimate(true); showDetails(); }}>预算预估对比</Pill>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" className={secondary} disabled={!trip.expenses?.length}
+              <Button type="button" variant="secondary" size="sm" disabled={!trip.expenses?.length}
                 onClick={() => exportExpensesCsv(trip, trip.expenses ?? [])}>
                 <Download className="size-3.5" />导出 CSV
-              </button>
-              <button type="button" className={`${button} glass-btn-primary px-4 py-2`} onClick={() => onOpenAddExpense()}>
+              </Button>
+              <Button type="button" variant="default" size="sm" onClick={() => onOpenAddExpense()}>
                 <Plus className="size-4" />记一笔
-              </button>
+              </Button>
             </div>
           </div>
           <TravelerBar
@@ -819,15 +811,15 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
                 </div>
               </div>
               {onQuickImportBookings && (
-                <button
+                <Button
                   type="button"
                   disabled={importingBookings}
                   onClick={() => void handleQuickImportAll()}
-                  className={`${button} glass-btn-primary px-4 py-2`}
+                  variant="default" size="sm"
                 >
                   <Plus className="size-3.5" />
                   {importingBookings ? '正在入账…' : '一键全部计入账单'}
-                </button>
+                </Button>
               )}
             </div>
             {importError && (

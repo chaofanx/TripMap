@@ -1,3 +1,4 @@
+import { Button } from '@/components/glass/button';
 import { useEffect, useState } from 'react';
 import { Navigation } from 'lucide-react';
 import type { PlaceItem, TripDay, TripPlan } from '../types/trip';
@@ -85,12 +86,12 @@ function DayCard({ preview, storageKey, day, now, places, navigationUrl }: {
             <p className="rounded-lg bg-amber-50 p-2 text-amber-900">预约提醒 · {place.bookingNote || '需提前预约'}</p>
           )}
           <div className="flex gap-2">
-            {place && <a className="glass-btn flex flex-1 items-center justify-center gap-1 rounded-full py-2.5"
+            {place && <a className="bg-fill hover:bg-fill-strong flex flex-1 items-center justify-center gap-1 rounded-full py-2.5"
               href={navigationUrl(place)} target="_blank" rel="noreferrer">
               <Navigation className="h-3.5 w-3.5" /> 高德导航
             </a>}
-            {!preview && <button type="button" className="glass-btn-active flex-1 rounded-full py-2.5 font-semibold"
-              onClick={() => save({ arrived: [...progress.arrived, stop.id] })}>标记已到达</button>}
+            {!preview && <Button variant="tinted" size="custom" type="button" className="flex-1 py-2.5 font-semibold"
+              onClick={() => save({ arrived: [...progress.arrived, stop.id] })}>标记已到达</Button>}
           </div>
         </>
       ) : <p>{day.stops.length ? '当天行程已完成' : '当天暂无正式安排'}</p>}

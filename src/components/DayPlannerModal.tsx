@@ -1,3 +1,5 @@
+import { Button } from '@/components/glass/button';
+import { Modal } from '@/components/glass/dialog';
 import { planningDay } from '../utils/planning';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -164,20 +166,6 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     setApplying(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialDayId]);
-
-  useEffect(() => {
-    if (!isOpen || minimized) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (onMinimizedChange && stage !== 'setup') {
-        onMinimizedChange(true);
-      } else {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, minimized, stage, onMinimizedChange, onClose]);
 
   if (!isOpen) return null;
 
@@ -774,7 +762,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     ? 'bg-emerald-600 text-white'
                     : badgeAccent === 'action'
                     ? 'bg-amber-600 text-white'
-                    : 'glass-btn'
+                    : 'bg-fill hover:bg-fill-strong'
                 }`}
               >
                 <Maximize2 className="w-3 h-3" />
@@ -823,15 +811,12 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 sm:p-4"
-      onClick={handleBackdropClick}
+    <Modal
+      title="行程规划"
+      onDismiss={handleBackdropClick} closeOnBackdrop
+      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 sm:p-4"
+      className="sm:rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col h-dvh sm:h-auto sm:max-h-[92vh]"
     >
-      <Glass
-        intensity="thick"
-        onClick={(e) => e.stopPropagation()}
-        className="sm:rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col h-dvh sm:h-auto sm:max-h-[92vh]"
-      >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
@@ -844,15 +829,15 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             {onMinimizedChange && (
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 onClick={() => onMinimizedChange(true)}
                 title="收起到页面角落，后台继续运行"
-                className="px-2.5 py-1.5 rounded-xl glass-btn text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl text-xs font-semibold gap-1 cursor-pointer"
               >
                 <Minimize2 className="w-3.5 h-3.5" />
                 <span>{isThinking ? '后台规划' : '收起'}</span>
-              </button>
+              </Button>
             )}
             <button
               type="button"
@@ -1164,14 +1149,14 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               <span className="text-[11px] text-slate-500">
                 锁定站点会保留。到达记录仅存本机，AI 无法识别其他设备的打卡。
               </span>
-              <button
+              <Button variant="default" size="custom"
                 type="button"
                 disabled={!configured || selectedDays.length === 0}
                 onClick={() => void startFlow()}
-                className="px-5 py-2 text-sm font-semibold glass-btn-primary disabled:opacity-40 rounded-full inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 text-sm font-semibold disabled:opacity-40 gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" /> 开始（先问我几个问题）
-              </button>
+              </Button>
             </>
           )}
           {stage === 'questions' && (
@@ -1207,14 +1192,14 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> 请稍候，可收起到角落先操作页面
               </span>
               {onMinimizedChange && (
-                <button
+                <Button variant="secondary" size="custom"
                   type="button"
                   onClick={() => onMinimizedChange(true)}
-                  className="px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-3.5 py-1.5 text-xs font-semibold gap-1.5 cursor-pointer shrink-0"
                 >
                   <Minimize2 className="w-3.5 h-3.5 text-[#4A6FA5]" />
                   <span>后台规划，先逛逛地图</span>
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -1243,8 +1228,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
             </>
           )}
         </div>
-      </Glass>
-    </div>
+    </Modal>
   );
 };
 

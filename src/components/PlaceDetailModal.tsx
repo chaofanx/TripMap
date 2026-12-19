@@ -1,3 +1,7 @@
+import { Button } from '@/components/glass/button';
+import { toast } from 'sonner';
+import { Modal } from '@/components/glass/dialog';
+import { ImagePreview } from '@/components/ImagePreview';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
@@ -12,7 +16,6 @@ import {
 import type { PlaceCategory, PlaceItem, PlacePriority } from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
 import { uploadGuideImage } from '../services/mapService';
-import { Glass } from '@/components/glass/glass';
 import { CategoryIcon } from '@/components/icons/TripIcons';
 
 interface PlaceDetailModalProps {
@@ -68,7 +71,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               prev ? { ...prev, images: [...prev.images, url] } : prev
             );
           } catch (err) {
-            alert(err instanceof Error ? err.message : '图片上传失败');
+            toast.error(err instanceof Error ? err.message : '图片上传失败');
           } finally {
             setUploading(false);
           }
@@ -91,7 +94,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
         prev ? { ...prev, images: [...prev.images, ...urls] } : prev
       );
     } catch (err) {
-      alert(err instanceof Error ? err.message : '图片上传失败');
+      toast.error(err instanceof Error ? err.message : '图片上传失败');
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -105,14 +108,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
   };
 
   return (
-    <div
-      onPaste={handlePaste}
-      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
+    <Modal
+      title="地点详情"
+      onDismiss={onClose} onPaste={handlePaste}
+      overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/22 p-4"
+      className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
     >
-      <Glass
-        intensity="thick"
-        className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
-      >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 text-[#4A6FA5] flex items-center justify-center">
@@ -123,6 +124,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </h2>
           </div>
           <button
+            aria-label="关闭"
             onClick={onClose}
             className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 transition cursor-pointer"
           >
@@ -449,33 +451,20 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             >
               取消
             </button>
-            <button
+            <Button variant="default" size="custom"
               type="button"
               disabled={!draft.name.trim()}
               onClick={() => {
                 onSave(draft);
                 onClose();
               }}
-              className="px-5 py-2 text-sm font-semibold glass-btn-primary rounded-full cursor-pointer disabled:opacity-40"
+              className="px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-40"
             >
               保存地点卡片
-            </button>
+            </Button>
           </div>
         </div>
-      </Glass>
-
-      {previewImg && (
-        <div
-          onClick={() => setPreviewImg(null)}
-          className="fixed inset-0 z-[2100] bg-black/80 flex items-center justify-center p-6 cursor-zoom-out"
-        >
-          <img
-            src={previewImg}
-            alt="大图预览"
-            className="max-w-full max-h-full rounded-xl shadow-2xl"
-          />
-        </div>
-      )}
-    </div>
+      {previewImg && <ImagePreview src={previewImg} onDismiss={() => setPreviewImg(null)} />}
+    </Modal>
   );
 };

@@ -1,3 +1,4 @@
+import OpenAI from 'openai';
 import { llmModelsSchema, llmRespondSchema } from '../schemas.js';
 import { loadStoredConfig } from '../storage.js';
 import {
@@ -10,44 +11,27 @@ import {
 } from '../routeUtils.js';
 import type { RouteDefinition } from './types.js';
 
-function pickModelIds(data: any): string[] {
-  const list: any[] = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-    ? data.data
-    : Array.isArray(data?.models)
-    ? data.models
-    : [];
-  const ids = list
-    .map((m) => (typeof m === 'string' ? m : m?.id || m?.name || m?.model))
-    .filter((x) => typeof x === 'string' && x)
-    .map((x: string) => x.replace(/^models\//, ''));
-  return Array.from(new Set(ids)).sort((a, b) => a.localeCompare(b));
+function createClient(baseURL: string, apiKey: string, timeout: number) {
+  return new OpenAI({
+    baseURL, apiKey, timeout, maxRetries: 0,
+    organization: null, project: null, logLevel: 'off',
+  });
 }
 
-/** Pull the assistant text out of an OpenAI Responses payload (with a chat-completions fallback) */
-function extractResponsesText(data: any): string {
-  if (typeof data?.output_text === 'string' && data.output_text) return data.output_text;
-  const parts: string[] = [];
-  if (Array.isArray(data?.output)) {
-    for (const item of data.output) {
-      if (item?.type === 'message' && Array.isArray(item.content)) {
-        for (const c of item.content) {
-          if ((c?.type === 'output_text' || c?.type === 'text') && typeof c.text === 'string') {
-            parts.push(c.text);
-          }
-        }
-      }
-    }
+function requestError(error: unknown, endpoint: 'models' | 'responses'): string {
+  if (error instanceof OpenAI.APIConnectionTimeoutError) return '模型服务请求超时，请稍后重试';
+  if (!(error instanceof OpenAI.APIError)) return '模型服务响应异常，请检查接口配置';
+  switch (error.status) {
+    case 401:
+    case 403:
+      return 'api_key 无效或无权限';
+    case 404:
+      return `找不到 /${endpoint} 接口，请检查 base_url 和模型服务配置`;
+    case 429:
+      return '触发限流或额度不足';
+    default:
+      return error.status ? `模型服务返回 ${error.status}，请检查模型和请求参数` : '无法连接模型服务';
   }
-  if (parts.length) return parts.join('');
-  const chat = data?.choices?.[0]?.message?.content;
-  return typeof chat === 'string' ? chat : '';
-}
-
-function extractUpstreamError(data: any, fallback: string): string {
-  const msg = data?.error?.message || data?.message || data?.error;
-  return typeof msg === 'string' && msg ? msg : fallback;
 }
 
 export const llmRoutes: RouteDefinition[] = [
@@ -79,31 +63,8 @@ export const llmRoutes: RouteDefinition[] = [
         return;
       }
       try {
-        const resp = await fetch(`${baseUrl}/models`, {
-          headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
-          signal: AbortSignal.timeout(20000),
-        });
-        const text = await resp.text();
-        let data: any = null;
-        try {
-          data = JSON.parse(text);
-        } catch {
-          // non-JSON body
-        }
-        if (!resp.ok) {
-          const hint =
-            resp.status === 401 || resp.status === 403
-              ? 'api_key 无效或无权限'
-              : resp.status === 404
-              ? '找不到 /models，请检查 base_url 是否应带 /v1；也可以直接手填模型名'
-              : `服务端返回 ${resp.status}`;
-          sendJson(res, 200, {
-            ok: false,
-            message: `${hint}：${extractUpstreamError(data, text.slice(0, 160))}`,
-          });
-          return;
-        }
-        const models = pickModelIds(data);
+        const { data } = await createClient(baseUrl, apiKey, 20_000).models.list();
+        const models = [...new Set(data.map(({ id }) => id).filter(Boolean))].sort();
         if (models.length === 0) {
           sendJson(res, 200, {
             ok: false,
@@ -112,11 +73,8 @@ export const llmRoutes: RouteDefinition[] = [
           return;
         }
         sendJson(res, 200, { ok: true, models });
-      } catch (e) {
-        sendJson(res, 200, {
-          ok: false,
-          message: `请求失败：${e instanceof Error ? e.message : '网络异常'}`,
-        });
+      } catch (error) {
+        sendJson(res, 200, { ok: false, message: requestError(error, 'models') });
       }
     },
   },
@@ -147,79 +105,30 @@ export const llmRoutes: RouteDefinition[] = [
         return;
       }
 
-      const timeoutMs = process.env.VERCEL ? 56000 : 240000;
-      const callOnce = async (jsonMode: boolean) => {
-        const payload: Record<string, unknown> = {
-          model,
-          instructions: String(body.instructions || ''),
-          input: String(body.input || ''),
-        };
-        if (jsonMode) payload.text = { format: { type: 'json_object' } };
-        const resp = await fetch(`${baseUrl}/responses`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        const raw = await resp.text();
-        let data: any = null;
-        try {
-          data = JSON.parse(raw);
-        } catch {
-          // non-JSON body
-        }
-        return { resp, raw, data };
-      };
-
       try {
-        let attempt = await callOnce(Boolean(body.jsonMode));
-        if (!attempt.resp.ok && body.jsonMode && attempt.resp.status === 400) {
-          attempt = await callOnce(false);
-        }
-        const { resp, raw, data } = attempt;
-        if (!resp.ok) {
-          const hint =
-            resp.status === 401 || resp.status === 403
-              ? 'api_key 无效或无权限'
-              : resp.status === 404
-              ? '找不到 /responses 接口，请确认服务支持 OpenAI Responses API 且 base_url 正确'
-              : resp.status === 429
-              ? '触发限流或额度不足'
-              : `服务端返回 ${resp.status}`;
-          sendJson(res, 200, {
-            ok: false,
-            message: `${hint}：${extractUpstreamError(data, raw.slice(0, 200))}`,
-          });
-          return;
-        }
-        if (data?.status === 'failed' || data?.error) {
-          sendJson(res, 200, {
-            ok: false,
-            message: `模型调用失败：${extractUpstreamError(data, '未知错误')}`,
-          });
-          return;
-        }
-        const text = extractResponsesText(data);
-        if (!text) {
-          sendJson(res, 200, {
-            ok: false,
-            message:
-              data?.status === 'incomplete'
-                ? '模型输出被截断（incomplete），可换一个输出上限更大的模型或减少规划天数后重试'
-                : '模型没有返回文本内容',
-          });
-          return;
-        }
-        sendJson(res, 200, { ok: true, text, model: data?.model || model });
-      } catch (e) {
-        sendJson(res, 200, {
-          ok: false,
-          message: `请求失败：${e instanceof Error ? e.message : '网络异常'}`,
+        const client = createClient(baseUrl, apiKey, process.env.VERCEL ? 56_000 : 240_000);
+        const response = await client.responses.create({
+          model,
+          input: body.input ?? '',
+          instructions: body.instructions,
+          text: body.jsonMode ? { format: { type: 'json_object' } } : undefined,
         });
+        if (response.status === 'failed' || response.error) {
+          sendJson(res, 200, { ok: false, message: '模型调用失败，请检查模型服务配置' });
+          return;
+        }
+        if (response.status === 'incomplete' || !response.output_text) {
+          sendJson(res, 200, {
+            ok: false,
+            message: response.status === 'incomplete'
+              ? '模型输出被截断，请换用输出上限更大的模型或减少规划天数'
+              : '模型没有返回文本内容',
+          });
+          return;
+        }
+        sendJson(res, 200, { ok: true, text: response.output_text, model: response.model || model });
+      } catch (error) {
+        sendJson(res, 200, { ok: false, message: requestError(error, 'responses') });
       }
     },
   },

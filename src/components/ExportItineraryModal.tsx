@@ -1,3 +1,6 @@
+import { Button } from '@/components/glass/button';
+import { toast } from 'sonner';
+import { Modal } from '@/components/glass/dialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toPng } from 'html-to-image';
@@ -57,9 +60,8 @@ import {
 } from '../utils/exportLayout';
 import {
   downloadTripJson,
-  parseImportedTripsJson,
-} from '../utils/tripImport';
-import { Glass } from '@/components/glass/glass';
+  readTripFile,
+} from '../utils/tripFiles';
 
 interface ExportItineraryModalProps {
   isOpen: boolean;
@@ -1122,7 +1124,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       triggerDownload(dataUrl, `${safeTripName}_A4行程卡${suffix}.png`);
     } catch (err) {
       console.error('Export A4 PNG failed:', err);
-      alert('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
+      toast.error('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
     } finally {
       setExportingImg(false);
       setExportStatus('');
@@ -1156,7 +1158,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       }
     } catch (err) {
       console.error('Export all A4 PNGs failed:', err);
-      alert('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
+      toast.error('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
     } finally {
       setExportingImg(false);
       setExportStatus('');
@@ -1194,7 +1196,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       triggerDownload(dataUrl, `${safeTripName}_完整长图行程单.png`);
     } catch (err) {
       console.error('Export long PNG failed:', err);
-      alert('导出高清长图失败，请重试');
+      toast.error('导出高清长图失败，请重试');
     } finally {
       setExportingImg(false);
       setExportStatus('');
@@ -1223,24 +1225,17 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     downloadTripJson(trip);
   };
 
-  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const imported = parseImportedTripsJson(
-          String(reader.result || ''),
-          existingTripIds
-        );
-        onImportTripJson(imported);
-        onClose();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : 'JSON 文件格式不正确');
-      }
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    try {
+      const imported = await readTripFile(file, existingTripIds);
+      onImportTripJson(imported);
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'JSON 文件格式不正确');
+    }
   };
 
   const sharedCardProps: CardRenderSharedProps = {
@@ -1255,11 +1250,12 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
   return (
     <>
-      <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/24 p-3 sm:p-4">
-        <Glass
-          intensity="thick"
-          className="rounded-3xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh]"
-        >
+      <Modal
+        title="导出行程"
+        onDismiss={() => { if (!exportingImg) onClose(); }}
+        overlayClassName="z-[2000] flex items-center justify-center bg-slate-900/24 p-3 sm:p-4"
+        className="rounded-3xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh]"
+      >
           {/* Top Action Bar (Restrained Translucent Glass Bar) */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 bg-white/40 border-b border-slate-900/[0.08] shrink-0">
             <div className="flex items-center gap-3">
@@ -1274,11 +1270,11 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               {viewMode === 'a4' ? (
                 <>
-                  <button
+                  <Button variant="default" size="custom"
                     type="button"
                     onClick={handleDownloadAllA4Pages}
                     disabled={exportingImg}
-                    className="px-3.5 py-2 rounded-full text-xs font-semibold glass-btn-primary flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-2 text-xs font-semibold flex gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {exportingImg ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -1290,7 +1286,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       : a4Plan.pages.length > 1
                       ? `下载 A4 高清图 (${a4Plan.pages.length}张 PNG)`
                       : '下载 A4 高清图 (PNG)'}
-                  </button>
+                  </Button>
 
                   <button
                     type="button"
@@ -1303,11 +1299,11 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   </button>
                 </>
               ) : (
-                <button
+                <Button variant="default" size="custom"
                   type="button"
                   onClick={handleDownloadLongPng}
                   disabled={exportingImg}
-                  className="px-4 py-2 rounded-full text-xs font-semibold glass-btn-primary flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold flex gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {exportingImg ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1315,7 +1311,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     <ImageIcon className="w-4 h-4" />
                   )}
                   {exportingImg ? exportStatus || '生成中...' : '下载完整高清长图 (PNG)'}
-                </button>
+                </Button>
               )}
 
               <button
@@ -1951,8 +1947,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               </div>
             )}
           </div>
-        </Glass>
-      </div>
+      </Modal>
 
       {/* Dedicated Print-Only A4 Portal (rendered cleanly to body for 1:1 A4 printing / Save as PDF) */}
       {createPortal(

@@ -1,3 +1,4 @@
+import { Button, buttonVariants } from '@/components/glass/button';
 import type React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -121,7 +122,7 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
   const { members, paidBy, beneficiary, participants, splits, error, shareValue } = allocation;
   const { mode } = draft;
   const pill = (selected: boolean) =>
-    `inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 font-medium cursor-pointer ${selected ? 'glass-btn-active' : 'glass-btn'}`;
+    buttonVariants({ variant: selected ? 'tinted' : 'secondary', size: 'xs' });
   const preview = new Map(splits.map((s) => [s.travelerId, s.amount]));
   const updateShare = (id: string, value: string) =>
     onChange({ shares: { ...draft.shares, [id]: value } });
@@ -177,11 +178,11 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
               {members.map(({ id, name }) => {
                 const share = shareValue(id);
                 const stepButton = (delta: number) => (
-                  <button type="button" className="glass-btn size-7 rounded-full cursor-pointer"
+                  <Button variant="secondary" size="custom" type="button" className="size-7 cursor-pointer"
                     aria-label={`${delta > 0 ? '增加' : '减少'}${name}的份数`}
                     onClick={() => updateShare(id, String(Math.min(100000, Math.max(0, Number(share) + delta))))}>
                     {delta > 0 ? '+' : '−'}
-                  </button>
+                  </Button>
                 );
                 return (
                   <div key={id} className="flex items-center gap-1.5 tabular-nums">
@@ -632,7 +633,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           onClick={() => setCustomIcon(active ? '' : emoji)}
                           className={`h-8 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
                             active
-                              ? 'glass-btn-active scale-105'
+                              ? 'bg-primary/16 text-primary-ink scale-105'
                               : 'bg-white/55 hover:bg-white/85 border border-white/70'
                           }`}
                         >
@@ -659,38 +660,30 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   日期与时间
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleDateChange(todayStr)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-                      date === todayStr ? 'glass-btn-active' : 'glass-btn'
-                    }`}
+                    variant={date === todayStr ? 'tinted' : 'secondary'} size="custom" className="px-3 py-1 text-xs font-semibold cursor-pointer"
                   >
                     今天
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => handleDateChange(yesterdayStr)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-                      date === yesterdayStr ? 'glass-btn-active' : 'glass-btn'
-                    }`}
+                    variant={date === yesterdayStr ? 'tinted' : 'secondary'} size="custom" className="px-3 py-1 text-xs font-semibold cursor-pointer"
                   >
                     昨天
-                  </button>
+                  </Button>
                   {firstTripDate &&
                     firstTripDate !== todayStr &&
                     firstTripDate !== yesterdayStr && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleDateChange(firstTripDate)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
-                          date === firstTripDate
-                            ? 'glass-btn-active'
-                            : 'glass-btn'
-                        }`}
+                        variant={date === firstTripDate ? 'tinted' : 'secondary'} size="custom" className="px-3 py-1 text-xs font-semibold cursor-pointer"
                       >
                         出发日 ({firstTripDate.slice(5)})
-                      </button>
+                      </Button>
                     )}
                 </div>
 
@@ -807,13 +800,13 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                         >
                           确认删除
                         </button>
-                        <button
+                        <Button variant="secondary" size="custom"
                           type="button"
                           onClick={() => setConfirmingDelete(false)}
-                          className="px-3 py-1.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
                         >
                           取消
-                        </button>
+                        </Button>
                       </>
                     ) : (
                       <button
@@ -833,21 +826,21 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             {/* Footer Actions */}
             {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-rose-600 font-medium">{errorMsg}</p>}
             <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0">
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 disabled={saving}
                 onClick={onClose}
-                className="flex-1 py-2.5 rounded-full glass-btn text-xs font-semibold cursor-pointer"
+                className="flex-1 py-2.5 text-xs font-semibold cursor-pointer"
               >
                 取消
-              </button>
-              <button
+              </Button>
+              <Button variant="default" size="custom"
                 type="submit"
                 disabled={saving || Boolean(allocation.error)}
-                className="flex-[1.6] py-2.5 rounded-full glass-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="flex-[1.6] py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}
-              </button>
+              </Button>
             </div>
           </form>
         </Glass>

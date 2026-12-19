@@ -1,3 +1,4 @@
+import { Button } from '@/components/glass/button';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import {
@@ -255,24 +256,24 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
 
           <div className="flex items-center gap-1.5 shrink-0">
             {expenses.length > 0 && (
-              <button
+              <Button variant="secondary" size="custom"
                 type="button"
                 onClick={() => exportExpensesCsv(trip, expenses)}
                 title="导出账单明细为 CSV 表格"
-                className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 text-xs font-semibold gap-1 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-[#4A6FA5]" />
                 <span>CSV</span>
-              </button>
+              </Button>
             )}
-            <button
+            <Button variant="default" size="custom"
               type="button"
               onClick={() => onOpenAddExpense()}
-              className="px-3.5 py-1.5 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="px-3.5 py-1.5 text-xs font-semibold gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>记一笔</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -320,7 +321,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           onClick={() => setSubTab('ledger')}
           className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'ledger'
-              ? 'glass-btn-active'
+              ? 'bg-primary/16 text-primary-ink'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
           }`}
         >
@@ -338,7 +339,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           onClick={() => setSubTab('estimate')}
           className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'estimate'
-              ? 'glass-btn-active'
+              ? 'bg-primary/16 text-primary-ink'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
           }`}
         >
@@ -369,22 +370,22 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                 </p>
               </div>
               <div className="flex items-center justify-center gap-2 pt-1">
-                <button
+                <Button variant="default" size="custom"
                   type="button"
                   onClick={() => onOpenAddExpense()}
-                  className="px-4 py-2 rounded-full glass-btn-primary text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   记第一笔账
-                </button>
+                </Button>
                 {estimateTotal > 0 && (
-                  <button
+                  <Button variant="secondary" size="custom"
                     type="button"
                     onClick={() => setSubTab('estimate')}
-                    className="px-3.5 py-2 rounded-full glass-btn text-xs font-semibold cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-semibold cursor-pointer"
                   >
                     从预估转入
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -463,34 +464,30 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               {/* Filter Pills */}
               {categoryStats.length > 1 && (
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setFilterCategory('all')}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer ${
-                      activeFilter === 'all' ? 'glass-btn-active' : 'glass-btn'
-                    }`}
+                    variant={activeFilter === 'all' ? 'tinted' : 'secondary'} size="custom" className="px-2.5 py-1 text-[11px] font-semibold shrink-0 cursor-pointer"
                   >
                     全部 ({expenses.length})
-                  </button>
+                  </Button>
                   {categoryStats.map((st) => {
                     const active = activeFilter === st.category;
                     return (
-                      <button
+                      <Button
                         key={st.category}
                         type="button"
                         onClick={() =>
                           setFilterCategory(active ? 'all' : st.category)
                         }
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 inline-flex items-center gap-1 cursor-pointer ${
-                          active ? 'glass-btn-active' : 'glass-btn'
-                        }`}
+                        variant={active ? 'tinted' : 'secondary'} size="custom" className="px-2.5 py-1 text-[11px] font-semibold shrink-0 gap-1 cursor-pointer"
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full"
                           style={{ backgroundColor: st.color }}
                         />
                         {st.label} ({st.count})
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -592,17 +589,17 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
 
                             <div className="flex items-center gap-2 shrink-0">
                               {linkedPlace && onSelectPlace && (
-                                <button
+                                <Button variant="secondary" size="custom"
                                   type="button"
                                   onClick={() => onSelectPlace(linkedPlace.id)}
                                   title={`在地图中查看 ${linkedPlace.name}`}
-                                  className="max-w-[92px] px-2 py-0.5 rounded-full glass-btn text-[10px] font-medium text-[#4A6FA5] inline-flex items-center gap-0.5 cursor-pointer"
+                                  className="max-w-[92px] px-2 py-0.5 text-[10px] font-medium text-[#4A6FA5] gap-0.5 cursor-pointer"
                                 >
                                   <MapPin className="w-3 h-3 shrink-0" />
                                   <span className="truncate">
                                     {linkedPlace.name}
                                   </span>
-                                </button>
+                                </Button>
                               )}
                               <button
                                 type="button"
@@ -654,15 +651,15 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                       ¥{formatMoney(line.amount)}
                     </span>
                     {line.amount > 0 && (
-                      <button
+                      <Button variant="secondary" size="custom"
                         type="button"
                         onClick={() => onOpenAddExpense(line.prefill)}
                         title="按此预估记入实际账单"
-                        className="px-2 py-0.5 rounded-full glass-btn text-[10px] font-semibold text-[#2E4D7B] inline-flex items-center gap-0.5 cursor-pointer"
+                        className="px-2 py-0.5 text-[10px] font-semibold text-[#2E4D7B] gap-0.5 cursor-pointer"
                       >
                         记入
                         <ArrowUpRight className="w-3 h-3" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -697,15 +694,15 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                       ¥{formatMoney(line.amount)}
                     </span>
                     {line.amount > 0 && (
-                      <button
+                      <Button variant="secondary" size="custom"
                         type="button"
                         onClick={() => onOpenAddExpense(line.prefill)}
                         title="按此预估记入实际账单"
-                        className="px-2 py-0.5 rounded-full glass-btn text-[10px] font-semibold text-[#2E4D7B] inline-flex items-center gap-0.5 cursor-pointer"
+                        className="px-2 py-0.5 text-[10px] font-semibold text-[#2E4D7B] gap-0.5 cursor-pointer"
                       >
                         记入
                         <ArrowUpRight className="w-3 h-3" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -740,15 +737,15 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                       ¥{formatMoney(line.amount)}
                     </span>
                     {line.amount > 0 && (
-                      <button
+                      <Button variant="secondary" size="custom"
                         type="button"
                         onClick={() => onOpenAddExpense(line.prefill)}
                         title="按此预估记入实际账单"
-                        className="px-2 py-0.5 rounded-full glass-btn text-[10px] font-semibold text-[#2E4D7B] inline-flex items-center gap-0.5 cursor-pointer"
+                        className="px-2 py-0.5 text-[10px] font-semibold text-[#2E4D7B] gap-0.5 cursor-pointer"
                       >
                         记入
                         <ArrowUpRight className="w-3 h-3" />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
