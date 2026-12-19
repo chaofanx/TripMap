@@ -1,17 +1,23 @@
-import { CalendarCheck, Copy, ExternalLink, ImagePlus, X } from 'lucide-react';
+import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { Glass } from '@/components/glass/glass';
 import { api } from '@/services/http';
 import type {
   BookingCategory,
   BookingStatus,
-  ExpenseCategory,
   PlaceItem,
   TripBookingItem,
   TripDay,
   TripPlan,
 } from '@/types/trip';
-import { type ExpensePrefill, formatMoney, roundMoney } from '@/utils/expense';
+import {
+  buildExpensePrefillFromBooking,
+  type ExpensePrefill,
+  findUnrecordedBookedItems,
+  formatMoney,
+  isBookingRecordedInExpenses,
+  roundMoney,
+} from '@/utils/expense';
 
 export interface BookingsViewProps {
   trip: TripPlan;
@@ -19,6 +25,7 @@ export interface BookingsViewProps {
   onEditPlace: (place: PlaceItem) => void;
   onOpenFlightManager: () => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
+  onQuickRecordBookings?: (bookings: TripBookingItem[]) => Promise<void>;
   onSelectPlaceOnMap?: (placeId: string) => void;
 }
 
@@ -29,14 +36,6 @@ const categories: Record<BookingCategory, string> = {
   transport: '交通',
   activity: '活动',
   other: '其他',
-};
-const expenseCategories: Record<BookingCategory, ExpenseCategory> = {
-  hotel: 'hotel',
-  ticket: 'ticket',
-  restaurant: 'food',
-  transport: 'transport',
-  activity: 'entertainment',
-  other: 'other',
 };
 const statuses = {
   pending: { label: '待预订', style: 'bg-amber-100/75 text-amber-900', next: 'booked' },
@@ -260,20 +259,31 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
 function BookingEditor({
   trip,
   initial,
+  alreadyRecorded,
+  canSyncExpense,
   close,
   save,
 }: {
   trip: TripPlan;
   initial: TripBookingItem;
+  alreadyRecorded: boolean;
+  canSyncExpense: boolean;
   close: () => void;
-  save: (booking: TripBookingItem) => void;
+  save: (booking: TripBookingItem, syncToExpense: boolean) => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  const [syncExpense, setSyncExpense] = useState(!alreadyRecorded);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const update = (patch: Partial<TripBookingItem>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
   const validLink = !draft.url?.trim() || !!webUrl(draft.url);
+  const canAutoRecord =
+    canSyncExpense &&
+    !alreadyRecorded &&
+    draft.status === 'booked' &&
+    typeof draft.cost === 'number' &&
+    draft.cost > 0;
 
   async function upload(files: File[]) {
     if (uploading || !files.length) return;
@@ -336,7 +346,10 @@ function BookingEditor({
           onSubmit={(e) => {
             e.preventDefault();
             if (!uploading && validLink && draft.title.trim())
-              save({ ...draft, title: draft.title.trim(), url: draft.url?.trim() });
+              save(
+                { ...draft, title: draft.title.trim(), url: draft.url?.trim() },
+                canAutoRecord && syncExpense
+              );
           }}
         >
           <h2 className="text-base font-bold">{initial.id ? '编辑预订' : '新建预订'}</h2>
@@ -468,6 +481,20 @@ function BookingEditor({
             images={draft.images}
             remove={(url) => update({ images: draft.images?.filter((image) => image !== url) })}
           />
+          {canAutoRecord && (
+            <label className="flex items-center gap-2 rounded-2xl border border-[#4A6FA5]/20 bg-[#4A6FA5]/[0.06] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={syncExpense}
+                onChange={(e) => setSyncExpense(e.target.checked)}
+                className="rounded accent-[#4A6FA5]"
+              />
+              <span>
+                保存后同步计入「费用」实际账单（¥{formatMoney(draft.cost || 0)}
+                {trip.travelers?.length ? '，默认全员AA均摊，可随时改付款人' : ''}）
+              </span>
+            </label>
+          )}
           <div className="flex justify-end gap-2">
             <button className={button} type="button" onClick={close}>
               取消
@@ -522,13 +549,22 @@ export const BookingsView = ({
   onEditPlace,
   onOpenFlightManager,
   onOpenAddExpense,
+  onQuickRecordBookings,
   onSelectPlaceOnMap,
 }: BookingsViewProps) => {
   const [status, setStatus] = useState<BookingStatus | 'all'>('all');
   const [category, setCategory] = useState<BookingCategory | 'all'>('all');
   const [editing, setEditing] = useState<TripBookingItem | null>(null);
+  const [syncingBookings, setSyncingBookings] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
   const bookings = trip.bookings ?? [];
+  const expenses = trip.expenses ?? [];
   const reminders = getReminders(trip);
+  const unrecordedBooked = findUnrecordedBookedItems(trip);
+  const unrecordedTotal = unrecordedBooked.reduce(
+    (sum, b) => sum + (b.cost || 0),
+    0
+  );
   const total = bookings.reduce(
     (sum, b) => (b.status === 'cancelled' ? sum : sum + (b.cost || 0)),
     0
@@ -540,18 +576,38 @@ export const BookingsView = ({
   );
   const places = new Map(trip.places.map((p) => [p.id, p]));
 
-  function save(item: TripBookingItem) {
+  async function syncToLedger(items: TripBookingItem[]) {
+    if (!onQuickRecordBookings || items.length === 0 || syncingBookings) return;
+    setSyncingBookings(true);
+    setSyncMessage('');
+    try {
+      await onQuickRecordBookings(items);
+      setSyncMessage(`已将 ${items.length} 笔预订费用计入「费用」账单`);
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : '同步入账失败，请重试');
+    } finally {
+      setSyncingBookings(false);
+    }
+  }
+
+  function save(item: TripBookingItem, syncToExpense = false) {
     const exists = bookings.some((b) => b.id === item.id);
+    const savedItem: TripBookingItem = exists
+      ? item
+      : { ...item, id: item.id || crypto.randomUUID() };
     onSaveBookings(
       exists
-        ? bookings.map((b) => (b.id === item.id ? item : b))
-        : [{ ...item, id: item.id || crypto.randomUUID() }, ...bookings]
+        ? bookings.map((b) => (b.id === savedItem.id ? savedItem : b))
+        : [savedItem, ...bookings]
     );
     if (!exists) {
       setStatus('all');
       setCategory('all');
     }
     setEditing(null);
+    if (syncToExpense && savedItem.status === 'booked' && (savedItem.cost || 0) > 0) {
+      void syncToLedger([savedItem]);
+    }
   }
 
   return (
@@ -587,10 +643,30 @@ export const BookingsView = ({
               {statuses[key].label} · {bookings.filter((b) => b.status === key).length}
             </span>
           ))}
-          <div className="ml-auto text-xs text-slate-500">
-            预订总额（不含已取消）{' '}
-            <strong className="text-lg text-[#2C4A76]">¥{formatMoney(total)}</strong>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {unrecordedBooked.length > 0 && onQuickRecordBookings && (
+              <button
+                type="button"
+                disabled={syncingBookings}
+                onClick={() => void syncToLedger(unrecordedBooked)}
+                className="glass-btn-active rounded-full px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Wallet size={13} />
+                {syncingBookings
+                  ? '正在同步入账…'
+                  : `同步 ${unrecordedBooked.length} 笔已订费用入账 (¥${formatMoney(unrecordedTotal)})`}
+              </button>
+            )}
+            <div className="text-xs text-slate-500">
+              预订总额（不含已取消）{' '}
+              <strong className="text-lg text-[#2C4A76]">¥{formatMoney(total)}</strong>
+            </div>
           </div>
+          {syncMessage && (
+            <p role="status" className="w-full text-xs text-[#2C4A76] font-medium">
+              {syncMessage}
+            </p>
+          )}
         </Glass>
         {reminders.length > 0 && (
           <Glass className="space-y-3 rounded-3xl p-4">
@@ -764,23 +840,21 @@ export const BookingsView = ({
                     >
                       删除
                     </button>
-                    <button
-                      type="button"
-                      className={button}
-                      onClick={() =>
-                        onOpenAddExpense({
-                          category: expenseCategories[item.category],
-                          amount: item.cost,
-                          date: item.date || day?.date,
-                          time: item.time,
-                          placeId: item.placeId,
-                          dayId: item.dayId,
-                          note: item.title,
-                        })
-                      }
-                    >
-                      记入账单
-                    </button>
+                    {isBookingRecordedInExpenses(item, expenses) ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
+                        <Check size={13} /> 已计入账单
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={item.status === 'booked' && (item.cost || 0) > 0 ? 'glass-btn-active rounded-full px-3 py-2 text-xs font-semibold cursor-pointer' : button}
+                        onClick={() =>
+                          onOpenAddExpense(buildExpensePrefillFromBooking(item, trip))
+                        }
+                      >
+                        记入账单
+                      </button>
+                    )}
                   </div>
                 </Glass>
               );
@@ -791,6 +865,11 @@ export const BookingsView = ({
           <BookingEditor
             trip={trip}
             initial={editing}
+            alreadyRecorded={
+              Boolean(editing.id) &&
+              isBookingRecordedInExpenses(editing, expenses)
+            }
+            canSyncExpense={Boolean(onQuickRecordBookings)}
             close={() => setEditing(null)}
             save={save}
           />

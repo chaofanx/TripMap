@@ -38,6 +38,7 @@ export const expenseChangeSchema = z.object({
     customIcon: shortText.optional(),
     dayId: shortText.optional(),
     placeId: shortText.optional(),
+    bookingId: shortText.optional(),
     note: shortText.optional(),
     paidBy: shortText.optional(),
     splitMode: z.enum(['equal', 'exact', 'shares', 'personal']).optional(),

@@ -49,7 +49,10 @@ import {
   type TripWorkspaceTab,
 } from './types/trip';
 import { normalizeAlternatives } from './utils/alternatives';
-import type { ExpensePrefill } from './utils/expense';
+import {
+  buildExpenseFromBooking,
+  type ExpensePrefill,
+} from './utils/expense';
 import { persistExpense } from './services/expenseService';
 import { createSampleQuanzhouTrip } from './data/sampleTrip';
 import {
@@ -1524,6 +1527,46 @@ export function App() {
     );
   }
 
+  const commitExpenseChange = async (
+    previous: TripExpense | null,
+    saved: TripExpense | null
+  ) => {
+    const sync = syncRef.current;
+    if (!sync.has(activeTrip.id)) void flushPersistToDb(trips, activeTrip.id);
+    const commit = sync.queue.then(async () => {
+      if (sync !== syncRef.current || !sync.has(activeTrip.id)) {
+        throw new Error('请先保存新行程，再重试记账。');
+      }
+      const result = await persistExpense(activeTrip.id, previous, saved);
+      if (sync !== syncRef.current) return;
+      if (
+        !sync.acceptExpense(
+          normalizeAlternatives(result.trip),
+          result.previousVersion,
+          result.version
+        )
+      ) {
+        sync.conflict = true;
+        setDbSaveError('账目已保存，云端行程有更新。');
+      }
+      setTrips((list) =>
+        list.map((t) =>
+          t.id === activeTrip.id ? { ...t, expenses: result.trip.expenses } : t
+        )
+      );
+    });
+    sync.queue = commit.catch(() => {});
+    await commit;
+  };
+
+  const handleQuickRecordBookings = async (items: TripBookingItem[]) => {
+    for (const item of items) {
+      if (!item.cost || item.cost <= 0) continue;
+      const expense = buildExpenseFromBooking(item, activeTrip);
+      await commitExpenseChange(null, expense);
+    }
+  };
+
   const expenseModalNode = expenseModalState ? (
     <Suspense fallback={null}>
       <ExpenseFormModal
@@ -1534,24 +1577,9 @@ export function App() {
         places={activeTrip.places}
         travelers={activeTrip.travelers}
         onClose={() => setExpenseModalState(null)}
-        onCommit={async (saved) => {
-          const previous = expenseModalState.expense;
-          const sync = syncRef.current;
-          if (!sync.has(activeTrip.id)) void flushPersistToDb(trips, activeTrip.id);
-          const commit = sync.queue.then(async () => {
-            if (sync !== syncRef.current || !sync.has(activeTrip.id)) throw new Error('请先保存新行程，再重试记账。');
-            const result = await persistExpense(activeTrip.id, previous, saved);
-            if (sync !== syncRef.current) return;
-            if (!sync.acceptExpense(normalizeAlternatives(result.trip), result.previousVersion, result.version)) {
-              sync.conflict = true;
-              setDbSaveError('账目已保存，云端行程有更新。');
-            }
-            setTrips(list => list.map(t => t.id === activeTrip.id
-              ? { ...t, expenses: result.trip.expenses } : t));
-          });
-          sync.queue = commit.catch(() => {});
-          await commit;
-        }}
+        onCommit={(saved) =>
+          commitExpenseChange(expenseModalState.expense, saved)
+        }
       />
     </Suspense>
   ) : null;
@@ -1728,6 +1756,7 @@ export function App() {
           onSaveBookings={(bookings) =>
             updateActiveTrip((prev) => ({ ...prev, bookings }))
           }
+          onQuickRecordBookings={handleQuickRecordBookings}
           onSaveChecklists={(checklists) =>
             updateActiveTrip((prev) => ({ ...prev, checklists }))
           }
@@ -2473,6 +2502,7 @@ export function App() {
                     prefill: prefill || null,
                   })
                 }
+                onQuickRecordBookings={handleQuickRecordBookings}
                 onSelectPlaceOnMap={(placeId) => {
                   setSelectedPlaceId(placeId);
                   setWorkspaceTab('plan');
@@ -2538,6 +2568,7 @@ export function App() {
                   setWorkspaceTab('plan');
                 }}
                 onOpenTravelerManager={() => setShowTravelerModal(true)}
+                onQuickImportBookings={handleQuickRecordBookings}
               />
             )}
           </Suspense>

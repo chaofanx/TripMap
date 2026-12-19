@@ -240,6 +240,8 @@ export interface TripExpense {
   dayId?: string;
   /** Optional linked PlaceItem id */
   placeId?: string;
+  /** Optional linked TripBookingItem id */
+  bookingId?: string;
   /** Optional description or memo */
   note?: string;
   /** Optional traveler id who paid for this expense */

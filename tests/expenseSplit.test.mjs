@@ -6,6 +6,11 @@ import {
   splitAmountByShares,
   splitAmountEqually,
 } from '../src/utils/expenseSplit.ts';
+import {
+  buildExpenseFromBooking,
+  calcBudgetEstimate,
+  findUnrecordedBookedItems,
+} from '../src/utils/expense.ts';
 import { expenseChangeSchema } from '../server/schemas.ts';
 
 const travelers = [
@@ -128,6 +133,7 @@ test('expenseChangeSchema accepts per-person payer and split fields', () => {
       createdAt: 100,
       paidBy: 'alice',
       splitMode: 'equal',
+      bookingId: 'bk_1',
       splits: [
         { travelerId: 'alice', amount: 60 },
         { travelerId: 'bob', amount: 60 },
@@ -137,5 +143,148 @@ test('expenseChangeSchema accepts per-person payer and split fields', () => {
   const parsed = expenseChangeSchema.parse(payload);
   assert.equal(parsed.expense?.paidBy, 'alice');
   assert.equal(parsed.expense?.splitMode, 'equal');
+  assert.equal(parsed.expense?.bookingId, 'bk_1');
   assert.equal(parsed.expense?.splits?.length, 2);
+});
+
+test('calcBudgetEstimate includes bookings & extraTransports without double-counting linked places', () => {
+  const trip = {
+    id: 'trip_b',
+    name: '大理四日游',
+    city: '大理',
+    centerLng: 100.2,
+    centerLat: 25.6,
+    zoom: 11,
+    travelersCount: 2,
+    travelers,
+    startDate: '2026-10-01',
+    places: [
+      {
+        id: 'h1',
+        name: '海景民宿',
+        category: 'hotel',
+        priority: 'confirmed',
+        lng: 100.2,
+        lat: 25.6,
+        address: '',
+        visitMinutes: 0,
+        cost: 500,
+        bookingRequired: false,
+        bookingNote: '',
+        openingHours: '',
+        notes: '',
+        sourceUrl: '',
+        images: [],
+        createdAt: 1,
+      },
+      {
+        id: 's1',
+        name: '苍山索道',
+        category: 'spot',
+        priority: 'confirmed',
+        lng: 100.1,
+        lat: 25.7,
+        address: '',
+        visitMinutes: 120,
+        cost: 180,
+        bookingRequired: true,
+        bookingNote: '',
+        openingHours: '',
+        notes: '',
+        sourceUrl: '',
+        images: [],
+        createdAt: 2,
+      },
+    ],
+    days: [
+      {
+        id: 'd1',
+        dayNumber: 1,
+        date: '2026-10-01',
+        title: 'D1',
+        color: '#4A6FA5',
+        stops: [{ id: 'st1', placeId: 's1' }],
+        segments: {},
+        stayHotelId: 'h1',
+        luggageNote: '',
+        dayNote: '',
+      },
+    ],
+    bookings: [
+      {
+        id: 'bk_hotel',
+        title: '海景民宿 2晚连住',
+        category: 'hotel',
+        status: 'booked',
+        date: '2026-10-01',
+        cost: 1120,
+        placeId: 'h1',
+        dayId: 'd1',
+        createdAt: 10,
+      },
+      {
+        id: 'bk_ticket',
+        title: '苍山索道套票',
+        category: 'ticket',
+        status: 'pending',
+        date: '2026-10-01',
+        cost: 340,
+        placeId: 's1',
+        dayId: 'd1',
+        createdAt: 11,
+      },
+      {
+        id: 'bk_cancelled',
+        title: '已退订餐馆',
+        category: 'restaurant',
+        status: 'cancelled',
+        date: '2026-10-01',
+        cost: 999,
+        createdAt: 12,
+      },
+    ],
+    extraTransports: [
+      {
+        id: 'tr_1',
+        kind: 'train',
+        title: '昆明-大理高铁',
+        date: '2026-10-01',
+        depLocation: '昆明站',
+        arrLocation: '大理站',
+        cost: 290,
+        createdAt: 13,
+      },
+    ],
+    expenses: [],
+    updatedAt: 1,
+  };
+
+  const est = calcBudgetEstimate(trip);
+  // Hotel booking (1120) overrides stayHotelId rough estimate (500)
+  assert.equal(est.hotelTotal, 1120);
+  // Extra transport (290) included
+  assert.equal(est.transportGroupTotal, 290);
+  // Ticket booking (340) overrides s1 rough estimate (180*2=360); cancelled (999) ignored
+  assert.equal(est.ticketFoodTotal, 340);
+  assert.equal(est.grandTotal, 1750);
+
+  // Only status === 'booked' items with cost > 0 show up as unrecorded actual expenses
+  const unrecorded = findUnrecordedBookedItems(trip);
+  assert.equal(unrecorded.length, 1);
+  assert.equal(unrecorded[0].id, 'bk_hotel');
+
+  const generated = buildExpenseFromBooking(unrecorded[0], trip);
+  assert.equal(generated.bookingId, 'bk_hotel');
+  assert.equal(generated.category, 'hotel');
+  assert.equal(generated.amount, 1120);
+  assert.equal(generated.paidBy, 'alice');
+  assert.equal(generated.splitMode, 'equal');
+  assert.equal(generated.splits?.length, 3);
+
+  // Once recorded, it is no longer flagged as unrecorded
+  const afterRecord = findUnrecordedBookedItems({
+    ...trip,
+    expenses: [generated],
+  });
+  assert.equal(afterRecord.length, 0);
 });

@@ -2,13 +2,16 @@ import {
   getTransportEmoji,
   getTransportTypeLabel,
   isTrainTransport,
+  type BookingCategory,
   type ExpenseCategory,
   type ExpenseSplitMode,
   type PlaceItem,
+  type TripBookingItem,
   type TripDay,
   type TripExpense,
   type TripPlan,
-} from '../types/trip';
+} from '../types/trip.ts';
+import { splitAmountEqually } from './expenseSplit.ts';
 
 export const SPLIT_MODE_LABELS: Record<ExpenseSplitMode, string> = {
   equal: 'AA 均摊',
@@ -185,8 +188,110 @@ export interface ExpensePrefill {
   time?: string;
   dayId?: string;
   placeId?: string;
+  bookingId?: string;
   note?: string;
   customIcon?: string;
+}
+
+export const BOOKING_TO_EXPENSE_CATEGORY: Record<BookingCategory, ExpenseCategory> = {
+  hotel: 'hotel',
+  ticket: 'ticket',
+  restaurant: 'food',
+  transport: 'transport',
+  activity: 'entertainment',
+  other: 'other',
+};
+
+export function isBookingRecordedInExpenses(
+  booking: Pick<TripBookingItem, 'id' | 'title' | 'cost' | 'placeId'>,
+  expenses: TripExpense[]
+): boolean {
+  const cost = Number(booking.cost) || 0;
+  return expenses.some((e) => {
+    if (e.bookingId && e.bookingId === booking.id) return true;
+    if (
+      cost > 0 &&
+      e.note === booking.title &&
+      Math.abs((Number(e.amount) || 0) - cost) < 0.01 &&
+      (!booking.placeId || !e.placeId || e.placeId === booking.placeId)
+    ) {
+      return true;
+    }
+    return false;
+  });
+}
+
+export function findUnrecordedBookedItems(trip: TripPlan): TripBookingItem[] {
+  const expenses = trip.expenses || [];
+  return (trip.bookings || []).filter(
+    (b) =>
+      b.status === 'booked' &&
+      typeof b.cost === 'number' &&
+      b.cost > 0 &&
+      !isBookingRecordedInExpenses(b, expenses)
+  );
+}
+
+export function buildExpensePrefillFromBooking(
+  booking: TripBookingItem,
+  trip: Pick<TripPlan, 'days'>
+): ExpensePrefill {
+  const day = booking.dayId
+    ? trip.days.find((d) => d.id === booking.dayId)
+    : undefined;
+  return {
+    category: BOOKING_TO_EXPENSE_CATEGORY[booking.category] || 'other',
+    amount: booking.cost,
+    date: booking.date || day?.date || undefined,
+    time: booking.time || undefined,
+    dayId: booking.dayId,
+    placeId: booking.placeId,
+    bookingId: booking.id,
+    note: booking.title,
+  };
+}
+
+export function buildExpenseFromBooking(
+  booking: TripBookingItem,
+  trip: Pick<TripPlan, 'days' | 'travelers'>
+): TripExpense {
+  const day = booking.dayId
+    ? trip.days.find((d) => d.id === booking.dayId)
+    : undefined;
+  const rawDate = booking.date || day?.date || '';
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+    ? rawDate
+    : getTodayDateStr();
+  const rawTime = booking.time || '';
+  const validTime = /^\d{2}:\d{2}(:\d{2})?$/.test(rawTime)
+    ? rawTime.slice(0, 5)
+    : getNowTimeStr();
+  const amount = roundMoney(Math.max(0.01, Number(booking.cost) || 0));
+  const travelers = trip.travelers || [];
+  const hasTravelers = travelers.length > 0;
+
+  return {
+    id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    category: BOOKING_TO_EXPENSE_CATEGORY[booking.category] || 'other',
+    amount,
+    date: validDate,
+    time: validTime,
+    dayId: booking.dayId || undefined,
+    placeId: booking.placeId || undefined,
+    bookingId: booking.id,
+    note: booking.title.trim().slice(0, 500) || undefined,
+    ...(hasTravelers
+      ? {
+          paidBy: travelers[0].id,
+          splitMode: 'equal' as const,
+          splits: splitAmountEqually(
+            amount,
+            travelers.map((t) => t.id)
+          ),
+        }
+      : {}),
+    createdAt: Date.now(),
+  };
 }
 
 export interface BudgetEstimateLine {
@@ -215,11 +320,48 @@ export function calcBudgetEstimate(
     placeById || Object.fromEntries(trip.places.map((p) => [p.id, p]));
   const n = Math.max(1, trip.travelersCount || 1);
 
+  const activeBookings = (trip.bookings || []).filter(
+    (b) => b.status !== 'cancelled' && typeof b.cost === 'number' && b.cost > 0
+  );
+  const bookedHotelPlaceIds = new Set(
+    activeBookings
+      .filter((b) => b.category === 'hotel' && b.placeId)
+      .map((b) => b.placeId as string)
+  );
+  const bookedOtherPlaceIds = new Set(
+    activeBookings
+      .filter((b) => b.category !== 'hotel' && b.placeId)
+      .map((b) => b.placeId as string)
+  );
+  const hasOutboundBooking = activeBookings.some(
+    (b) => b.category === 'transport' && b.id.startsWith('transport-去程-')
+  );
+  const hasReturnBooking = activeBookings.some(
+    (b) => b.category === 'transport' && b.id.startsWith('transport-返程-')
+  );
+
   let hotelTotal = 0;
   const hotelLines: BudgetEstimateLine[] = [];
 
+  activeBookings
+    .filter((b) => b.category === 'hotel')
+    .forEach((b) => {
+      const price = roundMoney(b.cost || 0);
+      hotelTotal += price;
+      hotelLines.push({
+        key: `booking_${b.id}`,
+        label: `预订 · ${b.title}${b.status === 'booked' ? '（已订）' : ''}`,
+        amount: price,
+        prefill: buildExpensePrefillFromBooking(b, trip),
+      });
+    });
+
   trip.days.forEach((d) => {
-    if (d.stayHotelId && lookup[d.stayHotelId]) {
+    if (
+      d.stayHotelId &&
+      lookup[d.stayHotelId] &&
+      !bookedHotelPlaceIds.has(d.stayHotelId)
+    ) {
       const h = lookup[d.stayHotelId];
       const price = h.cost || 0;
       hotelTotal += price;
@@ -241,8 +383,22 @@ export function calcBudgetEstimate(
 
   let transportGroupTotal = 0;
   const transportLines: BudgetEstimateLine[] = [];
+
+  activeBookings
+    .filter((b) => b.category === 'transport')
+    .forEach((b) => {
+      const price = roundMoney(b.cost || 0);
+      transportGroupTotal += price;
+      transportLines.push({
+        key: `booking_${b.id}`,
+        label: `预订 · ${b.title}${b.status === 'booked' ? '（已订）' : ''}`,
+        amount: price,
+        prefill: buildExpensePrefillFromBooking(b, trip),
+      });
+    });
+
   const outbound = trip.outboundFlight;
-  if (outbound?.cost) {
+  if (outbound?.cost && !hasOutboundBooking) {
     const fTotal = roundMoney(outbound.cost * n);
     transportGroupTotal += fTotal;
     const labelNo = outbound.flightNo || getTransportTypeLabel(outbound);
@@ -260,7 +416,7 @@ export function calcBudgetEstimate(
     });
   }
   const ret = trip.returnFlight;
-  if (ret?.cost) {
+  if (ret?.cost && !hasReturnBooking) {
     const fTotal = roundMoney(ret.cost * n);
     transportGroupTotal += fTotal;
     const labelNo = ret.flightNo || getTransportTypeLabel(ret);
@@ -278,6 +434,26 @@ export function calcBudgetEstimate(
       },
     });
   }
+
+  (trip.extraTransports || []).forEach((leg) => {
+    if (!leg.cost || leg.cost <= 0) return;
+    const legAmount = roundMoney(leg.cost);
+    transportGroupTotal += legAmount;
+    const day = leg.dayId ? trip.days.find((d) => d.id === leg.dayId) : undefined;
+    transportLines.push({
+      key: `extra_transport_${leg.id}`,
+      label: `${leg.title || leg.code || '补充交通'} (${leg.depLocation || ''}→${leg.arrLocation || ''})`,
+      amount: legAmount,
+      prefill: {
+        category: 'transport',
+        amount: legAmount,
+        date: leg.date || day?.date || undefined,
+        time: leg.depTime || undefined,
+        dayId: leg.dayId,
+        note: leg.title || leg.code || '补充交通',
+      },
+    });
+  });
 
   trip.days.forEach((d) => {
     let dayTrans = 0;
@@ -317,9 +493,24 @@ export function calcBudgetEstimate(
 
   let ticketFoodTotal = 0;
   const ticketLines: BudgetEstimateLine[] = [];
+
+  activeBookings
+    .filter((b) => b.category !== 'hotel' && b.category !== 'transport')
+    .forEach((b) => {
+      const price = roundMoney(b.cost || 0);
+      ticketFoodTotal += price;
+      ticketLines.push({
+        key: `booking_${b.id}`,
+        label: `预订 · ${b.title}${b.status === 'booked' ? '（已订）' : ''}`,
+        amount: price,
+        prefill: buildExpensePrefillFromBooking(b, trip),
+      });
+    });
+
   visitedPlaceFirstDay.forEach((firstDay, pid) => {
     const p = lookup[pid];
-    if (!p || p.category === 'hotel' || !p.cost) return;
+    if (!p || p.category === 'hotel' || !p.cost || bookedOtherPlaceIds.has(pid))
+      return;
     const itemTotal = roundMoney(p.cost * n);
     ticketFoodTotal += itemTotal;
     const suggestedCat: ExpenseCategory =

@@ -448,6 +448,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       time: time || getNowTimeStr(),
       dayId: dayId || undefined,
       placeId: placeId || undefined,
+      bookingId: expense?.bookingId || prefill?.bookingId || undefined,
       note: note.trim() || undefined,
       createdAt: expense?.createdAt || draft.createdAt,
     };

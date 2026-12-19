@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowRight, ArrowRightLeft, ChartNoAxesColumn, ChartPie, Check, Copy,
+  ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
   Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet, X,
 } from 'lucide-react';
 import { Glass } from '@/components/glass/glass';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
-  ExpenseCategory, TripExpense, TripPlan, TripSettlement, TripTraveler,
+  ExpenseCategory, TripBookingItem, TripExpense, TripPlan, TripSettlement, TripTraveler,
 } from '@/types/trip';
 import {
+  buildExpensePrefillFromBooking,
   calcBudgetEstimate, calcDailyExpenseStats, calcExpenseCategoryStats,
-  EXPENSE_CATEGORY_META, expenseDayKey, exportExpensesCsv, formatMoney,
+  EXPENSE_CATEGORY_META, expenseDayKey, exportExpensesCsv, findUnrecordedBookedItems, formatMoney,
   groupExpensesByDate, SPLIT_MODE_LABELS,
   type BudgetEstimateSummary, type DailyExpenseStat, type ExpenseCategoryStat, type ExpensePrefill,
 } from '@/utils/expense';
@@ -29,6 +30,7 @@ export interface CostsViewProps {
   onOpenEditExpense: (expense: TripExpense) => void;
   onSelectPlace?: (placeId: string) => void;
   onOpenTravelerManager?: () => void;
+  onQuickImportBookings?: (bookings: TripBookingItem[]) => Promise<void>;
 }
 
 const card = 'min-w-0 rounded-3xl p-4 sm:p-5 space-y-4';
@@ -737,11 +739,18 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
   );
 }
 
-function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager }: CostsViewProps) {
+function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onQuickImportBookings }: CostsViewProps) {
   const [estimate, setEstimate] = useState(false);
   const [filters, setFilters] = useState<Filters>({});
+  const [importingBookings, setImportingBookings] = useState(false);
+  const [importError, setImportError] = useState('');
   const details = useRef<HTMLDivElement>(null);
   const budget = useMemo(() => calcBudgetEstimate(trip), [trip]);
+  const unrecordedBookings = useMemo(() => findUnrecordedBookedItems(trip), [trip]);
+  const unrecordedBookingsTotal = useMemo(
+    () => unrecordedBookings.reduce((sum, b) => sum + (b.cost || 0), 0),
+    [unrecordedBookings]
+  );
   const { total, stats } = useMemo(() => calcExpenseCategoryStats(trip.expenses ?? []), [trip.expenses]);
   const days = useMemo(() => calcDailyExpenseStats(trip.expenses ?? [], trip.days), [trip.expenses, trip.days]);
   const summary = useMemo(() => computeSmartSplit(trip.travelers ?? [], trip.expenses ?? [], trip.settlements),
@@ -752,6 +761,19 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
     setEstimate(false);
     setFilters(next);
     showDetails();
+  };
+
+  const handleQuickImportAll = async () => {
+    if (!onQuickImportBookings || unrecordedBookings.length === 0 || importingBookings) return;
+    setImportingBookings(true);
+    setImportError('');
+    try {
+      await onQuickImportBookings(unrecordedBookings);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : '导入预订费用失败，请重试');
+    } finally {
+      setImportingBookings(false);
+    }
   };
 
   return (
@@ -782,6 +804,57 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
           />
         </Glass>
         <SummaryCards trip={trip} total={total} top={stats[0]} budget={budget} summary={summary} />
+        {unrecordedBookings.length > 0 && (
+          <Glass className="rounded-3xl border border-[#4A6FA5]/25 bg-[#4A6FA5]/[0.06] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CalendarCheck2 className="size-4 text-[#4A6FA5] shrink-0" />
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    有 {unrecordedBookings.length} 笔「已预订」费用尚未计入实际账单（合计 {money(unrecordedBookingsTotal)}）
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    一键入账将自动记入账单并{trip.travelers?.length ? '默认按全员AA均摊（入账后可点击修改付款人）' : '汇总到支出统计'}
+                  </p>
+                </div>
+              </div>
+              {onQuickImportBookings && (
+                <button
+                  type="button"
+                  disabled={importingBookings}
+                  onClick={() => void handleQuickImportAll()}
+                  className={`${button} glass-btn-primary px-4 py-2`}
+                >
+                  <Plus className="size-3.5" />
+                  {importingBookings ? '正在入账…' : '一键全部计入账单'}
+                </button>
+              )}
+            </div>
+            {importError && (
+              <p role="alert" className="text-xs font-medium text-rose-600">
+                {importError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {unrecordedBookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/80 bg-white/70 px-3 py-1.5 text-xs"
+                >
+                  <span className="max-w-44 truncate font-semibold text-slate-800">{b.title}</span>
+                  <strong className="text-[#2E4D7B]">{money(b.cost || 0)}</strong>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAddExpense(buildExpensePrefillFromBooking(b, trip))}
+                    className="text-[11px] font-semibold text-[#4A6FA5] hover:underline cursor-pointer"
+                  >
+                    选付款人入账
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Glass>
+        )}
         <div className="grid gap-5 lg:grid-cols-2">
           <CategoryChart total={total} stats={stats} selected={filters.category}
             onSelect={(category) => showLedger({ ...filters, category: category === filters.category ? undefined : category })} />

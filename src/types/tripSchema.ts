@@ -209,6 +209,7 @@ const expenseSchema = z.looseObject({
   time: z.string().max(20).default(''),
   dayId: z.string().max(200).optional(),
   placeId: z.string().max(200).optional(),
+  bookingId: z.string().max(200).optional(),
   note: z.string().max(500).optional(),
   paidBy: z.string().max(200).optional(),
   splitMode: expenseSplitModeSchema.optional(),
