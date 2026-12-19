@@ -1,25 +1,12 @@
 import { z } from 'zod';
+import { tripPlanSchema } from '../src/types/tripSchema.ts';
 
 const shortText = z.string().max(500);
-
-/** Minimal structural validation of a TripPlan; extra fields pass through untouched. */
-const tripSchema = z.looseObject({
-  id: z.string().min(1).max(200),
-  name: z.string().max(500).optional(),
-  city: z.string().max(200).optional(),
-  cities: z.array(z.string().max(200)).max(50).optional(),
-  departureCity: z.string().max(200).optional(),
-  startDate: z.string().max(100).optional(),
-  travelersCount: z.number().optional(),
-  days: z.array(z.unknown()).max(1000).optional(),
-  places: z.array(z.unknown()).max(10000).optional(),
-  expenses: z.array(z.unknown()).max(10000).optional(),
-});
 
 const version = z.number().int().positive().max(8640000000000000);
 export const stateSchema = z.object({
   changes: z.array(z.object({
-    trip: tripSchema,
+    trip: tripPlanSchema,
     version: version.nullable(),
     sortOrder: z.number().int().min(0).max(499),
   })).max(500),

@@ -2,6 +2,7 @@ import type { TripChanges } from './schemas';
 import { applyTripChanges, TripConflict } from './tripChanges.js';
 import path from 'node:path';
 import { getPrisma } from './prismaClient.js';
+import { normalizeStoredTrip } from '../src/types/tripSchema.ts';
 
 export interface SavedTripsPayload {
   versions: Record<string, number>;
@@ -45,7 +46,7 @@ export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPay
 
   return {
     versions: Object.fromEntries(rows.map(r => [r.id, r.updatedAt.getTime()])),
-    trips: rows.map((r) => r.data as Record<string, any>),
+    trips: rows.map((r) => normalizeStoredTrip(r.data)),
     activeTripId: ws?.activeTripId || rows[0].id,
   };
 }
