@@ -147,6 +147,23 @@ export interface FlightLookupOutcome {
   needsFlightApiKey: boolean;
 }
 
+interface FlightLookupResponse {
+  ok?: boolean;
+  source?: string;
+  reason?: string;
+  flight?: {
+    flightNo?: string;
+    depIata?: string;
+    depTerminal?: string;
+    depTime?: string;
+    arrIata?: string;
+    arrTerminal?: string;
+    arrTime?: string;
+    durationMinutes?: number;
+    airlineName?: string;
+  };
+}
+
 export async function testFlightApiKey(
   provider: 'airlabs' | 'aviationstack',
   key: string
@@ -199,7 +216,7 @@ export async function lookupFlightSchedule(
 
   // 3. Call backend live schedule API (AirLabs / Aviationstack)
   try {
-    const result = await api.get(
+    const result = await api.get<FlightLookupResponse>(
       `/api/flight/lookup?flightNo=${encodeURIComponent(
         flightNo
       )}&date=${encodeURIComponent(date)}`

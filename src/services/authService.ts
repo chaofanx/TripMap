@@ -88,8 +88,81 @@ export interface AdminInviteItem {
   createdAt: string;
 }
 
+interface AuthStatusResponse {
+  authenticated?: boolean;
+  needsSetup?: boolean;
+  setupRequiresAccessCode?: boolean;
+  misconfigured?: boolean;
+  legacyTripCount?: number;
+  oauthProviders?: OAuthProvider[];
+  rpId?: string;
+  user?: AuthUser | null;
+}
+
+interface AuthUserResponse {
+  ok?: boolean;
+  user?: AuthUser;
+  migratedTrips?: number;
+}
+
+interface InviteResponse {
+  valid?: boolean;
+  kind?: InviteInfo['kind'];
+  label?: string;
+  role?: UserRole;
+  inviterName?: string;
+  expiresAt?: string;
+  targetDisplayName?: string;
+  targetUsername?: string;
+  oauthProviders?: OAuthProvider[];
+}
+
+interface CurrentAccountResponse {
+  ok?: boolean;
+  user?: AuthUser;
+  rpId?: string;
+  oauthProviders?: OAuthProvider[];
+}
+
+interface AccountProfileResponse {
+  ok?: boolean;
+  user?: AuthUser;
+  rpId?: string;
+  userId?: string;
+}
+
+interface PasskeysResponse {
+  ok?: boolean;
+  rpId?: string;
+  userId?: string;
+  credentials?: PasskeyCredentialItem[];
+}
+
+interface PasskeyMutationResponse {
+  ok?: boolean;
+  credentials?: PasskeyCredentialItem[];
+  user?: AuthUser;
+  rpId?: string;
+  userId?: string;
+}
+
+interface AdminOverviewResponse {
+  ok?: boolean;
+  users?: AdminUserItem[];
+  invites?: AdminInviteItem[];
+}
+
+interface AdminInviteResponse {
+  ok?: boolean;
+  invite?: { id: string; code: string; inviteUrl: string; label: string; expiresAt: string };
+}
+
+interface OkResponse {
+  ok?: boolean;
+}
+
 export async function fetchAuthStatus(): Promise<AuthStatus> {
-  const result = await api.get('/api/auth/status');
+  const result = await api.get<AuthStatusResponse>('/api/auth/status');
   const data = result.data;
   if (result.ok) {
     return {
@@ -126,7 +199,7 @@ export async function setupInitialAdmin(input: {
   displayName: string;
   password: string;
 }): Promise<{ ok: boolean; user?: AuthUser; migratedTrips?: number; message?: string }> {
-  const result = await api.post('/api/auth/setup', input);
+  const result = await api.post<AuthUserResponse>('/api/auth/setup', input);
   if (result.ok && result.data.ok) {
     return { ok: true, user: result.data.user, migratedTrips: result.data.migratedTrips };
   }
@@ -137,7 +210,7 @@ export async function loginWithPassword(
   username: string,
   password: string
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const result = await api.post('/api/auth/login', { username, password });
+  const result = await api.post<AuthUserResponse>('/api/auth/login', { username, password });
   if (result.ok && result.data.ok) {
     return { ok: true, user: result.data.user };
   }
@@ -149,7 +222,7 @@ export async function logoutSession(): Promise<void> {
 }
 
 export async function fetchInviteInfo(code: string): Promise<InviteInfo> {
-  const result = await api.get(`/api/auth/invite/${encodeURIComponent(code)}`);
+  const result = await api.get<InviteResponse>(`/api/auth/invite/${encodeURIComponent(code)}`);
   const data = result.data;
   if (result.ok && data.valid) {
     return {
@@ -175,7 +248,7 @@ export async function acceptInviteWithPassword(
   code: string,
   payload: { displayName: string; username: string; password: string }
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const result = await api.post(`/api/auth/invite/${encodeURIComponent(code)}/accept`, payload);
+  const result = await api.post<AuthUserResponse>(`/api/auth/invite/${encodeURIComponent(code)}/accept`, payload);
   if (result.ok && result.data.ok) {
     return { ok: true, user: result.data.user };
   }
@@ -185,7 +258,7 @@ export async function acceptInviteWithPassword(
 export async function acceptRecoveryInvite(
   code: string
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const result = await api.post(`/api/auth/invite/${encodeURIComponent(code)}/accept`, {});
+  const result = await api.post<AuthUserResponse>(`/api/auth/invite/${encodeURIComponent(code)}/accept`, {});
   if (result.ok && result.data.ok) {
     return { ok: true, user: result.data.user };
   }
@@ -198,7 +271,7 @@ export async function fetchCurrentAccount(): Promise<{
   rpId?: string;
   oauthProviders?: OAuthProvider[];
 }> {
-  const result = await api.get('/api/account/me');
+  const result = await api.get<CurrentAccountResponse>('/api/account/me');
   if (result.status === 401) {
     return { ok: false };
   }
@@ -217,7 +290,7 @@ export async function updateAccountProfile(payload: {
   displayName: string;
   username: string;
 }): Promise<{ ok: boolean; user?: AuthUser; rpId?: string; userId?: string; message?: string }> {
-  const result = await api.put('/api/account/profile', payload);
+  const result = await api.put<AccountProfileResponse>('/api/account/profile', payload);
   const data = result.data;
   if (result.ok && data.ok) {
     return {
@@ -234,7 +307,7 @@ export async function updateAccountPassword(payload: {
   currentPassword?: string;
   newPassword: string;
 }): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const result = await api.put('/api/account/password', payload);
+  const result = await api.put<AuthUserResponse>('/api/account/password', payload);
   if (result.ok && result.data.ok) {
     return { ok: true, user: result.data.user };
   }
@@ -247,7 +320,7 @@ export async function fetchUserPasskeys(): Promise<{
   userId: string;
   credentials: PasskeyCredentialItem[];
 }> {
-  const result = await api.get('/api/account/passkeys');
+  const result = await api.get<PasskeysResponse>('/api/account/passkeys');
   const data = result.data;
   if (result.ok && data.ok) {
     return {
@@ -264,7 +337,7 @@ export async function renameUserPasskey(
   id: string,
   name: string
 ): Promise<{ ok: boolean; credentials?: PasskeyCredentialItem[]; message?: string }> {
-  const result = await api.put(`/api/account/passkeys/${encodeURIComponent(id)}`, { name });
+  const result = await api.put<PasskeyMutationResponse>(`/api/account/passkeys/${encodeURIComponent(id)}`, { name });
   if (result.ok && result.data.ok) {
     return { ok: true, credentials: result.data.credentials };
   }
@@ -279,7 +352,7 @@ export async function deleteUserPasskey(id: string): Promise<{
   userId?: string;
   message?: string;
 }> {
-  const result = await api.delete(`/api/account/passkeys/${encodeURIComponent(id)}`);
+  const result = await api.delete<PasskeyMutationResponse>(`/api/account/passkeys/${encodeURIComponent(id)}`);
   const data = result.data;
   if (result.ok && data.ok) {
     return {
@@ -296,7 +369,7 @@ export async function deleteUserPasskey(id: string): Promise<{
 export async function unbindOAuthAccount(
   provider: OAuthProvider
 ): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
-  const result = await api.delete(`/api/account/oauth/${encodeURIComponent(provider)}`);
+  const result = await api.delete<AuthUserResponse>(`/api/account/oauth/${encodeURIComponent(provider)}`);
   if (result.ok && result.data.ok) {
     return { ok: true, user: result.data.user };
   }
@@ -309,7 +382,7 @@ export async function fetchAdminOverview(): Promise<{
   invites: AdminInviteItem[];
   message?: string;
 }> {
-  const result = await api.get('/api/admin/overview');
+  const result = await api.get<AdminOverviewResponse>('/api/admin/overview');
   const data = result.data;
   if (result.ok && data.ok) {
     return {
@@ -332,7 +405,7 @@ export async function createAdminInvite(payload: {
   invite?: { id: string; code: string; inviteUrl: string; label: string; expiresAt: string };
   message?: string;
 }> {
-  const result = await api.post('/api/admin/invites', payload);
+  const result = await api.post<AdminInviteResponse>('/api/admin/invites', payload);
   if (result.ok && result.data.ok) {
     return { ok: true, invite: result.data.invite };
   }
@@ -340,7 +413,7 @@ export async function createAdminInvite(payload: {
 }
 
 export async function revokeAdminInvite(id: string): Promise<{ ok: boolean; message?: string }> {
-  const result = await api.delete(`/api/admin/invites/${encodeURIComponent(id)}`);
+  const result = await api.delete<OkResponse>(`/api/admin/invites/${encodeURIComponent(id)}`);
   return result.ok && result.data.ok ? { ok: true } : failure(result, '撤销邀请失败');
 }
 
@@ -348,7 +421,7 @@ export async function updateAdminUser(
   userId: string,
   patch: { role?: UserRole; disabled?: boolean }
 ): Promise<{ ok: boolean; message?: string }> {
-  const result = await api.patch(`/api/admin/users/${encodeURIComponent(userId)}`, patch);
+  const result = await api.patch<OkResponse>(`/api/admin/users/${encodeURIComponent(userId)}`, patch);
   return result.ok && result.data.ok ? { ok: true } : failure(result, '更新成员状态失败');
 }
 

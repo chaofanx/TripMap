@@ -20,6 +20,59 @@ declare global {
   }
 }
 
+
+interface StateResponse {
+  workspaceId?: string;
+  savedTrips?: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
+  config?: AmapConfig;
+  error?: string;
+  message?: string;
+}
+
+interface SaveStateResponse {
+  ok?: boolean;
+  versions?: Record<string, number>;
+  error?: string;
+  message?: string;
+}
+
+interface SaveConfigResponse {
+  ok?: boolean;
+  config: AmapConfig;
+  error?: string;
+  message?: string;
+}
+
+interface UploadResponse {
+  ok?: boolean;
+  url?: string;
+  error?: string;
+  message?: string;
+}
+
+interface PoiSearchResponse {
+  ok?: boolean;
+  source?: string;
+  notice?: string;
+  items?: Array<Record<string, unknown>>;
+}
+
+interface RegeoResponse {
+  ok?: boolean;
+  address?: string;
+  district?: string;
+}
+
+interface RouteResponse {
+  ok?: boolean;
+  distanceMeters?: number;
+  durationMinutes?: number;
+  estimatedTaxiCost?: number;
+  cost?: number;
+  autoSummary?: string;
+  polyline?: [number, number][];
+}
+
 const EMPTY_CONFIG: AmapConfig = {
   amapWebServiceKey: '',
   amapJsKey: '',
@@ -33,7 +86,7 @@ export async function loadInitialState(expectedWorkspace?: string): Promise<{
   savedTrips: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
   config: AmapConfig;
 }> {
-  const result = await api.get('/api/state', { cache: 'no-store' });
+  const result = await api.get<StateResponse>('/api/state', { cache: 'no-store' });
   if (result.status === 401) {
     return {
       ok: false,
@@ -68,7 +121,7 @@ export async function persistTripsState(
     activeTripId: string;
   }
 ): Promise<{ ok: boolean; versions?: Record<string, number>; conflict?: boolean; error?: string; authRequired?: boolean }> {
-  const result = await api.post('/api/state', payload);
+  const result = await api.post<SaveStateResponse>('/api/state', payload);
   if (result.status === 401) {
     return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
   }
@@ -86,7 +139,7 @@ export async function persistTripsState(
 }
 
 export async function saveAmapConfig(config: AmapConfig): Promise<AmapConfig> {
-  const result = await api.post('/api/config', config);
+  const result = await api.post<SaveConfigResponse>('/api/config', config);
   if (result.status === 401) {
     throw new Error('访问会话已过期，请重新验证口令');
   }
@@ -120,7 +173,7 @@ export async function uploadGuideImage(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  const result = await api.post('/api/upload', { dataUrl, filename: file.name });
+  const result = await api.post<UploadResponse>('/api/upload', { dataUrl, filename: file.name });
   if (result.status === 401) {
     throw new Error('访问会话已过期，请重新验证口令');
   }
@@ -184,7 +237,7 @@ export async function searchPois(
 
   // 1. If WebService Key is configured (or try server proxy which also handles OSM fallback)
   if (config.amapWebServiceKey || config.amapWebServiceConfigured || !config.amapJsKey) {
-    const result = await api.get(
+    const result = await api.get<PoiSearchResponse>(
       `/api/amap/search?keywords=${encodeURIComponent(q)}&city=${encodeURIComponent(
         city
       )}&citylimit=${citylimit ? 'true' : 'false'}`
@@ -370,7 +423,7 @@ export async function reverseGeocode(
   lat: number,
   config: AmapConfig
 ): Promise<{ address: string; district: string }> {
-  const result = await api.get(`/api/amap/regeo?lng=${lng}&lat=${lat}`);
+  const result = await api.get<RegeoResponse>(`/api/amap/regeo?lng=${lng}&lat=${lat}`);
   if (result.ok && result.data.ok && result.data.address) {
     return { address: result.data.address, district: result.data.district || '' };
   }
@@ -437,7 +490,7 @@ export async function computeRouteSegment(
   if (config.amapWebServiceKey || config.amapWebServiceConfigured) {
     const origin = `${p1.lng.toFixed(6)},${p1.lat.toFixed(6)}`;
     const destination = `${p2.lng.toFixed(6)},${p2.lat.toFixed(6)}`;
-    const result = await api.get(
+    const result = await api.get<RouteResponse>(
       `/api/amap/route?mode=${mode}&origin=${encodeURIComponent(
         origin
       )}&destination=${encodeURIComponent(destination)}&city=${encodeURIComponent(city)}`
@@ -455,7 +508,7 @@ export async function computeRouteSegment(
         ...provenance,
         distanceMeters: data.distanceMeters || fallback.distanceMeters,
         durationMinutes: prevSegment?.customDuration
-          ? prevSegment.durationMinutes || data.durationMinutes
+          ? prevSegment.durationMinutes || data.durationMinutes || fallback.durationMinutes
           : data.durationMinutes || fallback.durationMinutes,
         customDuration: prevSegment?.customDuration,
         cost: nextCost,

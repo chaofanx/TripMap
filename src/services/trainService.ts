@@ -375,14 +375,14 @@ async function parseTrainTextWithLlm(
   defaultArrCity: string
 ): Promise<FlightInfo | null> {
   try {
-    const result = await api.post('/api/llm/respond', {
+    const result = await api.post<{ ok?: boolean; text?: string }>('/api/llm/respond', {
       jsonMode: true,
       instructions:
         '你是中国火车票订单信息提取助手。仅从用户粘贴的文本中提取真实出现的字段，严格输出 JSON，不要编造文本中未出现的时间或价格。JSON 字段：{"trainNo":"","date":"YYYY-MM-DD","depStation":"","arrStation":"","depTime":"HH:mm","arrTime":"HH:mm","arriveDayDiff":0,"gate":"","seatInfo":"","cost":0}。未出现的字符串留空""，未出现的数字填0。',
       input: `默认日期：${defaultDate}\n默认出发城市：${defaultDepCity}\n默认到达城市：${defaultArrCity}\n\n粘贴文本：\n${rawText}`,
     });
     if (!result.ok) return null;
-    const data = result.data as { ok?: boolean; text?: string };
+    const data = result.data;
     if (!data.ok || !data.text) return null;
     const cleaned = data.text
       .trim()
@@ -450,6 +450,31 @@ async function parseTrainTextWithLlm(
  * 3. Train number -> backend /api/train/lookup (12306 stop list -> AMap v3 cross-city railway fallback).
  * 4. Offline/blocked fallback -> built-in station DB + speed-profile (or AMap hint) draft.
  */
+interface TrainLookupResponse {
+  ok?: boolean;
+  source?: string;
+  isReferenceSchedule?: boolean;
+  reason?: string;
+  train?: {
+    trainNo?: string;
+    trainClassName?: string;
+    stops?: TrainStopInfo[];
+    depStation?: string;
+    arrStation?: string;
+    depTime?: string;
+    arrTime?: string;
+    durationMinutes?: number;
+    cost?: number;
+  };
+  amapHint?: {
+    depStation?: string;
+    arrStation?: string;
+    durationMinutes?: number;
+    cost?: number;
+    sampleTrainNo?: string;
+  } | null;
+}
+
 export async function lookupTrainSchedule(
   rawInput: string,
   date: string,
@@ -526,7 +551,7 @@ export async function lookupTrainSchedule(
   let unreachable12306 = false;
 
   try {
-    const result = await api.get(`/api/train/lookup?${qs.toString()}`);
+    const result = await api.get<TrainLookupResponse>(`/api/train/lookup?${qs.toString()}`);
     if (result.ok) {
       const data = result.data;
       if (data.ok && data.train) {

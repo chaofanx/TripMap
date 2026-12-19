@@ -37,7 +37,12 @@ async function callLlm(
   overrides?: { baseUrl?: string; apiKey?: string; model?: string },
   jsonMode = true
 ): Promise<string> {
-  const result = await api.post('/api/llm/respond', {
+  const result = await api.post<{
+    ok?: boolean;
+    text?: string;
+    message?: string;
+    model?: string;
+  }>('/api/llm/respond', {
     instructions,
     input,
     jsonMode,
@@ -46,7 +51,7 @@ async function callLlm(
   if (result.offline) {
     throw new Error('无法连接本地服务');
   }
-  const data = result.data as { ok?: boolean; text?: string; message?: string };
+  const data = result.data;
   if (!data.ok || !data.text) {
     throw new Error(data.message || '模型没有返回内容');
   }

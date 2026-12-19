@@ -166,6 +166,26 @@ function explainWebAuthnError(err: unknown): { cancelled: boolean; message: stri
  * Starts silent Conditional UI autofill on the sign-in screen.
  * Resolves with `{ ok: true, user }` if the user picks a passkey from the browser autofill menu.
  */
+interface PasskeyOptionsResponse {
+  ok?: boolean;
+  options?: Record<string, unknown>;
+  message?: string;
+}
+
+interface PasskeyLoginResponse {
+  ok?: boolean;
+  user?: AuthUser;
+  message?: string;
+}
+
+interface PasskeyRegisterResponse {
+  ok?: boolean;
+  passkey?: PasskeyCredentialItem;
+  credentials?: PasskeyCredentialItem[];
+  user?: AuthUser;
+  message?: string;
+}
+
 export async function startConditionalPasskeyLogin(
   signal: AbortSignal
 ): Promise<{ ok: true; user: AuthUser } | { ok: false; silent: boolean; message?: string }> {
@@ -179,7 +199,7 @@ export async function startConditionalPasskeyLogin(
   }
 
   let optionsJson: Record<string, unknown>;
-  const optResult = await api.post('/api/auth/passkey/login/options');
+  const optResult = await api.post<PasskeyOptionsResponse>('/api/auth/passkey/login/options');
   if (!optResult.ok || !optResult.data.ok || !optResult.data.options) {
     return { ok: false, silent: true };
   }
@@ -206,7 +226,7 @@ export async function startConditionalPasskeyLogin(
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  const verifyResult = await api.post('/api/auth/passkey/login/verify', encoded);
+  const verifyResult = await api.post<PasskeyLoginResponse>('/api/auth/passkey/login/verify', encoded);
   const verifyData = verifyResult.data;
   if (verifyResult.ok && verifyData.ok && verifyData.user) {
     return { ok: true, user: verifyData.user };
@@ -230,7 +250,7 @@ export async function loginWithPasskeyButton(
     return { ok: false, message: '当前浏览器不支持通行密钥，请使用账号密码登录' };
   }
 
-  const optResult = await api.post('/api/auth/passkey/login/options');
+  const optResult = await api.post<PasskeyOptionsResponse>('/api/auth/passkey/login/options');
   const optData = optResult.data;
   if (!optResult.ok || !optData.ok || !optData.options) {
     return {
@@ -256,7 +276,7 @@ export async function loginWithPasskeyButton(
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  const verifyResult = await api.post('/api/auth/passkey/login/verify', encoded);
+  const verifyResult = await api.post<PasskeyLoginResponse>('/api/auth/passkey/login/verify', encoded);
   const verifyData = verifyResult.data;
   if (verifyResult.ok && verifyData.ok && verifyData.user) {
     return { ok: true, user: verifyData.user };
@@ -286,7 +306,7 @@ export async function registerNewPasskey(promotion = false): Promise<{
     return { ok: false, message: '当前浏览器不支持创建通行密钥' };
   }
 
-  const optResult = await api.post('/api/account/passkeys/register/options', { promotion });
+  const optResult = await api.post<PasskeyOptionsResponse>('/api/account/passkeys/register/options', { promotion });
   const optData = optResult.data;
   if (!optResult.ok || !optData.ok || !optData.options) {
     return {
@@ -309,7 +329,7 @@ export async function registerNewPasskey(promotion = false): Promise<{
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  const verifyResult = await api.post('/api/account/passkeys/register/verify', encoded);
+  const verifyResult = await api.post<PasskeyRegisterResponse>('/api/account/passkeys/register/verify', encoded);
   const verifyData = verifyResult.data;
   if (!verifyResult.ok || !verifyData.ok) {
     await safeSignalUnknownCredential(publicKey.rp?.id, encoded.id);
@@ -339,7 +359,7 @@ export async function joinInviteWithPasskey(input: {
     return { ok: false, message: '当前浏览器不支持通行密钥，请切换到密码加入' };
   }
 
-  const optResult = await api.post('/api/auth/passkey/invite/options', input);
+  const optResult = await api.post<PasskeyOptionsResponse>('/api/auth/passkey/invite/options', input);
   const optData = optResult.data;
   if (!optResult.ok || !optData.ok || !optData.options) {
     return {
@@ -362,7 +382,7 @@ export async function joinInviteWithPasskey(input: {
   }
 
   const encoded = serializeCredentialToJson(credential as PublicKeyCredential);
-  const verifyResult = await api.post('/api/auth/passkey/invite/verify', encoded);
+  const verifyResult = await api.post<PasskeyLoginResponse>('/api/auth/passkey/invite/verify', encoded);
   const verifyData = verifyResult.data;
   if (!verifyResult.ok || !verifyData.ok || !verifyData.user) {
     await safeSignalUnknownCredential(publicKey.rp?.id, encoded.id);

@@ -8,7 +8,9 @@
 /** Fired on `window` when the server reports that the saved session is no longer valid. */
 export const AUTH_REQUIRED_EVENT = 'tripmap-auth-required';
 
-export interface ApiResult<T = Record<string, any>> {
+export type ApiPayload = Record<string, unknown>;
+
+export interface ApiResult<T = ApiPayload> {
   /** True only when the server answered with a 2xx status. */
   ok: boolean;
   /** HTTP status code, or 0 when no response was received. */
@@ -21,7 +23,20 @@ export interface ApiResult<T = Record<string, any>> {
   authRequired: boolean;
 }
 
-function isRecord(value: unknown): value is Record<string, any> {
+export interface ApiClient {
+  <T = ApiPayload>(path: string, init?: RequestInit): Promise<ApiResult<T>>;
+  get<T = ApiPayload>(path: string, init?: RequestInit): Promise<ApiResult<T>>;
+  post<T = ApiPayload>(
+    path: string,
+    body?: unknown,
+    init?: RequestInit
+  ): Promise<ApiResult<T>>;
+  put<T = ApiPayload>(path: string, body?: unknown): Promise<ApiResult<T>>;
+  patch<T = ApiPayload>(path: string, body?: unknown): Promise<ApiResult<T>>;
+  delete<T = ApiPayload>(path: string): Promise<ApiResult<T>>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -43,7 +58,7 @@ async function request<T>(
 
   const raw = (await response.json().catch(() => null)) as unknown;
   const isObject = isRecord(raw);
-  const data: Record<string, any> = isObject ? raw : {};
+  const data: ApiPayload = isObject ? raw : {};
 
   // Sign-in routes also answer 401 for a wrong password or access code; only the
   // session check (which sets authRequired) may lock the page.
@@ -59,34 +74,36 @@ async function request<T>(
   };
 }
 
-export async function api<T = Record<string, any>>(
-  path: string,
-  init: RequestInit = {}
-): Promise<ApiResult<T>> {
-  return request<T>(path, { ...init, method: init.method ?? 'GET' });
-}
+const requestApi = <T = ApiPayload>(path: string, init: RequestInit = {}) =>
+  request<T>(path, { ...init, method: init.method ?? 'GET' });
 
-api.get = <T = Record<string, any>>(path: string, init: RequestInit = {}) =>
-  request<T>(path, { ...init, method: 'GET' });
-
-api.post = <T = Record<string, any>>(path: string, body?: unknown, init: RequestInit = {}) =>
-  request<T>(path, { ...init, method: 'POST' }, body);
-
-api.put = <T = Record<string, any>>(path: string, body?: unknown) =>
-  request<T>(path, { method: 'PUT' }, body);
-
-api.patch = <T = Record<string, any>>(path: string, body?: unknown) =>
-  request<T>(path, { method: 'PATCH' }, body);
-
-api.delete = <T = Record<string, any>>(path: string) =>
-  request<T>(path, { method: 'DELETE' });
+export const api: ApiClient = Object.assign(requestApi, {
+  get: <T = ApiPayload>(path: string, init: RequestInit = {}) =>
+    request<T>(path, { ...init, method: 'GET' }),
+  post: <T = ApiPayload>(path: string, body?: unknown, init: RequestInit = {}) =>
+    request<T>(path, { ...init, method: 'POST' }, body),
+  put: <T = ApiPayload>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'PUT' }, body),
+  patch: <T = ApiPayload>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'PATCH' }, body),
+  delete: <T = ApiPayload>(path: string) =>
+    request<T>(path, { method: 'DELETE' }),
+});
 
 /** First human-readable error the API sent, or `fallback` when it sent none. */
-export function apiError(result: ApiResult, fallback: string): string {
-  return result.data.error || result.data.message || fallback;
+export function apiError(result: ApiResult<unknown>, fallback: string): string {
+  const data = result.data as ApiPayload | null | undefined;
+  if (!data || typeof data !== 'object') return fallback;
+  const { error, message } = data;
+  if (typeof error === 'string' && error) return error;
+  if (typeof message === 'string' && message) return message;
+  return fallback;
 }
 
 /** Outcome of a simple mutation: `ok`, or a failure message ready to show the user. */
-export function failure(result: ApiResult, fallback: string): { ok: false; message: string } {
+export function failure(
+  result: ApiResult<unknown>,
+  fallback: string
+): { ok: false; message: string } {
   return { ok: false, message: result.offline ? '网络异常，请重试' : apiError(result, fallback) };
 }
