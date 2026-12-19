@@ -209,6 +209,8 @@ export interface TripTraveler {
   name: string;
   /** Soft accent hex color for avatar pill */
   color: string;
+  /** Optional remark/role, e.g. "开车 / 管账 / 不吃辣 / 儿童" */
+  note?: string;
   /** Optional linked workspace User id */
   userId?: string;
 }

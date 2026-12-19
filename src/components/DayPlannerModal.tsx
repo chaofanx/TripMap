@@ -1,5 +1,5 @@
 import { planningDay } from '../utils/planning';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,7 +10,9 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Maximize2,
   MessageCircleQuestion,
+  Minimize2,
   Plus,
   RefreshCw,
   Send,
@@ -65,11 +67,13 @@ export interface DayApplyPayload {
 
 interface DayPlannerModalProps {
   isOpen: boolean;
+  minimized?: boolean;
   trip: TripPlan;
   config: AmapConfig;
   userId: string;
   initialDayId: string;
   onClose: () => void;
+  onMinimizedChange?: (minimized: boolean) => void;
   onOpenLlmSettings: () => void;
   onSaveDefaultPrefs: (prefs: PlanPrefs) => Promise<void>;
   onApply: (payloads: DayApplyPayload[]) => Promise<void>;
@@ -97,11 +101,13 @@ const firstTimeIn = (s?: string): string | null => {
 
 export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   isOpen,
+  minimized = false,
   trip,
   config,
   userId,
   initialDayId,
   onClose,
+  onMinimizedChange,
   onOpenLlmSettings,
   onSaveDefaultPrefs,
   onApply,
@@ -122,6 +128,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   const [refineError, setRefineError] = useState('');
   const [fatal, setFatal] = useState('');
   const [applying, setApplying] = useState(false);
+  const wasOpenRef = useRef(false);
 
   const placeById = useMemo(
     () => new Map(trip.places.map((p) => [p.id, p])),
@@ -131,7 +138,9 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   const configured = isLlmConfigured(config);
 
   useEffect(() => {
-    if (!isOpen) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened) return;
     setStage('setup');
     setSelectedDays(
       trip.days.some((d) => d.id === initialDayId)
@@ -155,6 +164,20 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     setApplying(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialDayId]);
+
+  useEffect(() => {
+    if (!isOpen || minimized) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (onMinimizedChange && stage !== 'setup') {
+        onMinimizedChange(true);
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, minimized, stage, onMinimizedChange, onClose]);
 
   if (!isOpen) return null;
 
@@ -602,10 +625,211 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
       ? 'AI 正在逐天规划…'
       : '预览建议，勾选需要的改动后应用';
 
+  const isThinking = stage === 'asking' || stage === 'planning' || refining;
+  const totalSelectedCount = orderedSelected.length;
+  const doneDaysCount = orderedSelected.filter(
+    (d) => runs[d.id]?.status === 'done'
+  ).length;
+  const errorDaysCount = orderedSelected.filter(
+    (d) => runs[d.id]?.status === 'error'
+  ).length;
+  const runningDay = orderedSelected.find(
+    (d) => runs[d.id]?.status === 'running'
+  );
+  const needsUserAction =
+    !isThinking &&
+    (stage === 'questions' ||
+      Boolean(fatal) ||
+      Boolean(refineError) ||
+      (stage === 'preview' && errorDaysCount > 0 && doneDaysCount === 0));
+  const isResultReady =
+    !isThinking && stage === 'preview' && !refineError && doneDaysCount > 0;
+
+  if (minimized) {
+    let badgeTitle = 'AI 规划已收起';
+    let badgeSub = '点击恢复规划窗口';
+    let badgeAccent: 'thinking' | 'action' | 'ready' | 'idle' = 'idle';
+
+    if (isThinking) {
+      badgeAccent = 'thinking';
+      if (stage === 'asking') {
+        badgeTitle = 'AI 正在思考分析…';
+        badgeSub = '正在整理需要确认的规划问题';
+      } else if (refining) {
+        const pd = trip.days.find((d) => d.id === previewDay);
+        badgeTitle = `AI 正在微调 Day ${pd?.dayNumber ?? ''}…`;
+        badgeSub = '后台处理中，完成后会提示你';
+      } else {
+        badgeTitle = runningDay
+          ? `AI 正在规划 Day ${runningDay.dayNumber}…`
+          : 'AI 正在逐天规划…';
+        badgeSub = `已完成 ${doneDaysCount}/${totalSelectedCount} 天 · 点击查看进度`;
+      }
+    } else if (needsUserAction) {
+      badgeAccent = 'action';
+      if (stage === 'questions') {
+        badgeTitle = `AI 有 ${questions.length} 个问题需要确认`;
+        badgeSub = '点击打开窗口回答后继续规划';
+      } else {
+        badgeTitle = 'AI 规划需要你处理';
+        badgeSub = fatal || refineError || '部分天数规划失败，点击查看';
+      }
+    } else if (isResultReady) {
+      badgeAccent = 'ready';
+      badgeTitle = `AI 规划完成（${doneDaysCount} 天方案）`;
+      badgeSub =
+        checkedCount > 0
+          ? `已预选 ${checkedCount} 项建议，点击打开查看并应用`
+          : '点击打开窗口预览并应用方案';
+    }
+
+    const progressPercent =
+      stage === 'planning' && totalSelectedCount > 0
+        ? Math.max(
+            12,
+            Math.round(
+              ((doneDaysCount + (runningDay ? 0.45 : 0)) / totalSelectedCount) *
+                100
+            )
+          )
+        : 0;
+
+    return (
+      <div className="fixed z-[1400] bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[336px] pointer-events-none">
+        <Glass
+          intensity="thick"
+          className={`pointer-events-auto rounded-2xl p-3 shadow-[0_12px_32px_rgba(15,23,42,0.16)] border transition-all ${
+            badgeAccent === 'ready'
+              ? 'border-emerald-500/45 ring-2 ring-emerald-500/20'
+              : badgeAccent === 'action'
+              ? 'border-amber-500/50 ring-2 ring-amber-500/22'
+              : badgeAccent === 'thinking'
+              ? 'border-[#4A6FA5]/40'
+              : 'border-white/80'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onMinimizedChange?.(false)}
+              className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer group"
+            >
+              <span
+                className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  badgeAccent === 'ready'
+                    ? 'bg-emerald-500/14 text-emerald-700'
+                    : badgeAccent === 'action'
+                    ? 'bg-amber-500/15 text-amber-700'
+                    : badgeAccent === 'thinking'
+                    ? 'bg-[#4A6FA5]/14 text-[#2E4D7B]'
+                    : 'bg-slate-900/[0.06] text-slate-600'
+                }`}
+              >
+                {badgeAccent === 'thinking' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : badgeAccent === 'ready' ? (
+                  <CheckCircle2 className="w-4 h-4" />
+                ) : badgeAccent === 'action' ? (
+                  stage === 'questions' ? (
+                    <MessageCircleQuestion className="w-4 h-4" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4" />
+                  )
+                ) : (
+                  <Bot className="w-4 h-4" />
+                )}
+
+                {(badgeAccent === 'ready' || badgeAccent === 'action') && (
+                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                    <span
+                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                        badgeAccent === 'ready'
+                          ? 'bg-emerald-500'
+                          : 'bg-amber-500'
+                      }`}
+                    />
+                    <span
+                      className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                        badgeAccent === 'ready'
+                          ? 'bg-emerald-500'
+                          : 'bg-amber-500'
+                      }`}
+                    />
+                  </span>
+                )}
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-slate-900 truncate group-hover:text-[#2E4D7B] transition">
+                  {badgeTitle}
+                </div>
+                <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                  {badgeSub}
+                </div>
+              </div>
+
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 inline-flex items-center gap-1 ${
+                  badgeAccent === 'ready'
+                    ? 'bg-emerald-600 text-white'
+                    : badgeAccent === 'action'
+                    ? 'bg-amber-600 text-white'
+                    : 'glass-btn'
+                }`}
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>
+                  {badgeAccent === 'ready'
+                    ? '查看'
+                    : badgeAccent === 'action'
+                    ? '处理'
+                    : '展开'}
+                </span>
+              </span>
+            </button>
+
+            {!isThinking && (
+              <button
+                type="button"
+                onClick={onClose}
+                title="关闭 AI 规划窗口"
+                aria-label="关闭 AI 规划窗口"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white/60 transition cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {stage === 'planning' && totalSelectedCount > 0 && (
+            <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-900/[0.08] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#4A6FA5] transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          )}
+        </Glass>
+      </div>
+    );
+  }
+
+  const handleBackdropClick = () => {
+    if (onMinimizedChange && stage !== 'setup') {
+      onMinimizedChange(true);
+    } else {
+      onClose();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 sm:p-4">
+    <div
+      className="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-900/22 sm:p-4"
+      onClick={handleBackdropClick}
+    >
       <Glass
         intensity="thick"
+        onClick={(e) => e.stopPropagation()}
         className="sm:rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col h-dvh sm:h-auto sm:max-h-[92vh]"
       >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
@@ -618,13 +842,27 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               <p className="text-xs text-slate-500">{headerSub}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onMinimizedChange && (
+              <button
+                type="button"
+                onClick={() => onMinimizedChange(true)}
+                title="收起到页面角落，后台继续运行"
+                className="px-2.5 py-1.5 rounded-xl glass-btn text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>{isThinking ? '后台规划' : '收起'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭 AI 规划"
+              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-white/60 cursor-pointer transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4">
@@ -964,9 +1202,21 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
             </>
           )}
           {(stage === 'asking' || stage === 'planning') && (
-            <span className="text-xs text-slate-500 inline-flex items-center gap-1.5">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" /> 请稍候，大模型响应可能需要几十秒
-            </span>
+            <>
+              <span className="text-xs text-slate-500 inline-flex items-center gap-1.5">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> 请稍候，可收起到角落先操作页面
+              </span>
+              {onMinimizedChange && (
+                <button
+                  type="button"
+                  onClick={() => onMinimizedChange(true)}
+                  className="px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Minimize2 className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <span>后台规划，先逛逛地图</span>
+                </button>
+              )}
+            </>
           )}
           {stage === 'preview' && (
             <>

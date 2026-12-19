@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowRightLeft, ChartNoAxesColumn, ChartPie, Check, Copy,
-  Download, MapPin, Plus, ReceiptText, Users, Wallet, X,
+  Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet, X,
 } from 'lucide-react';
 import { Glass } from '@/components/glass/glass';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
@@ -16,7 +16,7 @@ import {
 } from '@/utils/expense';
 import {
   computeSmartSplit, createDefaultTravelers, formatSettlementShareText,
-  pickTravelerColor, resolveExpenseSplits, type SmartSplitSummary,
+  pickTravelerColor, resolveExpenseSplits, TRAVELER_PALETTE, type SmartSplitSummary,
 } from '@/utils/expenseSplit';
 
 export interface CostsViewProps {
@@ -28,6 +28,7 @@ export interface CostsViewProps {
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
   onOpenEditExpense: (expense: TripExpense) => void;
   onSelectPlace?: (placeId: string) => void;
+  onOpenTravelerManager?: () => void;
 }
 
 const card = 'min-w-0 rounded-3xl p-4 sm:p-5 space-y-4';
@@ -59,60 +60,236 @@ function Avatar({ traveler }: { traveler: TripTraveler }) {
   );
 }
 
-function TravelerBar({ trip, currentUser, onUpdateTravelers }: Pick<CostsViewProps, 'trip' | 'currentUser' | 'onUpdateTravelers'>) {
+function TravelerBar({
+  trip,
+  currentUser,
+  onUpdateTravelers,
+  onOpenTravelerManager,
+}: Pick<CostsViewProps, 'trip' | 'currentUser' | 'onUpdateTravelers' | 'onOpenTravelerManager'>) {
   const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editColor, setEditColor] = useState(TRAVELER_PALETTE[0]);
+
   const travelers = trip.travelers ?? [];
   const update = (next: TripTraveler[]) => onUpdateTravelers(next, Math.max(1, next.length));
-  const add = (value: string, userId?: string) => {
+
+  const add = (value: string, userId?: string, remark?: string) => {
     const trimmed = value.trim();
     if (!trimmed || travelers.length >= 100) return;
     update([...travelers, {
       id: `trv_${crypto.randomUUID()}`,
       name: trimmed.slice(0, 100),
       color: pickTravelerColor(travelers.length),
+      note: remark?.trim().slice(0, 200) || undefined,
       userId,
     }]);
-    if (!userId) setName('');
+    if (!userId) {
+      setName('');
+      setNote('');
+    }
   };
+
+  const startEdit = (t: TripTraveler) => {
+    if (editingId === t.id) {
+      setEditingId(null);
+      return;
+    }
+    setEditingId(t.id);
+    setEditName(t.name);
+    setEditNote(t.note || '');
+    setEditColor(t.color || TRAVELER_PALETTE[0]);
+  };
+
+  const saveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingId) return;
+    const trimmed = editName.trim();
+    if (!trimmed) return;
+    update(
+      travelers.map((t) =>
+        t.id === editingId
+          ? {
+              ...t,
+              name: trimmed.slice(0, 100),
+              note: editNote.trim().slice(0, 200) || undefined,
+              color: editColor,
+            }
+          : t
+      )
+    );
+    setEditingId(null);
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-slate-900/6 pt-4">
-      <span className="inline-flex items-center gap-1.5 font-semibold">
-        <Users className="size-4 text-[#4A6FA5]" />同行人
-      </span>
-      {travelers.map((t) => (
-        <span key={t.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/75 bg-white/55 p-1">
-          <Avatar traveler={t} />
-          <span className="max-w-32 truncate font-medium" title={t.name}>{t.name}</span>
-          <button type="button" className="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-white hover:text-rose-600"
-            aria-label={`移除${t.name}`} onClick={() => update(travelers.filter((member) => member.id !== t.id))}>
-            <X className="size-3" />
-          </button>
+    <div className="space-y-3 border-t border-slate-900/6 pt-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 font-semibold">
+          <Users className="size-4 text-[#4A6FA5]" />同行人
         </span>
-      ))}
-      {!travelers.length && (
-        <button type="button" className={secondary}
-          onClick={() => update(createDefaultTravelers(trip.travelersCount, currentUser))}>
-          快速初始化同行人 ({Math.min(20, Math.max(1, trip.travelersCount))}人)
-        </button>
-      )}
-      {travelers.length < 100 && (
-        <>
-          <form className="tripmap-glass-input inline-flex items-center rounded-full pl-3 pr-1"
-            onSubmit={(e) => { e.preventDefault(); add(name); }}>
-            <input className="w-24 bg-transparent py-2 outline-none" maxLength={100}
-              value={name} onChange={(e) => setName(e.target.value)} aria-label="添加同行人"
-              placeholder="添加同行人" />
-            <button type="submit" disabled={!name.trim()} aria-label="确认添加同行人"
-              className="cursor-pointer rounded-full bg-[#4A6FA5]/10 p-1 text-[#4A6FA5] disabled:opacity-50">
-              <Plus className="size-4" />
+        {travelers.map((t) => {
+          const isEditing = editingId === t.id;
+          return (
+            <span
+              key={t.id}
+              className={`inline-flex items-center gap-1 rounded-full border p-1 transition ${
+                isEditing
+                  ? 'border-[#4A6FA5]/50 bg-[#4A6FA5]/10'
+                  : 'border-white/75 bg-white/55 hover:bg-white/80'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => startEdit(t)}
+                title="点击编辑昵称、备注与色标"
+                className="inline-flex items-center gap-1.5 pr-1 cursor-pointer text-left"
+              >
+                <Avatar traveler={t} />
+                <span className="max-w-28 truncate font-medium text-slate-800">{t.name}</span>
+                {t.note && (
+                  <span className="max-w-24 truncate text-[10px] text-slate-500">
+                    · {t.note}
+                  </span>
+                )}
+                <Pencil className="size-3 text-slate-400 shrink-0" />
+              </button>
+              <button
+                type="button"
+                className="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-white hover:text-rose-600"
+                aria-label={`移除${t.name}`}
+                onClick={() => {
+                  if (editingId === t.id) setEditingId(null);
+                  update(travelers.filter((member) => member.id !== t.id));
+                }}
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          );
+        })}
+        {!travelers.length && (
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => update(createDefaultTravelers(trip.travelersCount, currentUser))}
+          >
+            快速初始化同行人 ({Math.min(20, Math.max(1, trip.travelersCount))}人)
+          </button>
+        )}
+        {travelers.length < 100 && (
+          <>
+            <form
+              className="tripmap-glass-input inline-flex items-center rounded-full pl-3 pr-1 gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                add(name, undefined, note);
+              }}
+            >
+              <input
+                className="w-20 sm:w-24 bg-transparent py-1.5 outline-none"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label="添加同行人昵称"
+                placeholder="昵称"
+              />
+              <span className="h-3.5 w-px bg-slate-300/80" aria-hidden="true" />
+              <input
+                className="w-20 sm:w-28 bg-transparent py-1.5 outline-none text-slate-600 placeholder:text-slate-400"
+                maxLength={200}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                aria-label="同行人备注"
+                placeholder="备注(选填)"
+              />
+              <button
+                type="submit"
+                disabled={!name.trim()}
+                aria-label="确认添加同行人"
+                className="cursor-pointer rounded-full bg-[#4A6FA5]/12 p-1 text-[#4A6FA5] disabled:opacity-45"
+              >
+                <Plus className="size-4" />
+              </button>
+            </form>
+            {currentUser && !travelers.some((t) => t.userId === currentUser.id) && (
+              <button
+                type="button"
+                className={secondary}
+                onClick={() => add(currentUser.displayName, currentUser.id)}
+              >
+                <Plus className="size-3" />添加我
+              </button>
+            )}
+          </>
+        )}
+        {onOpenTravelerManager && (
+          <button
+            type="button"
+            onClick={onOpenTravelerManager}
+            className={`${secondary} ml-auto`}
+          >
+            <Pencil className="size-3" />管理同行人
+          </button>
+        )}
+      </div>
+
+      {/* Inline Editor for Selected Traveler */}
+      {editingId && (
+        <form
+          onSubmit={saveEdit}
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#4A6FA5]/25 bg-white/65 px-3 py-2.5"
+        >
+          <div className="flex items-center gap-1">
+            {TRAVELER_PALETTE.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => setEditColor(hex)}
+                aria-label={`选择色标 ${hex}`}
+                className={`size-5 rounded-full cursor-pointer transition ${
+                  editColor === hex
+                    ? 'ring-2 ring-slate-900 ring-offset-1 scale-110'
+                    : 'opacity-70 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+          <input
+            type="text"
+            maxLength={100}
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+            placeholder="同行人昵称"
+            className="tripmap-glass-input w-28 sm:w-36 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+          />
+          <input
+            type="text"
+            maxLength={200}
+            value={editNote}
+            onChange={(e) => setEditNote(e.target.value)}
+            placeholder="备注（如：开车 / 管账 / 不吃辣）"
+            className="tripmap-glass-input flex-1 min-w-[140px] rounded-xl px-2.5 py-1.5 text-xs text-slate-700"
+          />
+          <div className="flex items-center gap-1.5 ml-auto">
+            <button
+              type="button"
+              onClick={() => setEditingId(null)}
+              className={secondary}
+            >
+              取消
             </button>
-          </form>
-          {currentUser && !travelers.some((t) => t.userId === currentUser.id) && (
-            <button type="button" className={secondary} onClick={() => add(currentUser.displayName, currentUser.id)}>
-              <Plus className="size-3" />添加我
+            <button
+              type="submit"
+              disabled={!editName.trim()}
+              className={`${button} glass-btn-primary`}
+            >
+              <Check className="size-3.5" />保存
             </button>
-          )}
-        </>
+          </div>
+        </form>
       )}
     </div>
   );
@@ -277,7 +454,15 @@ function Balances({ summary }: { summary: SmartSplitSummary }) {
             {summary.balances.map(({ traveler, paid, consumed, net }) => (
               <tr key={traveler.id} className="border-t border-slate-900/6">
                 <th className="flex items-center gap-1.5 py-3 text-left">
-                  <Avatar traveler={traveler} /><span className="max-w-24 truncate" title={traveler.name}>{traveler.name}</span>
+                  <Avatar traveler={traveler} />
+                  <div className="min-w-0">
+                    <span className="block max-w-28 truncate font-semibold text-slate-900" title={traveler.name}>{traveler.name}</span>
+                    {traveler.note && (
+                      <span className="block max-w-28 truncate text-[10px] font-normal text-slate-400" title={traveler.note}>
+                        {traveler.note}
+                      </span>
+                    )}
+                  </div>
                 </th>
                 <td className="pl-2">{money(paid)}</td>
                 <td className="pl-2">{money(consumed)}</td>
@@ -552,7 +737,7 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
   );
 }
 
-function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace }: CostsViewProps) {
+function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager }: CostsViewProps) {
   const [estimate, setEstimate] = useState(false);
   const [filters, setFilters] = useState<Filters>({});
   const details = useRef<HTMLDivElement>(null);
@@ -589,7 +774,12 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
               </button>
             </div>
           </div>
-          <TravelerBar trip={trip} currentUser={currentUser} onUpdateTravelers={onUpdateTravelers} />
+          <TravelerBar
+            trip={trip}
+            currentUser={currentUser}
+            onUpdateTravelers={onUpdateTravelers}
+            onOpenTravelerManager={onOpenTravelerManager}
+          />
         </Glass>
         <SummaryCards trip={trip} total={total} top={stats[0]} budget={budget} summary={summary} />
         <div className="grid gap-5 lg:grid-cols-2">

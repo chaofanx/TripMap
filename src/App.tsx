@@ -25,6 +25,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { Glass } from '@/components/glass/glass';
@@ -150,6 +151,11 @@ const CostsView = lazy(() =>
     default: m.CostsView,
   }))
 );
+const TravelerManagerModal = lazy(() =>
+  import('./components/TravelerManagerModal').then((m) => ({
+    default: m.TravelerManagerModal,
+  }))
+);
 
 const VALID_WORKSPACE_TABS: ReadonlySet<TripWorkspaceTab> = new Set([
   'plan',
@@ -252,7 +258,9 @@ export function App() {
   const [keyModalInitialTab, setKeyModalInitialTab] = useState<'amap' | 'flight' | 'llm'>('amap');
   const [showFlightModal, setShowFlightModal] = useState(false);
   const [showAiPlannerModal, setShowAiPlannerModal] = useState(false);
+  const [aiPlannerMinimized, setAiPlannerMinimized] = useState(false);
   const [aiPlannerDayId, setAiPlannerDayId] = useState<string>('');
+  const [showTravelerModal, setShowTravelerModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showNewTripModal, setShowNewTripModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -272,7 +280,7 @@ export function App() {
     before: TripDay; after: TripDay; places: PlaceItem[];
   } | null>(null);
   const busyEditing = Boolean(routeEdits || refreshingRoutes || editingPlaceState || expenseModalState ||
-    showAiPlannerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
+    (showAiPlannerModal && !aiPlannerMinimized) || showTravelerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
   const handleCloudInstalled = useCallback(() => { setUndo(null); setPreview(null); }, []);
   const handleWorkspaceLoaded = useCallback(() => setFocusedDayId('all'), []);
   const {
@@ -1560,17 +1568,33 @@ export function App() {
       }
     };
 
+  const openAiPlanner = (dayId?: string) => {
+    if (showAiPlannerModal && aiPlannerMinimized) {
+      setAiPlannerMinimized(false);
+      return;
+    }
+    setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
+    setAiPlannerMinimized(false);
+    setShowAiPlannerModal(true);
+  };
+
   const planningModals = (
     <>
       <DayPlannerModal
         isOpen={showAiPlannerModal}
+        minimized={aiPlannerMinimized}
         trip={activeTrip}
         config={config}
         userId={currentUser?.id || ''}
         initialDayId={aiPlannerDayId}
-        onClose={() => setShowAiPlannerModal(false)}
+        onClose={() => {
+          setShowAiPlannerModal(false);
+          setAiPlannerMinimized(false);
+        }}
+        onMinimizedChange={setAiPlannerMinimized}
         onOpenLlmSettings={() => {
           setShowAiPlannerModal(false);
+          setAiPlannerMinimized(false);
           setKeyModalInitialTab('llm');
           setShowKeyModal(true);
         }}
@@ -1579,6 +1603,24 @@ export function App() {
           setConfig(saved);
         }}
         onApply={editRoute(handleApplyAiPlan)}
+      />
+
+      <TravelerManagerModal
+        isOpen={showTravelerModal}
+        trip={activeTrip}
+        currentUser={
+          currentUser
+            ? { id: currentUser.id, displayName: currentUser.displayName }
+            : null
+        }
+        onClose={() => setShowTravelerModal(false)}
+        onSave={(travelers, travelersCount) =>
+          updateActiveTrip((prev) => ({
+            ...prev,
+            travelers,
+            travelersCount: Math.max(1, travelersCount),
+          }))
+        }
       />
 
       <BatchImportModal
@@ -1620,10 +1662,8 @@ export function App() {
           }
           onPick={editRoute(handleMapPickPoint)}
           onBatch={() => setShowBatchModal(true)}
-          onPlan={id => {
-            setAiPlannerDayId(id);
-            setShowAiPlannerModal(true);
-          }}
+          onPlan={id => openAiPlanner(id)}
+          onOpenTravelerManager={() => setShowTravelerModal(true)}
           onAddDay={handleAddDay}
           onDate={(id, date) => updateActiveTrip(t => ({
             ...t,
@@ -1950,6 +1990,8 @@ export function App() {
                         setFocusedDayId('all');
                         setSelectedPlaceId(null);
                         setShowTripMenu(false);
+                        setShowAiPlannerModal(false);
+                        setAiPlannerMinimized(false);
                         navigate(`/trip/${encodeURIComponent(t.id)}`);
                       }}
                     >
@@ -2010,8 +2052,21 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setShowTravelerModal(true)}
+              title="管理同行人昵称、备注与色标"
+              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-[#4A6FA5]" />
+              <span className="hidden xl:inline">同行人</span>
+              <span className="text-[11px] text-slate-500 tabular-nums">
+                {activeTrip.travelers?.length || activeTrip.travelersCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowNewTripModal(true)}
-              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold hidden xl:inline-flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold hidden 2xl:inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-[#4A6FA5]" /> 新建
             </button>
@@ -2057,21 +2112,28 @@ export function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setAiPlannerDayId(
+              onClick={() =>
+                openAiPlanner(
                   focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
-                );
-                setShowAiPlannerModal(true);
-              }}
-              className="px-2.5 py-1.5 rounded-full glass-btn text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                )
+              }
+              className={`px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                showAiPlannerModal && aiPlannerMinimized
+                  ? 'glass-btn-active'
+                  : 'glass-btn'
+              }`}
               title={
-                isLlmConfigured(config)
+                showAiPlannerModal && aiPlannerMinimized
+                  ? '恢复已收起的 AI 规划窗口'
+                  : isLlmConfigured(config)
                   ? `当前模型：${config.llmModel}，点击用 AI 规划行程`
                   : '使用 AI 规划当日空白时段与交通方式'
               }
             >
               <Sparkles className="w-3.5 h-3.5 text-[#4A6FA5]" />
-              <span className="hidden lg:inline">AI 规划</span>
+              <span className="hidden lg:inline">
+                {showAiPlannerModal && aiPlannerMinimized ? 'AI 规划中' : 'AI 规划'}
+              </span>
             </button>
 
             <button
@@ -2223,10 +2285,7 @@ export function App() {
                   }
                   config={config}
                   onOpenFlightManager={() => setShowFlightModal(true)}
-                  onOpenAiPlanner={(dayId) => {
-                    setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
-                    setShowAiPlannerModal(true);
-                  }}
+                  onOpenAiPlanner={(dayId) => openAiPlanner(dayId)}
                   onOpenAddExpense={(prefill) =>
                     setExpenseModalState({ expense: null, prefill: prefill || null })
                   }
@@ -2478,6 +2537,7 @@ export function App() {
                   setSelectedPlaceId(placeId);
                   setWorkspaceTab('plan');
                 }}
+                onOpenTravelerManager={() => setShowTravelerModal(true)}
               />
             )}
           </Suspense>

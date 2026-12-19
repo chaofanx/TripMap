@@ -113,6 +113,7 @@ interface MobileTripViewerProps {
   onRefreshAllRealRoutes: () => void;
   onSaveBookings: (bookings: TripBookingItem[]) => void;
   onSaveChecklists: (groups: TripChecklistGroup[]) => void;
+  onOpenTravelerManager?: () => void;
   userId: string;
   trip: TripPlan;
   trips: TripPlan[];
@@ -223,7 +224,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   onAdd, onSchedule, onEditPlace, onMove, onTransfer, onRemove, onPatch,
   onUpdateTravelers, onAddSettlement, onRemoveSettlement,
   onOpenFlightManager, onSaveExtraTransports, onUpdateSegmentPatch,
-  onRefreshAllRealRoutes, onSaveBookings, onSaveChecklists,
+  onRefreshAllRealRoutes, onSaveBookings, onSaveChecklists, onOpenTravelerManager,
   userId,
   trip,
   trips,
@@ -1093,6 +1094,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 onOpenAddExpense={onOpenAddExpense}
                 onOpenEditExpense={onOpenEditExpense}
                 onSelectPlace={(pid) => handleLocateOnMap(pid, 'all')}
+                onOpenTravelerManager={onOpenTravelerManager}
               />
             </Suspense>
           </div>

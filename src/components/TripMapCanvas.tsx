@@ -334,12 +334,26 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (!group) return;
     group.clearLayers();
 
+    const focusedDay =
+      focusedDayId === 'all'
+        ? null
+        : trip.days.find((d) => d.id === focusedDayId) || null;
     trip.places.forEach((p) => {
       if (p.category !== 'hotel' || !p.radiusCircles?.length) return;
       if (activeCategories.length > 0 && !activeCategories.includes('hotel')) {
         return;
       }
-      if (hideCandidates && p.priority === 'candidate' && !placeScheduleBadges[p.id]) {
+      const schedules = placeScheduleBadges[p.id] || [];
+      if (
+        focusedDay &&
+        selectedPlaceId !== p.id &&
+        focusedDay.stayHotelId !== p.id &&
+        schedules.length > 0 &&
+        !schedules.some((s) => s.dayId === focusedDay.id)
+      ) {
+        return;
+      }
+      if (hideCandidates && p.priority === 'candidate' && schedules.length === 0) {
         return;
       }
 
@@ -370,7 +384,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         }).addTo(group);
       });
     });
-  }, [trip.places, hideCandidates, placeScheduleBadges, activeCategories]);
+  }, [
+    trip.places,
+    trip.days,
+    focusedDayId,
+    selectedPlaceId,
+    hideCandidates,
+    placeScheduleBadges,
+    activeCategories,
+  ]);
 
   // Render Daily Ordered Routes & Midpoint Transport Badges
   useEffect(() => {
@@ -381,15 +403,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     const orderedDays =
       focusedDayId === 'all'
         ? trip.days
-        : [
-            ...trip.days.filter((d) => d.id !== focusedDayId),
-            ...trip.days.filter((d) => d.id === focusedDayId),
-          ];
+        : trip.days.filter((d) => d.id === focusedDayId);
 
     orderedDays.forEach((day: TripDay) => {
-      const isFocused = focusedDayId === 'all' || day.id === focusedDayId;
-      const lineOpacity = isFocused ? 0.92 : 0.22;
-      const lineWeight = isFocused ? 4.5 : 2.5;
+      const lineOpacity = 0.92;
+      const lineWeight = 4.5;
 
       for (let i = 0; i < day.stops.length - 1; i++) {
         const fromStop = day.stops[i];
@@ -412,14 +430,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         }
 
         // White halo casing for crisp legibility on map roads
-        if (isFocused) {
-          L.polyline(pathCoords, {
-            color: '#FFFFFF',
-            weight: lineWeight + 3,
-            opacity: 0.85,
-            interactive: false,
-          }).addTo(group);
-        }
+        L.polyline(pathCoords, {
+          color: '#FFFFFF',
+          weight: lineWeight + 3,
+          opacity: 0.85,
+          interactive: false,
+        }).addTo(group);
 
         const isDashed = mode === 'walk' || mode === 'flight' || mode === 'train';
         L.polyline(pathCoords, {
@@ -432,8 +448,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           interactive: false,
         }).addTo(group);
 
-        // Direction arrow + transport pill at midpoint when focused
-        if (isFocused && pathCoords.length >= 2) {
+        // Direction arrow + transport pill at midpoint
+        if (pathCoords.length >= 2) {
           const midIdx = Math.floor(pathCoords.length / 2);
           const midPt = pathCoords[midIdx];
           const prevPt = pathCoords[Math.max(0, midIdx - 1)];
@@ -496,10 +512,17 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           : schedules.filter((s) => s.dayId === focusedDayId);
 
       const backup = alternatives.has(place.id) && !focusedMatches.length;
-      const dimmed = backup ||
+      if (
         focusedDayId !== 'all' &&
         schedules.length > 0 &&
-        focusedMatches.length === 0;
+        focusedMatches.length === 0 &&
+        !backup &&
+        !isSelected
+      ) {
+        return;
+      }
+
+      const dimmed = backup;
 
       const meta = CATEGORY_META[place.category];
 
@@ -574,11 +597,19 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   const handleFitAll = () => {
     const map = mapRef.current;
     if (!map || trip.places.length === 0) return;
+    let targetPlaces = trip.places;
+    if (focusedDayId !== 'all') {
+      const day = trip.days.find((d) => d.id === focusedDayId);
+      const dayPlaces = (day?.stops || [])
+        .map((s) => placeById[s.placeId])
+        .filter(Boolean);
+      if (dayPlaces.length > 0) targetPlaces = dayPlaces;
+    }
     const visiblePlaces =
       activeCategories.length > 0
-        ? trip.places.filter((p) => activeCategories.includes(p.category))
-        : trip.places;
-    const pts = (visiblePlaces.length > 0 ? visiblePlaces : trip.places).map(
+        ? targetPlaces.filter((p) => activeCategories.includes(p.category))
+        : targetPlaces;
+    const pts = (visiblePlaces.length > 0 ? visiblePlaces : targetPlaces).map(
       (p) => [p.lat, p.lng] as [number, number]
     );
     const bounds = L.latLngBounds(pts);
