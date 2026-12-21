@@ -469,7 +469,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-xl bg-[#4A6FA5]/12 text-[#4A6FA5] flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-xl bg-accent/12 text-accent flex items-center justify-center shrink-0">
             <Users className="w-4 h-4" />
           </span>
           <div className="min-w-0">
@@ -477,7 +477,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
               <h2 className="text-base font-bold text-slate-900 leading-tight">
                 同行人与协作
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#4A6FA5]/12 text-[#2E4D7B]">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent/12 text-accent-soft-foreground">
                 {effectiveRole === 'owner'
                   ? '行程创建者'
                   : effectiveRole === 'admin'
@@ -519,11 +519,11 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
         {/* Section 1: General Trip Invite (Trip Admin Only) */}
         {isTripAdmin && (
-          <section className="rounded-2xl border border-[#4A6FA5]/20 bg-[#4A6FA5]/[0.05] p-3.5 space-y-2.5">
+          <section className="rounded-2xl border border-accent/20 bg-accent/[0.05] p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <Link2 className="w-3.5 h-3.5 text-accent" />
                   邀请熟人加入本行程
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
@@ -561,7 +561,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                         <span className="font-semibold text-slate-800">
                           行程通用邀请
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#4A6FA5]/12 text-[#2E4D7B] text-[10px] font-medium">
+                        <span className="px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-medium">
                           多人可用 · 已加入 {inv.useCount} 次
                         </span>
                         {!inv.allowSignup && (
@@ -656,7 +656,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                   key={member.id}
                   className={`rounded-2xl border p-3 space-y-2 ${
                     isSelfTraveler
-                      ? 'border-[#4A6FA5]/35 bg-[#4A6FA5]/[0.06]'
+                      ? 'border-accent/35 bg-accent/[0.06]'
                       : 'border-white/75 bg-white/55'
                   }`}
                 >
@@ -747,7 +747,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                         <>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-800 font-semibold">
                             {isOwnerTraveler && <Crown className="w-3 h-3 text-amber-600" />}
-                            {boundRole === 'admin' && <Shield className="w-3 h-3 text-[#4A6FA5]" />}
+                            {boundRole === 'admin' && <Shield className="w-3 h-3 text-accent" />}
                             @{boundAccount?.username || '已绑定账号'}
                             {isSelfTraveler ? '（我）' : ''}
                           </span>
@@ -755,7 +755,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                             <span className="text-[10px] text-amber-700 font-medium">创建者</span>
                           )}
                           {boundRole === 'admin' && (
-                            <span className="text-[10px] text-[#2E4D7B] font-medium">行程管理员</span>
+                            <span className="text-[10px] text-accent-soft-foreground font-medium">行程管理员</span>
                           )}
                         </>
                       ) : pendingInvite ? (
@@ -865,7 +865,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                                 type="button"
                                 isDisabled={collabBusy === `invite_${member.id}`}
                                 onPress={() => void handleCreateTravelerInvite(member)}
-                                className="text-[11px] h-6 px-2 gap-1 text-[#2E4D7B]"
+                                className="text-[11px] h-6 px-2 gap-1 text-accent-soft-foreground"
                               >
                                 {collabBusy === `invite_${member.id}` ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -936,7 +936,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
               <Button variant="ghost" size="sm"
                 type="button"
                 onPress={handleAddCurrentUser}
-                className="text-[11px] font-semibold text-[#2E4D7B] hover:underline inline-flex items-center gap-0.5"
+                className="text-[11px] font-semibold text-accent-soft-foreground hover:underline inline-flex items-center gap-0.5"
               >
                 <Plus className="w-3 h-3" /> 引入当前账号 ({currentUser.displayName})
               </Button>

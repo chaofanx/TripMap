@@ -114,7 +114,7 @@ export function TripSharePanel({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16 text-slate-600 gap-2 text-sm">
-        <Loader2 className="w-4 h-4 animate-spin text-[#4A6FA5]" />
+        <Loader2 className="w-4 h-4 animate-spin text-accent" />
         正在读取公开分享状态...
       </div>
     );
@@ -129,7 +129,7 @@ export function TripSharePanel({
               className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                 share
                   ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/25'
-                  : 'bg-[#4A6FA5]/12 text-[#2E4D7B] border border-[#4A6FA5]/20'
+                  : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
               }`}
             >
               <Globe className="w-5 h-5" />
@@ -156,8 +156,8 @@ export function TripSharePanel({
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#4A6FA5]/[0.07] border border-[#4A6FA5]/18 px-4 py-3 text-xs text-slate-700 space-y-1.5">
-          <div className="font-semibold text-[#2E4D7B] flex items-center gap-1.5">
+        <div className="rounded-2xl bg-accent/[0.07] border border-accent/18 px-4 py-3 text-xs text-slate-700 space-y-1.5">
+          <div className="font-semibold text-accent-soft-foreground flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4" />
             自动物理剥离的隐私数据（白名单脱敏）
           </div>
@@ -193,7 +193,7 @@ export function TripSharePanel({
                   readOnly
                   value={share.shareUrl}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 min-w-[220px] h-9 px-3 rounded-xl bg-white/80 border border-slate-300/80 text-xs font-mono text-slate-800 focus:outline-none focus:border-[#4A6FA5]"
+                  className="flex-1 min-w-[220px] h-9 px-3 rounded-xl bg-white/80 border border-slate-300/80 text-xs font-mono text-slate-800 focus:outline-none focus:border-accent"
                 />
                 <Button
                   variant="primary"

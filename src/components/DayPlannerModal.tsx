@@ -715,7 +715,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               : badgeAccent === 'action'
               ? 'border-amber-500/50 ring-2 ring-amber-500/22'
               : badgeAccent === 'thinking'
-              ? 'border-[#4A6FA5]/40'
+              ? 'border-accent/40'
               : 'border-white/80'
           }`}
         >
@@ -732,7 +732,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     : badgeAccent === 'action'
                     ? 'bg-amber-500/15 text-amber-700'
                     : badgeAccent === 'thinking'
-                    ? 'bg-[#4A6FA5]/14 text-[#2E4D7B]'
+                    ? 'bg-accent/14 text-accent-soft-foreground'
                     : 'bg-slate-900/[0.06] text-slate-600'
                 }`}
               >
@@ -771,7 +771,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               </span>
 
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-slate-900 truncate group-hover:text-[#2E4D7B] transition">
+                <div className="text-xs font-bold text-slate-900 truncate group-hover:text-accent-soft-foreground transition">
                   {badgeTitle}
                 </div>
                 <div className="text-[11px] text-slate-500 truncate mt-0.5">
@@ -814,7 +814,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           {stage === 'planning' && totalSelectedCount > 0 && (
             <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-900/[0.08] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#4A6FA5] transition-all duration-500"
+                className="h-full rounded-full bg-accent transition-all duration-500"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -910,7 +910,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
               <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
                 {replanContext ? (
-                  <div className="space-y-2 text-xs text-[#2E4D7B]">
+                  <div className="space-y-2 text-xs text-accent-soft-foreground">
                     <div className="flex items-center gap-2 font-semibold">
                       Day {orderedSelected[0]?.dayNumber} · {orderedSelected[0]?.date}
                       <WeatherBadge weather={replanContext.weather} />
@@ -1231,7 +1231,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                   onPress={() => onMinimizedChange(true)}
                   className="text-xs gap-1.5 shrink-0"
                 >
-                  <Minimize2 className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <Minimize2 className="w-3.5 h-3.5 text-accent" />
                   <span>后台规划，先逛逛地图</span>
                 </Button>
               )}
@@ -1420,7 +1420,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
             <Checkbox isSelected={s.order} onChange={() => toggle(day.id, 'order')}>
               <Checkbox.Content>
                 <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                <span className="text-xs text-[#2E4D7B]">按预览顺序调整剩余站点</span>
+                <span className="text-xs text-accent-soft-foreground">按预览顺序调整剩余站点</span>
               </Checkbox.Content>
             </Checkbox>
           )}

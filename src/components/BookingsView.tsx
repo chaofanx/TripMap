@@ -48,7 +48,7 @@ const statuses = {
 } as const;
 const statusKeys = Object.keys(statuses) as BookingStatus[];
 const input = 'w-full min-w-0 text-sm';
-const action = 'py-1 text-xs font-semibold text-[#4A6FA5] hover:underline';
+const action = 'py-1 text-xs font-semibold text-accent hover:underline';
 
 function webUrl(value?: string) {
   if (!value) return;
@@ -478,7 +478,7 @@ function BookingEditor({
             remove={(url) => update({ images: draft.images?.filter((image) => image !== url) })}
           />
           {canAutoRecord && (
-            <Checkbox className="flex items-center gap-2 rounded-2xl border border-[#4A6FA5]/20 bg-[#4A6FA5]/[0.06] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer"
+            <Checkbox className="flex items-center gap-2 rounded-2xl border border-accent/20 bg-accent/[0.06] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer"
               isSelected={syncExpense}
               onChange={selected => setSyncExpense(selected)}
             >
@@ -616,7 +616,7 @@ export const BookingsView = ({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-xl font-bold">
-            <CalendarCheck className="text-[#4A6FA5]" />
+            <CalendarCheck className="text-accent" />
             行程预订
           </h1>
           <Button
@@ -787,7 +787,7 @@ export const BookingsView = ({
                   className="shadow-surface flex min-w-0 flex-col gap-3 rounded-3xl p-5 wrap-anywhere"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-[#4A6FA5]/10 px-2 py-1 text-xs text-[#2C4A76]">
+                    <span className="rounded-lg bg-accent/10 px-2 py-1 text-xs text-[#2C4A76]">
                       {categories[item.category]}
                     </span>
                     <h3 className="font-bold">{item.title}</h3>

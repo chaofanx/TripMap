@@ -134,7 +134,7 @@ function GroupCard({
             'rounded-full px-2 py-1 text-xs tabular-nums ' +
             (done && done === scopedItems.length
               ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-[#4A6FA5]/10 text-[#2C4A76]')
+              : 'bg-accent/10 text-[#2C4A76]')
           }
         >
           {done}/{scopedItems.length}
@@ -368,7 +368,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold">
-            <ListChecks className="text-[#4A6FA5]" />
+            <ListChecks className="text-accent" />
             旅行清单
           </h1>
           <Button variant="secondary" size="sm"
@@ -402,7 +402,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                 )}
               </h2>
               {totalCount > 0 && (
-                <Button size="sm" variant="ghost" type="button" className="text-xs text-[#4A6FA5]"
+                <Button size="sm" variant="ghost" type="button" className="text-xs text-accent"
                   onPress={toggleAllSuggestions}>
                   {selectedCount === totalCount ? '全不选' : '全选'}
                 </Button>
@@ -500,7 +500,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
             aria-label="清单完成进度"
             value={done}
             max={items.length || 1}
-            className="block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-[#4A6FA5] accent-[#4A6FA5]"
+            className="block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent accent-accent"
           />
         </Surface>
         {creating && !full && (
@@ -553,7 +553,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
         )}
         {full && <p className="text-xs text-slate-500">已达 100 个分组上限</p>}
         {!groups.length && !creating && !suggestions && (
-          <div className="rounded-3xl border border-dashed border-[#4A6FA5]/40 bg-white/30 px-4 py-10 text-center">
+          <div className="rounded-3xl border border-dashed border-accent/40 bg-white/30 px-4 py-10 text-center">
             <h2 className="font-bold">从第一份旅行清单开始</h2>
             <p className="mt-2 text-sm text-slate-600">
               根据行程生成推荐清单，预览后添加，或新建自己的分组。

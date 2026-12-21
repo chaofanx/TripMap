@@ -598,7 +598,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     if (file) void readReceipt(file);
                     event.target.value = '';
                   }} />
-                  <Button type="button" size="sm" variant="secondary" className="text-[#2E4D7B]"
+                  <Button type="button" size="sm" variant="secondary" className="text-accent-soft-foreground"
                     onPress={() => receiptInput.current?.click()}>
                     <ScanLine size={16} />{reading ? '识别中…' : '识图填单'}
                   </Button>
@@ -613,7 +613,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 >
                   支出金额
                 </label>
-                <div className="flex items-center gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-field border border-[var(--field-border)] shadow-field focus-within:bg-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)] transition">
+                <div className="flex items-center gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-field border border-[var(--field-border)] shadow-field focus-within:bg-white/80 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgba(25,119,218,0.14)] transition">
                   <CurrencySelect compact label="支出币种" value={currency} onChange={code => {
                     setCurrency(code);
                     setRateError(false);
@@ -655,7 +655,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           </Button>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 rounded-xl bg-white/75 px-3 py-1.5 border border-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)] transition">
+                      <div className="flex items-center gap-2 rounded-xl bg-white/75 px-3 py-1.5 border border-white/80 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgba(25,119,218,0.14)] transition">
                         <span className="text-xs font-semibold text-slate-500 select-none shrink-0">
                           {unit(settlement).trim()}
                         </span>
@@ -671,7 +671,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                         />
                       </div>
                       {hasSettledInput && Number.isFinite(settledNumeric) && settledNumeric > 0 && (
-                        <p className="text-[11px] text-[#2E4D7B]">
+                        <p className="text-[11px] text-accent-soft-foreground">
                           已锁定按 {unit(settlement)}{roundMoney(settledNumeric).toFixed(2)} 入账
                           {Number.isFinite(amountNumeric) && amountNumeric > 0
                             ? `（折算 1 ${currency} ≈ ${Number((settledNumeric / amountNumeric).toPrecision(6))} ${settlement}）`
@@ -680,7 +680,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                         </p>
                       )}
                       {!hasSettledInput && preserveForeignLock && expense?.settled && (
-                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#2E4D7B]">
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-accent-soft-foreground">
                           <span>
                             当前保留原实付锁定 {unit(expense.settled.currency)}{expense.settled.amount.toFixed(2)}；填写将改按 {settlement} 锁定
                           </span>

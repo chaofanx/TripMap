@@ -256,7 +256,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                  <MapIcon className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <MapIcon className="w-3.5 h-3.5 text-accent" />
                   高德地图
                 </div>
                 <div
@@ -270,7 +270,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                  <Bot className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <Bot className="w-3.5 h-3.5 text-accent" />
                   AI 排程
                 </div>
                 <div
@@ -285,7 +285,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                  <Plane className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <Plane className="w-3.5 h-3.5 text-accent" />
                   航班查询
                 </div>
                 <div

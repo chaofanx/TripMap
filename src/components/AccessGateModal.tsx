@@ -483,7 +483,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
         {/* 1. Post-Signup Passkey Promotion */}
         {promotedUser ? (
           <div className="p-7 space-y-5 text-center">
-            <div className="w-14 h-14 rounded-2xl bg-[#4A6FA5]/12 border border-[#4A6FA5]/25 text-[#2E4D7B] flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-accent/12 border border-accent/25 text-accent-soft-foreground flex items-center justify-center mx-auto">
               <Fingerprint className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
@@ -546,7 +546,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
           <div className="p-7 space-y-4">
             {inviteLoading ? (
               <div className="py-10 flex flex-col items-center gap-2.5 text-slate-600">
-                <Loader2 className="w-6 h-6 animate-spin text-[#4A6FA5]" />
+                <Loader2 className="w-6 h-6 animate-spin text-accent" />
                 <span className="text-xs font-medium">正在验证邀请链接...</span>
               </div>
             ) : !inviteInfo?.valid ? (
@@ -599,9 +599,9 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             ) : currentUser && inviteInfo.tripId ? (
               /* 3b. Logged-in User Accepting a Trip Invite */
               <div className="space-y-4">
-                <div className="rounded-2xl bg-[#4A6FA5]/10 border border-[#4A6FA5]/20 p-4 space-y-2 text-xs text-slate-800">
+                <div className="rounded-2xl bg-accent/10 border border-accent/20 p-4 space-y-2 text-xs text-slate-800">
                   <div className="flex items-start gap-2.5">
-                    <UserPlus className="w-4 h-4 text-[#4A6FA5] shrink-0 mt-0.5" />
+                    <UserPlus className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p>
                         <strong>{inviteInfo.inviterName}</strong> 邀请你加入行程{' '}
@@ -653,8 +653,8 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             ) : (
               /* 3c. Unauthenticated Member Invite Join (site invite OR trip invite) */
               <div className="space-y-4">
-                <div className="flex items-start gap-2.5 rounded-2xl bg-[#4A6FA5]/10 border border-[#4A6FA5]/20 px-3.5 py-3 text-xs text-slate-800">
-                  <UserPlus className="w-4 h-4 text-[#4A6FA5] shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2.5 rounded-2xl bg-accent/10 border border-accent/20 px-3.5 py-3 text-xs text-slate-800">
+                  <UserPlus className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     {inviteInfo.tripId ? (
                       <>
@@ -691,7 +691,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <UserPlus className="size-3.5 m-0 text-[#4A6FA5]" />
+                      <UserPlus className="size-3.5 m-0 text-accent" />
                       新用户注册加入
                     </Button>
                     <Button variant="ghost"
@@ -830,7 +830,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          <Fingerprint className="size-3.5 m-0 text-[#4A6FA5]" />
+                          <Fingerprint className="size-3.5 m-0 text-accent" />
                           面容/指纹免密
                         </Button>
                         <Button variant="ghost"
@@ -977,7 +977,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
           <div className="p-7 space-y-4">
             <div className="space-y-1">
               <h1 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[#4A6FA5]" />
+                <Sparkles className="w-4 h-4 text-accent" />
                 初始化管理员账号
               </h1>
               <p className="text-xs text-slate-600 leading-relaxed">

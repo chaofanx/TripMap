@@ -131,7 +131,7 @@ const expenseSplitEntrySchema = z.looseObject({
 const travelerSchema = z.looseObject({
   id: z.string().min(1).max(200),
   name: z.string().max(100).default(''),
-  color: z.string().max(40).default('#4A6FA5'),
+  color: z.string().max(40).default('#1977DA'),
   note: z.string().max(200).optional(),
   userId: z.string().max(200).optional(),
 });

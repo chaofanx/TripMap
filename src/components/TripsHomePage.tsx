@@ -74,6 +74,23 @@ function formatUpdatedAt(ts?: number): string {
   }
 }
 
+const TRIP_BANNER_GRADIENTS = [
+  'linear-gradient(125deg, #1677E8 0%, #0EA5E9 52%, #0CBDBB 100%)',
+  'linear-gradient(125deg, #F97316 0%, #FB923C 55%, #FBBF24 100%)',
+  'linear-gradient(125deg, #2563EB 0%, #4F46E5 58%, #38BDF8 100%)',
+  'linear-gradient(125deg, #0D9488 0%, #14B8A6 56%, #38BDF8 100%)',
+  'linear-gradient(125deg, #E11D48 0%, #FB7185 56%, #F59E0B 100%)',
+  'linear-gradient(125deg, #0284C7 0%, #06B6D4 58%, #34D399 100%)',
+];
+
+function getTripBannerGradient(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return TRIP_BANNER_GRADIENTS[hash % TRIP_BANNER_GRADIENTS.length];
+}
+
 export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   trips,
   tripRoles = {},
@@ -179,7 +196,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 <span className="font-bold tracking-tight text-sm sm:text-base text-slate-900 truncate">
                   TripMap
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/45 border border-white/65 text-slate-600 text-[11px] font-medium">
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200/70 text-sky-800 text-[11px] font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Prisma Postgres
                 </span>
@@ -201,7 +218,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 aria-label="导入 JSON" onPress={() => fileInputRef.current?.click()}
                 className="text-xs gap-1.5"
               >
-                <Upload className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                <Upload className="w-3.5 h-3.5 text-accent" />
                 <span className="hidden sm:inline">导入 JSON</span>
               </Button>
 
@@ -224,7 +241,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    hasAmapKey ? 'bg-emerald-500' : 'bg-[#B8925A]'
+                    hasAmapKey ? 'bg-emerald-500' : 'bg-amber-500'
                   }`}
                 />
                 <KeyRound className="w-3.5 h-3.5 text-slate-500" />
@@ -240,7 +257,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   aria-label="生成邀请链接、管理熟人成员"
                   className="hidden sm:inline-flex text-xs gap-1.5"
                 >
-                  <UserPlus className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                  <UserPlus className="w-3.5 h-3.5 text-accent" />
                   邀请熟人
                 </Button>
               )}
@@ -268,7 +285,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       className="w-6 h-6 rounded-full object-cover border border-white/80"
                     />
                   ) : (
-                    <span className="w-6 h-6 rounded-full bg-[#4A6FA5] text-white text-[11px] font-bold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-accent text-white text-[11px] font-bold flex items-center justify-center">
                       {currentUser.displayName.slice(0, 1).toUpperCase()}
                     </span>
                   )}
@@ -419,28 +436,53 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   ).length;
                   const role = tripRoles[trip.id] ?? 'owner';
                   const isShared = role !== 'owner';
+                  const phase = tripPhase(trip.days, today);
+                  const bannerBg = getTripBannerGradient(cities[0] || trip.id);
 
                   return (
                     <Card
                       key={trip.id}
-                      className={`gap-0 p-0 transition-all duration-200 flex flex-col overflow-hidden hover:-translate-y-0.5 ${
+                      className={`gap-0 p-0 bg-white transition-all duration-200 flex flex-col overflow-hidden hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-12px_rgba(25,119,218,0.18)] ${
                         isActive
-                          ? 'ring-1 ring-slate-900/18'
+                          ? 'ring-2 ring-accent/35'
                           : ''
                       }`}
                     >
-                      <div className="p-5 flex-1 flex flex-col gap-3">
-                        {/* City + Updated Time */}
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/55 border border-white/70 text-slate-800 text-[11px] font-semibold truncate max-w-[200px]">
-                            <MapPin className="w-3 h-3 text-slate-500 shrink-0" />
+                      {/* Sky Island Destination Banner */}
+                      <button
+                        type="button"
+                        onClick={() => onOpenTrip(trip.id)}
+                        className="w-full text-left relative px-4 py-3 text-white cursor-pointer select-none overflow-hidden"
+                        style={{ background: bannerBg }}
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 88% 18%, rgba(255,255,255,0.28), transparent 48%), radial-gradient(circle at 10% 110%, rgba(15,23,42,0.14), transparent 54%)',
+                          }}
+                        />
+                        <div className="relative z-10 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/22 backdrop-blur-md border border-white/35 text-white text-[11px] font-semibold truncate max-w-[200px]">
+                            <MapPin className="w-3 h-3 text-white shrink-0" />
                             {citiesLabel}
                           </span>
-                          <span className="text-[11px] text-slate-500 shrink-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-black/15 backdrop-blur-sm text-white text-[11px] font-semibold shrink-0">
+                            {phase.label}
+                          </span>
+                        </div>
+                        <div className="relative z-10 mt-2 flex items-center justify-between gap-2 text-[11px] text-white/90 font-medium">
+                          <span className="truncate">
+                            {trip.days[0]?.date || '日期待定'} · {trip.days.length}天 · {trip.travelersCount || 2}人
+                          </span>
+                          <span className="text-white/80 shrink-0">
                             {formatUpdatedAt(trip.updatedAt)}
                           </span>
                         </div>
+                      </button>
 
+                      <div className="p-4 sm:p-5 flex-1 flex flex-col gap-3">
                         {/* Title (or Inline Rename) */}
                         {renamingId === trip.id ? (
                           <form data-trip-draft
@@ -461,14 +503,14 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                             />
                             <Button variant="primary" size="sm"
                               type="submit"
-                              className="px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold min-w-0"
+                              className="px-2.5 py-1 text-xs font-semibold min-w-0"
                             >
                               保存
                             </Button>
                             <Button variant="ghost" size="sm"
                               type="button"
                               onPress={() => setRenamingId(null)}
-                              className="px-2 py-1 bg-white/60 text-slate-600 text-xs min-w-0"
+                              className="px-2 py-1 text-slate-600 text-xs min-w-0"
                             >
                               取消
                             </Button>
@@ -477,7 +519,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           <div className="flex items-start justify-between gap-2">
                             <h2
                               onClick={() => onOpenTrip(trip.id)}
-                              className="text-base font-bold tracking-tight text-slate-900 leading-snug cursor-pointer hover:text-slate-600 line-clamp-2 transition-colors"
+                              className="text-base font-bold tracking-tight text-slate-900 leading-snug cursor-pointer hover:text-accent line-clamp-2 transition-colors"
                             >
                               {trip.name}
                             </h2>
@@ -488,7 +530,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                                 setRenameDraft(trip.name);
                               }}
                               aria-label="重命名行程"
-                              className="p-1 text-slate-400 hover:text-slate-800 hover:bg-white/55 shrink-0 min-w-0"
+                              className="p-1 text-slate-400 hover:text-accent hover:bg-sky-50 shrink-0 min-w-0"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
@@ -497,29 +539,28 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
                         {/* Key Meta Tags */}
                         <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-                          <span className="rounded-lg bg-sky-100 text-sky-900 font-semibold px-2 py-1">{tripPhase(trip.days, today).label}</span>
                           {isShared && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#4A6FA5]/12 text-[#2E4D7B] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-accent-soft text-accent-soft-foreground font-semibold">
                               <Users className="w-3 h-3" />
                               {role === 'admin' ? '协作 · 管理员' : '协作行程'}
                             </span>
                           )}
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/45 border border-white/65 font-medium">
-                            <Calendar className="w-3 h-3 text-slate-400" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200/75 font-medium text-slate-700">
+                            <Calendar className="w-3 h-3 text-accent" />
                             {trip.days[0]?.date || '日期待定'} · {trip.days.length}天
                           </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/45 border border-white/65 font-medium">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200/75 font-medium text-slate-700">
                             <Users className="w-3 h-3 text-slate-400" />
                             {trip.travelersCount || 2}人
                           </span>
                           {trip.departureCity && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/45 border border-white/65 font-medium text-slate-700">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50/80 border border-sky-200/65 font-medium text-sky-900">
                               {isTrainTransport(
                                 trip.outboundFlight || trip.returnFlight
                               ) ? (
-                                <TrainFront className="w-3 h-3 text-slate-500" />
+                                <TrainFront className="w-3 h-3 text-accent" />
                               ) : (
-                                <PlaneTakeoff className="w-3 h-3 text-slate-500" />
+                                <PlaneTakeoff className="w-3 h-3 text-accent" />
                               )}
                               {trip.departureCity}出发
                               {trip.outboundFlight?.flightNo
@@ -530,8 +571,8 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         </div>
 
                         {/* Day Preview List */}
-                        <div className="bg-white/35 border border-white/55 rounded-xl p-2.5 space-y-1 text-[11px] flex-1">
-                          <div className="flex items-center justify-between text-slate-500 font-medium pb-1 border-b border-slate-900/[0.06]">
+                        <div className="bg-slate-50/85 border border-slate-200/70 rounded-xl p-2.5 space-y-1.5 text-[11px] flex-1">
+                          <div className="flex items-center justify-between text-slate-500 font-medium pb-1.5 border-b border-slate-200/70">
                             <span>收藏 {trip.places.length} 处 · 已排 {scheduledStops} 站</span>
                             <span>{hotelCount} 家住宿</span>
                           </div>
@@ -541,16 +582,16 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               className="flex items-center gap-1.5 text-slate-700"
                             >
                               <span
-                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: d.color }}
                               />
-                              <span className="font-semibold text-slate-800 shrink-0">
+                              <span className="font-semibold text-slate-900 shrink-0">
                                 D{d.dayNumber}
                               </span>
                               <span className="truncate flex-1">
                                 {d.title || '未命名'}
                               </span>
-                              <span className="text-[10px] text-slate-500 shrink-0">
+                              <span className="text-[10px] text-slate-500 shrink-0 tabular-nums">
                                 {d.stops.length}站
                               </span>
                             </div>
@@ -564,7 +605,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       </div>
 
                       {/* Card Footer Actions */}
-                      <div className="px-5 py-3 bg-white/22 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
+                      <div className="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-200/70 flex items-center justify-between gap-2">
                         <Button variant="primary" size="sm"
                           type="button"
                           onPress={() => onOpenTrip(trip.id)}

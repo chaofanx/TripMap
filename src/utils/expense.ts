@@ -51,8 +51,8 @@ export const EXPENSE_CATEGORIES: ExpenseCategoryMeta[] = [
     id: 'hotel',
     label: '住宿',
     emoji: '🏨',
-    color: '#4A6FA5',
-    softBg: 'rgba(74, 111, 165, 0.14)',
+    color: '#1977DA',
+    softBg: 'rgba(25, 119, 218, 0.13)',
     softText: '#2C4A76',
   },
   {

@@ -8,7 +8,7 @@ import type {
 } from '../types/trip';
 
 export const TRAVELER_PALETTE = [
-  '#4A6FA5', // mist blue
+  '#1977DA', // mist blue
   '#D97757', // terracotta
   '#2F8F83', // jade teal
   '#8B6BB8', // soft iris

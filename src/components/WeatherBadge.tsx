@@ -9,7 +9,7 @@ export function WeatherBadge({ weather }: { weather?: DayWeatherSummary }) {
   return (
     <span title={`白天${dayWeather} · 夜间${nightWeather}`}
       className={`shrink-0 rounded-full border border-white/70 px-2 py-1 text-[11px] font-medium backdrop-blur-md ${alert
-        ? 'bg-amber-100/70 text-amber-900' : 'bg-white/55 text-[#2E4D7B]'}`}>
+        ? 'bg-amber-100/70 text-amber-900' : 'bg-white/55 text-accent-soft-foreground'}`}>
       {icon} {dayWeather} {nightTemp && dayTemp && `${nightTemp}~${dayTemp}°`}
     </span>
   );

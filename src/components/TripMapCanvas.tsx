@@ -361,17 +361,17 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         const radiusMeters = km * 1000;
         L.circle([p.lat, p.lng], {
           radius: radiusMeters,
-          color: '#4A6FA5',
+          color: '#1977DA',
           weight: 1.6,
           dashArray: '6 5',
-          fillColor: '#4A6FA5',
+          fillColor: '#1977DA',
           fillOpacity: km === 1 ? 0.08 : km === 3 ? 0.05 : 0.03,
           interactive: false,
         }).addTo(group);
 
         // Place distance label at top edge of the circle (1 deg lat ~ 111.32 km)
         const edgeLat = p.lat + km / 111.32;
-        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(74,111,165,0.96);border:1px solid rgba(255,255,255,0.45);color:#fff;font-size:10px;font-weight:600;padding:1.5px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(30,41,59,0.16);">${escapeHtml(
+        const labelHtml = `<div style="transform:translate(-50%,-50%);white-space:nowrap;background:rgba(25,119,218,0.95);border:1px solid rgba(255,255,255,0.45);color:#fff;font-size:10px;font-weight:600;padding:1.5px 8px;border-radius:999px;box-shadow:0 2px 8px rgba(30,41,59,0.16);">${escapeHtml(
           p.name.slice(0, 6)
         )} · ${km}km</div>`;
         L.marker([edgeLat, p.lng], {
@@ -892,7 +892,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 aria-label={pickMode ? '点击地图落点 (ESC取消)' : '在地图上点击添加自定义地点'}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                   pickMode
-                    ? 'bg-accent text-accent-foreground shadow-sm ring-4 ring-[#4A6FA5]/20 hover:bg-accent-hover'
+                    ? 'bg-accent text-accent-foreground shadow-sm ring-4 ring-accent/20 hover:bg-accent-hover'
                     : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface hover:bg-surface-hover text-slate-800'
                 }`}
               >
@@ -964,7 +964,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
       {!mobileLayout && pickMode && (
         <div
-          className="absolute z-[500] bg-[#2E4D7B]/92 border border-white/25 backdrop-blur-xl text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg pointer-events-none"
+          className="absolute z-[500] bg-accent/92 border border-white/25 backdrop-blur-xl text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg pointer-events-none"
           style={{
             top: `${topInsetPx > 0 ? topInsetPx + 84 : 96}px`,
             left: `calc(${(leftInsetPx - rightInsetPx) / 2}px + 50%)`,
@@ -1066,7 +1066,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
           {selectedPlace.notes && (
             <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 sm:line-clamp-3 flex items-start gap-1.5">
-              <Lightbulb className="w-3.5 h-3.5 text-[#B8925A] shrink-0 mt-0.5" />
+              <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
               <span>{selectedPlace.notes}</span>
             </p>
           )}
@@ -1153,7 +1153,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   className="px-3 py-1.5 rounded-full text-xs font-semibold bg-default hover:bg-default-hover border border-white/75 text-slate-800 flex items-center gap-1 transition"
                   title="唤起高德地图查看详情或导航"
                 >
-                  <Navigation className="w-3.5 h-3.5 text-[#4A6FA5]" /> 导航
+                  <Navigation className="w-3.5 h-3.5 text-accent" /> 导航
                 </a>
               </>
             )}

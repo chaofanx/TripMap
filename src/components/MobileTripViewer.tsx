@@ -845,7 +845,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                         </span>
                                       )}
                                       <h3 className="text-sm font-semibold text-slate-900 leading-snug inline-flex items-center gap-1.5">
-                                        <CategoryIcon category={place.category} className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0" />
+                                        <CategoryIcon category={place.category} className="w-3.5 h-3.5 text-accent shrink-0" />
                                         <span>{place.name}{stop.locked && ' · 已锁定'}</span>
                                       </h3>
                                     </div>
@@ -874,7 +874,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                         </span>
                                       )}
                                       {place.images.length > 0 && (
-                                        <span className="text-[#4A6FA5] font-medium inline-flex items-center gap-0.5">
+                                        <span className="text-accent font-medium inline-flex items-center gap-0.5">
                                           <ImageIcon className="w-3 h-3" />
                                           {place.images.length}张攻略图
                                         </span>
@@ -897,15 +897,15 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                     ))}
 
                                     {stop.stopMemo && (
-                                      <p className="text-[11px] text-[#35527C] bg-[#4A6FA5]/[0.08] border border-[#4A6FA5]/15 px-2 py-1 rounded-lg flex items-start gap-1.5">
-                                        <Sparkles className="w-3 h-3 text-[#4A6FA5] shrink-0 mt-0.5" />
+                                      <p className="text-[11px] text-[#35527C] bg-accent/[0.08] border border-accent/15 px-2 py-1 rounded-lg flex items-start gap-1.5">
+                                        <Sparkles className="w-3 h-3 text-accent shrink-0 mt-0.5" />
                                         <span>{stop.stopMemo}</span>
                                       </p>
                                     )}
 
                                     {place.notes && (
                                       <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed flex items-start gap-1.5">
-                                        <Lightbulb className="w-3 h-3 text-[#B8925A] shrink-0 mt-0.5" />
+                                        <Lightbulb className="w-3 h-3 text-amber-500 shrink-0 mt-0.5" />
                                         <span>{place.notes}</span>
                                       </p>
                                     )}
@@ -994,7 +994,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                         {formatDuration(seg.durationMinutes)}
                                       </span>
                                       {seg.cost > 0 && (
-                                        <span className="text-[#2E4D7B] font-semibold tabular-nums">
+                                        <span className="text-accent-soft-foreground font-semibold tabular-nums">
                                           · ¥{seg.cost}
                                         </span>
                                       )}
@@ -1110,7 +1110,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             <Suspense
               fallback={
                 <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#4A6FA5]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-accent" />
                   正在加载费用页…
                 </div>
               }
@@ -1190,7 +1190,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             <Suspense
               fallback={
                 <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#4A6FA5]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-accent" />
                   正在加载…
                 </div>
               }
@@ -1238,7 +1238,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   <Surface className="shadow-surface rounded-2xl p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <h2 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <HotelIcon className="w-4 h-4 text-[#4A6FA5]" />
+                        <HotelIcon className="w-4 h-4 text-accent" />
                         住宿安排与候选酒店 ({hotels.length})
                       </h2>
                     </div>
@@ -1257,7 +1257,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                               key={h.id}
                               className={`rounded-xl border p-3 space-y-2 ${
                                 assignedDays.length > 0
-                                  ? 'border-[#4A6FA5]/30 bg-white/58'
+                                  ? 'border-accent/30 bg-white/58'
                                   : 'border-white/65 bg-white/40'
                               }`}
                             >
@@ -1293,7 +1293,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   )}
                                 </div>
                                 <div className="text-right shrink-0">
-                                  <div className="text-sm font-bold text-[#2E4D7B] tabular-nums">
+                                  <div className="text-sm font-bold text-accent-soft-foreground tabular-nums">
                                     {h.cost ? `¥${h.cost}` : '待定'}
                                   </div>
                                   <div className="text-[10px] text-slate-400">每晚</div>
@@ -1310,7 +1310,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   </span>
                                   <span>
                                     3km 内{' '}
-                                    <strong className="text-[#2E4D7B] tabular-nums">
+                                    <strong className="text-accent-soft-foreground tabular-nums">
                                       {m.within3km}/{coreSpots.length}
                                     </strong>
                                   </span>
@@ -1361,7 +1361,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           className="fixed inset-x-0 bottom-0 h-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[950] pointer-events-none"
           style={{
             background:
-              'linear-gradient(to top, #e6ecf3 0%, rgba(230, 236, 243, 0.92) 40%, rgba(230, 236, 243, 0) 100%)',
+              'linear-gradient(to top, #f4f8fc 0%, rgba(244, 248, 252, 0.92) 40%, rgba(244, 248, 252, 0) 100%)',
           }}
         />
       )}
@@ -1369,7 +1369,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       {/* Bottom Tab Bar */}
       <div className="fixed inset-x-0 bottom-[calc(0.625rem+env(safe-area-inset-bottom,0px))] px-3 z-[1000] pointer-events-none bg-transparent">
         <Surface
-          className="shadow-surface pointer-events-auto rounded-2xl grid grid-cols-5 gap-1 p-1"
+          className="tripmap-map-float shadow-surface pointer-events-auto rounded-2xl grid grid-cols-5 gap-1 p-1"
         >
           {(
             [
@@ -1387,8 +1387,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               onPress={() => handleSwitchTab(id)}
               className={`w-full h-auto min-h-[52px] px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] leading-tight font-semibold transition cursor-pointer ${
                 activeTab === id
-                  ? 'bg-white/75 text-slate-900 shadow-2xs'
-                  : 'text-slate-500'
+                  ? 'bg-accent-soft text-accent shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               <Icon className="size-5 m-0" />

@@ -50,7 +50,7 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
   return (
     <Surface className="shadow-surface rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
       <div className="flex items-center gap-2">
-        <strong className="mr-auto text-[#2E4D7B]">{preview ? '路书预览' : '下一站'} · D{day.dayNumber} {day.date}</strong>
+        <strong className="mr-auto text-accent-soft-foreground">{preview ? '路书预览' : '下一站'} · D{day.dayNumber} {day.date}</strong>
         <span>同行 {arrived.size}/{day.stops.length}</span>
         {!preview && arrived.size > 0 && onResetDayArrivals && <Button variant="ghost" size="sm" type="button" className="py-1 font-semibold" onPress={() => onResetDayArrivals([...arrived])}>重置</Button>}
       </div>
@@ -84,7 +84,7 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
       ) : <p>{day.stops.length ? '当天行程已完成' : '当天暂无正式安排'}</p>}
       {!preview && arrived.size > 0 && (
         <details>
-          <summary className="cursor-pointer text-[#2E4D7B]">已到达 · 点击查看或取消</summary>
+          <summary className="cursor-pointer text-accent-soft-foreground">已到达 · 点击查看或取消</summary>
           {day.stops.filter(s => arrived.has(s.id)).map(s => (
             <div key={s.id} className="flex items-center justify-between gap-2">
               <span className="truncate">{s.timeSlot} {places[s.placeId]?.name}</span>
@@ -95,11 +95,11 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
       )}
       {!preview && stop && onOpenPlanB && (
         <div className="flex flex-wrap items-center gap-1 border-t border-white/70 pt-2">
-          <Button size="sm" variant="ghost" className="w-full text-[#2E4D7B] font-semibold"
+          <Button size="sm" variant="ghost" className="w-full text-accent-soft-foreground font-semibold"
             onPress={() => onOpenPlanB(day.id)}>调整剩余行程</Button>
           {(Object.keys(planBPresets) as PlanBPreset[]).map(preset => (
             <Button key={preset} size="sm" variant="ghost"
-              className="flex-1 min-w-0 rounded-full border border-white/70 bg-white/45 backdrop-blur-md text-[11px] text-[#2E4D7B]"
+              className="flex-1 min-w-0 rounded-full border border-white/70 bg-white/45 backdrop-blur-md text-[11px] text-accent-soft-foreground"
               onPress={() => onOpenPlanB(day.id, preset)}>{planBPresets[preset].label}</Button>
           ))}
         </div>

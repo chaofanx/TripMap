@@ -172,12 +172,12 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
   return (
     <Surface
-      className="shadow-surface w-[292px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
+      className="tripmap-map-float shadow-surface w-[292px] shrink-0 rounded-2xl flex flex-col h-full select-none overflow-hidden"
     >
       {/* Header + Integrated Search & Quick Add */}
       <div
         ref={searchAreaRef}
-        className="px-3.5 py-3 border-b border-slate-900/[0.06] bg-white/18 space-y-2.5 relative"
+        className="px-3.5 py-3 border-b border-slate-200/70 bg-white/65 space-y-2.5 relative"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -188,7 +188,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               {places.length}
             </span>
             {unscheduledCount > 0 && (
-              <span className="text-[10px] font-medium text-slate-600 bg-white/55 border border-white/70 px-1.5 py-0.5 rounded-md">
+              <span className="text-[10px] font-semibold text-accent-soft-foreground bg-accent-soft border border-accent/15 px-1.5 py-0.5 rounded-md">
                 {unscheduledCount} 待排
               </span>
             )}
@@ -203,9 +203,9 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   setShowCityPopover((v) => !v);
                 }}
                 aria-label="切换搜索城市范围或增删目的地城市（支持 1～5 个）"
-                className="gap-1 text-[11px] hover:text-[#2E4D7B]"
+                className="gap-1 text-[11px] hover:text-accent-soft-foreground"
               >
-                <MapPin className="w-3 h-3 text-[#4A6FA5] shrink-0" />
+                <MapPin className="w-3 h-3 text-accent shrink-0" />
                 <span className="max-w-[70px] truncate">
                   {search.searchScopeCity !== 'all'
                     ? search.searchScopeCity
@@ -235,9 +235,9 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           <Button variant="primary" size="sm"
             type="button"
             onPress={onOpenBatchModal}
-            className="w-full min-w-0 px-2 text-[11px] flex gap-1"
+            className="tripmap-ai-btn w-full min-w-0 px-2 text-[11px] flex gap-1"
           >
-            <Sparkles className="size-3.5 m-0 shrink-0" />
+            <Sparkles className="size-3.5 m-0 shrink-0 text-white" />
             <span>AI 智能导入</span>
           </Button>
           {onTogglePickMode ? (
@@ -248,7 +248,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             >
               <MapPinPlus
                 className={`size-3.5 m-0 shrink-0 ${
-                  pickMode ? 'text-white' : 'text-[#4A6FA5]'
+                  pickMode ? 'text-white' : 'text-accent'
                 }`}
               />
               <span>{pickMode ? '点击地图落点' : '地图标点'}</span>
@@ -262,7 +262,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
         {search && (
           <form
             onSubmit={search.onRunSearch}
-            className="flex items-center bg-white/55 focus-within:bg-white/85 focus-within:ring-2 focus-within:ring-[#4A6FA5]/20 border border-white/75 rounded-xl px-2.5 py-1 transition"
+            className="flex items-center bg-white/55 focus-within:bg-white/85 focus-within:ring-2 focus-within:ring-accent/20 border border-white/75 rounded-xl px-2.5 py-1 transition"
           >
             <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1.5" />
             <Input
@@ -355,7 +355,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     key={c}
                     className={`inline-flex items-center rounded-lg border text-[11px] font-semibold overflow-hidden ${
                       isScoped
-                        ? 'bg-[#4A6FA5] text-white border-[#4A6FA5]'
+                        ? 'bg-accent text-white border-accent'
                         : 'bg-white/70 text-slate-800 border-slate-200'
                     }`}
                   >
@@ -436,7 +436,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         key={hc.name}
                         type="button"
                         onPress={() => search.onAddTripCity(hc.name)}
-                        className="px-2 py-0.5 bg-slate-100 hover:bg-[#4A6FA5]/15 hover:text-[#2E4D7B] text-[10px] text-slate-600 min-w-0"
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-accent/15 hover:text-accent-soft-foreground text-[10px] text-slate-600 min-w-0"
                       >
                         +{hc.name}
                       </Button>
@@ -505,7 +505,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   <div className="flex items-center gap-1.5 min-w-0">
                     <CategoryIcon
                       category={poi.category}
-                      className="w-3.5 h-3.5 text-[#4A6FA5] shrink-0"
+                      className="w-3.5 h-3.5 text-accent shrink-0"
                     />
                     <span className="text-xs font-semibold text-slate-800 truncate flex-1">
                       {poi.name}
@@ -574,7 +574,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             aria-label="仅看标记为「必去」的地点"
             className={`h-7 px-2.5 rounded-full text-[11px] font-medium cursor-pointer inline-flex items-center gap-0.5 border ${
               onlyMustGo
-                ? 'bg-warning-soft text-warning-soft-foreground border-[#B8925A]/30'
+                ? 'bg-warning-soft text-warning-soft-foreground border-warning/35'
                 : 'bg-default hover:bg-default-hover text-slate-700 border-white/75'
             }`}
           >
@@ -582,7 +582,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           </Button>
           <Button variant="ghost" size="sm" type="button" aria-pressed={sortByVotes}
             onPress={() => setSortByVotes(v => !v)}
-            className="h-7 gap-1 rounded-full px-2.5 text-[11px] text-slate-600 aria-pressed:bg-[#4A6FA5]/15 aria-pressed:text-[#2E4D7B]">
+            className="h-7 gap-1 rounded-full px-2.5 text-[11px] text-slate-600 aria-pressed:bg-accent/15 aria-pressed:text-accent-soft-foreground">
             <Heart size={12} /> 按想去排序
           </Button>
         </div>
@@ -592,7 +592,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
       <div className="px-3.5 py-1.5 border-b border-slate-900/[0.05] text-[10px] text-slate-500 flex items-center justify-between">
         <span>拖动卡片或左侧手柄到日程，自动连线</span>
         {filteredPlaces.length !== places.length && (
-          <span className="tabular-nums font-medium text-[#2E4D7B]">
+          <span className="tabular-nums font-medium text-accent-soft-foreground">
             显示 {filteredPlaces.length}/{places.length}
           </span>
         )}
@@ -628,7 +628,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 onClick={() => onSelectPlace(place.id)}
                 className={`group rounded-xl p-2.5 border transition cursor-pointer ${
                   isSelected
-                    ? 'border-[#4A6FA5]/45 bg-white/82 shadow-sm'
+                    ? 'border-accent/45 bg-white/82 shadow-sm'
                     : 'border-white/60 bg-white/44 hover:bg-white/68 hover:border-white/80'
                 }`}
               >
@@ -689,7 +689,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                       )}
 
                       {daysUsed.length > 0 ? (
-                        <span className="text-[10px] px-1.5 rounded-full bg-[#4A6FA5]/12 text-[#2E4D7B] font-semibold">
+                        <span className="text-[10px] px-1.5 rounded-full bg-accent/12 text-accent-soft-foreground font-semibold">
                           D{daysUsed.join(',D')}
                         </span>
                       ) : (
@@ -709,7 +709,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                       e.stopPropagation();
                       onEditPlace(place);
                     }}
-                    className="text-[11px] text-slate-500 hover:text-[#2E4D7B] inline-flex items-center gap-0.5"
+                    className="text-[11px] text-slate-500 hover:text-accent-soft-foreground inline-flex items-center gap-0.5"
                   >
                     <Pencil className="w-3 h-3" /> 详情
                   </Button>
@@ -717,7 +717,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                   {targetDay && (
                     <Button variant="ghost" size="sm"
                       type="button"
-                      className="text-[11px] font-semibold text-[#2E4D7B] hover:underline"
+                      className="text-[11px] font-semibold text-accent-soft-foreground hover:underline"
                       onClick={(e) => {
                         e.stopPropagation();
                         onInsert(place, targetDay);
@@ -733,7 +733,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         e.stopPropagation();
                         onAddPlaceToDay(place.id, targetDay.id);
                       }}
-                      className="text-[11px] hover:!bg-[#4A6FA5]/15 hover:!text-[#2E4D7B] hover:!border-[#4A6FA5]/35 gap-1"
+                      className="text-[11px] hover:!bg-accent/15 hover:!text-accent-soft-foreground hover:!border-accent/35 gap-1"
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -749,7 +749,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         e.stopPropagation();
                         onTogglePlaceVote(place.id, !wanted);
                       }}
-                      className="ml-auto h-7 min-w-0 gap-1 rounded-full border border-white/75 bg-white/55 px-2 text-[11px] tabular-nums text-slate-600 backdrop-blur-md aria-pressed:border-[#4A6FA5]/35 aria-pressed:bg-[#4A6FA5]/15 aria-pressed:text-[#2E4D7B]">
+                      className="ml-auto h-7 min-w-0 gap-1 rounded-full border border-white/75 bg-white/55 px-2 text-[11px] tabular-nums text-slate-600 backdrop-blur-md aria-pressed:border-accent/35 aria-pressed:bg-accent/15 aria-pressed:text-accent-soft-foreground">
                       <Heart size={13} fill={wanted ? 'currentColor' : 'none'} />
                       {voters.length}
                       {voters.map(uid => {

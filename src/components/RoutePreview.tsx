@@ -75,7 +75,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
           }}>
           {trip.days.map(d => <Option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</Option>)}
         </TripSelect>
-        {!selected && <Button variant="ghost" size="sm" type="button" className="bg-[#2E4D7B] px-4 py-2 text-white min-w-0"
+        {!selected && <Button variant="ghost" size="sm" type="button" className="bg-accent px-4 py-2 text-white min-w-0"
           isDisabled={loading} onPress={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</Button>}
         <Button variant="ghost" size="sm" type="button" className="px-2 py-2 min-w-0" onPress={onClose}>取消</Button>
       </div>
@@ -102,7 +102,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
               {scheduleWarnings(selected.day, places).join('\n')}
             </p>
             <Button variant="ghost" size="sm" type="button" onPress={() => onApply(selected.day)}
-              className="bg-[#2E4D7B] px-4 py-2 font-semibold text-white min-w-0">{place ? '确认插入' : '应用优化'}</Button>
+              className="bg-accent px-4 py-2 font-semibold text-white min-w-0">{place ? '确认插入' : '应用优化'}</Button>
           </div>
           <div>
             <Button variant="ghost" size="sm" type="button" className="mb-2 text-xs text-blue-800" onPress={() => setOriginal(!original)}>

@@ -385,7 +385,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                     isAdmin
                       ? 'bg-amber-500/15 text-amber-800 border border-amber-500/25'
-                      : 'bg-[#4A6FA5]/12 text-[#2E4D7B] border border-[#4A6FA5]/20'
+                      : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
                   }`}
                 >
                   {isAdmin && <Crown className="w-3 h-3" />}
@@ -459,7 +459,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                      <Fingerprint className="w-4 h-4 text-[#4A6FA5]" />
+                      <Fingerprint className="w-4 h-4 text-accent" />
                       通行密钥（Passkey）
                     </h3>
                     <p className="text-[11px] text-slate-500 mt-0.5">
@@ -583,7 +583,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <section className="rounded-2xl bg-white/45 border border-white/75 p-4 space-y-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                      <Link2 className="w-4 h-4 text-[#4A6FA5]" />
+                      <Link2 className="w-4 h-4 text-accent" />
                       第三方账号绑定
                     </h3>
                     <p className="text-[11px] text-slate-500 mt-0.5">
@@ -768,7 +768,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <section className="rounded-2xl bg-white/45 border border-white/75 p-4 space-y-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <UserPlus className="w-4 h-4 text-[#4A6FA5]" />
+                    <UserPlus className="w-4 h-4 text-accent" />
                     邀请熟人加入
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -959,7 +959,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 </span>
                               )}
                               {isSelf && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#4A6FA5]/12 text-[#2E4D7B] text-[10px] font-semibold">
+                                <span className="px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-semibold">
                                   我
                                 </span>
                               )}
@@ -986,7 +986,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 type="button"
                                 onPress={() => void handleCreateRecoveryLink(m)}
                                 aria-label="生成 24 小时有效的一次性免密登录链接（忘记密码或换设备时发给 TA）"
-                                className="text-[11px] text-[#2E4D7B]"
+                                className="text-[11px] text-accent-soft-foreground"
                               >
                                 {copiedKey === `recovery_${m.id}` ? '已复制链接' : '发登录链接'}
                               </Button>

@@ -115,7 +115,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 text-[#4A6FA5] flex items-center justify-center">
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 text-accent flex items-center justify-center">
               <CategoryIcon category={draft.category} className="w-4 h-4" />
             </span>
             <h2 className="text-base font-bold text-slate-900">

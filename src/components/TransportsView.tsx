@@ -39,10 +39,10 @@ const kinds: Record<ExtraTransportKind, string> = {
   other: '其他',
 };
 const input = 'w-full min-w-0 text-sm';
-const action = 'text-xs font-semibold text-[#4A6FA5] hover:underline py-1';
+const action = 'text-xs font-semibold text-accent hover:underline py-1';
 
 function arrivalOffset(days?: number) {
-  return days ? <sup className="ml-1 text-xs text-[#4A6FA5]">+{days}天</sup> : null;
+  return days ? <sup className="ml-1 text-xs text-accent">+{days}天</sup> : null;
 }
 
 function BoardingPass({
@@ -65,7 +65,7 @@ function BoardingPass({
       <Button variant="ghost" size="sm"
         type="button"
         onPress={open}
-        className="flex min-h-36 items-center justify-center gap-2 bg-white/30 text-[#4A6FA5] hover:bg-white/60"
+        className="flex min-h-36 items-center justify-center gap-2 bg-white/30 text-accent hover:bg-white/60"
       >
         <Plus size={18} /> 添加{direction}航班或火车
       </Button>
@@ -75,7 +75,7 @@ function BoardingPass({
   const date = flight.date || day?.date;
   return (
     <Surface className="shadow-surface flex min-w-0 flex-col overflow-hidden rounded-3xl wrap-anywhere">
-      <div className="flex flex-wrap items-center gap-2 bg-[#4A6FA5]/10 px-5 py-3 text-[#2C4A76]">
+      <div className="flex flex-wrap items-center gap-2 bg-accent/10 px-5 py-3 text-[#2C4A76]">
         <TransportIcon mode={flight.kind ?? 'flight'} className="size-5" />
         <strong>
           {direction} · {label}
@@ -93,7 +93,7 @@ function BoardingPass({
         </div>
         <div className="pt-1 text-center text-xs text-slate-500">
           {flight.durationMinutes ? formatDuration(flight.durationMinutes) : '时长待定'}
-          <ArrowRight className="mx-auto mt-1 text-[#4A6FA5]" size={18} />
+          <ArrowRight className="mx-auto mt-1 text-accent" size={18} />
         </div>
         <div className="text-right">
           <strong className="text-2xl tabular-nums">{flight.arrTime || '--:--'}</strong>
@@ -322,7 +322,7 @@ export const TransportsView = ({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold">
-            <Route className="text-[#4A6FA5]" />
+            <Route className="text-accent" />
             交通安排
           </h1>
           <Button variant="secondary" size="sm" type="button" onPress={onOpenFlightManager}>
@@ -378,7 +378,7 @@ export const TransportsView = ({
           <h2 className="text-base font-bold">城际 / 补充交通段</h2>
           {!legs.length && (
             <Button variant="ghost" size="sm"
-              className="w-full p-5 text-[#4A6FA5] hover:bg-white/40 min-w-0"
+              className="w-full p-5 text-accent hover:bg-white/40 min-w-0"
               type="button"
               onPress={add}
             >
@@ -398,7 +398,7 @@ export const TransportsView = ({
               >
                 <div className="min-w-0 flex-auto space-y-1">
                   <p>
-                    <span className="mr-2 rounded-lg bg-[#4A6FA5]/10 px-2 py-1 text-xs text-[#2C4A76]">
+                    <span className="mr-2 rounded-lg bg-accent/10 px-2 py-1 text-xs text-[#2C4A76]">
                       {kinds[leg.kind]}
                     </span>
                     <strong>{leg.title}</strong> {leg.code} {leg.carrier}
