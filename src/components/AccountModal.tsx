@@ -870,13 +870,17 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         className="rounded-xl bg-white/65 border border-white/80 px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-semibold text-slate-800 truncate">
-                              {inv.label || (inv.kind === 'recovery' ? '快捷登录链接' : '新成员邀请')}
+                              {inv.label || (inv.kind === 'recovery' ? '快捷登录链接' : inv.kind === 'trip' ? inv.tripName || '行程邀请' : '新成员邀请')}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
                               {inv.kind === 'recovery'
                                 ? '找回登录'
+                                : inv.kind === 'trip'
+                                ? inv.travelerId
+                                  ? '认领同行人'
+                                  : `行程邀请${inv.maxUses === null ? ` · 已用 ${inv.useCount ?? 0} 次` : ''}`
                                 : inv.role === 'admin'
                                 ? '管理员'
                                 : '成员'}

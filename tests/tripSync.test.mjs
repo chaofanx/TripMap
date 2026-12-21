@@ -38,7 +38,10 @@ test('compare and swap on owner and row version rejects stale saves and deletes'
   let row = { data: a, updatedAt: new Date(1) };
   const records = {
     async findFirst({ where }) {
-      return where.workspaceId === 'owner' && +where.updatedAt === +row.updatedAt ? row : null;
+      const hasAccess =
+        where.workspaceId === 'owner' ||
+        (Array.isArray(where.OR) && where.OR.some((clause) => clause.workspaceId === 'owner'));
+      return hasAccess && +where.updatedAt === +row.updatedAt ? { ...row, workspaceId: 'owner' } : null;
     },
     async updateMany({ where, data }) {
       assert.equal(where.id, 'a');

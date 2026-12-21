@@ -2,10 +2,12 @@ import type { TripChanges } from './schemas';
 import { applyTripChanges, TripConflict } from './tripChanges.js';
 import path from 'node:path';
 import { getPrisma } from './prismaClient.js';
+import type { TripRole } from '../src/types/trip.ts';
 import { normalizeStoredTrip } from '../src/types/tripSchema.ts';
 
 export interface SavedTripsPayload {
   versions: Record<string, number>;
+  roles: Record<string, TripRole>;
   trips: Array<Record<string, any>>;
   activeTripId: string;
 }
@@ -37,17 +39,37 @@ export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPay
   const [ws, rows] = await Promise.all([
     prisma.workspaceState.findUnique({ where: { id: workspaceId } }),
     prisma.tripRecord.findMany({
-      where: { workspaceId },
+      where: {
+        OR: [
+          { workspaceId },
+          { members: { some: { userId: workspaceId } } },
+        ],
+      },
+      include: {
+        members: { where: { userId: workspaceId }, select: { role: true } },
+      },
       orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
     }),
   ]);
 
   if (rows.length === 0) return null;
 
+  const roles: Record<string, TripRole> = {};
+  for (const r of rows) {
+    roles[r.id] = r.workspaceId === workspaceId
+      ? 'owner'
+      : r.members[0]?.role === 'admin'
+      ? 'admin'
+      : 'member';
+  }
+
   return {
     versions: Object.fromEntries(rows.map(r => [r.id, r.updatedAt.getTime()])),
+    roles,
     trips: rows.map((r) => normalizeStoredTrip(r.data)),
-    activeTripId: ws?.activeTripId || rows[0].id,
+    activeTripId: ws?.activeTripId && rows.some(r => r.id === ws.activeTripId)
+      ? ws.activeTripId
+      : rows[0].id,
   };
 }
 

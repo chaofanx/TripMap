@@ -79,6 +79,7 @@ import {
   fetchAuthStatus,
   logoutSession,
 } from './services/authService';
+import { leaveSharedTrip } from './services/tripCollabService';
 import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
 import {
   findTrainStationByName,
@@ -289,6 +290,8 @@ export function App() {
   const {
     trips,
     setTrips,
+    tripRoles,
+    setTripRoles,
     activeTripId,
     setActiveTripId,
     config,
@@ -306,6 +309,8 @@ export function App() {
     flushPersistToDb,
     resolveConflict,
     updateActiveTrip,
+    applyRemoteTripUpdate,
+    removeSharedTripLocally,
     resetSync,
   } = useTripStore({
     currentUser,
@@ -1314,6 +1319,39 @@ export function App() {
     navigate('/', { replace: true });
   };
 
+  const handleLeaveTrip = async (tripId: string) => {
+    const res = await leaveSharedTrip(tripId);
+    if (!res.ok) {
+      toast.danger(res.message || '退出行程失败');
+      return;
+    }
+    removeSharedTripLocally(tripId);
+    if (routeTripId === tripId) {
+      navigate('/', { replace: true });
+    }
+    toast.success('已退出协作行程');
+  };
+
+  const handleFlushTravelers = async (
+    travelers: TripTraveler[],
+    travelersCount: number
+  ): Promise<boolean> => {
+    if (!activeTrip) return false;
+    const nextTrips = trips.map((t) =>
+      t.id === activeTrip.id
+        ? {
+            ...t,
+            travelers,
+            travelersCount: Math.max(1, travelersCount),
+            updatedAt: Date.now(),
+          }
+        : t
+    );
+    setTrips(nextTrips);
+    await flushPersistToDb(nextTrips, activeTripId);
+    return !syncRef.current.conflict && !syncRef.current.changes(nextTrips);
+  };
+
   if (authChecking) {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
@@ -1323,7 +1361,7 @@ export function App() {
     );
   }
 
-  // Visiting /invite/:code while logged out (or even while logged in to switch/accept) shows the invite gate
+  // Visiting /invite/:code while logged out (or while logged in to accept a trip invite) shows the invite gate
   if (authLocked || routeInviteCode) {
     return (
       <AccessGateModal
@@ -1333,10 +1371,15 @@ export function App() {
         legacyTripCount={legacyTripCount}
         oauthProviders={oauthProviders}
         inviteCode={routeInviteCode}
+        currentUser={currentUser}
         initialError={authGateError}
-        onUnlocked={(user) => {
+        onUnlocked={(user, redirectTripId) => {
           unlock(user);
-          if (routeInviteCode) {
+          setHydrated(false);
+          if (redirectTripId) {
+            setActiveTripId(redirectTripId);
+            navigate(`/trip/${encodeURIComponent(redirectTripId)}`, { replace: true });
+          } else if (routeInviteCode) {
             navigate('/', { replace: true });
           }
           void loadWorkspaceState();
@@ -1444,6 +1487,7 @@ export function App() {
         onClose={() => setShowNewTripModal(false)}
         onCreateTrip={(newTrip) => {
           setTrips((prev) => [newTrip, ...prev]);
+          setTripRoles((prev) => ({ ...prev, [newTrip.id]: 'owner' }));
           setActiveTripId(newTrip.id);
           setSearchScopeCity('all');
           setFocusedDayId(newTrip.days[0]?.id || 'all');
@@ -1461,6 +1505,7 @@ export function App() {
       <Suspense fallback={lazyFallback}>
         <TripsHomePage
           trips={trips}
+          tripRoles={tripRoles}
           activeTripId={activeTripId}
           config={config}
           currentUser={currentUser}
@@ -1480,10 +1525,13 @@ export function App() {
               ...JSON.parse(JSON.stringify(src)),
               id: `trip_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               name: `${src.name} (副本)`,
+              travelers: src.travelers?.map(({ userId: _removed, ...rest }) => ({ ...rest })),
               expenses: [],
+              settlements: [],
               updatedAt: Date.now(),
             };
             setTrips((prev) => [copy, ...prev]);
+            setTripRoles((prev) => ({ ...prev, [copy.id]: 'owner' }));
             setActiveTripId(copy.id);
           }}
           onRenameTrip={(tripId, newName) => {
@@ -1502,11 +1550,13 @@ export function App() {
               return next;
             });
           }}
+          onLeaveTrip={handleLeaveTrip}
           onLoadDemoTrip={() => {
             const demo = createSampleQuanzhouTrip();
             demo.id = `trip_${Date.now()}`;
             demo.updatedAt = Date.now();
             setTrips((prev) => [demo, ...prev]);
+            setTripRoles((prev) => ({ ...prev, [demo.id]: 'owner' }));
             setActiveTripId(demo.id);
           }}
           onOpenKeySettings={() => {
@@ -1571,6 +1621,7 @@ export function App() {
         days={activeTrip.days}
         places={activeTrip.places}
         travelers={activeTrip.travelers}
+        currentUserId={currentUser?.id}
         onClose={() => setExpenseModalState(null)}
         onCommit={(saved) =>
           commitExpenseChange(expenseModalState.expense, saved)
@@ -1631,9 +1682,14 @@ export function App() {
       <TravelerManagerModal
         isOpen={showTravelerModal}
         trip={activeTrip}
+        tripRole={tripRoles[activeTrip.id] ?? 'owner'}
         currentUser={
           currentUser
-            ? { id: currentUser.id, displayName: currentUser.displayName }
+            ? {
+                id: currentUser.id,
+                displayName: currentUser.displayName,
+                role: currentUser.role,
+              }
             : null
         }
         onClose={() => setShowTravelerModal(false)}
@@ -1643,6 +1699,13 @@ export function App() {
             travelers,
             travelersCount: Math.max(1, travelersCount),
           }))
+        }
+        onFlushTravelers={handleFlushTravelers}
+        onRemoteTripUpdated={applyRemoteTripUpdate}
+        onLeaveTrip={
+          (tripRoles[activeTrip.id] ?? 'owner') !== 'owner'
+            ? () => handleLeaveTrip(activeTrip.id)
+            : undefined
         }
       />
 
@@ -2005,7 +2068,7 @@ export function App() {
                   <Dropdown.Item id="import" textValue="导入 JSON" onAction={() => headerImportInputRef.current?.click()}>
                     <Upload className="size-4" /> 导入 JSON
                   </Dropdown.Item>
-                  {trips.length > 1 && (
+                  {trips.length > 1 && trips.some((t) => (tripRoles[t.id] ?? 'owner') === 'owner') && (
                     <Dropdown.SubmenuTrigger>
                       <Dropdown.Item id="delete" textValue="删除行程" variant="danger">
                         <Trash2 className="size-4" /> 删除行程
@@ -2013,7 +2076,9 @@ export function App() {
                       </Dropdown.Item>
                       <Dropdown.Popover className="z-[1501]">
                         <Dropdown.Menu aria-label="选择要删除的行程">
-                          {trips.map((t) => (
+                          {trips
+                            .filter((t) => (tripRoles[t.id] ?? 'owner') === 'owner')
+                            .map((t) => (
                             <Dropdown.Item key={`delete:${t.id}`} id={`delete:${t.id}`} variant="danger" textValue={`删除 ${t.name}`}
                               onAction={() => {
                                 const next = trips.filter((x) => x.id !== t.id);

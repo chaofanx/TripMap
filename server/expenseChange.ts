@@ -6,8 +6,16 @@ import type { ExpenseChange } from './schemas';
 export async function saveExpenseChange(
   records: PrismaClient['tripRecord'], workspaceId: string, { tripId, previous, expense }: ExpenseChange
 ) {
-  const where = { id: tripId, workspaceId };
-  const row = await records.findFirst({ where, select: { data: true, updatedAt: true } });
+  const row = await records.findFirst({
+    where: {
+      id: tripId,
+      OR: [
+        { workspaceId },
+        { members: { some: { userId: workspaceId } } },
+      ],
+    },
+    select: { data: true, updatedAt: true, workspaceId: true },
+  });
   const trip = row?.data;
   if (!row || !trip || typeof trip !== 'object' || Array.isArray(trip)) return null;
   const expenses = trip.expenses ?? [];
@@ -27,8 +35,9 @@ export async function saveExpenseChange(
   if (next.length > 10000) return null;
   const data = { ...trip, expenses: next, updatedAt: Date.now() };
   const version = Math.max(Date.now(), previousVersion + 1);
+  const ownerWorkspaceId = row.workspaceId ?? workspaceId;
   const result = await records.updateMany({
-    where: { ...where, updatedAt: row.updatedAt },
+    where: { id: tripId, workspaceId: ownerWorkspaceId, updatedAt: row.updatedAt },
     data: { data, updatedAt: new Date(version) },
   });
   return result.count === 1 ? { trip: data, previousVersion, version } : null;

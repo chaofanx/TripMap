@@ -17,6 +17,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  acceptInviteAsCurrentUser,
   acceptInviteWithPassword,
   acceptRecoveryInvite,
   fetchInviteInfo,
@@ -43,8 +44,9 @@ interface AccessGateModalProps {
   legacyTripCount?: number;
   oauthProviders?: OAuthProvider[];
   inviteCode?: string | null;
+  currentUser?: AuthUser | null;
   initialError?: string;
-  onUnlocked: (user: AuthUser) => void;
+  onUnlocked: (user: AuthUser, redirectTripId?: string) => void;
   onExitInvite?: () => void;
 }
 
@@ -86,6 +88,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
   legacyTripCount = 0,
   oauthProviders = [],
   inviteCode = null,
+  currentUser = null,
   initialError = '',
   onUnlocked,
   onExitInvite,
@@ -108,6 +111,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
   const [accessCode, setAccessCode] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [inviteJoinMethod, setInviteJoinMethod] = useState<'passkey' | 'password'>('password');
+  const [inviteAccountMode, setInviteAccountMode] = useState<'register' | 'login'>('register');
 
   // Invite loading state
   const [inviteLoading, setInviteLoading] = useState(Boolean(inviteCode));
@@ -115,6 +119,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
 
   // Post-signup Passkey promotion step
   const [promotedUser, setPromotedUser] = useState<AuthUser | null>(null);
+  const [pendingRedirectTripId, setPendingRedirectTripId] = useState<string | undefined>(undefined);
   const [promotingPasskey, setPromotingPasskey] = useState(false);
 
   const conditionalAbortRef = useRef<AbortController | null>(null);
@@ -151,8 +156,16 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
       if (!active) return;
       setInviteInfo(info);
       setInviteLoading(false);
-      if (info.valid && info.label && !displayName) {
-        setDisplayName(info.label);
+      if (info.valid) {
+        if (info.allowSignup === false) {
+          setInviteAccountMode('login');
+        } else {
+          setInviteAccountMode('register');
+        }
+        const suggestedName = info.travelerName || (info.kind === 'invite' ? info.label : '');
+        if (suggestedName && !displayName) {
+          setDisplayName(suggestedName);
+        }
       }
     });
     return () => {
@@ -278,7 +291,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
       });
       setPasskeyBusy(false);
       if (res.ok && res.user) {
-        onUnlocked(res.user);
+        onUnlocked(res.user, res.tripId || inviteInfo?.tripId || undefined);
       } else if (!res.cancelled && res.message) {
         setError(res.message);
       }
@@ -298,13 +311,77 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
     });
     setSubmitting(false);
     if (res.ok && res.user) {
+      const targetTripId = res.tripId || inviteInfo?.tripId || undefined;
       if (caps.platformAuthenticator && caps.conditionalGet) {
+        setPendingRedirectTripId(targetTripId);
         setPromotedUser(res.user);
       } else {
-        onUnlocked(res.user);
+        onUnlocked(res.user, targetTripId);
       }
     } else {
       setError(res.message || '加入失败');
+    }
+  };
+
+  const handleAcceptTripAsCurrentUser = async () => {
+    if (!inviteCode || !currentUser) return;
+    if (inviteInfo?.alreadyMember && inviteInfo.tripId) {
+      onUnlocked(currentUser, inviteInfo.tripId);
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    const res = await acceptInviteAsCurrentUser(inviteCode);
+    setSubmitting(false);
+    if (res.ok) {
+      onUnlocked(res.user || currentUser, res.tripId || inviteInfo?.tripId || undefined);
+    } else {
+      setError(res.message || '加入行程失败');
+    }
+  };
+
+  const handleExistingPasswordLoginAndJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteCode) return;
+    if (!username.trim() || !password) {
+      setError('请输入登录名和密码');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    const loginRes = await loginWithPassword(username.trim(), password);
+    if (!loginRes.ok || !loginRes.user) {
+      setSubmitting(false);
+      setError(loginRes.message || '登录名或密码不正确');
+      return;
+    }
+    const joinRes = await acceptInviteAsCurrentUser(inviteCode);
+    setSubmitting(false);
+    if (joinRes.ok) {
+      onUnlocked(joinRes.user || loginRes.user, joinRes.tripId || inviteInfo?.tripId || undefined);
+    } else {
+      setError(joinRes.message || '登录成功，但加入行程失败');
+    }
+  };
+
+  const handleExistingPasskeyLoginAndJoin = async () => {
+    if (!inviteCode) return;
+    setPasskeyBusy(true);
+    setError('');
+    const loginRes = await loginWithPasskeyButton();
+    if (!loginRes.ok || !loginRes.user) {
+      setPasskeyBusy(false);
+      if (!loginRes.cancelled && loginRes.message) {
+        setError(loginRes.message);
+      }
+      return;
+    }
+    const joinRes = await acceptInviteAsCurrentUser(inviteCode);
+    setPasskeyBusy(false);
+    if (joinRes.ok) {
+      onUnlocked(joinRes.user || loginRes.user, joinRes.tripId || inviteInfo?.tripId || undefined);
+    } else {
+      setError(joinRes.message || '登录成功，但加入行程失败');
     }
   };
 
@@ -332,7 +409,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
     const res = await registerNewPasskey();
     setPromotingPasskey(false);
     if (res.ok) {
-      onUnlocked(res.user || promotedUser);
+      onUnlocked(res.user || promotedUser, pendingRedirectTripId);
       return;
     }
     if (!res.cancelled && res.message) {
@@ -438,7 +515,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               </Button>
               <Button variant="secondary" size="sm"
                 type="button"
-                onPress={() => onUnlocked(promotedUser)}
+                onPress={() => onUnlocked(promotedUser, pendingRedirectTripId)}
                 className="w-full text-xs"
               >
                 暂时跳过，直接进入行程
@@ -519,165 +596,379 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   {submitting ? '正在登录...' : `一键登录 ${inviteInfo.targetDisplayName}`}
                 </Button>
               </div>
-            ) : (
-              /* 3b. New Member Invite Join */
+            ) : currentUser && inviteInfo.tripId ? (
+              /* 3b. Logged-in User Accepting a Trip Invite */
               <div className="space-y-4">
-                <div className="flex items-start gap-2.5 rounded-2xl bg-[#4A6FA5]/10 border border-[#4A6FA5]/20 px-3.5 py-3 text-xs text-slate-800">
-                  <UserPlus className="w-4 h-4 text-[#4A6FA5] shrink-0 mt-0.5" />
-                  <div>
-                    <strong>{inviteInfo.inviterName}</strong> 邀请你加入 TripMap，拥有自己独立的行程空间，并直接共享地图与 AI 规划服务。
+                <div className="rounded-2xl bg-[#4A6FA5]/10 border border-[#4A6FA5]/20 p-4 space-y-2 text-xs text-slate-800">
+                  <div className="flex items-start gap-2.5">
+                    <UserPlus className="w-4 h-4 text-[#4A6FA5] shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p>
+                        <strong>{inviteInfo.inviterName}</strong> 邀请你加入行程{' '}
+                        <strong>《{inviteInfo.tripName}》</strong>
+                        {inviteInfo.tripCities?.length ? `（${inviteInfo.tripCities.join(' · ')}）` : ''}
+                      </p>
+                      <p className="text-slate-600">
+                        {inviteInfo.travelerName
+                          ? `同意后，你的账号（${currentUser.displayName}）将自动绑定为同行人「${inviteInfo.travelerName}」。`
+                          : `同意后，你的账号（${currentUser.displayName}）将自动加入为该行程的同行人。`}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
-                {caps.platformAuthenticator && caps.conditionalGet && (
+                {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+
+                <div className="space-y-2">
+                  <Button variant="primary" size="sm"
+                    type="button"
+                    isDisabled={submitting}
+                    onPress={handleAcceptTripAsCurrentUser}
+                    className="w-full text-sm flex gap-2"
+                  >
+                    {submitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4" />
+                    )}
+                    {inviteInfo.alreadyMember
+                      ? '你已在此行程中，直接进入'
+                      : submitting
+                      ? '正在加入行程...'
+                      : inviteInfo.travelerName
+                      ? `同意并认领「${inviteInfo.travelerName}」`
+                      : '同意并加入行程'}
+                  </Button>
+                  {onExitInvite && (
+                    <Button variant="secondary" size="sm"
+                      type="button"
+                      onPress={onExitInvite}
+                      className="w-full text-xs"
+                    >
+                      返回我的行程
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* 3c. Unauthenticated Member Invite Join (site invite OR trip invite) */
+              <div className="space-y-4">
+                <div className="flex items-start gap-2.5 rounded-2xl bg-[#4A6FA5]/10 border border-[#4A6FA5]/20 px-3.5 py-3 text-xs text-slate-800">
+                  <UserPlus className="w-4 h-4 text-[#4A6FA5] shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    {inviteInfo.tripId ? (
+                      <>
+                        <p>
+                          <strong>{inviteInfo.inviterName}</strong> 邀请你加入行程{' '}
+                          <strong>《{inviteInfo.tripName}》</strong>
+                          {inviteInfo.tripCities?.length ? `（${inviteInfo.tripCities.join(' · ')}）` : ''}
+                        </p>
+                        <p className="text-slate-600">
+                          {inviteInfo.travelerName
+                            ? `完成后你将自动绑定为同行人「${inviteInfo.travelerName}」。`
+                            : '完成后你将自动成为该行程的同行人，一起规划与分账。'}
+                        </p>
+                      </>
+                    ) : (
+                      <p>
+                        <strong>{inviteInfo.inviterName}</strong> 邀请你加入 TripMap，拥有自己独立的行程空间，并直接共享地图与 AI 规划服务。
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {inviteInfo.tripId && inviteInfo.allowSignup !== false && (
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
                     <Button variant="ghost" size="sm"
                       type="button"
                       onPress={() => {
-                        setInviteJoinMethod('passkey');
+                        setInviteAccountMode('register');
                         setError('');
                       }}
                       className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        inviteJoinMethod === 'passkey'
+                        inviteAccountMode === 'register'
                           ? 'bg-white shadow-xs text-slate-900'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <Fingerprint className="w-3.5 h-3.5 text-[#4A6FA5]" />
-                      面容/指纹免密
+                      <UserPlus className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                      新用户注册加入
                     </Button>
                     <Button variant="ghost" size="sm"
                       type="button"
                       onPress={() => {
-                        setInviteJoinMethod('password');
+                        setInviteAccountMode('login');
                         setError('');
                       }}
                       className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        inviteJoinMethod === 'password'
+                        inviteAccountMode === 'login'
                           ? 'bg-white shadow-xs text-slate-900'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                      设置密码加入
+                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      已有账号登录加入
                     </Button>
                   </div>
                 )}
 
-                <form onSubmit={handleAcceptInviteSubmit} className="space-y-3">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="invite-display-name"
-                      className="block text-xs font-bold text-slate-700"
-                    >
-                      怎么称呼你（昵称）
-                    </label>
-                    <Input
-                      id="invite-display-name"
-                      name="fullname"
-                      type="text"
-                      autoComplete="name"
-                      enterKeyHint="next"
-                      required
-                      value={displayName}
-                      onChange={(e) => {
-                        setDisplayName(e.target.value);
-                        if (error) setError('');
-                      }}
-                      placeholder="例如：小明"
-                      className="w-full px-3.5 text-base sm:text-sm"
-                    />
-                  </div>
+                {inviteInfo.tripId && (inviteInfo.allowSignup === false || inviteAccountMode === 'login') ? (
+                  <div className="space-y-3">
+                    {inviteInfo.allowSignup === false && (
+                      <p className="text-[11px] text-slate-600 bg-white/55 border border-white/75 rounded-xl px-3 py-2">
+                        此行程邀请链接仅限站内已注册熟人加入，请先登录你的账号。
+                      </p>
+                    )}
 
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="invite-username"
-                      className="block text-xs font-bold text-slate-700"
-                    >
-                      登录账号（名字拼音、邮箱或常用 ID）
-                    </label>
-                    <Input
-                      id="invite-username"
-                      name="username"
-                      type="text"
-                      autoComplete="username"
-                      spellCheck={false}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      enterKeyHint={inviteJoinMethod === 'passkey' ? 'done' : 'next'}
-                      required
-                      value={username}
-                      onChange={(e) => {
-                        setUsername(e.target.value);
-                        if (error) setError('');
-                      }}
-                      placeholder="例如：xiaoming"
-                      className="w-full px-3.5 text-base sm:text-sm"
-                    />
-                  </div>
-
-                  {inviteJoinMethod === 'password' && (
-                    <div className="space-y-1">
-                      <label
-                        htmlFor="invite-password"
-                        className="block text-xs font-bold text-slate-700"
+                    {caps.supported && (
+                      <Button variant="primary" size="sm"
+                        type="button"
+                        isDisabled={passkeyBusy || submitting}
+                        onPress={handleExistingPasskeyLoginAndJoin}
+                        className="w-full text-sm flex gap-2"
                       >
-                        设置密码（至少 6 位，后续也可随时绑定刷脸登录）
-                      </label>
-                      <div className="relative">
+                        {passkeyBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Fingerprint className="w-4 h-4" />
+                        )}
+                        {passkeyBusy ? '正在验证并加入...' : '使用通行密钥登录并加入行程'}
+                      </Button>
+                    )}
+
+                    <form onSubmit={handleExistingPasswordLoginAndJoin} className="space-y-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="invite-login-username"
+                          className="block text-xs font-bold text-slate-700"
+                        >
+                          登录名
+                        </label>
                         <Input
-                          id="invite-password"
-                          name="new-password"
-                          type={showPassword ? 'text' : 'password'}
-                          autoComplete="new-password"
-                          enterKeyHint="done"
-                          minLength={6}
+                          id="invite-login-username"
+                          name="username"
+                          type="text"
+                          autoComplete="username"
+                          spellCheck={false}
+                          autoCapitalize="none"
+                          autoCorrect="off"
                           required
-                          value={password}
+                          value={username}
                           onChange={(e) => {
-                            setPassword(e.target.value);
+                            setUsername(e.target.value);
                             if (error) setError('');
                           }}
-                          placeholder="输入至少 6 位密码..."
-                          className="w-full pl-3.5 pr-10 text-base sm:text-sm"
+                          placeholder="输入已有登录名..."
+                          className="w-full px-3.5 text-base sm:text-sm"
                         />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="invite-login-password"
+                          className="block text-xs font-bold text-slate-700"
+                        >
+                          密码
+                        </label>
+                        <div className="relative">
+                          <Input
+                            id="invite-login-password"
+                            name="password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            required
+                            value={password}
+                            onChange={(e) => {
+                              setPassword(e.target.value);
+                              if (error) setError('');
+                            }}
+                            placeholder="输入密码..."
+                            className="w-full pl-3.5 pr-10 text-base sm:text-sm"
+                          />
+                          <Button variant="ghost" size="sm"
+                            type="button"
+                            onPress={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 min-w-0"
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+
+                      <Button
+                        variant={caps.supported ? 'secondary' : 'primary'}
+                        size="sm"
+                        type="submit"
+                        isDisabled={submitting || passkeyBusy}
+                        className="w-full text-sm flex gap-2"
+                      >
+                        {submitting ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ArrowRight className="w-4 h-4" />
+                        )}
+                        {submitting ? '正在登录并加入...' : '登录并加入行程'}
+                      </Button>
+                    </form>
+                  </div>
+                ) : (
+                  <>
+                    {caps.platformAuthenticator && caps.conditionalGet && (
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
                         <Button variant="ghost" size="sm"
                           type="button"
-                          onPress={() => setShowPassword((v) => !v)}
-                          aria-label={showPassword ? '隐藏密码' : '显示密码'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 min-w-0"
+                          onPress={() => {
+                            setInviteJoinMethod('passkey');
+                            setError('');
+                          }}
+                          className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                            inviteJoinMethod === 'passkey'
+                              ? 'bg-white shadow-xs text-slate-900'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
                         >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          <Fingerprint className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                          面容/指纹免密
+                        </Button>
+                        <Button variant="ghost" size="sm"
+                          type="button"
+                          onPress={() => {
+                            setInviteJoinMethod('password');
+                            setError('');
+                          }}
+                          className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                            inviteJoinMethod === 'password'
+                              ? 'bg-white shadow-xs text-slate-900'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                          设置密码加入
                         </Button>
                       </div>
-                    </div>
-                  )}
-
-                  {error && (
-                    <p className="text-xs font-semibold text-rose-600">{error}</p>
-                  )}
-
-                  <Button variant="primary" size="sm"
-                    type="submit"
-                    isDisabled={submitting || passkeyBusy}
-                    className="w-full text-sm flex gap-2"
-                  >
-                    {submitting || passkeyBusy ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : inviteJoinMethod === 'passkey' ? (
-                      <Fingerprint className="w-4 h-4" />
-                    ) : (
-                      <UserPlus className="w-4 h-4" />
                     )}
-                    {inviteJoinMethod === 'passkey'
-                      ? passkeyBusy
-                        ? '请在系统弹窗中确认...'
-                        : '使用面容 / 指纹一键加入'
-                      : submitting
-                      ? '正在创建账号...'
-                      : '接受邀请并进入'}
-                  </Button>
-                </form>
+
+                    <form onSubmit={handleAcceptInviteSubmit} className="space-y-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="invite-display-name"
+                          className="block text-xs font-bold text-slate-700"
+                        >
+                          怎么称呼你（昵称）
+                        </label>
+                        <Input
+                          id="invite-display-name"
+                          name="fullname"
+                          type="text"
+                          autoComplete="name"
+                          enterKeyHint="next"
+                          required
+                          value={displayName}
+                          onChange={(e) => {
+                            setDisplayName(e.target.value);
+                            if (error) setError('');
+                          }}
+                          placeholder="例如：小明"
+                          className="w-full px-3.5 text-base sm:text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="invite-username"
+                          className="block text-xs font-bold text-slate-700"
+                        >
+                          登录账号（名字拼音、邮箱或常用 ID）
+                        </label>
+                        <Input
+                          id="invite-username"
+                          name="username"
+                          type="text"
+                          autoComplete="username"
+                          spellCheck={false}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          enterKeyHint={inviteJoinMethod === 'passkey' ? 'done' : 'next'}
+                          required
+                          value={username}
+                          onChange={(e) => {
+                            setUsername(e.target.value);
+                            if (error) setError('');
+                          }}
+                          placeholder="例如：xiaoming"
+                          className="w-full px-3.5 text-base sm:text-sm"
+                        />
+                      </div>
+
+                      {inviteJoinMethod === 'password' && (
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="invite-password"
+                            className="block text-xs font-bold text-slate-700"
+                          >
+                            设置密码（至少 6 位，后续也可随时绑定刷脸登录）
+                          </label>
+                          <div className="relative">
+                            <Input
+                              id="invite-password"
+                              name="new-password"
+                              type={showPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              enterKeyHint="done"
+                              minLength={6}
+                              required
+                              value={password}
+                              onChange={(e) => {
+                                setPassword(e.target.value);
+                                if (error) setError('');
+                              }}
+                              placeholder="输入至少 6 位密码..."
+                              className="w-full pl-3.5 pr-10 text-base sm:text-sm"
+                            />
+                            <Button variant="ghost" size="sm"
+                              type="button"
+                              onPress={() => setShowPassword((v) => !v)}
+                              aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 min-w-0"
+                            >
+                              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {error && (
+                        <p className="text-xs font-semibold text-rose-600">{error}</p>
+                      )}
+
+                      <Button variant="primary" size="sm"
+                        type="submit"
+                        isDisabled={submitting || passkeyBusy}
+                        className="w-full text-sm flex gap-2"
+                      >
+                        {submitting || passkeyBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : inviteJoinMethod === 'passkey' ? (
+                          <Fingerprint className="w-4 h-4" />
+                        ) : (
+                          <UserPlus className="w-4 h-4" />
+                        )}
+                        {inviteJoinMethod === 'passkey'
+                          ? passkeyBusy
+                            ? '请在系统弹窗中确认...'
+                            : '使用面容 / 指纹一键加入'
+                          : submitting
+                          ? '正在创建账号...'
+                          : inviteInfo.tripId
+                          ? '注册并加入行程'
+                          : '接受邀请并进入'}
+                      </Button>
+                    </form>
+                  </>
+                )}
               </div>
             )}
           </div>

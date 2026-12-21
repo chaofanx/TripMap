@@ -34,13 +34,23 @@ export interface AuthStatus {
 export interface InviteInfo {
   ok: boolean;
   valid: boolean;
-  kind?: 'invite' | 'recovery';
+  kind?: 'invite' | 'recovery' | 'trip';
   label?: string;
   role?: UserRole;
   inviterName?: string;
   expiresAt?: string;
   targetDisplayName?: string;
   targetUsername?: string;
+  tripId?: string | null;
+  tripName?: string;
+  tripCities?: string[];
+  travelerId?: string | null;
+  travelerName?: string;
+  tripRole?: 'admin' | 'member';
+  allowSignup?: boolean;
+  maxUses?: number | null;
+  useCount?: number;
+  alreadyMember?: boolean;
   message?: string;
 }
 
@@ -74,10 +84,16 @@ export interface AdminInviteItem {
   id: string;
   code: string;
   inviteUrl: string;
-  kind: 'invite' | 'recovery';
+  kind: 'invite' | 'recovery' | 'trip';
   label: string;
   role: UserRole;
   targetUserId: string | null;
+  tripId?: string | null;
+  tripName?: string;
+  travelerId?: string | null;
+  allowSignup?: boolean;
+  maxUses?: number | null;
+  useCount?: number;
   status: 'active' | 'used' | 'expired' | 'revoked';
   createdByName: string;
   expiresAt: string;
@@ -100,6 +116,8 @@ interface AuthUserResponse {
   ok?: boolean;
   user?: AuthUser;
   migratedTrips?: number;
+  tripId?: string;
+  alreadyMember?: boolean;
 }
 
 interface InviteResponse {
@@ -111,6 +129,16 @@ interface InviteResponse {
   expiresAt?: string;
   targetDisplayName?: string;
   targetUsername?: string;
+  tripId?: string | null;
+  tripName?: string;
+  tripCities?: string[];
+  travelerId?: string | null;
+  travelerName?: string;
+  tripRole?: 'admin' | 'member';
+  allowSignup?: boolean;
+  maxUses?: number | null;
+  useCount?: number;
+  alreadyMember?: boolean;
 }
 
 interface CurrentAccountResponse {
@@ -231,6 +259,16 @@ export async function fetchInviteInfo(code: string): Promise<InviteInfo> {
       expiresAt: data.expiresAt,
       targetDisplayName: data.targetDisplayName,
       targetUsername: data.targetUsername,
+      tripId: data.tripId ?? null,
+      tripName: data.tripName || '',
+      tripCities: Array.isArray(data.tripCities) ? data.tripCities : [],
+      travelerId: data.travelerId ?? null,
+      travelerName: data.travelerName || '',
+      tripRole: data.tripRole === 'admin' ? 'admin' : 'member',
+      allowSignup: data.allowSignup ?? true,
+      maxUses: data.maxUses === undefined ? 1 : data.maxUses,
+      useCount: Number(data.useCount) || 0,
+      alreadyMember: Boolean(data.alreadyMember),
     };
   }
   return {
@@ -242,12 +280,27 @@ export async function fetchInviteInfo(code: string): Promise<InviteInfo> {
 export async function acceptInviteWithPassword(
   code: string,
   payload: { displayName: string; username: string; password: string }
-): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
+): Promise<{ ok: boolean; user?: AuthUser; tripId?: string; message?: string }> {
   const result = await api.post<AuthUserResponse>(`/api/auth/invite/${encodeURIComponent(code)}/accept`, payload);
   if (result.ok && result.data.ok) {
-    return { ok: true, user: result.data.user };
+    return { ok: true, user: result.data.user, tripId: result.data.tripId };
   }
   return failure(result, '接受邀请失败');
+}
+
+export async function acceptInviteAsCurrentUser(
+  code: string
+): Promise<{ ok: boolean; user?: AuthUser; tripId?: string; alreadyMember?: boolean; message?: string }> {
+  const result = await api.post<AuthUserResponse>(`/api/auth/invite/${encodeURIComponent(code)}/accept`, {});
+  if (result.ok && result.data.ok) {
+    return {
+      ok: true,
+      user: result.data.user,
+      tripId: result.data.tripId,
+      alreadyMember: Boolean(result.data.alreadyMember),
+    };
+  }
+  return failure(result, '加入行程失败');
 }
 
 export async function acceptRecoveryInvite(

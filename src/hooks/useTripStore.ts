@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { AmapConfig, TripPlan } from '../types/trip';
+import type { AmapConfig, TripPlan, TripRole } from '../types/trip';
 import { normalizeAlternatives } from '../utils/alternatives';
 import { TripSync } from '../utils/tripSync';
 import { loadInitialState, persistTripsState } from '../services/mapService';
@@ -29,6 +29,7 @@ export function useTripStore({
   onAuthRequired,
 }: UseTripStoreOptions) {
   const [trips, setTrips] = useState<TripPlan[]>([]);
+  const [tripRoles, setTripRoles] = useState<Record<string, TripRole>>({});
   const [activeTripId, setActiveTripId] = useState<string>('');
   const [config, setConfig] = useState<AmapConfig>(EMPTY_CONFIG);
   const [hydrated, setHydrated] = useState(false);
@@ -73,6 +74,7 @@ export function useTripStore({
     }
     onWorkspaceLoaded?.();
     setTrips(normalized);
+    setTripRoles(res.savedTrips?.roles || {});
     setActiveTripId(initActiveId);
     setDbSaveError(null);
     setHydrated(true);
@@ -84,7 +86,8 @@ export function useTripStore({
     if (!res.ok) throw new Error(res.error || '读取云端行程失败，请重试。');
     const trips = (res.savedTrips?.trips || []).map(normalizeAlternatives);
     const versions = res.savedTrips?.versions || {};
-    return { trips, versions, sync: new TripSync(trips, versions) };
+    const roles = res.savedTrips?.roles || {};
+    return { trips, versions, roles, sync: new TripSync(trips, versions) };
   }, [currentUser]);
 
   const flushPersistToDb = useCallback((list: TripPlan[], activeId: string) => {
@@ -150,9 +153,10 @@ export function useTripStore({
     };
   }, [trips, activeTripId, hydrated, flushPersistToDb]);
 
-  const installCloud = useCallback((sync: TripSync, list: TripPlan[]) => {
+  const installCloud = useCallback((sync: TripSync, list: TripPlan[], roles?: Record<string, TripRole>) => {
     syncRef.current = sync;
     setTrips(list);
+    if (roles) setTripRoles(roles);
     setActiveTripId(id => list.some(t => t.id === id) ? id : list[0]?.id || '');
     setDbSaveError(null);
     onCloudInstalled?.();
@@ -175,7 +179,7 @@ export function useTripStore({
         if (!idle() || queue !== sync.queue) return;
         const cloud = await readCloud();
         if (idle() && queue === sync.queue && !sync.matches(cloud.versions)) {
-          installCloud(cloud.sync, cloud.trips);
+          installCloud(cloud.sync, cloud.trips, cloud.roles);
         }
       } catch {
         // Keep the current screen on transient errors. Writes still compare versions.
@@ -207,7 +211,7 @@ export function useTripStore({
         return;
       }
       if (!useLocal) {
-        installCloud(cloud.sync, cloud.trips);
+        installCloud(cloud.sync, cloud.trips, cloud.roles);
         return;
       }
       const list = sync.reapply(trips, cloud.trips);
@@ -228,12 +232,12 @@ export function useTripStore({
               setDbSaveError('确认期间本机内容有变化，请重新核对。');
               return;
             }
-            installCloud(cloud.sync, list);
+            installCloud(cloud.sync, list, cloud.roles);
             await flushPersistToDb(list, activeTripId);
           },
         };
       }
-      installCloud(cloud.sync, list);
+      installCloud(cloud.sync, list, cloud.roles);
     } catch (error) {
       setDbSaveError(error instanceof Error ? error.message : '读取云端失败，请重试。');
     } finally {
@@ -252,13 +256,41 @@ export function useTripStore({
     [activeTripId, routeTripId]
   );
 
+  const applyRemoteTripUpdate = useCallback((trip: TripPlan, version: number) => {
+    const normalized = normalizeAlternatives(trip);
+    syncRef.current.accept([normalized], { [normalized.id]: version });
+    setTrips((prev) =>
+      prev.some((t) => t.id === normalized.id)
+        ? prev.map((t) => (t.id === normalized.id ? normalized : t))
+        : [normalized, ...prev]
+    );
+    setDbSaveError(null);
+  }, []);
+
+  const removeSharedTripLocally = useCallback((tripId: string) => {
+    syncRef.current.remove(tripId);
+    setTrips((prev) => {
+      const next = prev.filter((t) => t.id !== tripId);
+      setActiveTripId((cur) => (cur === tripId ? next[0]?.id || '' : cur));
+      return next;
+    });
+    setTripRoles((prev) => {
+      const next = { ...prev };
+      delete next[tripId];
+      return next;
+    });
+  }, []);
+
   const resetSync = useCallback(() => {
     syncRef.current = new TripSync([], {});
+    setTripRoles({});
   }, []);
 
   return {
     trips,
     setTrips,
+    tripRoles,
+    setTripRoles,
     activeTripId,
     setActiveTripId,
     config,
@@ -276,6 +308,8 @@ export function useTripStore({
     flushPersistToDb,
     resolveConflict,
     updateActiveTrip,
+    applyRemoteTripUpdate,
+    removeSharedTripLocally,
     resetSync,
   };
 }

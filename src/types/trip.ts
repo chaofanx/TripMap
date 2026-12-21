@@ -204,6 +204,8 @@ export type TripWorkspaceTab =
   | 'lists'
   | 'costs';
 
+export type TripRole = 'owner' | 'admin' | 'member';
+
 export interface TripTraveler {
   id: string;
   name: string;

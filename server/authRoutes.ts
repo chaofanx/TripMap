@@ -43,6 +43,12 @@ import {
   createUserSession, revokeCurrentSession, getAuth, internalEmail, requestOptions,
   forwardCookies, getConfiguredOAuthProviders,
 } from './betterAuth.js';
+import {
+  attachUserToTripTx,
+  consumeInviteRecord,
+  TripCollabError,
+} from './tripCollaboration.js';
+import { normalizeStoredTrip } from '../src/types/tripSchema.ts';
 import { handleOAuthCallback, startOAuthFlow } from './oauth.js';
 
 export interface RouteHelpers {
@@ -172,7 +178,10 @@ export async function handlePublicAuthRoutes(
   if (inviteInfoMatch && req.method === 'GET') {
     if (!enforceRateLimit(req, res, 'auth-invite-check', 30, 5 * 60_000)) return true;
     const code = decodeURIComponent(inviteInfoMatch[1]);
-    const invite = await getValidInviteByCode(code);
+    const [invite, sessionCtx] = await Promise.all([
+      getValidInviteByCode(code),
+      getSessionContext(req),
+    ]);
     if (!invite) {
       sendJson(res, 404, {
         ok: false,
@@ -194,6 +203,52 @@ export async function handlePublicAuthRoutes(
       targetUsername = targetUser.username;
     }
 
+    let tripName = '';
+    let tripCities: string[] = [];
+    let travelerName = '';
+    let alreadyMember = false;
+
+    if (invite.tripId) {
+      if (!invite.trip) {
+        sendJson(res, 404, { ok: false, valid: false, message: '该行程已不存在' });
+        return true;
+      }
+      tripName = invite.trip.name;
+      const rawCities = Array.isArray(invite.trip.cities)
+        ? invite.trip.cities.map(String).filter(Boolean)
+        : [];
+      tripCities = rawCities.length ? rawCities : invite.trip.city ? [invite.trip.city] : [];
+      const normalizedTrip = normalizeStoredTrip(invite.trip.data);
+      const travelers = Array.isArray(normalizedTrip.travelers) ? normalizedTrip.travelers : [];
+
+      if (invite.travelerId) {
+        const matched = travelers.find((t: any) => t && t.id === invite.travelerId) as
+          | { id: string; name?: string; userId?: string }
+          | undefined;
+        if (!matched) {
+          sendJson(res, 404, { ok: false, valid: false, message: '指定的同行人已不存在' });
+          return true;
+        }
+        if (matched.userId && matched.userId !== sessionCtx?.user.id) {
+          sendJson(res, 404, { ok: false, valid: false, message: '该同行人已被其他账号认领' });
+          return true;
+        }
+        travelerName = String(matched.name || '');
+      }
+
+      if (sessionCtx) {
+        if (invite.trip.workspaceId === sessionCtx.user.id) {
+          alreadyMember = true;
+        } else {
+          const membership = await getPrisma().tripMember.findUnique({
+            where: { tripId_userId: { tripId: invite.tripId, userId: sessionCtx.user.id } },
+            select: { id: true },
+          });
+          alreadyMember = Boolean(membership);
+        }
+      }
+    }
+
     sendJson(res, 200, {
       ok: true,
       valid: true,
@@ -204,16 +259,29 @@ export async function handlePublicAuthRoutes(
       expiresAt: invite.expiresAt.toISOString(),
       targetDisplayName,
       targetUsername,
+      tripId: invite.tripId,
+      tripName,
+      tripCities,
+      travelerId: invite.travelerId,
+      travelerName,
+      tripRole: invite.tripRole === 'admin' ? 'admin' : 'member',
+      allowSignup: invite.allowSignup,
+      maxUses: invite.maxUses,
+      useCount: invite.useCount,
+      alreadyMember,
     });
     return true;
   }
 
-  // POST /api/auth/invite/:code/accept (password join OR one-click recovery sign-in)
+  // POST /api/auth/invite/:code/accept (password join, existing-user trip join, OR one-click recovery sign-in)
   const inviteAcceptMatch = pathname.match(/^\/api\/auth\/invite\/([^/]+)\/accept$/);
   if (inviteAcceptMatch && req.method === 'POST') {
     if (!enforceRateLimit(req, res, 'auth-invite-accept', 12, 5 * 60_000)) return true;
     const code = decodeURIComponent(inviteAcceptMatch[1]);
-    const invite = await getValidInviteByCode(code);
+    const [invite, sessionCtx] = await Promise.all([
+      getValidInviteByCode(code),
+      getSessionContext(req),
+    ]);
     if (!invite) {
       sendJson(res, 400, { ok: false, message: '邀请链接无效、已被使用或已过期' });
       return true;
@@ -232,12 +300,57 @@ export async function handlePublicAuthRoutes(
         sendJson(res, 403, { ok: false, message: '该账号不存在或已被停用' });
         return true;
       }
-      await prisma.inviteToken.update({
-        where: { id: invite.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
-        data: { usedAt: new Date(), usedById: targetUser.id },
-      });
+      try {
+        await prisma.$transaction((tx) => consumeInviteRecord(tx, invite, targetUser.id));
+      } catch (err) {
+        if (err instanceof TripCollabError) {
+          sendJson(res, err.status, { ok: false, message: err.message });
+          return true;
+        }
+        throw err;
+      }
       await createUserSession(req, res, targetUser.id);
       sendJson(res, 200, { ok: true, user: targetUser, recovery: true });
+      return true;
+    }
+
+    // Authenticated user accepting a trip invite directly
+    if (sessionCtx && invite.tripId) {
+      try {
+        const result = await prisma.$transaction(async (tx) => {
+          const attached = await attachUserToTripTx(tx, {
+            tripId: invite.tripId!,
+            userId: sessionCtx.user.id,
+            displayName: sessionCtx.user.displayName || sessionCtx.user.username,
+            tripRole: invite.tripRole,
+            travelerId: invite.travelerId,
+          });
+          if (!attached.alreadyBound) {
+            await consumeInviteRecord(tx, invite, sessionCtx.user.id);
+          }
+          return attached;
+        });
+        sendJson(res, 200, {
+          ok: true,
+          user: sessionCtx.user,
+          tripId: invite.tripId,
+          alreadyMember: result.alreadyBound,
+        });
+      } catch (err) {
+        if (err instanceof TripCollabError) {
+          sendJson(res, err.status, { ok: false, message: err.message });
+          return true;
+        }
+        throw err;
+      }
+      return true;
+    }
+
+    if (!invite.allowSignup) {
+      sendJson(res, 403, {
+        ok: false,
+        message: '此行程邀请链接仅限已注册成员加入，请先登录已有账号后再接受邀请',
+      });
       return true;
     }
 
@@ -276,27 +389,41 @@ export async function handlePublicAuthRoutes(
     const passkeyUserId = generatePasskeyUserId();
     const credentialHash = await hashPassword(body.password);
 
-    await prisma.$transaction([
-      prisma.user.create({
-        data: {
-          id: userId,
-          passkeyUserId,
-          username,
-          displayName,
-          role: invite.role === 'admin' ? 'admin' : 'member',
-          email: internalEmail(userId),
-          accounts: { create: { providerId: 'credential', accountId: userId, password: credentialHash } },
-        },
-      }),
-      prisma.inviteToken.update({
-        where: { id: invite.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
-        data: { usedAt: new Date(), usedById: userId },
-      }),
-    ]);
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.user.create({
+          data: {
+            id: userId,
+            passkeyUserId,
+            username,
+            displayName,
+            role: invite.role === 'admin' ? 'admin' : 'member',
+            email: internalEmail(userId),
+            accounts: { create: { providerId: 'credential', accountId: userId, password: credentialHash } },
+          },
+        });
+        await consumeInviteRecord(tx, invite, userId);
+        if (invite.tripId) {
+          await attachUserToTripTx(tx, {
+            tripId: invite.tripId,
+            userId,
+            displayName,
+            tripRole: invite.tripRole,
+            travelerId: invite.travelerId,
+          });
+        }
+      });
+    } catch (err) {
+      if (err instanceof TripCollabError) {
+        sendJson(res, err.status, { ok: false, message: err.message });
+        return true;
+      }
+      throw err;
+    }
 
     await createUserSession(req, res, userId);
     const user = await loadUserDtoById(userId);
-    sendJson(res, 200, { ok: true, user });
+    sendJson(res, 200, { ok: true, user, tripId: invite.tripId || undefined });
     return true;
   }
 
@@ -376,7 +503,7 @@ export async function handlePublicAuthRoutes(
       return true;
     }
     await createUserSession(req, res, result.user.id);
-    sendJson(res, 200, { ok: true, user: result.user });
+    sendJson(res, 200, { ok: true, user: result.user, tripId: result.tripId || undefined });
     return true;
   }
 
@@ -670,6 +797,7 @@ export async function handleProtectedAccountRoutes(
           take: 50,
           include: {
             createdBy: { select: { displayName: true, username: true } },
+            trip: { select: { name: true } },
           },
         }),
         prisma.tripRecord.groupBy({
@@ -703,9 +831,11 @@ export async function handleProtectedAccountRoutes(
           createdAt: u.createdAt.toISOString(),
         })),
         invites: invites.map((inv) => {
+          const isUsedUp =
+            inv.maxUses !== null && (inv.useCount >= inv.maxUses || Boolean(inv.usedAt));
           const status = inv.revokedAt
             ? 'revoked'
-            : inv.usedAt
+            : isUsedUp
             ? 'used'
             : inv.expiresAt.getTime() <= now
             ? 'expired'
@@ -718,6 +848,12 @@ export async function handleProtectedAccountRoutes(
             label: inv.label,
             role: inv.role,
             targetUserId: inv.targetUserId,
+            tripId: inv.tripId,
+            tripName: inv.trip?.name ?? '',
+            travelerId: inv.travelerId,
+            allowSignup: inv.allowSignup,
+            maxUses: inv.maxUses,
+            useCount: inv.useCount,
             status,
             createdByName: inv.createdBy.displayName || inv.createdBy.username,
             expiresAt: inv.expiresAt.toISOString(),

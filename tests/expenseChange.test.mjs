@@ -22,7 +22,10 @@ test('mobile writes only the owner’s trip, merges the latest data and handles 
   let concurrent = false;
   const records = {
     async findFirst({ where }) {
-      return where.workspaceId === 'alice' && where.id === 'trip' ? row : null;
+      const hasAccess =
+        where.workspaceId === 'alice' ||
+        (Array.isArray(where.OR) && where.OR.some((clause) => clause.workspaceId === 'alice'));
+      return hasAccess && where.id === 'trip' ? { ...row, workspaceId: 'alice' } : null;
     },
     async updateMany({ where, data }) {
       assert.deepEqual(where, { ...owner, updatedAt: row.updatedAt });

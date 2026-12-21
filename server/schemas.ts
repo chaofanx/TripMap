@@ -100,6 +100,27 @@ export const adminUpdateUserSchema = z.object({
   disabled: z.boolean().optional(),
 });
 
+export const createTripInviteSchema = z.object({
+  travelerId: z.string().trim().min(1).max(200).optional(),
+  label: z.string().trim().max(60).optional().default(''),
+  tripRole: z.enum(['member', 'admin']).optional().default('member'),
+  expiresHours: z.coerce.number().int().min(1).max(24 * 30).optional().default(24 * 7),
+});
+
+export const bindTravelerSchema = z.object({
+  travelerId: z.string().trim().min(1).max(200).optional(),
+  userId: z.string().trim().min(1).max(200),
+  tripRole: z.enum(['member', 'admin']).optional().default('member'),
+});
+
+export const unbindTravelerSchema = z.object({
+  travelerId: z.string().trim().min(1).max(200),
+});
+
+export const updateTripMemberRoleSchema = z.object({
+  role: z.enum(['member', 'admin']),
+});
+
 export const configSchema = z.object({
   amapWebServiceKey: shortText.optional(),
   amapJsKey: shortText.optional(),

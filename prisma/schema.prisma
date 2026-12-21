@@ -23,6 +23,7 @@ model User {
   passkeys      Passkey[]
   accounts      Account[]
   invites       InviteToken[]       @relation("InviteCreator")
+  tripMembers   TripMember[]
 }
 
 model Session {
@@ -89,21 +90,29 @@ model Passkey {
 }
 
 model InviteToken {
-  id           String    @id
-  code         String    @unique
-  kind         String    @default("invite")
-  label        String    @default("")
-  role         String    @default("member")
+  id           String      @id
+  code         String      @unique
+  kind         String      @default("invite")
+  label        String      @default("")
+  role         String      @default("member")
   createdById  String
-  createdBy    User      @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy    User        @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
   targetUserId String?
+  tripId       String?
+  trip         TripRecord? @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  travelerId   String?
+  tripRole     String      @default("member")
+  allowSignup  Boolean     @default(true)
+  maxUses      Int?        @default(1)
+  useCount     Int         @default(0)
   usedById     String?
   usedAt       DateTime?
   expiresAt    DateTime
   revokedAt    DateTime?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime    @default(now())
 
   @@index([createdById])
+  @@index([tripId])
   @@index([expiresAt])
 }
 
@@ -127,20 +136,36 @@ model WorkspaceState {
 }
 
 model TripRecord {
-  id             String   @id
-  workspaceId    String   @default("default")
+  id             String        @id
+  workspaceId    String        @default("default")
   name           String
-  departureCity  String   @default("")
-  city           String   @default("")
-  cities         Json     @default("[]")
-  startDate      String   @default("")
-  travelersCount Int      @default(2)
+  departureCity  String        @default("")
+  city           String        @default("")
+  cities         Json          @default("[]")
+  startDate      String        @default("")
+  travelersCount Int           @default(2)
   data           Json
-  sortOrder      Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  sortOrder      Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  members        TripMember[]
+  invites        InviteToken[]
 
   @@index([workspaceId, sortOrder])
+}
+
+model TripMember {
+  id        String     @id @default(cuid())
+  tripId    String
+  trip      TripRecord @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String     @default("member")
+  createdAt DateTime   @default(now())
+
+  @@unique([tripId, userId])
+  @@index([userId])
+  @@index([tripId])
 }
 
 model AppConfig {

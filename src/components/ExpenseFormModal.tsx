@@ -67,9 +67,14 @@ function getAllocation(
   draft: SplitDraft,
   travelers: TripTraveler[],
   expense: TripExpense | null,
-  amount: number
+  amount: number,
+  currentUserId?: string
 ) {
-  const paidBy = travelers.length ? draft.payer ?? travelers[0].id : '';
+  const defaultPayerId =
+    (currentUserId ? travelers.find((t) => t.userId === currentUserId)?.id : undefined) ??
+    travelers[0]?.id ??
+    '';
+  const paidBy = travelers.length ? draft.payer ?? defaultPayerId : '';
   const beneficiary = draft.beneficiary || paidBy;
   const participants = draft.participants ?? travelers.map((t) => t.id);
   // Preserve references to former members when editing historical bills.
@@ -114,11 +119,12 @@ function getAllocation(
   return { members, paidBy, beneficiary, participants, splits, error, shareValue };
 }
 
-function SplitFields({ draft, allocation, onChange, legacy }: {
+function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
   draft: SplitDraft;
   allocation: ReturnType<typeof getAllocation>;
   onChange: (patch: Partial<SplitDraft>) => void;
   legacy: boolean;
+  currentUserId?: string;
 }) {
   const { members, paidBy, beneficiary, participants, splits, error, shareValue } = allocation;
   const { mode } = draft;
@@ -135,11 +141,14 @@ function SplitFields({ draft, allocation, onChange, legacy }: {
           <Button type="button" aria-pressed={!paidBy} variant={!paidBy ? 'primary' : 'secondary'} size="sm"
             onPress={() => onChange({ payer: '' })}>不指定</Button>
         )}
-        {members.map(({ id, name, color }) => (
+        {members.map(({ id, name, color, userId }) => (
           <Button key={id} type="button" aria-pressed={paidBy === id}
             variant={paidBy === id ? 'primary' : 'secondary'} size="sm" onPress={() => onChange({ payer: id })}>
             <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
             <span className="max-w-28 truncate">{name}</span>
+            {currentUserId && userId === currentUserId && (
+              <span className="text-[10px] opacity-80">我</span>
+            )}
           </Button>
         ))}
       </div>
@@ -228,6 +237,7 @@ export interface ExpenseFormModalProps {
   days: TripDay[];
   places: PlaceItem[];
   travelers?: TripTraveler[];
+  currentUserId?: string;
   onClose: () => void;
   onCommit: (expense: TripExpense | null) => Promise<void>;
 }
@@ -239,6 +249,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   days,
   places,
   travelers = [],
+  currentUserId,
   onClose,
   onCommit,
 }) => {
@@ -247,7 +258,13 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
   const [amountText, setAmountText] = useState('');
   const [split, setSplit] = useState(() => initialSplit(expense));
-  const allocation = getAllocation(split, travelers, expense, roundMoney(Number(amountText) || 0));
+  const allocation = getAllocation(
+    split,
+    travelers,
+    expense,
+    roundMoney(Number(amountText) || 0),
+    currentUserId
+  );
   const [category, setCategory] = useState<ExpenseCategory>('food');
   const [customIcon, setCustomIcon] = useState('');
   const [date, setDate] = useState(getTodayDateStr);
@@ -574,6 +591,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   draft={split}
                   allocation={allocation}
                   legacy={Boolean(expense && !expense.paidBy)}
+                  currentUserId={currentUserId}
                   onChange={(patch) => setSplit((prev) => ({ ...prev, ...patch }))}
                 />
               )}

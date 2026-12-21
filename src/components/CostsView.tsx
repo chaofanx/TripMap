@@ -150,6 +150,11 @@ function TravelerBar({
               >
                 <Avatar traveler={t} />
                 <span className="max-w-28 truncate font-medium text-slate-800">{t.name}</span>
+                {currentUser?.id && t.userId === currentUser.id && (
+                  <span className="rounded-full bg-[#4A6FA5]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#2E4D7B]">
+                    我
+                  </span>
+                )}
                 {t.note && (
                   <span className="max-w-24 truncate text-[10px] text-slate-500">
                     · {t.note}
@@ -157,17 +162,19 @@ function TravelerBar({
                 )}
                 <Pencil className="size-3 text-slate-400 shrink-0" />
               </Button>
-              <Button variant="danger-soft" isIconOnly size="sm"
-                type="button"
-                className="p-1 text-slate-400 hover:bg-white hover:text-rose-600 min-w-0"
-                aria-label={`移除${t.name}`}
-                onPress={() => {
-                  if (editingId === t.id) setEditingId(null);
-                  update(travelers.filter((member) => member.id !== t.id));
-                }}
-              >
-                <X className="size-3" />
-              </Button>
+              {!t.userId && (
+                <Button variant="danger-soft" isIconOnly size="sm"
+                  type="button"
+                  className="p-1 text-slate-400 hover:bg-white hover:text-rose-600 min-w-0"
+                  aria-label={`移除${t.name}`}
+                  onPress={() => {
+                    if (editingId === t.id) setEditingId(null);
+                    update(travelers.filter((member) => member.id !== t.id));
+                  }}
+                >
+                  <X className="size-3" />
+                </Button>
+              )}
             </span>
           );
         })}
@@ -425,7 +432,7 @@ function DailyChart({ days }: { days: DailyExpenseStat[] }) {
   );
 }
 
-function Balances({ summary }: { summary: SmartSplitSummary }) {
+function Balances({ summary, myTravelerId }: { summary: SmartSplitSummary; myTravelerId?: string }) {
   return (
     <Surface className={card}>
       <h2 className={heading}><Users />成员收支看板</h2>
@@ -440,30 +447,40 @@ function Balances({ summary }: { summary: SmartSplitSummary }) {
             </tr>
           </thead>
           <tbody>
-            {summary.balances.map(({ traveler, paid, consumed, net }) => (
-              <tr key={traveler.id} className="border-t border-slate-900/6">
-                <th className="flex items-center gap-1.5 py-3 text-left">
-                  <Avatar traveler={traveler} />
-                  <div className="min-w-0">
-                    <span className="block max-w-28 truncate font-semibold text-slate-900" title={traveler.name}>{traveler.name}</span>
-                    {traveler.note && (
-                      <span className="block max-w-28 truncate text-[10px] font-normal text-slate-400" title={traveler.note}>
-                        {traveler.note}
+            {summary.balances.map(({ traveler, paid, consumed, net }) => {
+              const isMe = Boolean(myTravelerId && traveler.id === myTravelerId);
+              return (
+                <tr key={traveler.id} className={`border-t border-slate-900/6 ${isMe ? 'bg-[#4A6FA5]/[0.07]' : ''}`}>
+                  <th className="flex items-center gap-1.5 py-3 pl-1 text-left">
+                    <Avatar traveler={traveler} />
+                    <div className="min-w-0">
+                      <span className="flex items-center gap-1 font-semibold text-slate-900" title={traveler.name}>
+                        <span className="max-w-24 truncate">{traveler.name}</span>
+                        {isMe && (
+                          <span className="rounded-full bg-[#4A6FA5]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#2E4D7B] shrink-0">
+                            我
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </div>
-                </th>
-                <td className="pl-2">{money(paid)}</td>
-                <td className="pl-2">{money(consumed)}</td>
-                <td className="pl-2">
-                  <span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${
-                    net > 0 ? 'bg-emerald-500/10 text-emerald-700' : net < 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-slate-500'
-                  }`}>
-                    {net > 0 ? `应收 +${money(net)}` : net < 0 ? `应付 -${money(-net)}` : '已结平'}
-                  </span>
-                </td>
-              </tr>
-            ))}
+                      {traveler.note && (
+                        <span className="block max-w-28 truncate text-[10px] font-normal text-slate-400" title={traveler.note}>
+                          {traveler.note}
+                        </span>
+                      )}
+                    </div>
+                  </th>
+                  <td className="pl-2">{money(paid)}</td>
+                  <td className="pl-2">{money(consumed)}</td>
+                  <td className="pl-2 pr-1">
+                    <span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${
+                      net > 0 ? 'bg-emerald-500/10 text-emerald-700' : net < 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-slate-500'
+                    }`}>
+                      {net > 0 ? `应收 +${money(net)}` : net < 0 ? `应付 -${money(-net)}` : '已结平'}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -473,9 +490,10 @@ function Balances({ summary }: { summary: SmartSplitSummary }) {
 
 type MemberLookup = Map<string, TripTraveler>;
 
-function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettlement, showUnassigned }: Pick<CostsViewProps, 'trip' | 'onAddSettlement' | 'onRemoveSettlement'> & {
+function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, onRemoveSettlement, showUnassigned }: Pick<CostsViewProps, 'trip' | 'onAddSettlement' | 'onRemoveSettlement'> & {
   summary: SmartSplitSummary;
   members: MemberLookup;
+  myTravelerId?: string;
   showUnassigned: () => void;
 }) {
   const copy = async () => {
@@ -486,12 +504,21 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
       toast.danger('复制失败，请检查剪贴板权限');
     }
   };
+  const myBalance = myTravelerId
+    ? summary.balances.find((b) => b.traveler.id === myTravelerId)
+    : undefined;
   const transfer = ({ fromId, toId, amount }: Pick<TripSettlement, 'fromId' | 'toId' | 'amount'>) => (
     <>
       <span className="flex flex-1 min-w-0 items-center gap-1.5">
-        <span className="truncate">{members.get(fromId)?.name}</span>
+        <span className="truncate">
+          {members.get(fromId)?.name}
+          {myTravelerId && fromId === myTravelerId ? ' (我)' : ''}
+        </span>
         <ArrowRight className="size-3.5 shrink-0 text-[#4A6FA5]" aria-label="转给" />
-        <span className="truncate">{members.get(toId)?.name}</span>
+        <span className="truncate">
+          {members.get(toId)?.name}
+          {myTravelerId && toId === myTravelerId ? ' (我)' : ''}
+        </span>
       </span>
       <strong className="text-slate-900">{money(amount)}</strong>
     </>
@@ -506,6 +533,26 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
           </Button>
         </div>
       </div>
+      {myBalance && summary.assignedCount > 0 && (
+        <div className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 font-semibold ${
+          myBalance.net > 0
+            ? 'bg-emerald-500/10 text-emerald-800'
+            : myBalance.net < 0
+            ? 'bg-rose-500/10 text-rose-700'
+            : 'bg-[#4A6FA5]/10 text-[#2E4D7B]'
+        }`}>
+          <span>
+            {myBalance.net > 0
+              ? `我的净收付：应收回 ${money(myBalance.net)}`
+              : myBalance.net < 0
+              ? `我的净收付：需转出 ${money(-myBalance.net)}`
+              : '我的账目已结平'}
+          </span>
+          <span className="text-[11px] font-normal opacity-80">
+            实付 {money(myBalance.paid)} · 消费 {money(myBalance.consumed)}
+          </span>
+        </div>
+      )}
       {summary.unassignedCount > 0 && (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-400/12 px-3 py-2 text-amber-800">
           <span>{summary.unassignedCount} 笔账单未指定付款人，未计入分账。</span>
@@ -518,15 +565,21 @@ function Settlements({ trip, summary, members, onAddSettlement, onRemoveSettleme
         </p>
       )}
       <div className="divide-y divide-slate-900/6">
-        {summary.transfers.map((t) => (
-          <div className="flex items-center gap-2 py-2.5" key={`${t.fromId}_${t.toId}`}>
-            {transfer(t)}
-            <Button type="button" variant="secondary" size="sm"
-              onPress={() => onAddSettlement({ ...t, id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
-              标记已结清
-            </Button>
-          </div>
-        ))}
+        {summary.transfers.map((t) => {
+          const involvesMe = Boolean(myTravelerId && (t.fromId === myTravelerId || t.toId === myTravelerId));
+          return (
+            <div
+              className={`flex items-center gap-2 py-2.5 ${involvesMe ? 'rounded-xl bg-[#4A6FA5]/[0.07] px-2 -mx-2' : ''}`}
+              key={`${t.fromId}_${t.toId}`}
+            >
+              {transfer(t)}
+              <Button type="button" variant="secondary" size="sm"
+                onPress={() => onAddSettlement({ ...t, id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
+                标记已结清
+              </Button>
+            </div>
+          );
+        })}
       </div>
       {Boolean(trip.settlements?.length) && (
         <details className="border-t border-slate-900/6 pt-3">
@@ -733,6 +786,10 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
   const summary = useMemo(() => computeSmartSplit(trip.travelers ?? [], trip.expenses ?? [], trip.settlements),
     [trip.travelers, trip.expenses, trip.settlements]);
   const members = useMemo(() => new Map(summary.balances.map(({ traveler }) => [traveler.id, traveler])), [summary]);
+  const myTravelerId = useMemo(
+    () => (trip.travelers ?? []).find((t) => currentUser?.id && t.userId === currentUser.id)?.id,
+    [trip.travelers, currentUser?.id]
+  );
   const showDetails = () => requestAnimationFrame(() => details.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   const showLedger = (next: Filters) => {
     setEstimate(false);
@@ -839,8 +896,8 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
         </div>
         {members.size > 0 && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Balances summary={summary} />
-            <Settlements trip={trip} members={members} summary={summary}
+            <Balances summary={summary} myTravelerId={myTravelerId} />
+            <Settlements trip={trip} members={members} summary={summary} myTravelerId={myTravelerId}
               onAddSettlement={onAddSettlement} onRemoveSettlement={onRemoveSettlement}
               showUnassigned={() => showLedger({ unassigned: true })} />
           </div>

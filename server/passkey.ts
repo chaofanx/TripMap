@@ -6,6 +6,11 @@ import {
   verifyRegistrationResponse,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+import {
+  attachUserToTripTx,
+  consumeInviteRecord,
+  TripCollabError,
+} from './tripCollaboration.js';
 import { getPrisma } from './prismaClient.js';
 import {
   clearCookie,
@@ -105,8 +110,15 @@ export async function beginInvitePasskeyRegistration(
   }
 ) {
   const invite = await getValidInviteByCode(input.inviteCode);
-  if (!invite || invite.kind !== 'invite') {
+  if (!invite || (invite.kind !== 'invite' && invite.kind !== 'trip')) {
     return { ok: false as const, status: 400, message: '邀请链接无效、已使用或已过期' };
+  }
+  if (!invite.allowSignup) {
+    return {
+      ok: false as const,
+      status: 403,
+      message: '此行程邀请链接仅限已注册成员加入，请先登录已有账号后再接受邀请',
+    };
   }
 
   const prisma = getPrisma();
@@ -164,7 +176,7 @@ export async function finishInvitePasskeyRegistration(
   req: IncomingMessage,
   res: ServerResponse,
   responseBody: RegistrationResponseJSON
-): Promise<{ ok: true; user: AuthUserDTO } | { ok: false; status: number; message: string }> {
+): Promise<{ ok: true; user: AuthUserDTO; tripId?: string } | { ok: false; status: number; message: string }> {
   const cookies = parseCookies(req);
   const challengeId = cookies[WEBAUTHN_COOKIE_NAME];
   clearCookie(req, res, WEBAUTHN_COOKIE_NAME);
@@ -176,8 +188,11 @@ export async function finishInvitePasskeyRegistration(
 
   const meta = stored.metadata;
   const invite = await getValidInviteByCode(String(meta.inviteCode || ''));
-  if (!invite || invite.id !== meta.inviteId || invite.kind !== 'invite') {
+  if (!invite || invite.id !== meta.inviteId || (invite.kind !== 'invite' && invite.kind !== 'trip')) {
     return { ok: false, status: 400, message: '邀请链接已失效或已被使用' };
+  }
+  if (!invite.allowSignup) {
+    return { ok: false, status: 403, message: '此行程邀请链接仅限已注册成员加入，请先登录已有账号' };
   }
 
   const expectedRPID = String(meta.rpID || getWebAuthnRpId(req));
@@ -211,8 +226,8 @@ export async function finishInvitePasskeyRegistration(
     const prisma = getPrisma();
     const userId = String(meta.pendingUserId);
 
-    await prisma.$transaction([
-      prisma.user.create({
+    await prisma.$transaction(async (tx) => {
+      await tx.user.create({
         data: {
           id: userId,
           passkeyUserId: String(meta.passkeyUserId),
@@ -221,8 +236,8 @@ export async function finishInvitePasskeyRegistration(
           role: meta.role === 'admin' ? 'admin' : 'member',
           email: internalEmail(userId),
         },
-      }),
-      prisma.passkey.create({
+      });
+      await tx.passkey.create({
         data: {
           credentialID: credential.id,
           userId,
@@ -234,19 +249,28 @@ export async function finishInvitePasskeyRegistration(
           name: friendlyName,
           transports: transports.join(','),
         },
-      }),
-      prisma.inviteToken.update({
-        where: { id: invite.id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
-        data: { usedAt: new Date(), usedById: userId },
-      }),
-    ]);
+      });
+      await consumeInviteRecord(tx, invite, userId);
+      if (invite.tripId) {
+        await attachUserToTripTx(tx, {
+          tripId: invite.tripId,
+          userId,
+          displayName: String(meta.displayName),
+          tripRole: invite.tripRole,
+          travelerId: invite.travelerId,
+        });
+      }
+    });
 
     const createdUser = await loadUserDtoById(userId);
     if (!createdUser) {
       return { ok: false, status: 500, message: '账号创建成功但加载失败' };
     }
-    return { ok: true, user: createdUser };
+    return { ok: true, user: createdUser, tripId: invite.tripId || undefined };
   } catch (err) {
+    if (err instanceof TripCollabError) {
+      return { ok: false, status: err.status, message: err.message };
+    }
     return {
       ok: false,
       status: 400,

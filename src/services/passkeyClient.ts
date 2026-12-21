@@ -167,6 +167,7 @@ interface PasskeyOptionsResponse {
 interface PasskeyLoginResponse {
   ok?: boolean;
   user?: AuthUser;
+  tripId?: string;
   message?: string;
 }
 
@@ -345,7 +346,7 @@ export async function joinInviteWithPasskey(input: {
   inviteCode: string;
   displayName: string;
   username: string;
-}): Promise<{ ok: boolean; user?: AuthUser; cancelled?: boolean; message?: string }> {
+}): Promise<{ ok: boolean; user?: AuthUser; tripId?: string; cancelled?: boolean; message?: string }> {
   const PKC = getPKC();
   if (!PKC?.parseCreationOptionsFromJSON) {
     return { ok: false, message: '当前浏览器不支持通行密钥，请切换到密码加入' };
@@ -385,5 +386,5 @@ export async function joinInviteWithPasskey(input: {
         : verifyData.message || '通行密钥加入校验失败',
     };
   }
-  return { ok: true, user: verifyData.user };
+  return { ok: true, user: verifyData.user, tripId: verifyData.tripId };
 }

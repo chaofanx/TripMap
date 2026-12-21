@@ -5,6 +5,7 @@ import type {
   SearchPoiResult,
   TransportMode,
   TripPlan,
+  TripRole,
 } from '../types/trip';
 import {
   CHINA_HOT_CITIES,
@@ -22,7 +23,12 @@ declare global {
 
 interface StateResponse {
   workspaceId?: string;
-  savedTrips?: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
+  savedTrips?: {
+    versions: Record<string, number>;
+    roles?: Record<string, TripRole>;
+    trips: TripPlan[];
+    activeTripId: string;
+  } | null;
   config?: AmapConfig;
   error?: string;
   message?: string;
@@ -82,7 +88,12 @@ export async function loadInitialState(expectedWorkspace?: string): Promise<{
   ok: boolean;
   authRequired?: boolean;
   error?: string;
-  savedTrips: { versions: Record<string, number>; trips: TripPlan[]; activeTripId: string } | null;
+  savedTrips: {
+    versions: Record<string, number>;
+    roles?: Record<string, TripRole>;
+    trips: TripPlan[];
+    activeTripId: string;
+  } | null;
   config: AmapConfig;
 }> {
   const result = await api.get<StateResponse>('/api/state', { cache: 'no-store' });

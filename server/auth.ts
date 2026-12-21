@@ -338,10 +338,14 @@ export async function getValidInviteByCode(code: string) {
     where: { code: trimmed },
     include: {
       createdBy: { select: { id: true, displayName: true, username: true } },
+      trip: { select: { id: true, name: true, city: true, cities: true, workspaceId: true, data: true } },
     },
   });
   if (!invite) return null;
-  if (invite.usedAt || invite.revokedAt || invite.expiresAt <= new Date()) {
+  if (invite.revokedAt || invite.expiresAt <= new Date()) {
+    return null;
+  }
+  if (invite.maxUses !== null && (invite.useCount >= invite.maxUses || Boolean(invite.usedAt))) {
     return null;
   }
   return invite;
@@ -349,10 +353,15 @@ export async function getValidInviteByCode(code: string) {
 
 export async function createInviteLinkRecord(input: {
   createdById: string;
-  kind?: 'invite' | 'recovery';
+  kind?: 'invite' | 'recovery' | 'trip';
   label?: string;
   role?: UserRole;
   targetUserId?: string | null;
+  tripId?: string | null;
+  travelerId?: string | null;
+  tripRole?: 'admin' | 'member';
+  allowSignup?: boolean;
+  maxUses?: number | null;
   expiresHours?: number;
 }) {
   const prisma = getPrisma();
@@ -370,6 +379,11 @@ export async function createInviteLinkRecord(input: {
       role: input.role === 'admin' ? 'admin' : 'member',
       createdById: input.createdById,
       targetUserId: input.targetUserId ?? null,
+      tripId: input.tripId ?? null,
+      travelerId: input.travelerId ?? null,
+      tripRole: input.tripRole === 'admin' ? 'admin' : 'member',
+      allowSignup: input.allowSignup ?? true,
+      maxUses: input.maxUses === undefined ? 1 : input.maxUses,
       expiresAt,
     },
   });

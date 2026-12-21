@@ -11,6 +11,7 @@ import {
   Download,
   FolderOpen,
   KeyRound,
+  LogOut,
   MapPin,
   Pencil,
   PlaneTakeoff,
@@ -27,6 +28,7 @@ import {
   isTrainTransport,
   type AmapConfig,
   type TripPlan,
+  type TripRole,
 } from '../types/trip';
 import type { AuthUser } from '../services/authService';
 import { formatTripCitiesLabel, getTripCities } from '../utils/geo';
@@ -39,6 +41,7 @@ import { isLlmConfigured } from '../services/llmService';
 
 interface TripsHomePageProps {
   trips: TripPlan[];
+  tripRoles?: Record<string, TripRole>;
   activeTripId: string;
   config: AmapConfig;
   currentUser: AuthUser | null;
@@ -51,6 +54,7 @@ interface TripsHomePageProps {
   onDuplicateTrip: (trip: TripPlan) => void;
   onRenameTrip: (tripId: string, newName: string) => void;
   onDeleteTrip: (tripId: string) => void;
+  onLeaveTrip?: (tripId: string) => Promise<void>;
   onLoadDemoTrip: () => void;
   onOpenKeySettings: () => void;
   onOpenAccountSettings: (tab?: 'profile' | 'admin') => void;
@@ -72,6 +76,7 @@ function formatUpdatedAt(ts?: number): string {
 
 export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   trips,
+  tripRoles = {},
   activeTripId,
   config,
   currentUser,
@@ -84,6 +89,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   onDuplicateTrip,
   onRenameTrip,
   onDeleteTrip,
+  onLeaveTrip,
   onLoadDemoTrip,
   onOpenKeySettings,
   onOpenAccountSettings,
@@ -411,6 +417,8 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   const hotelCount = trip.places.filter(
                     (p) => p.category === 'hotel'
                   ).length;
+                  const role = tripRoles[trip.id] ?? 'owner';
+                  const isShared = role !== 'owner';
 
                   return (
                     <Card
@@ -490,6 +498,12 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         {/* Key Meta Tags */}
                         <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
                           <span className="rounded-lg bg-sky-100 text-sky-900 font-semibold px-2 py-1">{tripPhase(trip.days, today).label}</span>
+                          {isShared && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#4A6FA5]/12 text-[#2E4D7B] font-semibold">
+                              <Users className="w-3 h-3" />
+                              {role === 'admin' ? '协作 · 管理员' : '协作行程'}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/45 border border-white/65 font-medium">
                             <Calendar className="w-3 h-3 text-slate-400" />
                             {trip.days[0]?.date || '日期待定'} · {trip.days.length}天
@@ -577,7 +591,30 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                             <Copy className="w-3.5 h-3.5" />
                           </Button>
 
-                          {confirmDeleteId === trip.id ? (
+                          {isShared ? (
+                            confirmDeleteId === trip.id ? (
+                              <Button variant="danger-soft" size="sm"
+                                type="button"
+                                onPress={() => {
+                                  setConfirmDeleteId(null);
+                                  void onLeaveTrip?.(trip.id);
+                                }}
+                                onBlur={() => setConfirmDeleteId(null)}
+                                className="px-2.5 py-1.5 bg-rose-500/15 text-rose-700 text-[11px] font-semibold min-w-0"
+                              >
+                                确认退出
+                              </Button>
+                            ) : (
+                              <Button variant="secondary" size="sm"
+                                type="button"
+                                onPress={() => setConfirmDeleteId(trip.id)}
+                                aria-label="退出协作行程"
+                                className="hover:text-rose-600"
+                              >
+                                <LogOut className="w-3.5 h-3.5" />
+                              </Button>
+                            )
+                          ) : confirmDeleteId === trip.id ? (
                             <Button variant="danger-soft" size="sm"
                               type="button"
                               onPress={() => {
