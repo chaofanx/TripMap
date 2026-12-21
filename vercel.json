@@ -5,6 +5,21 @@
       "maxDuration": 60
     }
   },
+  "routes": [
+    {
+      "src": "/(?!robots\\.txt$).*",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(?:[Cc]laude(?:[Bb]ot|-[Ww]eb|-[Uu]ser|-[Ss]earch[Bb]ot|-[Cc]ode)|[Aa]nthropic-[Aa][Ii]).*"
+        }
+      ],
+      "mitigate": {
+        "action": "deny"
+      }
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
