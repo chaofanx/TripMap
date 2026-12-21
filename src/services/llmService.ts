@@ -77,7 +77,7 @@ export async function testLlmConnection(
 }
 
 /** Parse JSON that may be wrapped in code fences or surrounded by prose */
-export function parseJsonLoose(text: string): any {
+export function parseJsonLoose(text: string): Record<string, unknown> {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?/i, '')
@@ -130,8 +130,10 @@ const CATEGORIES: PlaceCategory[] = ['spot', 'hotel', 'transport_hub', 'food', '
 /*  Context builders                                                          */
 /* -------------------------------------------------------------------------- */
 
-function brief(p: PlaceItem) {
+function brief(p: PlaceItem, votes: TripPlan['placeVotes']) {
+  const votesCount = votes?.[p.id]?.length ?? 0;
   return {
+    ...(votesCount > 0 ? { votesCount } : {}),
     placeId: p.id,
     name: p.name,
     category: p.category,
@@ -139,7 +141,7 @@ function brief(p: PlaceItem) {
     lat: p.lat,
     lng: p.lng,
     openingHours: p.openingHours || '',
-    bookingNote: p.bookingRequired ? p.bookingNote || '需提前预约' : '',
+    bookingNote: p.bookingNote || (p.bookingRequired ? '需提前预约' : ''),
     notes: (p.notes || '').slice(0, 80),
   };
 }
@@ -203,7 +205,7 @@ export function buildDayContext(
     const p = placeById.get(s.placeId);
     return {
       stopId: s.id,
-      ...(p ? brief(p) : { placeId: s.placeId, name: '未知地点' }),
+      ...(p ? brief(p, trip.placeVotes) : { placeId: s.placeId, name: '未知地点' }),
       stayMinutes: p ? getStopMinutes(s, p) : 60,
       currentTimeSlot: s.timeSlot || '',
       arrived: Boolean(day.arrivedStopIds?.has(s.id)),
@@ -275,11 +277,12 @@ export function buildDayContext(
     .filter((x) => !x.nearest || x.nearest.m <= 30000)
     .sort((x, y) => {
       const pr = Number(y.p.priority === 'confirmed') - Number(x.p.priority === 'confirmed');
-      return pr || (x.nearest?.m ?? 0) - (y.nearest?.m ?? 0);
+      const votes = (trip.placeVotes?.[y.p.id]?.length ?? 0) - (trip.placeVotes?.[x.p.id]?.length ?? 0);
+      return pr || votes || (x.nearest?.m ?? 0) - (y.nearest?.m ?? 0);
     })
     .slice(0, 12)
     .map(({ p, nearest }) => ({
-      ...brief(p),
+      ...brief(p, trip.placeVotes),
       priority: p.priority === 'confirmed' ? '必去' : '备选',
       visitMinutes: p.visitMinutes,
       nearestStopId: nearest?.stopId || null,
@@ -324,8 +327,8 @@ export function buildDayContext(
     title: day.title,
     isFirstDay,
     isLastDay,
-    startHotel: startHotel ? brief(startHotel) : null,
-    endHotel: endHotel ? brief(endHotel) : null,
+    startHotel: startHotel ? brief(startHotel, trip.placeVotes) : null,
+    endHotel: endHotel ? brief(endHotel, trip.placeVotes) : null,
     constraints,
     stops,
     segments,
@@ -395,7 +398,7 @@ export async function generatePlanningQuestions(args: {
   );
   const text = await callLlm(QUESTION_INSTRUCTIONS, input);
   const raw = parseJsonLoose(text);
-  const list: any[] = Array.isArray(raw?.questions) ? raw.questions : [];
+  const list = Array.isArray(raw?.questions) ? raw.questions : [];
   return list
     .filter((q) => q && typeof q.question === 'string' && q.question.trim())
     .slice(0, 6)
@@ -453,7 +456,7 @@ const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，只�
 3. 其余每个站点给出 startTime / endTime（24 小时制 HH:mm）和 stayMinutes（合理的停留分钟数，结合景点类型与用户节奏偏好）。
 4. 对 modeLocked 为 false 的相邻站点，在 modeToNext 选择交通方式：taxi / transit / walk / train / flight，依据距离、durationMinutesByMode、用户交通偏好；modeLocked 为 true 的保持 currentMode。noteToNext 只写有把握的短说明（≤20 字），不确定的地铁线路号、车次、航班号不要编造，留空即可。
 5. 时间可行：下一站 startTime ≥ 上一站 endTime + 所选交通方式耗时（参考 durationMinutesByMode），并留 5-10 分钟缓冲。整天落在用户的每天开始/结束时间内（航班约束优先）。
-6. 尊重 openingHours 与 bookingNote；今天的星期见 weekday；不确定的写进 warnings，不要编造营业时间、票价。
+6. 根据 weekday、openingHours 和 bookingNote，禁止将明确闭馆或营业时段冲突的地点排入冲突日期或时段。锁定安排冲突或信息不确定时写入 warnings，不要编造营业时间、票价。满足硬约束后优先安排同行人投票数 votesCount 更高的地点。
 7. 用餐：如果午餐/晚餐时段附近没有餐饮类站点，可以建议新增一站。
 8. 允许建议新增站点，但只有三种来源，不要编造具体店名或坐标：
    - kind="pool"：必须使用 candidatePool 里的 placeId；
@@ -514,7 +517,7 @@ export async function planOneDay(args: {
 
 /** Validate + repair the model output so the UI can trust it */
 export function normalizeDayPlan(
-  raw: any,
+  raw: Record<string, unknown>,
   day: PlanningDay,
   ctx: ReturnType<typeof buildDayContext>
 ): DayPlanResult {
@@ -541,7 +544,7 @@ export function normalizeDayPlan(
     }
   }
 
-  const timeline: any[] = Array.isArray(raw?.timeline) ? raw.timeline : [];
+  const timeline = Array.isArray(raw?.timeline) ? raw.timeline : [];
   const llmOrder: PlanItem[] = [];
   const seenExisting = new Set<string>();
   let newCounter = 0;
@@ -634,8 +637,9 @@ export function normalizeDayPlan(
     while (a !== 'START' && byKey.get(a)?.kind !== 'existing') {
       a = (anchorOf.get(a) as string) ?? 'START';
     }
-    if (!addsAfter.has(a)) addsAfter.set(a, []);
-    addsAfter.get(a)!.push(it);
+    const additions = addsAfter.get(a) ?? [];
+    additions.push(it);
+    addsAfter.set(a, additions);
   }
 
   const modelExistingOrder = llmOrder.filter((i) => i.kind === 'existing').map((i) => i.key);
@@ -705,6 +709,7 @@ const REFINE_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，用
 2. 允许基于 currentPlan 保留未受影响的部分，再按用户新要求增删或重算时间。
 3. 新增站点只能用 kind="pool"（candidatePool 里的 placeId）、kind="hotel"（startHotel/endHotel 的 placeId）或 kind="search"（给 searchKeyword 和 category，不要编造具体店名坐标）。
 4. 相邻站点时间可行：下一站 startTime >= 上一站 endTime + 交通耗时。
+5. 禁止安排明确闭馆或营业时段冲突的地点，锁定安排冲突时写入 warnings。可行方案优先安排 votesCount 更高的地点。
 
 只输出一个 JSON 对象，不要输出任何其他文字：
 {
@@ -809,7 +814,7 @@ export async function refineDayPlan(args: {
 
   const didUpdatePlan = Boolean(raw?.didUpdatePlan && raw?.updatedPlan);
   const plan = didUpdatePlan
-    ? normalizeDayPlan(raw.updatedPlan, day, ctx)
+    ? normalizeDayPlan(raw.updatedPlan as Record<string, unknown>, day, ctx)
     : undefined;
 
   return {

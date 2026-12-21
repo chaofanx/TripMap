@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AmapConfig, TripPlan, TripRole } from '../types/trip';
 import { normalizeAlternatives } from '../utils/alternatives';
-import { TripSync } from '../utils/tripSync';
+import { mergeSharedFields, TripSync } from '../utils/tripSync';
 import { loadInitialState, persistTripsState } from '../services/mapService';
 import type { AuthUser } from '../services/authService';
 
@@ -113,8 +113,10 @@ export function useTripStore({
             const refreshed = sync.reconcileExpenses(list, cloud.trips, cloud.versions);
             if (refreshed) {
               // Keep edits made while the original request was in flight.
-              setTrips(current => current.map(t => refreshed.has(t.id)
-                ? { ...t, expenses: refreshed.get(t.id)?.expenses } : t));
+              setTrips(current => current.map(t => {
+                const remote = refreshed.get(t.id);
+                return remote ? mergeSharedFields(t, remote) : t;
+              }));
               continue;
             }
           }

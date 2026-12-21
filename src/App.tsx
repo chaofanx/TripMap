@@ -5,7 +5,7 @@ import { useTripStore } from './hooks/useTripStore';
 import { AUTH_REQUIRED_EVENT } from './services/http';
 import { tripPhase } from './utils/tripPhase';
 import type React from 'react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useOptimistic, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarCheck2,
@@ -53,6 +53,8 @@ import {
   buildExpenseFromBooking,
   type ExpensePrefill,
 } from './utils/expense';
+import { persistMicroChange } from './services/microChangeService';
+import { mergeSharedFields } from './utils/tripSync';
 import { persistExpense } from './services/expenseService';
 import {
   computeRouteSegment,
@@ -392,6 +394,7 @@ export function App() {
     parsedTripRoute,
     trips,
     activeTripId,
+    setActiveTripId,
     isMobile,
     location.pathname,
     navigate,
@@ -416,6 +419,17 @@ export function App() {
     if (viewPage === 'editor' && routeTripId) return routeTrip;
     return trips.find((t) => t.id === activeTripId) || trips[0] || null;
   }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
+
+  const [optimisticVotes, applyVote] = useOptimistic(
+    activeTrip?.placeVotes,
+    (votes, change: { tripId: string; placeId: string; wanted: boolean }) => {
+      if (!currentUser || change.tripId !== activeTrip?.id) return votes;
+      const voters = new Set(votes?.[change.placeId] ?? []);
+      if (change.wanted) voters.add(currentUser.id);
+      else voters.delete(currentUser.id);
+      return { ...votes, [change.placeId]: [...voters] };
+    }
+  );
 
   const tripCities = useMemo(
     () => (activeTrip ? getTripCities(activeTrip) : ['北京']),
@@ -1308,7 +1322,8 @@ export function App() {
     const imported = source.map((trip) => {
       const id = generateTripId(usedIds);
       usedIds.add(id);
-      return { ...trip, id };
+      const { placeVotes: _votes, stopArrivals: _arrivals, ...plan } = trip;
+      return { ...plan, id };
     });
     if (imported.length === 0) return;
     setTrips((prev) => [...imported, ...prev]);
@@ -1577,6 +1592,8 @@ export function App() {
               name: `${src.name} (副本)`,
               travelers: src.travelers?.map(({ userId: _removed, ...rest }) => ({ ...rest })),
               expenses: [],
+              placeVotes: undefined,
+              stopArrivals: undefined,
               settlements: [],
               updatedAt: Date.now(),
             };
@@ -1624,6 +1641,31 @@ export function App() {
     );
   }
 
+  const togglePlaceVote = (placeId: string, wanted: boolean) => {
+    const sync = syncRef.current;
+    const tripId = activeTrip.id;
+    // Save newly added places before the server checks their IDs.
+    if (sync.changes(trips)) void flushPersistToDb(trips, tripId);
+    startTransition(async () => {
+      const change = { kind: 'place_vote', tripId, placeId, wanted } as const;
+      applyVote(change);
+      sync.queue = sync.queue.then(async () => {
+        if (sync !== syncRef.current) return;
+        const result = await persistMicroChange(change);
+        if (sync !== syncRef.current) return;
+        if (!sync.acceptMicroChange(normalizeAlternatives(result.trip), result.previousVersion, result.version)) {
+          sync.conflict = true;
+          setDbSaveError('投票已保存，云端行程有更新。');
+        }
+        setTrips(list => list.map(t => t.id === tripId ? mergeSharedFields(t, result.trip) : t));
+      }).catch(error => {
+        // Ending the transition discards the optimistic vote without undoing later clicks.
+        if (sync === syncRef.current) toast.danger(error instanceof Error ? error.message : '投票失败');
+      });
+      await sync.queue;
+    });
+  };
+
   const commitExpenseChange = async (
     previous: TripExpense | null,
     saved: TripExpense | null
@@ -1648,7 +1690,7 @@ export function App() {
       }
       setTrips((list) =>
         list.map((t) =>
-          t.id === activeTrip.id ? { ...t, expenses: result.trip.expenses } : t
+          t.id === activeTrip.id ? mergeSharedFields(t, result.trip) : t
         )
       );
     });
@@ -2313,7 +2355,7 @@ export function App() {
       {workspaceTab === 'plan' && (
         <PlanDrag onMove={editRoute(handleDropItemToDay)}>
           {showPoolColumn && isTablet && (
-            <div
+            <button type="button" aria-label="关闭候选地点池"
               className="absolute inset-0 z-[1050] bg-slate-900/20"
               onClick={() => setShowPoolColumn(false)}
             />
@@ -2396,9 +2438,6 @@ export function App() {
                     }))
                   }
                   onSetHotelAsDayEndpoint={editRoute(handleSetHotelAsDayEndpoint)}
-                  onUpdateTravelersCount={(count) =>
-                    updateActiveTrip((prev) => ({ ...prev, travelersCount: count }))
-                  }
                   config={config}
                   onOpenFlightManager={() => setShowFlightModal(true)}
                   onOpenAiPlanner={(dayId) => openAiPlanner(dayId)}
@@ -2441,6 +2480,10 @@ export function App() {
                 style={isTablet ? { top: `${mapTopInsetPx}px` } : undefined}
               >
                 <PlacePoolPanel
+                  placeVotes={optimisticVotes}
+                  travelers={activeTrip.travelers}
+                  currentUserId={currentUser?.id}
+                  onTogglePlaceVote={togglePlaceVote}
                   places={activeTrip.places}
                   days={activeTrip.days}
                   focusedDayId={focusedDayId}

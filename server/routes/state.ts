@@ -1,6 +1,7 @@
 import { getPrisma } from '../prismaClient.js';
 import { saveExpenseChange } from '../expenseChange.js';
-import { expenseChangeSchema, stateSchema } from '../schemas.js';
+import { saveMicroChange } from '../microChange.js';
+import { expenseChangeSchema, microChangeSchema, stateSchema } from '../schemas.js';
 import {
   loadSavedTrips,
   loadStoredConfig,
@@ -38,6 +39,18 @@ export const stateRoutes: RouteDefinition[] = [
       const versions = await saveTripsState(currentUser.id, body);
       if (versions) sendJson(res, 200, { ok: true, versions });
       else sendJson(res, 409, { error: '行程或账本已变化，未保存本机修改。' });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/trips/micro-change',
+    handle: async ({ req, res, currentUser }) => {
+      if (!enforceRateLimit(req, res, 'micro-change', 240, 60_000)) return;
+      const change = parseOr400(res, microChangeSchema, await readJsonBody(req));
+      if (!change) return;
+      const result = await saveMicroChange(getPrisma().tripRecord, currentUser.id, change);
+      if (result) sendJson(res, 200, { ok: true, ...result });
+      else sendJson(res, 409, { error: '行程已变化，请刷新后重试。' });
     },
   },
   {

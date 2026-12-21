@@ -311,6 +311,8 @@ export interface TripBookingItem {
   title: string;
   category: BookingCategory;
   status: BookingStatus;
+  /** 北京时间 YYYY-MM-DDTHH:mm */
+  remindAt?: string;
   date?: string;
   time?: string;
   endDate?: string;
@@ -363,6 +365,8 @@ export interface TripPlan {
   startDate: string;
   places: PlaceItem[];
   days: TripDay[];
+  placeVotes?: Record<string, string[]>;
+  stopArrivals?: Record<string, number>;
   /** Custom recorded actual expenses (RMB) */
   expenses?: TripExpense[];
   /** Recorded settlement transfers between travelers */

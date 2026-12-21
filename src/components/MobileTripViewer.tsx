@@ -1,3 +1,4 @@
+import { assessStopScheduleRisks } from '../utils/scheduleGuard';
 import { Button, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
@@ -671,11 +672,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   : null;
 
                 const isSwitchingHotel =
-                  Boolean(prevHotel && tonightHotel) &&
-                  prevHotel!.id !== tonightHotel!.id;
+                  Boolean(prevHotel && tonightHotel && prevHotel.id !== tonightHotel.id);
                 const isSameMultiNight =
-                  Boolean(prevHotel && tonightHotel) &&
-                  prevHotel!.id === tonightHotel!.id;
+                  Boolean(prevHotel && tonightHotel && prevHotel.id === tonightHotel.id);
 
                 let visitMins = 0;
                 day.stops.forEach((st) => {
@@ -714,7 +713,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           {day.title || '当日行程'}
                         </span>
                       </div>
-                      <Input type="date" aria-label={'第' + day.dayNumber + '天日期'} value={day.date || ''}
+                      <Input type="date" aria-label={`第${day.dayNumber}天日期`} value={day.date || ''}
                         className="text-xs px-2 w-32"
                         onChange={e => onDate(day.id, e.target.value)} />
                     </div>
@@ -808,7 +807,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         day.stops.map((stop, idx) => {
                           const place = placeById[stop.placeId];
                           if (!place) return null;
-                          const meta = CATEGORY_META[place.category];
+                          const risks = assessStopScheduleRisks({ day, stop, place });
                           const nextStop = day.stops[idx + 1];
                           const segKey = nextStop
                             ? `${stop.id}__${nextStop.id}`
@@ -820,10 +819,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                             <React.Fragment key={stop.id}>
                               {/* Stop Card */}
                               <div className="rounded-xl border border-white/65 bg-white/50 p-3 space-y-2">
-                                <div
-                                  onClick={() => setDetailPlace(place)}
-                                  className="flex items-start gap-2.5 cursor-pointer"
-                                >
+                                <div className="relative flex items-start gap-2.5">
+                                  <button type="button" aria-label={`查看${place.name}详情`}
+                                    className="absolute inset-0 cursor-pointer rounded-lg"
+                                    onClick={() => setDetailPlace(place)} />
                                   <span
                                     className="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 shadow-2xs"
                                     style={{ backgroundColor: day.color }}
@@ -882,6 +881,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       </div>
                                     )}
 
+                                    {risks.map(risk => (
+                                      <div key={risk.kind} title={risk.message}
+                                        className="mt-1 flex items-center gap-1 rounded-lg border border-amber-500/20 bg-amber-100/60 px-2 py-1 text-[11px] font-medium text-amber-900">
+                                        <AlertCircle className="size-3 shrink-0" />
+                                        <span className="truncate">{risk.message}</span>
+                                      </div>
+                                    ))}
+
                                     {stop.stopMemo && (
                                       <p className="text-[11px] text-[#35527C] bg-[#4A6FA5]/[0.08] border border-[#4A6FA5]/15 px-2 py-1 rounded-lg flex items-start gap-1.5">
                                         <Sparkles className="w-3 h-3 text-[#4A6FA5] shrink-0 mt-0.5" />
@@ -914,7 +921,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       onPatch(day.id, stop.id, { stayMinutes: Number(new FormData(e.currentTarget).get('minutes')) });
                                       setEditId('');
                                     }}>
-                                      <label>停留 <Input name="minutes" type="number" required min={0} max={1440} defaultValue={mins}
+                                      <label htmlFor={`minutes-${stop.id}`}>停留 <Input id={`minutes-${stop.id}`} name="minutes" type="number" required min={0} max={1440} defaultValue={mins}
                                         className="w-20" /> 分钟</label>
                                       <Button variant="primary" size="sm" type="submit" className="ml-auto">保存</Button>
                                     </form>
@@ -1043,7 +1050,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 }
               }}>
                 <Input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="搜索地点"
-                  placeholder={'搜索地点 · ' + citiesLabel} className="min-w-0 flex-1 text-sm" />
+                  placeholder={`搜索地点 · ${citiesLabel}`} className="min-w-0 flex-1 text-sm" />
                 <Button variant="primary" size="sm" type="submit" isDisabled={searching}>{searching ? '搜索中' : '搜索'}</Button>
               </form>
               <div className="flex gap-2 items-center flex-wrap">
@@ -1055,13 +1062,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 </TripSelect> : <Button variant="ghost" size="sm" type="button" onPress={onAddDay}>增加一天</Button>}
               </div>
               {notice && <p role="status">{notice}</p>}
-              {results.map((poi, index) => (
-                <div key={poi.name + index} className="flex gap-2 items-center border-t border-white/70 pt-3">
+              {results.map(poi => (
+                <div key={poi.id} className="flex gap-2 items-center border-t border-white/70 pt-3">
                   <div className="flex-1 min-w-0"><b>{poi.name}</b><p className="truncate text-slate-500">{poi.address}</p></div>
                   <Button variant="secondary" size="sm" type="button" onPress={async () => {
                     await onAdd(poi, null);
                     setResults(items => items.filter(x => x !== poi));
-                    setNotice('已收藏 ' + poi.name);
+                    setNotice(`已收藏 ${poi.name}`);
                   }}>收藏</Button>
                   {target && <Button variant="primary" size="sm" type="button" onPress={async () => {
                     await onAdd(poi, target.id);
@@ -1571,7 +1578,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     {detailPlace.images.map((url, idx) => (
                       <Button variant="ghost" size="sm"
-                        key={idx}
+                        key={url}
                         type="button"
                         onPress={() => setPreviewImg(url)}
                         className="overflow-hidden bg-slate-50 aspect-[4/3]"

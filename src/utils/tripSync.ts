@@ -2,9 +2,23 @@ import type { TripPlan } from '../types/trip';
 
 export type Versions = Record<string, number>;
 
+type SharedFields = Pick<TripPlan, 'expenses' | 'placeVotes' | 'stopArrivals'>;
+
+function sharedFields({ expenses, placeVotes, stopArrivals }: SharedFields): SharedFields {
+  return { expenses, placeVotes, stopArrivals };
+}
+
+export function mergeSharedFields(local: TripPlan, remote: SharedFields) {
+  const next = { ...local, ...sharedFields(remote) };
+  if (!remote.placeVotes) delete next.placeVotes;
+  if (!remote.stopArrivals) delete next.stopArrivals;
+  return next;
+}
+
 function planSnapshot(trip: TripPlan) {
-  // Ledger edits also advance updatedAt. PostgreSQL JSONB can reorder object keys.
-  return JSON.stringify({ ...trip, updatedAt: undefined, expenses: undefined }, (_, value) => {
+  // Independent writes also advance updatedAt. PostgreSQL JSONB can reorder object keys.
+  const { updatedAt: _updated, expenses: _expenses, placeVotes: _votes, stopArrivals: _arrivals, ...plan } = trip;
+  return JSON.stringify(plan, (_, value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
   });
@@ -12,7 +26,7 @@ function planSnapshot(trip: TripPlan) {
 
 // Keep the acknowledged version separate from the user's live edits and exports.
 export class TripSync {
-  private saved = new Map<string, { snapshot: string; version: number; expenses: TripPlan['expenses'] }>();
+  private saved = new Map<string, { snapshot: string; version: number; shared: SharedFields }>();
   queue = Promise.resolve();
   conflict = false;
 
@@ -27,7 +41,7 @@ export class TripSync {
       remaining.delete(trip.id);
       if (base?.snapshot === planSnapshot(trip)) return [];
       return [{
-        trip: base ? { ...trip, expenses: base.expenses } : trip,
+        trip: base ? mergeSharedFields(trip, base.shared) : trip,
         version: base ? base.version : null,
         sortOrder,
       }];
@@ -70,7 +84,7 @@ export class TripSync {
     const merged = cloud.filter(t => !removed.has(t.id)).map(remote => {
       const draft = pending.get(remote.id);
       pending.delete(remote.id);
-      return draft ? { ...draft, expenses: remote.expenses } : remote;
+      return draft ? mergeSharedFields(draft, remote) : remote;
     });
     return [...pending.values(), ...merged];
   }
@@ -79,7 +93,7 @@ export class TripSync {
     for (const trip of trips) {
       const version = versions[trip.id];
       if (!Number.isSafeInteger(version)) throw new Error('缺少行程版本，请重新载入');
-      this.saved.set(trip.id, { snapshot: planSnapshot(trip), version, expenses: trip.expenses });
+      this.saved.set(trip.id, { snapshot: planSnapshot(trip), version, shared: sharedFields(trip) });
     }
   }
 
@@ -88,13 +102,17 @@ export class TripSync {
   }
 
   acceptExpense(trip: TripPlan, previousVersion: number, version: number) {
+    return this.acceptMicroChange(trip, previousVersion, version);
+  }
+
+  acceptMicroChange(trip: TripPlan, previousVersion: number, version: number) {
     const base = this.saved.get(trip.id);
-    // An expense can merge into a remote itinerary we have never loaded.
+    // A change can merge into a remote itinerary we have never loaded.
     // Never grant that itinerary's version to our older local plan.
-    if (!base || !Number.isSafeInteger(version)) return false;
+    if (!base || !Number.isSafeInteger(version) || version < base.version) return false;
     if (base.version !== previousVersion && planSnapshot(trip) !== base.snapshot) return false;
     base.version = version;
-    base.expenses = trip.expenses;
+    base.shared = sharedFields(trip);
     return true;
   }
 

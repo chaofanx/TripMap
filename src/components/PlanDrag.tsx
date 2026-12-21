@@ -51,14 +51,14 @@ export function DragHandle() {
 function grip(label: string, drag: Pick<ReturnType<typeof useDraggable>, 'setActivatorNodeRef' | 'attributes' | 'listeners'>) {
   return <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners}
     aria-label={`拖动${label}`} onClick={e => e.stopPropagation()}
-    className="touch-none cursor-grab p-1 -m-1 text-slate-400 hover:text-slate-700 active:cursor-grabbing">
+    className="relative touch-none cursor-grab p-1 -m-1 text-slate-400 hover:text-slate-700 active:cursor-grabbing">
     <GripVertical className="size-4" />
   </button>;
 }
 
 function startMouseDrag(e: PointerEvent, listeners: ReturnType<typeof useDraggable>['listeners']) {
   if (e.pointerType !== 'mouse' || !(e.target instanceof Element)) return;
-  if (e.target.closest('button, input, textarea, select, a, [contenteditable]')) return;
+  if (e.target.closest('button:not([data-card-select]), input, textarea, select, a, [contenteditable]')) return;
   listeners?.onPointerDown?.(e);
 }
 
@@ -66,7 +66,9 @@ export function PoolCard({ id, label, children, className, onClick }: {
   id: string; label: string; children: ReactNode; className: string; onClick: () => void;
 }) {
   const drag = useDraggable({ id: `place:${id}`, data: { label, item: { type: 'pool_place', placeId: id } } });
-  return <div className={className} onClick={onClick} ref={drag.setNodeRef} onPointerDown={e => startMouseDrag(e, drag.listeners)}>
+  return <div className={`relative ${className}`} ref={drag.setNodeRef} onPointerDown={e => startMouseDrag(e, drag.listeners)}>
+    <button type="button" data-card-select aria-label={`在地图上查看${label}`} onClick={onClick}
+      className="absolute inset-0 cursor-pointer rounded-[inherit]" />
     <Handle.Provider value={grip(label, drag)}>{children}</Handle.Provider>
   </div>;
 }

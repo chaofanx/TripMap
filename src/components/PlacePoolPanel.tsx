@@ -4,7 +4,7 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
-
+  Heart,
   Loader2,
   MapPin,
   MapPinPlus,
@@ -21,6 +21,7 @@ import type {
   PlaceItem,
   SearchPoiResult,
   TripDay,
+  TripTraveler,
 } from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
 import {
@@ -53,6 +54,10 @@ export interface PlacePoolSearchProps {
 
 interface PlacePoolPanelProps {
   places: PlaceItem[];
+  placeVotes?: Record<string, string[]>;
+  travelers?: TripTraveler[];
+  currentUserId?: string;
+  onTogglePlaceVote?: (placeId: string, wanted: boolean) => void;
   days: TripDay[];
   focusedDayId: string;
   selectedPlaceId: string | null;
@@ -70,6 +75,10 @@ interface PlacePoolPanelProps {
 
 export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   places,
+  placeVotes,
+  travelers,
+  currentUserId,
+  onTogglePlaceVote,
   days,
   focusedDayId,
   selectedPlaceId,
@@ -89,6 +98,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   );
   const [showCityPopover, setShowCityPopover] = useState(false);
   const [newCityInput, setNewCityInput] = useState('');
+  const [sortByVotes, setSortByVotes] = useState(false);
   const [onlyMustGo, setOnlyMustGo] = useState(false);
   const searchAreaRef = useRef<HTMLDivElement | null>(null);
 
@@ -124,7 +134,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
   const localFilterKeyword = (search?.searchQuery || '').trim().toLowerCase();
 
   const filteredPlaces = useMemo(() => {
-    return places.filter((p) => {
+    const filtered = places.filter((p) => {
       if (onlyMustGo && p.priority !== 'confirmed') return false;
       if (catFilter === 'unscheduled') {
         if (scheduledDaysMap[p.id]?.length > 0) return false;
@@ -137,8 +147,14 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
       }
       return true;
     });
+    if (sortByVotes) {
+      filtered.sort((a, b) => (placeVotes?.[b.id]?.length ?? 0) - (placeVotes?.[a.id]?.length ?? 0));
+    }
+    return filtered;
   }, [
     places,
+    placeVotes,
+    sortByVotes,
     catFilter,
     onlyMustGo,
     scheduledDaysMap,
@@ -436,7 +452,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
         )}
 
         {/* POI Search Results Overlay inside Right Panel */}
-        {search && search.showSearchDropdown && (
+        {search?.showSearchDropdown && (
           <Surface
             className="shadow-surface absolute right-2 left-2 top-[122px] rounded-2xl p-2.5 z-[1600] max-h-[380px] overflow-y-auto space-y-2 shadow-xl"
           >
@@ -564,6 +580,11 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           >
             <Star className="w-2.5 h-2.5" /> 必去
           </Button>
+          <Button variant="ghost" size="sm" type="button" aria-pressed={sortByVotes}
+            onPress={() => setSortByVotes(v => !v)}
+            className="h-7 gap-1 rounded-full px-2.5 text-[11px] text-slate-600 aria-pressed:bg-[#4A6FA5]/15 aria-pressed:text-[#2E4D7B]">
+            <Heart size={12} /> 按想去排序
+          </Button>
         </div>
       </div>
 
@@ -599,6 +620,8 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             const meta = CATEGORY_META[place.category];
             const daysUsed = scheduledDaysMap[place.id] || [];
             const isSelected = selectedPlaceId === place.id;
+            const voters = placeVotes?.[place.id] ?? [];
+            const wanted = Boolean(currentUserId && voters.includes(currentUserId));
 
             return (
               <PoolCard key={place.id} id={place.id} label={place.name}
@@ -644,7 +667,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                           onTogglePriority(place.id);
                         }}
                         aria-label="点击切换「必去」与「备选」"
-                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-medium cursor-pointer transition ${
+                        className={`relative text-[10px] px-1.5 py-0.2 rounded-full font-medium cursor-pointer transition ${
                           place.priority === 'confirmed'
                             ? 'bg-warning-soft text-warning-soft-foreground'
                             : 'bg-white/45 border border-white/60 text-slate-500'
@@ -679,7 +702,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                 </div>
 
                 {/* Quick Action Footer */}
-                <div className="flex items-center justify-between gap-1 mt-2 pt-1.5 border-t border-slate-900/[0.06]">
+                <div className="relative flex flex-wrap items-center justify-between gap-1 mt-2 pt-1.5 border-t border-slate-900/[0.06]">
                   <Button variant="ghost" size="sm"
                     type="button"
                     onClick={(e) => {
@@ -717,6 +740,26 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         style={{ backgroundColor: targetDay.color }}
                       />
                       <Plus className="w-2.5 h-2.5" /> D{targetDay.dayNumber}
+                    </Button>
+                  )}
+                  {currentUserId && onTogglePlaceVote && (
+                    <Button type="button" size="sm" variant="ghost" aria-pressed={wanted}
+                      aria-label={`${wanted ? '取消想去' : '想去'}${place.name}，${voters.length} 票`}
+                      onClick={e => {
+                        e.stopPropagation();
+                        onTogglePlaceVote(place.id, !wanted);
+                      }}
+                      className="ml-auto h-7 min-w-0 gap-1 rounded-full border border-white/75 bg-white/55 px-2 text-[11px] tabular-nums text-slate-600 backdrop-blur-md aria-pressed:border-[#4A6FA5]/35 aria-pressed:bg-[#4A6FA5]/15 aria-pressed:text-[#2E4D7B]">
+                      <Heart size={13} fill={wanted ? 'currentColor' : 'none'} />
+                      {voters.length}
+                      {voters.map(uid => {
+                        const traveler = travelers?.find(t => t.userId === uid);
+                        return (
+                          <span key={uid} title={traveler?.name || (uid === currentUserId ? '我' : '同行人')}
+                            className="size-2 rounded-full bg-slate-400 ring-1 ring-white/80"
+                            style={{ backgroundColor: traveler?.color }} />
+                        );
+                      })}
                     </Button>
                   )}
                 </div>

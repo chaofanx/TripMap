@@ -3,7 +3,8 @@ import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { downloadBookingIcs, formatRemindCountdown, inferBookingRemindAt } from '@/utils/ics';
 import { api } from '@/services/http';
 import type {
   BookingCategory,
@@ -263,12 +264,21 @@ function BookingEditor({
   close: () => void;
   save: (booking: TripBookingItem, syncToExpense: boolean) => void;
 }) {
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(() => ({
+    ...initial,
+    remindAt: initial.remindAt ?? inferBookingRemindAt(initial.date, initial.note),
+  }));
   const [syncExpense, setSyncExpense] = useState(!alreadyRecorded);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const update = (patch: Partial<TripBookingItem>) =>
-    setDraft((prev) => ({ ...prev, ...patch }));
+    setDraft(prev => {
+      const next = { ...prev, ...patch };
+      if (('date' in patch || 'note' in patch) && prev.remindAt === inferBookingRemindAt(prev.date, prev.note)) {
+        next.remindAt = inferBookingRemindAt(next.date, next.note);
+      }
+      return next;
+    });
   const validLink = !draft.url?.trim() || !!webUrl(draft.url);
   const canAutoRecord =
     canSyncExpense &&
@@ -298,13 +308,14 @@ function BookingEditor({
   }
 
   const field = (
-    key: 'title' | 'date' | 'endDate' | 'time' | 'confirmationNo' | 'provider' | 'url',
+    key: 'title' | 'remindAt' | 'date' | 'endDate' | 'time' | 'confirmationNo' | 'provider' | 'url',
     label: string,
     type = 'text'
   ) => (
-    <label className="min-w-0 space-y-1">
+    <label htmlFor={`booking-${key}`} className="min-w-0 space-y-1">
       <span>{label}</span>
       <Input
+        id={`booking-${key}`}
         className={input}
         type={type}
         value={draft[key] ?? ''}
@@ -342,7 +353,7 @@ function BookingEditor({
           <div className="grid gap-3">
             {field('title', '预订名称（必填）')}
             <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1">
+              <div className="space-y-1">
                 <span>类别</span>
                 <TripSelect aria-label="类别"
                   className={input}
@@ -355,8 +366,8 @@ function BookingEditor({
                     </Option>
                   ))}
                 </TripSelect>
-              </label>
-              <label className="space-y-1">
+              </div>
+              <div className="space-y-1">
                 <span>状态</span>
                 <TripSelect aria-label="状态"
                   className={input}
@@ -369,13 +380,13 @@ function BookingEditor({
                     </Option>
                   ))}
                 </TripSelect>
-              </label>
+              </div>
               {field('date', '开始日期', 'date')}
               {field('endDate', '结束日期', 'date')}
               {field('time', '时间', 'time')}
-              <label className="min-w-0 space-y-1">
+              <label htmlFor="booking-cost" className="min-w-0 space-y-1">
                 <span>总费用（元）</span>
-                <Input
+                <Input id="booking-cost"
                   type="number"
                   min={0}
                   max={10000000}
@@ -389,7 +400,7 @@ function BookingEditor({
               </label>
               {field('confirmationNo', '确认号')}
               {field('provider', '预订平台 / 服务商')}
-              <label className="min-w-0 space-y-1">
+              <div className="min-w-0 space-y-1">
                 <span>关联地点</span>
                 <TripSelect aria-label="关联地点"
                   className={input}
@@ -403,8 +414,8 @@ function BookingEditor({
                     </Option>
                   ))}
                 </TripSelect>
-              </label>
-              <label className="min-w-0 space-y-1">
+              </div>
+              <div className="min-w-0 space-y-1">
                 <span>关联行程</span>
                 <TripSelect aria-label="关联行程"
                   className={input}
@@ -418,17 +429,18 @@ function BookingEditor({
                     </Option>
                   ))}
                 </TripSelect>
-              </label>
+              </div>
             </div>
+            {field('remindAt', '抢票提醒（北京时间）', 'datetime-local')}
             {field('url', '预订链接', 'url')}
             {!validLink && (
               <p role="alert" className="text-rose-700">
                 请输入完整的 HTTP 或 HTTPS 链接
               </p>
             )}
-            <label className="space-y-1">
+            <label htmlFor="booking-note" className="space-y-1">
               <span>备注</span>
-              <TextArea
+              <TextArea id="booking-note"
                 className={input}
                 maxLength={5000}
                 value={draft.note ?? ''}
@@ -539,6 +551,11 @@ export const BookingsView = ({
   const [status, setStatus] = useState<BookingStatus | 'all'>('all');
   const [category, setCategory] = useState<BookingCategory | 'all'>('all');
   const [editing, setEditing] = useState<TripBookingItem | null>(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const [syncingBookings, setSyncingBookings] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
   const bookings = trip.bookings ?? [];
@@ -679,6 +696,7 @@ export const BookingsView = ({
                         onPress={() =>
                           save({
                             ...item,
+                            remindAt: inferBookingRemindAt(item.date, item.note),
                             id: place ? crypto.randomUUID() : item.id,
                             title: item.title.slice(0, 300),
                             status: 'pending',
@@ -759,6 +777,7 @@ export const BookingsView = ({
           <div className="grid gap-4 md:grid-cols-2">
             {visible.map((item) => {
               const current = statuses[item.status];
+              const countdown = item.status === 'pending' && formatRemindCountdown(item.remindAt, now);
               const link = webUrl(item.url);
               const place = item.placeId && places.get(item.placeId);
               const day = trip.days.find((d) => d.id === item.dayId);
@@ -783,6 +802,18 @@ export const BookingsView = ({
                       {current.label}
                     </Button>
                   </div>
+                  {countdown && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-amber-300/50 bg-amber-100/70 px-2.5 py-1 text-xs font-semibold text-amber-900"
+                        title={`北京时间 ${item.remindAt?.replace('T', ' ')}`}>
+                        {countdown}
+                      </span>
+                      <Button type="button" size="sm" variant="ghost" className={action}
+                        onPress={() => downloadBookingIcs(item, trip.name)}>
+                        <CalendarCheck size={14} /> 加入日历
+                      </Button>
+                    </div>
+                  )}
                   <div className="space-y-1 text-xs text-slate-600">
                     <p>
                       {schedule(item)} {day && ` · 第 ${day.dayNumber} 天`}

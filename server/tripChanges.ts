@@ -69,7 +69,8 @@ export async function applyTripChanges(
     if (result.count !== 1) throw new TripConflict();
   }
   for (const { trip, version, sortOrder } of payload.changes) {
-    const { id } = trip;
+    const { placeVotes: _votes, stopArrivals: _arrivals, ...plan } = trip;
+    const { id } = plan;
     const updatedAt = new Date(Math.max(Date.now(), (version ?? 0) + 1));
     const cities = trip.cities ?? (trip.city ? [trip.city] : []);
     const fields = {
@@ -79,15 +80,15 @@ export async function applyTripChanges(
       cities,
       startDate: trip.startDate || '',
       travelersCount: Math.max(1, Number(trip.travelersCount) || 2),
-      data: trip as Prisma.InputJsonObject,
+      data: plan as Prisma.InputJsonObject,
       sortOrder,
       updatedAt,
     };
     if (version === null) {
       // A collision, including another workspace's id, must never become an update.
       const sanitizedTrip = trip.travelers
-        ? { ...trip, travelers: sanitizeTravelerBindings(trip.travelers, [], workspaceId) }
-        : trip;
+        ? { ...plan, travelers: sanitizeTravelerBindings(trip.travelers, [], workspaceId) }
+        : plan;
       const created = await records.createMany({
         data: [{ id, workspaceId, ...fields, data: sanitizedTrip as Prisma.InputJsonObject }],
         skipDuplicates: true,
@@ -120,8 +121,12 @@ export async function applyTripChanges(
       const sanitizedTravelers = fields.data.travelers !== undefined
         ? sanitizeTravelerBindings(fields.data.travelers, current.travelers, workspaceId)
         : current.travelers;
+      const placeIds = new Set(trip.places?.map(p => p.id));
+      const stopIds = new Set(trip.days?.flatMap(day => day.stops.map(s => s.id)));
       const nextData = {
         ...fields.data,
+        placeVotes: Object.fromEntries(Object.entries(current.placeVotes ?? {}).filter(([id]) => placeIds.has(id))),
+        stopArrivals: Object.fromEntries(Object.entries(current.stopArrivals ?? {}).filter(([id]) => stopIds.has(id))),
         ...(sanitizedTravelers !== undefined ? { travelers: sanitizedTravelers } : {}),
         // Only the single-expense endpoint may change an existing ledger.
         expenses: current.expenses ?? [],

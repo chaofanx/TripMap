@@ -19,6 +19,21 @@ export const stateSchema = z.object({
 
 export type TripChanges = z.infer<typeof stateSchema>;
 
+const changeId = z.string().min(1).max(200);
+export const microChangeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('place_vote'), tripId: changeId, placeId: changeId, wanted: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal('stop_arrival'), tripId: changeId, stopId: changeId,
+    arrivedAt: z.number().int().nonnegative().nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal('checklist_toggle'), tripId: changeId, groupId: changeId, itemId: changeId, done: z.boolean(),
+  }),
+]);
+export type MicroChange = z.infer<typeof microChangeSchema>;
+
 const expenseId = z.string().min(1).max(200);
 const expenseSplitEntrySchema = z.object({
   travelerId: z.string().min(1).max(200),
