@@ -203,33 +203,58 @@ export const BOOKING_TO_EXPENSE_CATEGORY: Record<BookingCategory, ExpenseCategor
   other: 'other',
 };
 
-export function isBookingRecordedInExpenses(
-  booking: Pick<TripBookingItem, 'id' | 'title' | 'cost' | 'placeId'>,
-  expenses: TripExpense[]
-): boolean {
-  const cost = Number(booking.cost) || 0;
-  return expenses.some((e) => {
-    if (e.bookingId && e.bookingId === booking.id) return true;
-    if (
-      cost > 0 &&
-      e.note === booking.title &&
-      Math.abs((Number(e.amount) || 0) - cost) < 0.01 &&
-      (!booking.placeId || !e.placeId || e.placeId === booking.placeId)
-    ) {
-      return true;
+export function recordedBookingIds(
+  trip: Pick<TripPlan, 'bookings' | 'expenses' | 'days'>
+): Set<string> {
+  const bookings = trip.bookings ?? [];
+  const recorded = new Set<string>();
+  const candidatesByTitle = new Map<string, TripBookingItem[]>();
+  const dateByDayId = new Map(trip.days.map((day) => [day.id, day.date]));
+  for (const booking of bookings) {
+    if (typeof booking.cost !== 'number' || booking.cost <= 0) continue;
+    const candidates = candidatesByTitle.get(booking.title) ?? [];
+    candidates.push(booking);
+    candidatesByTitle.set(booking.title, candidates);
+  }
+
+  for (const expense of trip.expenses ?? []) {
+    if (expense.bookingId) {
+      recorded.add(expense.bookingId);
+      continue;
     }
-    return false;
-  });
+    if (!expense.note || expense.fx) continue;
+
+    // Keep legacy inference, but never let one unlinked row hide multiple bookings.
+    const matches = (candidatesByTitle.get(expense.note) ?? []).filter(
+      (booking) =>
+        Math.abs(expense.amount - (booking.cost ?? 0)) < 0.01 &&
+        (!booking.placeId || !expense.placeId || booking.placeId === expense.placeId)
+    );
+    if (matches.length === 1) {
+      recorded.add(matches[0].id);
+    } else if (matches.length > 1) {
+      const dated = matches.map((booking) => ({
+        id: booking.id,
+        date: booking.date || (booking.dayId ? dateByDayId.get(booking.dayId) : undefined),
+      }));
+      if (!dated.every((booking) => booking.date)) continue;
+      const sameDate = dated.filter((booking) => booking.date === expense.date);
+      if (sameDate.length === 1) recorded.add(sameDate[0].id);
+    }
+  }
+  return recorded;
 }
 
-export function findUnrecordedBookedItems(trip: TripPlan): TripBookingItem[] {
-  const expenses = trip.expenses || [];
+export function findUnrecordedBookedItems(
+  trip: TripPlan,
+  recorded = recordedBookingIds(trip)
+): TripBookingItem[] {
   return (trip.bookings || []).filter(
     (b) =>
       b.status === 'booked' &&
       typeof b.cost === 'number' &&
       b.cost > 0 &&
-      !isBookingRecordedInExpenses(b, expenses)
+      !recorded.has(b.id)
   );
 }
 

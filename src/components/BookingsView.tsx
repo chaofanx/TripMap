@@ -19,7 +19,7 @@ import {
   type ExpensePrefill,
   findUnrecordedBookedItems,
   formatMoney,
-  isBookingRecordedInExpenses,
+  recordedBookingIds,
   roundMoney,
 } from '@/utils/expense';
 
@@ -559,9 +559,9 @@ export const BookingsView = ({
   const [syncingBookings, setSyncingBookings] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
   const bookings = trip.bookings ?? [];
-  const expenses = trip.expenses ?? [];
+  const recorded = recordedBookingIds(trip);
   const reminders = getReminders(trip);
-  const unrecordedBooked = findUnrecordedBookedItems(trip);
+  const unrecordedBooked = findUnrecordedBookedItems(trip, recorded);
   const unrecordedTotal = unrecordedBooked.reduce(
     (sum, b) => sum + (b.cost || 0),
     0
@@ -853,7 +853,7 @@ export const BookingsView = ({
                     >
                       <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs text-rose-700">删除</Button>
                     </ConfirmAction>
-                    {isBookingRecordedInExpenses(item, expenses) ? (
+                    {recorded.has(item.id) ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
                         <Check size={13} /> 已计入账单
                       </span>
@@ -878,10 +878,7 @@ export const BookingsView = ({
           <BookingEditor
             trip={trip}
             initial={editing}
-            alreadyRecorded={
-              Boolean(editing.id) &&
-              isBookingRecordedInExpenses(editing, expenses)
-            }
+            alreadyRecorded={recorded.has(editing.id)}
             canSyncExpense={Boolean(onQuickRecordBookings)}
             close={() => setEditing(null)}
             save={save}
