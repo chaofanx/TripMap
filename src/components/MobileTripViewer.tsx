@@ -1143,28 +1143,29 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {
                       id: 'transports',
                       label: '交通',
-                      icon: <PlaneTakeoff className="w-3.5 h-3.5" />,
+                      icon: <PlaneTakeoff className="size-3.5 m-0" />,
                     },
                     {
                       id: 'bookings',
                       label: '预订',
-                      icon: <CalendarCheck2 className="w-3.5 h-3.5" />,
+                      icon: <CalendarCheck2 className="size-3.5 m-0" />,
                     },
                     {
                       id: 'lists',
                       label: '清单',
-                      icon: <ListChecks className="w-3.5 h-3.5" />,
+                      icon: <ListChecks className="size-3.5 m-0" />,
                     },
                     {
                       id: 'hotels',
                       label: '住宿',
-                      icon: <BedDouble className="w-3.5 h-3.5" />,
+                      icon: <BedDouble className="size-3.5 m-0" />,
                     },
                   ] as const
                 ).map((item) => {
                   const active = moreSection === item.id;
                   return (
-                    <Button variant="ghost" size="sm"
+                    <Button
+                      variant="ghost"
                       key={item.id}
                       type="button"
                       onPress={() => {
@@ -1172,7 +1173,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         if (activeTab === 'more' && moreSection === item.id) return;
                         onChangeSection(item.id);
                       }}
-                      className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
+                      className={`w-full min-w-0 h-auto min-h-9 px-2 py-2 rounded-xl text-xs leading-tight font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         active
                           ? 'bg-slate-900 text-white shadow-xs hover:bg-slate-800'
                           : 'text-slate-600 hover:bg-white/60'
