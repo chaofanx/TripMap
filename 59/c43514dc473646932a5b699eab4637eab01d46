@@ -1,0 +1,21 @@
+server/tripShare.ts
+  s_b416655e640676::t_3faf36ef455a4c 1-260
+tests/tripShares.test.mjs
+  s_b416655e640676::t_660f30e21a2fdc 1-433
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "59c43514dc473646932a5b699eab4637eab01d46",
+  "prompts": {},
+  "sessions": {
+    "s_b416655e640676": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_l094wty6cqhl",
+        "model": "kiro/auto"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
