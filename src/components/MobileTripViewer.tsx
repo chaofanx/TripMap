@@ -55,7 +55,6 @@ import {
   type TripPlan,
   type TripSettlement,
   type TripTransportLeg,
-  type TripTraveler,
 } from '../types/trip';
 import type { ExpensePrefill } from '../utils/expense';
 import {
@@ -73,7 +72,8 @@ import {
 import { TripMapCanvas } from './TripMapCanvas';
 import { type ArrivalActions, NextStopCard } from './NextStopCard';
 import { tripPhase } from '../utils/tripPhase';
-import { calcExpenseCategoryStats } from '../utils/expense';
+import { ledgerTotal } from '../utils/ledger';
+import { unit, type Exchange } from '../types/currency';
 import { searchPoisAcrossCities } from '../services/mapService';
 import type { AmapConfig, DayStop, SearchPoiResult, TripDay } from '../types/trip';
 import {
@@ -117,7 +117,7 @@ interface MobileTripViewerProps extends ArrivalActions {
   onTransfer: (id: string, stopId: string, day: TripDay) => Promise<void>;
   onRemove: (dayId: string, id: string) => Promise<void>;
   onPatch: (dayId: string, id: string, patch: Pick<DayStop, 'stayMinutes' | 'locked'>) => void;
-  onUpdateTravelers: (travelers: TripTraveler[], travelersCount: number) => void;
+  onExchange: (exchange: Exchange) => void;
   onAddSettlement: (settlement: TripSettlement) => void;
   onRemoveSettlement: (settlementId: string) => void;
   onOpenFlightManager: () => void;
@@ -236,7 +236,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   today, config, offlineBadge, saving, saveNotice, hasAmapKey, refreshingRoutes, currentUser,
   onPick, onBatch, onPlan, onAddDay, onDate,
   onAdd, onSchedule, onEditPlace, onMove, onTransfer, onRemove, onPatch,
-  onUpdateTravelers, onAddSettlement, onRemoveSettlement,
+  onExchange, onAddSettlement, onRemoveSettlement,
   onOpenFlightManager, onSaveExtraTransports, onUpdateSegmentPatch,
   onRefreshAllRealRoutes, onSaveBookings, onQuickRecordBookings, onSaveChecklists, onOpenTravelerManager,
   weatherByDate, onToggleStopArrival, onResetDayArrivals, onOpenPlanB, onToggleChecklistItem,
@@ -526,8 +526,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             onSelectPlace={onSelectPlace}
             onViewPlaceDetail={(p) => setDetailPlace(p)}
           />
-          {activeTab === 'map' && (
-            <Button variant="primary" size="sm" type="button" className="absolute top-16 left-3 z-[500] bg-slate-900 text-white px-4 py-2.5 text-xs font-bold min-w-0"
+          {activeTab === 'map' && !selectedPlaceId && (
+            <Button variant="primary" size="sm" type="button" className="absolute right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[500] bg-slate-900 text-white px-4 py-2.5 text-xs font-bold min-w-0"
               onPress={() => { onSelectPlace(null); setPicking(!picking); }}>
               {picking ? '轻点地图选址 · 取消' : '＋ 地图选点'}
             </Button>
@@ -590,7 +590,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               {phase.kind === 'review' && !preview && (
                 <Button variant="ghost" size="sm" type="button" onPress={() => handleSwitchTab('costs')} className="w-full h-auto bg-default hover:bg-default-hover border border-white/75 p-4 text-left text-sm font-semibold min-w-0">
                   路线回顾 · {trip.days.length} 天 {trip.days.reduce((n, d) => n + d.stops.length, 0)} 站
-                  <span className="block mt-1 text-sky-800">实际开销 ¥{calcExpenseCategoryStats(trip.expenses || []).total.toFixed(2)} · 查看账本 →</span>
+                  <span className="block mt-1 text-sky-800">实际开销 {unit(trip.exchange?.currency)}{ledgerTotal(trip).toFixed(2)} · 查看账本 →</span>
                 </Button>
               )}
               {(current || preview) && <NextStopCard
@@ -1118,7 +1118,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               <CostsView
                 trip={trip}
                 currentUser={currentUser}
-                onUpdateTravelers={onUpdateTravelers}
+                onExchange={onExchange}
                 onAddSettlement={onAddSettlement}
                 onRemoveSettlement={onRemoveSettlement}
                 onOpenAddExpense={onOpenAddExpense}
@@ -1224,7 +1224,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               )}
 
               {moreSection === 'lists' && (
-                <ListsView
+                <ListsView config={config}
                   trip={trip}
                   currentUserId={currentUser?.id}
                   onToggleChecklistItem={onToggleChecklistItem}

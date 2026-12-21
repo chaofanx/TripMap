@@ -1,3 +1,4 @@
+import { unit } from '../types/currency.ts';
 import type {
   ExpenseSplitEntry,
   TripExpense,
@@ -143,13 +144,13 @@ export function resolveExpenseSplits(
 
 export interface TravelerBalance {
   traveler: TripTraveler;
-  /** Total RMB actually paid by this traveler across assigned expenses */
+  /** Total amount actually paid by this traveler across assigned expenses */
   paid: number;
-  /** Total RMB consumed / owed by this traveler across assigned expenses */
+  /** Total amount consumed / owed by this traveler across assigned expenses */
   consumed: number;
-  /** Total RMB already transferred out in recorded settlements */
+  /** Total amount already transferred out in recorded settlements */
   settledOut: number;
-  /** Total RMB already received in recorded settlements */
+  /** Total amount already received in recorded settlements */
   settledIn: number;
   /** Raw balance before settlements: paid - consumed */
   rawNet: number;
@@ -332,15 +333,16 @@ export function computeMinimalTransfers(
 }
 
 export function formatSettlementShareText(
-  trip: Pick<TripPlan, 'name'>,
+  trip: Pick<TripPlan, 'name' | 'exchange'>,
   summary: SmartSplitSummary
 ): string {
+  const prefix = unit(trip.exchange?.currency);
   const nameById = Object.fromEntries(
     summary.balances.map((b) => [b.traveler.id, b.traveler.name])
   );
   const lines: string[] = [
     `【${trip.name || '旅行行程'} · 智能分账结算单】`,
-    `参与分账支出：¥${summary.assignedTotal.toFixed(2)}（共 ${summary.assignedCount} 笔）`,
+    `参与分账支出：${prefix}${summary.assignedTotal.toFixed(2)}（共 ${summary.assignedCount} 笔）`,
   ];
 
   if (summary.balances.length > 0) {
@@ -348,12 +350,12 @@ export function formatSettlementShareText(
     summary.balances.forEach((b) => {
       const netStr =
         b.net > 0
-          ? `应收 ¥${b.net.toFixed(2)}`
+          ? `应收 ${prefix}${b.net.toFixed(2)}`
           : b.net < 0
-          ? `应付 ¥${Math.abs(b.net).toFixed(2)}`
+          ? `应付 ${prefix}${Math.abs(b.net).toFixed(2)}`
           : '已结平';
       lines.push(
-        `- ${b.traveler.name}：实付 ¥${b.paid.toFixed(2)} / 消费 ¥${b.consumed.toFixed(2)}（${netStr}）`
+        `- ${b.traveler.name}：实付 ${prefix}${b.paid.toFixed(2)} / 消费 ${prefix}${b.consumed.toFixed(2)}（${netStr}）`
       );
     });
   }
@@ -362,7 +364,7 @@ export function formatSettlementShareText(
     lines.push('', '最少转账结清方案：');
     summary.transfers.forEach((t, idx) => {
       lines.push(
-        `${idx + 1}. ${nameById[t.fromId] || '未知'} → ${nameById[t.toId] || '未知'}：¥${t.amount.toFixed(2)}`
+        `${idx + 1}. ${nameById[t.fromId] || '未知'} → ${nameById[t.toId] || '未知'}：${prefix}${t.amount.toFixed(2)}`
       );
     });
   } else {
@@ -372,7 +374,7 @@ export function formatSettlementShareText(
   if (summary.unassignedCount > 0) {
     lines.push(
       '',
-      `注：另有 ${summary.unassignedCount} 笔未指定付款人的账单（¥${summary.unassignedTotal.toFixed(2)}）未计入分账。`
+      `注：另有 ${summary.unassignedCount} 笔未指定付款人的账单（${prefix}${summary.unassignedTotal.toFixed(2)}）未计入分账。`
     );
   }
 

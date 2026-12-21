@@ -1,8 +1,11 @@
+import { generateChecklist, isLlmConfigured, type ChecklistSuggestion } from '@/services/llmService';
+import { appendChecklist, checklistAdditions } from '@/utils/checklist';
 import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type {
+  AmapConfig,
   TripChecklistGroup,
   TripChecklistItem,
   TripPlan,
@@ -10,21 +13,12 @@ import type {
 } from '@/types/trip';
 
 export interface ListsViewProps {
+  config: AmapConfig;
   trip: TripPlan;
   currentUserId?: string;
   onToggleChecklistItem: (groupId: string, itemId: string, done: boolean) => void;
   onSaveChecklists: (groups: TripChecklistGroup[]) => void;
 }
-
-const recommendations = [
-  { title: '行前待办', icon: '🗓️', items: ['证件', '车票', '预订确认', '离线地图', '充电宝'] },
-  {
-    title: '行李打包',
-    icon: '🧳',
-    items: ['换洗衣物', '洗漱用品', '常备药品', '防晒雨具', '相机充电器'],
-  },
-  { title: '购物伴手礼', icon: '🛍️', items: ['当地特产', '伴手礼清单'] },
-];
 
 const input = 'min-w-0 text-sm';
 const remove =
@@ -58,7 +52,7 @@ function EditableText({
         type="button"
         aria-label={`${label} ${value}`}
         className={
-          'min-w-0 flex-1 rounded-lg px-1 py-1.5 text-left wrap-anywhere hover:bg-white/50 ' +
+          'min-w-0 h-auto flex-1 rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-white/50 ' +
           (done ? 'text-slate-500 line-through' : '')
         }
         onPress={() => setEditing(true)}
@@ -203,7 +197,7 @@ function GroupCard({
               )}
               {travelers.length > 0 && (
                 <TripSelect
-                  className="max-w-20 truncate px-1 text-xs"
+                  className="w-28 shrink-0 text-xs"
                   aria-label={`${item.text}的负责人`}
                   value={assignee?.id ?? ''}
                   style={{ borderColor: assignee?.color }}
@@ -293,7 +287,7 @@ function GroupCard({
   );
 }
 
-export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleChecklistItem }: ListsViewProps) => {
+function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChecklistItem }: ListsViewProps) {
   const [hideDone, setHideDone] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -312,18 +306,27 @@ export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleCheck
     : allItems;
   const done = items.filter((item) => item.done).length;
   const percent = items.length ? Math.round((done / items.length) * 100) : 0;
-  const missing = recommendations.filter(
-    (template) => !groups.some((g) => g.title.trim() === template.title)
-  );
   const full = groups.length >= 100;
-  function generate() {
-    const additions = missing.slice(0, 100 - groups.length).map((template) => ({
-      id: crypto.randomUUID(),
-      title: template.title,
-      icon: template.icon,
-      items: template.items.map((text) => newItem(text)),
-    }));
-    onSaveChecklists([...groups, ...additions]);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState('');
+  const [suggestions, setSuggestions] = useState<ChecklistSuggestion[]>();
+  const additions = suggestions ? checklistAdditions(groups, suggestions) : [];
+  const count = additions.reduce((sum, g) => sum + g.items.length, 0);
+
+  async function generate() {
+    setError('');
+    if (!isLlmConfigured(config)) {
+      setError('请先在设置中配置 AI 模型。');
+      return;
+    }
+    setGenerating(true);
+    try {
+      setSuggestions(await generateChecklist(trip));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '清单生成失败，请重试');
+    } finally {
+      setGenerating(false);
+    }
   }
 
   return (
@@ -337,11 +340,11 @@ export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleCheck
           <Button variant="secondary" size="sm"
             type="button"
             className="gap-1 text-xs"
-            isDisabled={full || !missing.length}
+            isDisabled={generating || Boolean(suggestions)}
             onPress={generate}
           >
             <Sparkles size={14} />
-            一键生成推荐清单
+            {generating ? '正在生成…' : 'AI 生成推荐清单'}
           </Button>
           <Button
             type="button"
@@ -352,6 +355,29 @@ export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleCheck
             + 新建分组
           </Button>
         </div>
+        {error && <p role="alert" className="text-rose-700">{error}</p>}
+        {suggestions && (
+          <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
+            <h2 className="font-bold">推荐清单预览</h2>
+            {additions.map(group => (
+              <div key={group.title} className="space-y-1 wrap-anywhere">
+                <h3 className="font-semibold">{group.icon} {group.title}</h3>
+                <p className="text-slate-600">{group.items.join(' · ')}</p>
+              </div>
+            ))}
+            <p className="text-xs text-slate-500" aria-live="polite">
+              {count ? '已排除重复项，确认后追加，保留原有勾选和指派。' : '没有可追加的条目，推荐项已存在或分组已满。'}
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="secondary" onPress={() => setSuggestions(undefined)}>取消</Button>
+              <Button size="sm" isDisabled={!count} onPress={() => {
+                onSaveChecklists(appendChecklist(groups, additions));
+                setOnlyMine(false);
+                setSuggestions(undefined);
+              }}>确认追加 {count} 项</Button>
+            </div>
+          </Surface>
+        )}
         <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
           <div className="flex flex-wrap items-center gap-3">
             <strong className="text-xl text-[#2C4A76] tabular-nums">{percent}%</strong>
@@ -437,11 +463,11 @@ export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleCheck
           </Surface>
         )}
         {full && <p className="text-xs text-slate-500">已达 100 个分组上限</p>}
-        {!groups.length && !creating && (
+        {!groups.length && !creating && !suggestions && (
           <div className="rounded-3xl border border-dashed border-[#4A6FA5]/40 bg-white/30 px-4 py-10 text-center">
             <h2 className="font-bold">从第一份旅行清单开始</h2>
             <p className="mt-2 text-sm text-slate-600">
-              一键生成行前待办、行李打包和购物伴手礼，或新建自己的分组。
+              根据行程生成推荐清单，预览后添加，或新建自己的分组。
             </p>
           </div>
         )}
@@ -465,6 +491,8 @@ export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleCheck
       </div>
     </div>
   );
-};
+}
+
+export const ListsView = (props: ListsViewProps) => <Checklist key={props.trip.id} {...props} />;
 
 export default ListsView;

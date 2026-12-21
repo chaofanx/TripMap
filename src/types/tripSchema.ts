@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currencySchema, exchangeSchema, expenseFxSchema } from './currency.ts';
 import type { TripPlan } from './trip';
 
 export const placeCategorySchema = z.enum(['spot', 'hotel', 'transport_hub', 'food', 'photo']);
@@ -139,7 +140,8 @@ const settlementSchema = z.looseObject({
   id: z.string().min(1).max(200),
   fromId: z.string().min(1).max(200),
   toId: z.string().min(1).max(200),
-  amount: z.number().min(0).max(10000000).default(0),
+  amount: z.number().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).default(0),
+  currency: currencySchema.optional(),
   settledAt: z.number().default(0),
   note: z.string().max(500).optional(),
 });
@@ -208,6 +210,7 @@ const checklistGroupSchema = z.looseObject({
 });
 
 const expenseSchema = z.looseObject({
+  fx: expenseFxSchema.optional(),
   id: z.string().min(1).max(200),
   category: expenseCategorySchema.default('other'),
   customIcon: z.string().max(100).optional(),
@@ -247,6 +250,7 @@ export const tripPlanSchema = z.looseObject({
   placeVotes: z.record(z.string().min(1).max(200), z.array(z.string().min(1).max(200))).optional(),
   stopArrivals: z.record(z.string().min(1).max(200), z.number().int().nonnegative()).optional(),
   expenses: z.array(expenseSchema).max(10000).optional(),
+  exchange: exchangeSchema.optional(),
   settlements: z.array(settlementSchema).max(5000).optional(),
   extraTransports: z.array(extraTransportSchema).max(500).optional(),
   bookings: z.array(bookingItemSchema).max(1000).optional(),

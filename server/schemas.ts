@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { expenseFxSchema } from '../src/types/currency.ts';
 import { tripPlanSchema } from '../src/types/tripSchema.ts';
 
 const shortText = z.string().max(500);
@@ -45,6 +46,7 @@ export const expenseChangeSchema = z.object({
   previous: z.looseObject({ id: expenseId }).nullable(),
   expense: z.object({
     id: expenseId,
+    fx: expenseFxSchema.optional(),
     category: z.enum(['food', 'transport', 'hotel', 'ticket', 'entertainment', 'shopping', 'other']),
     amount: z.number().positive().max(9999999),
     date: z.iso.date(),

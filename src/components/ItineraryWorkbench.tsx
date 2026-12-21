@@ -1,3 +1,5 @@
+import { ledgerTotal } from '../utils/ledger';
+import { unit } from '../types/currency';
 import { WeatherBadge } from './WeatherBadge';
 import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
 import { Button, Input, Surface } from '@heroui/react';
@@ -55,7 +57,6 @@ import {
 import { promotionIndex } from '../utils/routePreview';
 import {
   calcBudgetEstimate,
-  calcExpenseCategoryStats,
   formatMoney,
   type ExpensePrefill,
 } from '../utils/expense';
@@ -221,8 +222,8 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
   // Actual recorded expenses & budget estimate for bottom summary bar
   const actualExpenseTotal = useMemo(
-    () => calcExpenseCategoryStats(trip.expenses || []).total,
-    [trip.expenses]
+    () => ledgerTotal(trip),
+    [trip]
   );
   const budgetEstimate = useMemo(
     () => calcBudgetEstimate(trip, placeById),
@@ -244,7 +245,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => setActiveTab('days')}
-            className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            className={`w-full min-w-0 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
               activeTab === 'days'
                 ? 'bg-accent/16 text-accent'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
@@ -257,7 +258,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => setActiveTab('hotels')}
-            className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            className={`w-full min-w-0 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
               activeTab === 'hotels'
                 ? 'bg-accent/16 text-accent'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
@@ -1256,7 +1257,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             {actualExpenseTotal > 0 ? '实际总支出' : '预估总花销'}
           </span>
           <span className="text-xs font-bold text-slate-900 tabular-nums">
-            ¥{formatMoney(actualExpenseTotal > 0 ? actualExpenseTotal : budgetEstimate.grandTotal)}
+            {unit(trip.exchange?.currency)}{formatMoney(actualExpenseTotal > 0 ? actualExpenseTotal : budgetEstimate.grandTotal)}
           </span>
         </Button>
 

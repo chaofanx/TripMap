@@ -89,15 +89,15 @@ test('smart import cleans untrusted rows in one JSON call without accepting mode
 
 test('receipt preserves valid fields and drops invalid amounts, times and categories', async t => {
   const input = { imageDataUrl: images[0] };
-  let data = { amount: '38.126', category: 'ticket', date: '2026-05-01', time: '9:07', note: ' 景点 ', images };
+  let data = { amount: '38.126', currency: 'USD', category: 'ticket', date: '2026-05-01', time: '9:07', note: ' 景点 ', images };
   t.mock.method(globalThis, 'fetch', async (_, init) => {
     assert.deepEqual(JSON.parse(init.body).images, [images[0]]);
     return Response.json({ ok: true, text: JSON.stringify(data) });
   });
   assert.deepEqual(await parseExpenseReceipt(input), {
-    amount: 38.13, category: 'ticket', date: '2026-05-01', time: '09:07', note: '景点',
+    amount: 38.13, currency: 'USD', category: 'ticket', date: '2026-05-01', time: '09:07', note: '景点',
   });
-  data = { amount: -100, category: 'cash', date: 'yesterday', time: '25:00', note: false };
+  data = { amount: -100, currency: 'unknown', category: 'cash', date: 'yesterday', time: '25:00', note: false };
   assert.equal(JSON.stringify(await parseExpenseReceipt(input)), '{}');
 });
 

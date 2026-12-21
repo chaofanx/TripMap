@@ -1,3 +1,7 @@
+import { CurrencySelect } from './CurrencySelect';
+import { loadRates } from '@/services/expenseService';
+import { unit, type Currency, type Exchange, type Rates } from '@/types/currency';
+import { converted, exchangeRate } from '@/utils/ledger';
 import { Button, Input, Surface } from '@heroui/react';
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
@@ -71,6 +75,7 @@ function getAllocation(
   travelers: TripTraveler[],
   expense: TripExpense | null,
   amount: number,
+  prefix: string,
   currentUserId?: string
 ) {
   const defaultPayerId =
@@ -103,7 +108,7 @@ function getAllocation(
           amount: roundMoney(Number(draft.exact[id] || 0)),
         })).filter((s) => s.amount > 0);
         const diff = toCents(amount) - splits.reduce((sum, s) => sum + toCents(s.amount), 0);
-        if (diff) error = `${diff > 0 ? '剩余未分配' : '超出'} ¥${(Math.abs(diff) / 100).toFixed(2)}`;
+        if (diff) error = `${diff > 0 ? '剩余未分配' : '超出'} ${prefix}${(Math.abs(diff) / 100).toFixed(2)}`;
         break;
       }
       case 'shares': {
@@ -119,7 +124,7 @@ function getAllocation(
         break;
     }
   }
-  return { members, paidBy, beneficiary, participants, splits, error, shareValue };
+  return { prefix, members, paidBy, beneficiary, participants, splits, error, shareValue };
 }
 
 function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
@@ -129,7 +134,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
   legacy: boolean;
   currentUserId?: string;
 }) {
-  const { members, paidBy, beneficiary, participants, splits, error, shareValue } = allocation;
+  const { prefix, members, paidBy, beneficiary, participants, splits, error, shareValue } = allocation;
   const { mode } = draft;
   const preview = new Map(splits.map((s) => [s.travelerId, s.amount]));
   const updateShare = (id: string, value: string) =>
@@ -179,7 +184,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
                       ? { beneficiary: id === paidBy ? undefined : id }
                       : { participants: selected ? participants.filter((p) => p !== id) : [...participants, id] })}>
                     <span className="max-w-28 truncate">{name}</span>
-                    {selected && <span className="tabular-nums">¥{preview.get(id)?.toFixed(2)}</span>}
+                    {selected && <span className="tabular-nums">{prefix}{preview.get(id)?.toFixed(2)}</span>}
                   </Button>
                 );
               })}
@@ -200,7 +205,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
                     <span className="flex-1 truncate">{name}</span>
                     {mode === 'exact' ? (
                       <>
-                        ¥
+                        {prefix}
                         <Input type="number" inputMode="decimal" min={0} step="0.01"
                           aria-label={`${name}的分摊金额`} placeholder="0.00"
                           value={draft.exact[id] ?? ''}
@@ -215,7 +220,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
                           onChange={(e) => updateShare(id, e.target.value)}
                           className="w-16 px-1 text-center" />
                         {stepButton(1)}
-                        <span className="min-w-16 text-right">¥{(preview.get(id) ?? 0).toFixed(2)}</span>
+                        <span className="min-w-16 text-right">{prefix}{(preview.get(id) ?? 0).toFixed(2)}</span>
                       </>
                     )}
                   </div>
@@ -234,6 +239,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
 
 
 export interface ExpenseFormModalProps {
+  exchange?: Exchange;
   llmConfigured?: boolean;
   isOpen: boolean;
   expense: TripExpense | null;
@@ -249,6 +255,7 @@ export interface ExpenseFormModalProps {
 export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   isOpen,
   llmConfigured,
+  exchange,
   expense,
   prefill,
   days,
@@ -261,6 +268,26 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const titleId = useId();
   const amountInputRef = useRef<HTMLInputElement | null>(null);
 
+  const settlement = exchange?.currency ?? 'CNY';
+  const [currency, setCurrency] = useState<Currency>('CNY');
+  const [rates, setRates] = useState<Rates>();
+  const [rateError, setRateError] = useState(false);
+  const originalRate = expense?.fx?.currency === currency ? expense.fx.rate : undefined;
+  const quote = exchange?.rates[currency] ?? originalRate ?? rates?.rates[currency];
+  const needsRate = currency !== 'CNY' && !quote;
+  const fx = currency !== 'CNY' && quote ? { currency, rate: quote } : undefined;
+  const rate = exchangeRate(exchange, fx);
+  useEffect(() => {
+    if (!needsRate || rateError || !isOpen) return;
+    let cancelled = false;
+    loadRates().then(value => {
+      if (!cancelled) setRates(value);
+    }).catch(() => {
+      if (!cancelled) setRateError(true);
+    });
+    return () => { cancelled = true; };
+  }, [needsRate, rateError, isOpen]);
+
   const [amountText, setAmountText] = useState('');
   const [split, setSplit] = useState(() => initialSplit(expense));
   const allocation = getAllocation(
@@ -268,6 +295,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     travelers,
     expense,
     roundMoney(Number(amountText) || 0),
+    unit(currency),
     currentUserId
   );
   const [category, setCategory] = useState<ExpenseCategory>('food');
@@ -296,6 +324,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     setErrorMsg('');
     setConfirmingDelete(false);
     setSplit(initialSplit(expense));
+    setCurrency(expense || prefill?.amount ? expense?.fx?.currency ?? 'CNY' : settlement);
+    setRateError(false);
 
     if (expense) {
       setAmountText(String(expense.amount));
@@ -323,7 +353,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       setPlaceId(prefill?.placeId || '');
       setNote(prefill?.note || '');
     }
-  }, [isOpen, expense, prefill, days]);
+  }, [isOpen, expense, prefill, days, settlement]);
 
   useEffect(() => {
     if (!isOpen || expense) return;
@@ -368,7 +398,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       const imageDataUrl = await compressImageForLlm(file);
       const fields = await parseExpenseReceipt({ imageDataUrl });
       if (!Object.values(fields).some(Boolean)) setErrorMsg('未识别到付款信息，请换一张清晰的截图。');
-      if (fields.amount) setAmountText(String(fields.amount));
+      if (fields.amount) {
+        setAmountText(String(fields.amount));
+        if (fields.currency) setCurrency(fields.currency);
+        else setErrorMsg('未识别币种，请核对支出币种后再保存。');
+      }
       if (fields.category) setCategory(fields.category);
       if (fields.date) {
         setDate(fields.date);
@@ -406,17 +440,18 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       return;
     }
     if (numeric > 9_999_999) {
-      setErrorMsg('单笔金额不能超过 9,999,999 元');
+      setErrorMsg(`单笔金额不能超过 9,999,999 ${currency}`);
       amountInputRef.current?.focus();
       return;
     }
 
-    if (allocation.error) return;
+    if (allocation.error || needsRate) return;
     const saved: TripExpense = {
       id: expense?.id || draft.id,
       category,
       customIcon: category === 'other' && customIcon ? customIcon : undefined,
       amount: roundMoney(numeric),
+      fx,
       ...(allocation.paidBy && {
         paidBy: allocation.paidBy,
         splitMode: split.mode,
@@ -478,7 +513,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   {isEditing ? '编辑账单' : '记一笔'}
                 </h1>
                 <p className="text-[11px] text-slate-500">
-                  人民币 (CNY) · 实时同步行程账本
+                  按 {settlement} 结算 · 分摊金额按支出币种填写
                 </p>
               </div>
             </div>
@@ -523,9 +558,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   支出金额
                 </label>
                 <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-field shadow-field focus-within:bg-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)]">
-                  <span className="text-2xl font-bold text-slate-400 select-none">
-                    ¥
-                  </span>
+                  <CurrencySelect label="支出币种" value={currency} onChange={code => {
+                    setCurrency(code);
+                    setRateError(false);
+                  }} />
                   <Input
                     id={`${titleId}-amount`}
                     ref={amountInputRef}
@@ -535,9 +571,20 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     placeholder="0.00"
                     value={amountText}
                     onChange={(e) => handleAmountChange(e.target.value)}
-                    className="w-full text-3xl font-bold tracking-tight tabular-nums"
+                    className="min-w-0 flex-1 text-2xl font-bold tracking-tight tabular-nums"
                   />
                 </div>
+                {currency !== settlement && (
+                  <div aria-live="polite" className="text-xs text-slate-600">
+                    {needsRate ? rateError ? (
+                      <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
+                        获取汇率失败，点击重试
+                      </Button>
+                    ) : '正在获取汇率…' : (
+                      <>1 {currency} ≈ {Number(rate.toPrecision(6))} {settlement} · 折合 {converted(Number(amountText) || 0, rate).toFixed(2)} {settlement}</>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Category Grid */}
@@ -551,6 +598,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     return (
                       <Button variant="ghost" size="sm"
                         key={cat.id}
+                        aria-pressed={selected}
                         type="button"
                         onPress={() => {
                           setCategory(cat.id);
@@ -558,7 +606,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                             setCustomIcon('');
                           }
                         }}
-                        className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
+                        className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
                           selected
                             ? 'shadow-sm'
                             : 'bg-white/45 border-white/70 text-slate-600 hover:bg-white/70'
@@ -574,7 +622,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                         }
                       >
                         <span
-                          className="w-7 h-7 rounded-xl flex items-center justify-center"
+                          className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center"
                           style={{
                             backgroundColor: selected
                               ? cat.color
@@ -830,7 +878,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               </Button>
               <Button variant="primary" size="sm"
                 type="submit"
-                isDisabled={saving || reading || Boolean(allocation.error)}
+                isDisabled={saving || reading || needsRate || Boolean(allocation.error)}
                 className="flex-[1.6] text-xs"
               >
                 {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}

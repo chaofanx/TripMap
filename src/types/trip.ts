@@ -1,3 +1,4 @@
+import type { Currency, Exchange, ExpenseFx } from './currency';
 export type PlaceCategory = 'spot' | 'hotel' | 'transport_hub' | 'food' | 'photo';
 
 export type PlacePriority = 'confirmed' | 'candidate';
@@ -221,7 +222,7 @@ export type ExpenseSplitMode = 'equal' | 'exact' | 'shares' | 'personal';
 
 export interface ExpenseSplitEntry {
   travelerId: string;
-  /** Allocated share in RMB (CNY), rounded to 2 decimal places */
+  /** Allocated share in the expense currency, rounded to 2 decimal places */
   amount: number;
   /** Optional weight/share count when splitMode === 'shares' */
   share?: number;
@@ -232,7 +233,8 @@ export interface TripExpense {
   category: ExpenseCategory;
   /** Optional custom emoji icon when category === 'other' */
   customIcon?: string;
-  /** Expense amount in RMB (CNY), positive number rounded to 2 decimal places */
+  /** Original amount and rate. Domestic expenses are denominated in CNY. */
+  fx?: ExpenseFx;
   amount: number;
   /** YYYY-MM-DD */
   date: string;
@@ -261,7 +263,7 @@ export interface TripSettlement {
   fromId: string;
   /** Traveler id who receives money */
   toId: string;
-  /** Settled amount in RMB (CNY) */
+  currency?: Currency;
   amount: number;
   settledAt: number;
   note?: string;
@@ -367,7 +369,8 @@ export interface TripPlan {
   days: TripDay[];
   placeVotes?: Record<string, string[]>;
   stopArrivals?: Record<string, number>;
-  /** Custom recorded actual expenses (RMB) */
+  /** Rates frozen when the trip settlement currency is changed. */
+  exchange?: Exchange;
   expenses?: TripExpense[];
   /** Recorded settlement transfers between travelers */
   settlements?: TripSettlement[];

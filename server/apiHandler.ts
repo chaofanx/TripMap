@@ -19,6 +19,7 @@ import { tripCollabRoutes } from './routes/trips.js';
 import { configRoutes } from './routes/config.js';
 import { llmRoutes } from './routes/llm.js';
 import { uploadRoutes } from './routes/upload.js';
+import { exchangeRoutes } from './routes/exchange.js';
 import { flightRoutes } from './routes/flight.js';
 import { trainRoutes } from './routes/train.js';
 import { amapRoutes } from './routes/amap.js';
@@ -26,7 +27,7 @@ import { protectedShareRoutes, publicShareRoutes } from './routes/shares.js';
 import { handleUploadAssetRoute } from './routes/uploads.js';
 
 const coreRoutes = [...stateRoutes, ...tripCollabRoutes, ...protectedShareRoutes, ...configRoutes, ...llmRoutes, ...uploadRoutes];
-const externalRoutes = [...flightRoutes, ...trainRoutes, ...amapRoutes];
+const externalRoutes = [...exchangeRoutes, ...flightRoutes, ...trainRoutes, ...amapRoutes];
 
 function resolveRequestUrl(req: IncomingMessage): URL {
   const parsedUrl = new URL(req.url || '/', 'http://127.0.0.1');

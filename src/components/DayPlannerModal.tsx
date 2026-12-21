@@ -1177,7 +1177,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 safe-pb bg-white/50 border-t border-white/75 shrink-0">
+        <div className="flex items-center justify-between gap-2 p-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/50 border-t border-white/75 shrink-0">
           {stage === 'setup' && (
             <>
               <span className="text-[11px] text-slate-500">

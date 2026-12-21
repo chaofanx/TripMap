@@ -1166,7 +1166,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         <Surface
           className={`absolute z-[400] text-[11px] text-slate-700 px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
             mobileLayout
-              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
+              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-32 w-fit'
               : 'bottom-3'
           }`}
           style={{
@@ -1174,7 +1174,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           }}
         >
           {mobileLayout
-            ? `点击标点查看攻略与导航 · 共 ${trip.places.length} 个收藏点`
+            ? `共 ${trip.places.length} 个收藏点`
             : `高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 ${trip.places.length} 个收藏点`}
         </Surface>
       )}

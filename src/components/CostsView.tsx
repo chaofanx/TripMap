@@ -1,10 +1,14 @@
-import { Button, Input, Surface, toast } from '@heroui/react';
+import { CurrencySelect } from './CurrencySelect';
+import { loadRates } from '@/services/expenseService';
+import { settlementLedger, settlementAmount, converted, exchangeRate } from '@/utils/ledger';
+import { unit, type Currency, type Exchange } from '@/types/currency';
+import { Button, Surface, toast } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
-  Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet, X,
+  Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet,
 } from 'lucide-react';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
@@ -18,14 +22,14 @@ import {
   type BudgetEstimateSummary, type DailyExpenseStat, type ExpenseCategoryStat, type ExpensePrefill,
 } from '@/utils/expense';
 import {
-  computeSmartSplit, createDefaultTravelers, formatSettlementShareText,
-  pickTravelerColor, resolveExpenseSplits, TRAVELER_PALETTE, type SmartSplitSummary,
+  computeSmartSplit, formatSettlementShareText,
+  resolveExpenseSplits, type SmartSplitSummary,
 } from '@/utils/expenseSplit';
 
 export interface CostsViewProps {
   trip: TripPlan;
   currentUser?: { id: string; displayName: string } | null;
-  onUpdateTravelers: (travelers: TripTraveler[], travelersCount: number) => void;
+  onExchange: (exchange: Exchange) => void;
   onAddSettlement: (settlement: TripSettlement) => void;
   onRemoveSettlement: (settlementId: string) => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
@@ -38,7 +42,11 @@ export interface CostsViewProps {
 const card = 'min-w-0 rounded-3xl p-4 sm:p-5 space-y-4';
 const heading = 'flex items-center gap-2 text-sm font-bold text-slate-900 [&>svg]:size-4 [&>svg]:text-[#4A6FA5]';
 const muted = 'text-xs text-slate-500';
-const money = (amount: number) => `¥${formatMoney(amount)}`;
+const CurrencyContext = createContext<Currency>('CNY');
+function useMoney() {
+  const prefix = unit(useContext(CurrencyContext));
+  return (amount: number) => prefix + formatMoney(amount);
+}
 
 function Pill({ active, onClick, children }: {
   active: boolean;
@@ -62,250 +70,6 @@ function Avatar({ traveler }: { traveler: TripTraveler }) {
   );
 }
 
-function TravelerBar({
-  trip,
-  currentUser,
-  onUpdateTravelers,
-  onOpenTravelerManager,
-}: Pick<CostsViewProps, 'trip' | 'currentUser' | 'onUpdateTravelers' | 'onOpenTravelerManager'>) {
-  const [name, setName] = useState('');
-  const [note, setNote] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState('');
-  const [editNote, setEditNote] = useState('');
-  const [editColor, setEditColor] = useState(TRAVELER_PALETTE[0]);
-
-  const travelers = trip.travelers ?? [];
-  const update = (next: TripTraveler[]) => onUpdateTravelers(next, Math.max(1, next.length));
-
-  const add = (value: string, userId?: string, remark?: string) => {
-    const trimmed = value.trim();
-    if (!trimmed || travelers.length >= 100) return;
-    update([...travelers, {
-      id: `trv_${crypto.randomUUID()}`,
-      name: trimmed.slice(0, 100),
-      color: pickTravelerColor(travelers.length),
-      note: remark?.trim().slice(0, 200) || undefined,
-      userId,
-    }]);
-    if (!userId) {
-      setName('');
-      setNote('');
-    }
-  };
-
-  const startEdit = (t: TripTraveler) => {
-    if (editingId === t.id) {
-      setEditingId(null);
-      return;
-    }
-    setEditingId(t.id);
-    setEditName(t.name);
-    setEditNote(t.note || '');
-    setEditColor(t.color || TRAVELER_PALETTE[0]);
-  };
-
-  const saveEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingId) return;
-    const trimmed = editName.trim();
-    if (!trimmed) return;
-    update(
-      travelers.map((t) =>
-        t.id === editingId
-          ? {
-              ...t,
-              name: trimmed.slice(0, 100),
-              note: editNote.trim().slice(0, 200) || undefined,
-              color: editColor,
-            }
-          : t
-      )
-    );
-    setEditingId(null);
-  };
-
-  return (
-    <div className="space-y-3 border-t border-slate-900/6 pt-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <Users className="size-4 text-[#4A6FA5]" />同行人
-        </span>
-        {travelers.map((t) => {
-          const isEditing = editingId === t.id;
-          return (
-            <span
-              key={t.id}
-              className={`inline-flex items-center gap-1 rounded-full border p-1 transition ${
-                isEditing
-                  ? 'border-[#4A6FA5]/50 bg-[#4A6FA5]/10'
-                  : 'border-white/75 bg-white/55 hover:bg-white/80'
-              }`}
-            >
-              <Button variant="ghost" size="sm"
-                type="button"
-                onPress={() => startEdit(t)}
-                aria-label="点击编辑昵称、备注与色标"
-                className="inline-flex items-center gap-1.5 pr-1 text-left"
-              >
-                <Avatar traveler={t} />
-                <span className="max-w-28 truncate font-medium text-slate-800">{t.name}</span>
-                {currentUser?.id && t.userId === currentUser.id && (
-                  <span className="rounded-full bg-[#4A6FA5]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#2E4D7B]">
-                    我
-                  </span>
-                )}
-                {t.note && (
-                  <span className="max-w-24 truncate text-[10px] text-slate-500">
-                    · {t.note}
-                  </span>
-                )}
-                <Pencil className="size-3 text-slate-400 shrink-0" />
-              </Button>
-              {!t.userId && (
-                <Button variant="danger-soft" isIconOnly size="sm"
-                  type="button"
-                  className="p-1 text-slate-400 hover:bg-white hover:text-rose-600 min-w-0"
-                  aria-label={`移除${t.name}`}
-                  onPress={() => {
-                    if (editingId === t.id) setEditingId(null);
-                    update(travelers.filter((member) => member.id !== t.id));
-                  }}
-                >
-                  <X className="size-3" />
-                </Button>
-              )}
-            </span>
-          );
-        })}
-        {!travelers.length && (
-          <Button
-            type="button"
-            variant="secondary" size="sm"
-            onPress={() => update(createDefaultTravelers(trip.travelersCount, currentUser))}
-          >
-            快速初始化同行人 ({Math.min(20, Math.max(1, trip.travelersCount))}人)
-          </Button>
-        )}
-        {travelers.length < 100 && (
-          <>
-            <form
-              className="bg-field shadow-field inline-flex items-center rounded-full pl-3 pr-1 gap-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                add(name, undefined, note);
-              }}
-            >
-              <Input
-                className="w-20 sm:w-24 outline-none"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                aria-label="添加同行人昵称"
-                placeholder="昵称"
-              />
-              <span className="h-3.5 w-px bg-slate-300/80" aria-hidden="true" />
-              <Input
-                className="w-20 sm:w-28 outline-none"
-                maxLength={200}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                aria-label="同行人备注"
-                placeholder="备注(选填)"
-              />
-              <Button variant="ghost" isIconOnly size="sm"
-                type="submit"
-                isDisabled={!name.trim()}
-                aria-label="确认添加同行人"
-                className="bg-[#4A6FA5]/12 hover:bg-[#4A6FA5]/22 p-1 text-[#4A6FA5] min-w-0"
-              >
-                <Plus className="size-4" />
-              </Button>
-            </form>
-            {currentUser && !travelers.some((t) => t.userId === currentUser.id) && (
-              <Button
-                type="button"
-                variant="secondary" size="sm"
-                onPress={() => add(currentUser.displayName, currentUser.id)}
-              >
-                <Plus className="size-3" />添加我
-              </Button>
-            )}
-          </>
-        )}
-        {onOpenTravelerManager && (
-          <Button
-            type="button"
-            onPress={onOpenTravelerManager}
-            variant="secondary"
-            size="sm"
-            className="ml-auto"
-          >
-            <Pencil className="size-3" />管理同行人
-          </Button>
-        )}
-      </div>
-
-      {/* Inline Editor for Selected Traveler */}
-      {editingId && (
-        <form
-          onSubmit={saveEdit}
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#4A6FA5]/25 bg-white/65 px-3 py-2.5"
-        >
-          <div className="flex items-center gap-1">
-            {TRAVELER_PALETTE.map((hex) => (
-              <Button variant="ghost" isIconOnly size="sm"
-                key={hex}
-                type="button"
-                onPress={() => setEditColor(hex)}
-                aria-label={`选择色标 ${hex}`}
-                className={`size-5 rounded-full cursor-pointer transition ${
-                  editColor === hex
-                    ? 'ring-2 ring-slate-900 ring-offset-1 scale-110'
-                    : 'opacity-70 hover:opacity-100'
-                }`}
-                style={{ backgroundColor: hex }}
-              />
-            ))}
-          </div>
-          <Input
-            type="text"
-            maxLength={100}
-            value={editName}
-            onChange={(e) => setEditName(e.target.value)}
-            placeholder="同行人昵称"
-            className="w-28 sm:w-36 px-2.5 text-xs font-semibold"
-          />
-          <Input
-            type="text"
-            maxLength={200}
-            value={editNote}
-            onChange={(e) => setEditNote(e.target.value)}
-            placeholder="备注（如：开车 / 管账 / 不吃辣）"
-            className="flex-1 min-w-[140px] px-2.5 text-xs"
-          />
-          <div className="flex items-center gap-1.5 ml-auto">
-            <Button
-              type="button"
-              onPress={() => setEditingId(null)}
-              variant="secondary" size="sm"
-            >
-              取消
-            </Button>
-            <Button
-              type="submit"
-              isDisabled={!editName.trim()}
-              variant="primary" size="sm"
-            >
-              <Check className="size-3.5" />保存
-            </Button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
 function Progress({ percent, color }: { percent: number; color: string }) {
   return (
     <span className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-900/6">
@@ -321,6 +85,7 @@ function SummaryCards({ trip, total, top, budget, summary }: {
   budget: BudgetEstimateSummary;
   summary: SmartSplitSummary;
 }) {
+  const money = useMoney();
   const estimated = budget.grandTotal;
   const usage = estimated ? Math.round(total / estimated * 100) : 0;
   const over = estimated > 0 && total > estimated;
@@ -365,6 +130,7 @@ function CategoryChart({ stats, total, selected, onSelect }: {
   selected?: ExpenseCategory;
   onSelect: (category: ExpenseCategory) => void;
 }) {
+  const money = useMoney();
   const active = stats.find((s) => s.category === selected);
 
   return (
@@ -406,6 +172,7 @@ function CategoryChart({ stats, total, selected, onSelect }: {
 }
 
 function DailyChart({ days }: { days: DailyExpenseStat[] }) {
+  const money = useMoney();
   return (
     <Surface className={`${card} flex flex-col`}>
       <h2 className={heading}><ChartNoAxesColumn />按日支出趋势</h2>
@@ -433,6 +200,7 @@ function DailyChart({ days }: { days: DailyExpenseStat[] }) {
 }
 
 function Balances({ summary, myTravelerId }: { summary: SmartSplitSummary; myTravelerId?: string }) {
+  const money = useMoney();
   return (
     <Surface className={card}>
       <h2 className={heading}><Users />成员收支看板</h2>
@@ -496,6 +264,7 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
   myTravelerId?: string;
   showUnassigned: () => void;
 }) {
+  const money = useMoney();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(formatSettlementShareText(trip, summary));
@@ -588,7 +357,7 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
             >
               {transfer(t)}
               <Button type="button" variant="secondary" size="sm"
-                onPress={() => onAddSettlement({ ...t, id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
+                onPress={() => onAddSettlement({ ...t, currency: trip.exchange?.currency ?? 'CNY', id: `stl_${crypto.randomUUID()}`, settledAt: Date.now() })}>
                 标记已结清
               </Button>
             </div>
@@ -627,6 +396,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
   filters: Filters;
   onFilter: (filters: Filters) => void;
 }) {
+  const money = useMoney();
   const places = new Map(trip.places.map((p) => [p.id, p.name]));
   const entries = (expense: TripExpense) => expense.paidBy ? resolveExpenseSplits(expense, trip.travelers ?? []) : [];
   const filtered = (trip.expenses ?? []).filter((e) =>
@@ -636,7 +406,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
     (!filters.unassigned || !e.paidBy) &&
     (!filters.day || expenseDayKey(e, trip.days) === filters.day)
   );
-  const groups = groupExpensesByDate(filtered, trip.days);
+  const groups = groupExpensesByDate(filtered, trip.days, trip.exchange);
   const filterRow = 'flex flex-wrap items-center gap-1.5';
   const hasFilters = Object.values(filters).some(Boolean);
   return (
@@ -711,7 +481,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
               return (
                 <div key={e.id} className="flex items-center gap-2 px-3 hover:bg-white/55 transition">
                   <Button variant="ghost" size="sm" type="button" onPress={() => onOpenEditExpense(e)}
-                    className="flex flex-1 min-w-0 items-center gap-2.5 py-3 text-left">
+                    className="flex h-auto flex-1 min-w-0 items-center gap-2.5 py-3 text-left">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl"
                       style={{ backgroundColor: meta.softBg, color: meta.color }}>
                       <ExpenseCategoryIcon category={e.category} customIcon={e.customIcon} />
@@ -731,7 +501,14 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
                         </span>
                       ) : <span className="text-[11px] text-amber-700">未指定付款人</span>}
                     </span>
-                    <strong className="sm:min-w-24 text-right text-sm text-slate-900">{money(e.amount)}</strong>
+                    <strong className="sm:min-w-24 text-right text-sm text-slate-900">
+                      {money(settlementAmount(e, trip.exchange))}
+                      {(e.fx?.currency ?? 'CNY') !== (trip.exchange?.currency ?? 'CNY') && (
+                        <span className="block text-xs font-normal text-slate-500">
+                          {unit(e.fx?.currency)}{formatMoney(e.amount)}
+                        </span>
+                      )}
+                    </strong>
                   </Button>
                   {place && onSelectPlace && e.placeId && (
                     <Button variant="ghost" isIconOnly size="sm" type="button" aria-label={`查看地点 ${place}`}
@@ -755,6 +532,7 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
   stats: ExpenseCategoryStat[];
   onOpenAddExpense: CostsViewProps['onOpenAddExpense'];
 }) {
+  const money = useMoney();
   const sections = [
     { label: '住宿', total: budget.hotelTotal, lines: budget.hotelLines, categories: ['hotel'] },
     { label: '交通', total: budget.transportGroupTotal, lines: budget.transportLines, categories: ['transport'] },
@@ -789,7 +567,22 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
   );
 }
 
-function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onQuickImportBookings }: CostsViewProps) {
+function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onQuickImportBookings }: CostsViewProps) {
+  const money = useMoney();
+  const trip = useMemo(() => settlementLedger(source), [source]);
+  const [switching, setSwitching] = useState(false);
+  const currency = trip.exchange?.currency ?? 'CNY';
+  const changeCurrency = async (next: Currency) => {
+    if (next === currency || switching) return;
+    setSwitching(true);
+    try {
+      onExchange({ ...await loadRates(), currency: next });
+    } catch {
+      toast.danger('获取汇率失败，已保留原结算币种，请重试');
+    } finally {
+      setSwitching(false);
+    }
+  };
   const [estimate, setEstimate] = useState(false);
   const [filters, setFilters] = useState<Filters>({});
   const [importingBookings, setImportingBookings] = useState(false);
@@ -797,9 +590,10 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
   const details = useRef<HTMLDivElement>(null);
   const budget = useMemo(() => calcBudgetEstimate(trip), [trip]);
   const unrecordedBookings = useMemo(() => findUnrecordedBookedItems(trip), [trip]);
+  const cnyRate = exchangeRate(trip.exchange);
   const unrecordedBookingsTotal = useMemo(
-    () => unrecordedBookings.reduce((sum, b) => sum + (b.cost || 0), 0),
-    [unrecordedBookings]
+    () => unrecordedBookings.reduce((sum, b) => sum + converted(b.cost || 0, cnyRate), 0),
+    [unrecordedBookings, cnyRate]
   );
   const { total, stats } = useMemo(() => calcExpenseCategoryStats(trip.expenses ?? []), [trip.expenses]);
   const days = useMemo(() => calcDailyExpenseStats(trip.expenses ?? [], trip.days), [trip.expenses, trip.days]);
@@ -840,9 +634,14 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
               <Pill active={!estimate} onClick={() => showLedger(filters)}>实际账本</Pill>
               <Pill active={estimate} onClick={() => { setEstimate(true); showDetails(); }}>预算预估对比</Pill>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenTravelerManager && (
+                <Button type="button" variant="secondary" size="sm" onPress={onOpenTravelerManager}>
+                  <Pencil className="size-3" />管理同行人
+                </Button>
+              )}
               <Button type="button" variant="secondary" size="sm" isDisabled={!trip.expenses?.length}
-                onPress={() => exportExpensesCsv(trip, trip.expenses ?? [])}>
+                onPress={() => exportExpensesCsv(source, source.expenses ?? [])}>
                 <Download className="size-3.5" />导出 CSV
               </Button>
               <Button type="button" variant="primary" size="sm" onPress={() => onOpenAddExpense()}>
@@ -850,12 +649,14 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
               </Button>
             </div>
           </div>
-          <TravelerBar
-            trip={trip}
-            currentUser={currentUser}
-            onUpdateTravelers={onUpdateTravelers}
-            onOpenTravelerManager={onOpenTravelerManager}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">结算币种</span>
+            <CurrencySelect label="结算币种" value={currency} onChange={changeCurrency} disabled={switching} />
+            <span className={muted}>
+              {switching ? '正在获取汇率…' : '切换时按最新参考汇率重算账目、分摊和已结清记录，保留原币金额。'}
+              {trip.exchange && ` 汇率获取时间 ${new Date(trip.exchange.fetchedAt).toLocaleString('zh-CN')}`}
+            </span>
+          </div>
         </Surface>
         <SummaryCards trip={trip} total={total} top={stats[0]} budget={budget} summary={summary} />
         {unrecordedBookings.length > 0 && (
@@ -896,7 +697,7 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
                   className="inline-flex items-center gap-2 rounded-2xl border border-white/80 bg-white/70 px-3 py-1.5 text-xs"
                 >
                   <span className="max-w-44 truncate font-semibold text-slate-800">{b.title}</span>
-                  <strong className="text-[#2E4D7B]">{money(b.cost || 0)}</strong>
+                  <strong className="text-[#2E4D7B]">{money(converted(b.cost || 0, cnyRate))}</strong>
                   <Button variant="ghost" size="sm"
                     type="button"
                     onPress={() => onOpenAddExpense(buildExpensePrefillFromBooking(b, trip))}
@@ -926,7 +727,7 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
           {estimate ? (
             <Estimate budget={budget} stats={stats} onOpenAddExpense={onOpenAddExpense} />
           ) : (
-            <Ledger trip={trip} members={members} myTravelerId={myTravelerId} stats={stats} days={days} filters={filters}
+            <Ledger trip={source} members={members} myTravelerId={myTravelerId} stats={stats} days={days} filters={filters}
               onFilter={setFilters} onOpenEditExpense={onOpenEditExpense} onSelectPlace={onSelectPlace} />
           )}
         </div>
@@ -935,6 +736,10 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
   );
 }
 
-export const CostsView = (props: CostsViewProps) => <Dashboard key={props.trip.id} {...props} />;
+export const CostsView = (props: CostsViewProps) => (
+  <CurrencyContext.Provider value={props.trip.exchange?.currency ?? 'CNY'}>
+    <Dashboard key={props.trip.id} {...props} />
+  </CurrencyContext.Provider>
+);
 
 export default CostsView;

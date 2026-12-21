@@ -1,3 +1,4 @@
+import { converted, convertExpense, exchangeRate, settlementAmount } from './ledger.ts';
 import {
   getTransportEmoji,
   getTransportTypeLabel,
@@ -538,6 +539,16 @@ export function calcBudgetEstimate(
     });
   });
 
+  const rate = exchangeRate(trip.exchange);
+  if (rate !== 1) {
+    const convertLines = (lines: BudgetEstimateLine[]) => {
+      for (const line of lines) line.amount = converted(line.amount, rate);
+      return lines.reduce((sum, line) => sum + line.amount, 0);
+    };
+    hotelTotal = convertLines(hotelLines);
+    transportGroupTotal = convertLines(transportLines);
+    ticketFoodTotal = convertLines(ticketLines);
+  }
   const grandTotal = roundMoney(hotelTotal + transportGroupTotal + ticketFoodTotal);
   return {
     hotelTotal: roundMoney(hotelTotal),
@@ -547,7 +558,7 @@ export function calcBudgetEstimate(
     ticketFoodTotal: roundMoney(ticketFoodTotal),
     ticketLines,
     grandTotal,
-    perPerson: Math.round(grandTotal / n),
+    perPerson: roundMoney(grandTotal / n),
   };
 }
 
@@ -671,7 +682,8 @@ export interface ExpenseDateGroup {
 
 export function groupExpensesByDate(
   expenses: TripExpense[],
-  days: TripDay[]
+  days: TripDay[],
+  exchange?: TripPlan['exchange']
 ): ExpenseDateGroup[] {
   const dayByDate = new Map<string, TripDay>();
   const dayById = new Map<string, TripDay>();
@@ -716,7 +728,7 @@ export function groupExpensesByDate(
     }
 
     group.items.push(item);
-    group.total = roundMoney(group.total + (Number(item.amount) || 0));
+    group.total = roundMoney(group.total + settlementAmount(item, exchange));
   });
 
   return Array.from(groupsMap.values());
@@ -736,6 +748,7 @@ export function exportExpensesCsv(
   trip: TripPlan,
   expenses: TripExpense[]
 ): void {
+  const currency = trip.exchange?.currency ?? 'CNY';
   const dayById = Object.fromEntries(trip.days.map((d) => [d.id, d]));
   const dayByDate = Object.fromEntries(
     trip.days.filter((d) => d.date).map((d) => [d.date, d])
@@ -758,7 +771,8 @@ export function exportExpensesCsv(
     '时间',
     '所属天数',
     '分类',
-    '金额(CNY)',
+    `金额(${currency})`,
+    '原币', '原币金额', '折算汇率',
     '关联地点',
     '备注',
     '付款人',
@@ -769,7 +783,8 @@ export function exportExpensesCsv(
   const rows: string[][] = [headers];
   let total = 0;
 
-  sorted.forEach((e) => {
+  sorted.forEach((original) => {
+    const e = convertExpense(original, trip.exchange);
     const amount = roundMoney(Number(e.amount) || 0);
     total = roundMoney(total + amount);
     const meta = EXPENSE_CATEGORY_META[e.category] || EXPENSE_CATEGORY_META.other;
@@ -785,6 +800,7 @@ export function exportExpensesCsv(
       day ? `Day ${day.dayNumber}` : '',
       meta.label,
       amount.toFixed(2),
+      original.fx?.currency ?? 'CNY', original.amount.toFixed(2), String(exchangeRate(trip.exchange, original.fx)),
       place ? place.name : '',
       e.note || '',
       e.paidBy ? travelerName(e.paidBy) : '',
@@ -792,13 +808,13 @@ export function exportExpensesCsv(
       e.paidBy && e.splits
         ? e.splits.map((s) => {
             const share = s.share == null ? '' : `（${s.share} 份）`;
-            return `${travelerName(s.travelerId)} ¥${s.amount.toFixed(2)}${share}`;
+            return `${travelerName(s.travelerId)} ${currency} ${s.amount.toFixed(2)}${share}`;
           }).join('；')
         : '',
     ]);
   });
 
-  rows.push(['合计', '', '', '', `共 ${sorted.length} 笔`, total.toFixed(2), '', '', '', '', '']);
+  rows.push(['合计', '', '', '', `共 ${sorted.length} 笔`, total.toFixed(2), '', '', '', '', '', '', '', '']);
 
   const csvBody = rows
     .map((cols) => cols.map((cell) => escapeCsvCell(cell)).join(','))

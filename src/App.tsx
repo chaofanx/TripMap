@@ -1806,6 +1806,7 @@ export function App() {
       <ExpenseFormModal
         llmConfigured={isLlmConfigured(config)}
         isOpen
+        exchange={activeTrip.exchange}
         expense={expenseModalState.expense}
         prefill={expenseModalState.prefill}
         days={activeTrip.days}
@@ -1978,13 +1979,7 @@ export function App() {
               ...d, stops: d.stops.map(stop => stop.id === id ? { ...stop, ...patch } : stop),
             } : d),
           }))}
-          onUpdateTravelers={(travelers, travelersCount) =>
-            updateActiveTrip((prev) => ({
-              ...prev,
-              travelers,
-              travelersCount: Math.max(1, travelersCount),
-            }))
-          }
+          onExchange={exchange => updateActiveTrip(prev => ({ ...prev, exchange }))}
           onAddSettlement={(settlement) =>
             updateActiveTrip((prev) => ({
               ...prev,
@@ -2764,7 +2759,7 @@ export function App() {
             )}
 
             {workspaceTab === 'lists' && (
-              <ListsView
+              <ListsView config={config}
                 onToggleChecklistItem={handleToggleChecklistItem}
                 trip={optimisticTrip ?? activeTrip}
                 currentUserId={currentUser?.id}
@@ -2785,16 +2780,7 @@ export function App() {
                       }
                     : null
                 }
-                onUpdateTravelers={(
-                  travelers: TripTraveler[],
-                  travelersCount: number
-                ) =>
-                  updateActiveTrip((prev) => ({
-                    ...prev,
-                    travelers,
-                    travelersCount: Math.max(1, travelersCount),
-                  }))
-                }
+                onExchange={exchange => updateActiveTrip(prev => ({ ...prev, exchange }))}
                 onAddSettlement={(settlement: TripSettlement) =>
                   updateActiveTrip((prev) => ({
                     ...prev,

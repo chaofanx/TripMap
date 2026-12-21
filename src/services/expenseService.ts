@@ -1,3 +1,4 @@
+import { ratesSchema } from '../types/currency.ts';
 import type { TripExpense, TripPlan } from '../types/trip';
 import { OfflineError, api } from './http';
 
@@ -35,4 +36,11 @@ export async function persistExpense(
     previousVersion: data.previousVersion,
     version: data.version,
   };
+}
+
+export async function loadRates() {
+  const result = await api.get('/api/exchange-rates');
+  const data = ratesSchema.safeParse(result.data);
+  if (!result.ok || !data.success) throw new Error('获取汇率失败，请稍后重试');
+  return data.data;
 }

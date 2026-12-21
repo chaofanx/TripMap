@@ -438,3 +438,29 @@ test('truncated model output is rejected even if it contains partial text', asyn
   assert.match(json.message, /截断/);
   assert.equal(json.text, undefined);
 });
+
+test('exchange rates reject incomplete results, coalesce requests and expire after 12 hours', async t => {
+  const { exchangeRoutes } = await import('../server/routes/exchange.ts');
+  let now = 1000;
+  t.mock.method(Date, 'now', () => now);
+  let requests = 0;
+  globalThis.fetch = async url => {
+    requests++;
+    const query = new URL(url).searchParams;
+    assert.equal(query.get('base'), 'CNY');
+    const rows = query.get('quotes').split(',').map(quote => ({ base: 'CNY', quote, rate: 2 }));
+    return Response.json(requests === 1 ? rows.slice(1) : rows);
+  };
+  const get = () => call(exchangeRoutes, { url: '/api/exchange-rates' });
+  assert.equal((await get()).res.statusCode, 502);
+  const [first, second] = await Promise.all([get(), get()]);
+  assert.deepEqual(first.json, second.json);
+  assert.equal(first.json.rates.USD, 2);
+  assert.equal(first.json.rates.CNY, 1);
+  now += 12 * 60 * 60_000 - 1;
+  assert.equal((await get()).json.fetchedAt, 1000);
+  assert.equal(requests, 2);
+  now++;
+  assert.equal((await get()).json.fetchedAt, now);
+  assert.equal(requests, 3);
+});
