@@ -435,9 +435,9 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             <Button variant="secondary" size="sm"
               type="button"
               onPress={() => handleOAuthClick('github')}
-              className="text-xs flex gap-2"
+              className="w-full min-w-0 text-xs flex gap-2"
             >
-              <GitHubIcon className="w-4 h-4 text-slate-900 shrink-0" />
+              <GitHubIcon className="size-4 m-0 text-slate-900 shrink-0" />
               <span>GitHub 登录</span>
             </Button>
           )}
@@ -445,9 +445,9 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             <Button variant="secondary" size="sm"
               type="button"
               onPress={() => handleOAuthClick('google')}
-              className="text-xs flex gap-2"
+              className="w-full min-w-0 text-xs flex gap-2"
             >
-              <GoogleIcon className="w-4 h-4 shrink-0" />
+              <GoogleIcon className="size-4 m-0 shrink-0" />
               <span>Google 登录</span>
             </Button>
           )}
@@ -679,34 +679,34 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
 
                 {inviteInfo.tripId && inviteInfo.allowSignup !== false && (
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
-                    <Button variant="ghost" size="sm"
+                    <Button variant="ghost"
                       type="button"
                       onPress={() => {
                         setInviteAccountMode('register');
                         setError('');
                       }}
-                      className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         inviteAccountMode === 'register'
                           ? 'bg-white shadow-xs text-slate-900'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <UserPlus className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                      <UserPlus className="size-3.5 m-0 text-[#4A6FA5]" />
                       新用户注册加入
                     </Button>
-                    <Button variant="ghost" size="sm"
+                    <Button variant="ghost"
                       type="button"
                       onPress={() => {
                         setInviteAccountMode('login');
                         setError('');
                       }}
-                      className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         inviteAccountMode === 'login'
                           ? 'bg-white shadow-xs text-slate-900'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      <Lock className="size-3.5 m-0 text-slate-500" />
                       已有账号登录加入
                     </Button>
                   </div>
@@ -818,34 +818,34 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   <>
                     {caps.platformAuthenticator && caps.conditionalGet && (
                       <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
-                        <Button variant="ghost" size="sm"
+                        <Button variant="ghost"
                           type="button"
                           onPress={() => {
                             setInviteJoinMethod('passkey');
                             setError('');
                           }}
-                          className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                             inviteJoinMethod === 'passkey'
                               ? 'bg-white shadow-xs text-slate-900'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          <Fingerprint className="w-3.5 h-3.5 text-[#4A6FA5]" />
+                          <Fingerprint className="size-3.5 m-0 text-[#4A6FA5]" />
                           面容/指纹免密
                         </Button>
-                        <Button variant="ghost" size="sm"
+                        <Button variant="ghost"
                           type="button"
                           onPress={() => {
                             setInviteJoinMethod('password');
                             setError('');
                           }}
-                          className={`py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                             inviteJoinMethod === 'password'
                               ? 'bg-white shadow-xs text-slate-900'
                               : 'text-slate-600 hover:text-slate-900'
                           }`}
                         >
-                          <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                          <KeyRound className="size-3.5 m-0 text-slate-500" />
                           设置密码加入
                         </Button>
                       </div>

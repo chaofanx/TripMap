@@ -350,38 +350,38 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         {/* Segmented Tabs */}
         <div className="px-6 pt-3.5 pb-3 bg-white/20 border-b border-slate-900/[0.06]">
           <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/[0.05]">
-            <Button variant="ghost" size="sm"
+            <Button variant="ghost"
               type="button"
               onPress={() => setTab('amap')}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'amap'
                   ? 'bg-white/90 text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <MapIcon className="w-3.5 h-3.5" /> 高德地图
+              <MapIcon className="size-3.5 m-0" /> 高德地图
             </Button>
-            <Button variant="ghost" size="sm"
+            <Button variant="ghost"
               type="button"
               onPress={() => setTab('flight')}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'flight'
                   ? 'bg-white/90 text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Plane className="w-3.5 h-3.5" /> 航班时刻
+              <Plane className="size-3.5 m-0" /> 航班时刻
             </Button>
-            <Button variant="ghost" size="sm"
+            <Button variant="ghost"
               type="button"
               onPress={() => setTab('llm')}
-              className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'llm'
                   ? 'bg-white/90 text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Bot className="w-3.5 h-3.5" /> LLM 模型
+              <Bot className="size-3.5 m-0" /> LLM 模型
             </Button>
           </div>
         </div>

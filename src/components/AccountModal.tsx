@@ -804,12 +804,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <Button variant="primary" size="sm"
                     type="submit"
                     isDisabled={creatingInvite}
-                    className="sm:col-span-3 text-xs flex gap-1.5"
+                    className="w-full min-w-0 sm:col-span-3 text-xs flex gap-1.5"
                   >
                     {creatingInvite ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="size-3.5 m-0 animate-spin" />
                     ) : (
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="size-3.5 m-0" />
                     )}
                     生成邀请链接
                   </Button>

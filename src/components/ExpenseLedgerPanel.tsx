@@ -316,16 +316,16 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
 
       {/* Sub-tab Segmented Control: Actual Ledger vs Trip Estimate */}
       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/38 border border-white/65 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]">
-        <Button variant="ghost" size="sm"
+        <Button variant="ghost"
           type="button"
           onPress={() => setSubTab('ledger')}
-          className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'ledger'
               ? 'bg-accent/16 text-accent'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
           }`}
         >
-          <ReceiptText className="w-3.5 h-3.5" />
+          <ReceiptText className="size-3.5 m-0" />
           <span>记账流水</span>
           {expenses.length > 0 && (
             <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/70 text-[#2E4D7B] tabular-nums">
@@ -334,16 +334,16 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           )}
         </Button>
 
-        <Button variant="ghost" size="sm"
+        <Button variant="ghost"
           type="button"
           onPress={() => setSubTab('estimate')}
-          className={`py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'estimate'
               ? 'bg-accent/16 text-accent'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
           }`}
         >
-          <Wallet className="w-3.5 h-3.5" />
+          <Wallet className="size-3.5 m-0" />
           <span>行程预估</span>
           {estimateTotal > 0 && (
             <span className="text-[10px] text-slate-500 tabular-nums">

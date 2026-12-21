@@ -235,19 +235,19 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           <Button variant="primary" size="sm"
             type="button"
             onPress={onOpenBatchModal}
-            className="text-[11px] flex gap-1"
+            className="w-full min-w-0 px-2 text-[11px] flex gap-1"
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <Sparkles className="size-3.5 m-0 shrink-0" />
             <span>AI 智能导入</span>
           </Button>
           {onTogglePickMode ? (
             <Button
               type="button"
               onPress={onTogglePickMode}
-              variant={pickMode ? 'primary' : 'secondary'} size="sm" className="text-[11px] flex gap-1"
+              variant={pickMode ? 'primary' : 'secondary'} size="sm" className="w-full min-w-0 px-2 text-[11px] flex gap-1"
             >
               <MapPinPlus
-                className={`w-3.5 h-3.5 shrink-0 ${
+                className={`size-3.5 m-0 shrink-0 ${
                   pickMode ? 'text-white' : 'text-[#4A6FA5]'
                 }`}
               />

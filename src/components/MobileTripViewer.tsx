@@ -1546,11 +1546,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {detailPlace.images.map((url, idx) => (
-                      <Button variant="ghost" size="sm"
+                      <Button variant="ghost"
                         key={url}
                         type="button"
                         onPress={() => setPreviewImg(url)}
-                        className="overflow-hidden bg-slate-50 aspect-[4/3]"
+                        className="w-full h-auto p-0 rounded-xl overflow-hidden bg-slate-50 aspect-[4/3]"
                       >
                         <img
                           src={url}

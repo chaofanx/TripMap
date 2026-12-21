@@ -168,7 +168,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
             <legend className="sr-only">分摊方式</legend>
             {(Object.keys(SPLIT_MODE_LABELS) as ExpenseSplitMode[]).map((value) => (
               <Button type="button" key={value} aria-pressed={mode === value}
-                variant={mode === value ? 'primary' : 'secondary'} size="sm" onPress={() => onChange({ mode: value })}>
+                variant={mode === value ? 'primary' : 'secondary'} size="sm" className="w-full min-w-0 px-2 text-[11px]" onPress={() => onChange({ mode: value })}>
                 {SPLIT_MODE_LABELS[value]}
               </Button>
             ))}
@@ -774,11 +774,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     {OTHER_EXPENSE_EMOJIS.map((emoji) => {
                       const active = customIcon === emoji;
                       return (
-                        <Button variant="ghost" size="sm"
+                        <Button variant="ghost"
                           key={emoji}
                           type="button"
                           onPress={() => setCustomIcon(active ? '' : emoji)}
-                          className={`h-8 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
+                          className={`w-full min-w-0 h-8 px-0 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
                             active
                               ? 'bg-accent/16 text-accent scale-105'
                               : 'bg-white/55 hover:bg-white/85 border border-white/70'
