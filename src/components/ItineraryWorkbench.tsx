@@ -672,7 +672,67 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                 </div>
 
                                 <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <div className="flex items-center gap-1 min-w-0 flex-1">
+                                      <CategoryIcon
+                                        category={place.category}
+                                        className="w-3.5 h-3.5 text-accent shrink-0"
+                                      />
+                                      <span className="text-xs font-semibold text-slate-800 truncate">
+                                        {place.name}
+                                      </span>
+                                      {stop.aiPlanned && (
+                                        <span
+                                          title="由 AI 规划补全，手动修改或重新规划时可调整"
+                                          className="text-[9px] px-1.5 py-0.2 rounded-full bg-accent/12 text-accent-soft-foreground font-semibold shrink-0"
+                                        >
+                                          AI
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {/* Reorder & Edit & Delete Controls */}
+                                    <div
+                                      className="relative flex items-center gap-0.5 opacity-70 group-hover:opacity-100 shrink-0"
+                                    >
+                                      <Button variant="ghost" isIconOnly size="sm"
+                                        type="button"
+                                        isDisabled={idx === 0}
+                                        onPress={() => onMoveStopOrder(day.id, idx, -1)}
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-slate-700 min-w-0"
+                                        aria-label="上移"
+                                      >
+                                        <ArrowUp className="w-3 h-3" />
+                                      </Button>
+                                      <Button variant="ghost" isIconOnly size="sm"
+                                        type="button"
+                                        isDisabled={idx === day.stops.length - 1}
+                                        onPress={() => onMoveStopOrder(day.id, idx, 1)}
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-slate-700 min-w-0"
+                                        aria-label="下移"
+                                      >
+                                        <ArrowDown className="w-3 h-3" />
+                                      </Button>
+                                      <Button variant="ghost" isIconOnly size="sm"
+                                        type="button"
+                                        onPress={() => onEditPlace(place)}
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-slate-700 min-w-0"
+                                        aria-label="编辑攻略卡片"
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </Button>
+                                      <Button variant="danger-soft" isIconOnly size="sm"
+                                        type="button"
+                                        onPress={() => onRemoveStop(day.id, stop.id)}
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-red-600 min-w-0"
+                                        aria-label="从当天移除（保留在候选池）"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-slate-500">
                                     <Input
                                       type="text"
                                       value={stop.timeSlot || ''}
@@ -684,28 +744,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                         )
                                       }
                                       placeholder="时段"
-                                      className="relative w-24 text-[10px] font-medium px-1.5 focus:bg-white/90 shrink-0"
+                                      aria-label={`${place.name}游玩时段`}
+                                      className="relative h-6 w-[84px] rounded-md px-1.5 py-0 text-[11px] sm:text-[11px] font-medium leading-tight focus:bg-white/90 shrink-0 tabular-nums"
                                     />
-                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 truncate">
-                                      <CategoryIcon
-                                        category={place.category}
-                                        className="w-3.5 h-3.5 text-accent shrink-0"
-                                      />
-                                      <span className="truncate">{place.name}</span>
-                                    </span>
-                                    {stop.aiPlanned && (
-                                      <span
-                                        title="由 AI 规划补全，手动修改或重新规划时可调整"
-                                        className="text-[9px] px-1.5 py-0.2 rounded-full bg-accent/12 text-accent-soft-foreground font-semibold shrink-0"
-                                      >
-                                        AI
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <div className="flex flex-wrap items-center gap-2.5 mt-1 text-[11px] text-slate-500">
                                     <Button variant="ghost" size="sm" type="button" aria-pressed={!!stop.locked}
-                                      className="relative text-slate-500 aria-pressed:text-blue-800"
+                                      className="relative h-6 md:h-6 px-1.5 text-[11px] text-slate-500 aria-pressed:text-blue-800"
                                       aria-label="锁定这次到访的顺序，仅用于路线优化"
                                       onClick={e => {
                                         e.stopPropagation();
@@ -755,46 +798,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       <span className="truncate">{place.notes}</span>
                                     </p>
                                   )}
-                                </div>
-
-                                {/* Reorder & Edit & Delete Controls */}
-                                <div
-                                  className="relative flex items-center gap-0.5 opacity-70 group-hover:opacity-100 shrink-0"
-                                >
-                                  <Button variant="ghost" isIconOnly size="sm"
-                                    type="button"
-                                    isDisabled={idx === 0}
-                                    onPress={() => onMoveStopOrder(day.id, idx, -1)}
-                                    className="p-1 text-slate-400 hover:text-slate-700 min-w-0"
-                                    aria-label="上移"
-                                  >
-                                    <ArrowUp className="w-3.5 h-3.5" />
-                                  </Button>
-                                  <Button variant="ghost" isIconOnly size="sm"
-                                    type="button"
-                                    isDisabled={idx === day.stops.length - 1}
-                                    onPress={() => onMoveStopOrder(day.id, idx, 1)}
-                                    className="p-1 text-slate-400 hover:text-slate-700 min-w-0"
-                                    aria-label="下移"
-                                  >
-                                    <ArrowDown className="w-3.5 h-3.5" />
-                                  </Button>
-                                  <Button variant="ghost" isIconOnly size="sm"
-                                    type="button"
-                                    onPress={() => onEditPlace(place)}
-                                    className="p-1 text-slate-400 hover:text-slate-700 min-w-0"
-                                    aria-label="编辑攻略卡片"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </Button>
-                                  <Button variant="danger-soft" isIconOnly size="sm"
-                                    type="button"
-                                    onPress={() => onRemoveStop(day.id, stop.id)}
-                                    className="p-1 text-slate-400 hover:text-red-600 min-w-0"
-                                    aria-label="从当天移除（保留在候选池）"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
                                 </div>
                               </div>
                             </div>
