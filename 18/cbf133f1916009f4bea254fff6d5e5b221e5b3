@@ -1,0 +1,39 @@
+tests/ledger.test.mjs
+  s_d612bb0f746e5b::t_d100e3bb013a45 5-83
+src/components/CostsView.tsx
+  s_d612bb0f746e5b::t_dd0431844739c8 3-5,8,11,25-26,32,45-49,88,133,175,203,267,360,399,409,484,504-511,535,570-585,593,595-596,637-642,644,652-659,700,730
+src/utils/expenseSplit.ts
+  s_d612bb0f746e5b::t_dd0431844739c8 1,147,149,151,153,336,339
+src/utils/ledger.ts
+  s_d612bb0f746e5b::t_dd0431844739c8 1-22
+tests/layer4.test.mjs
+  s_d612bb0f746e5b::t_d100e3bb013a45 92,98,100
+src/components/ExpenseFormModal.tsx
+  s_d612bb0f746e5b::t_dd0431844739c8 3-4
+src/utils/expense.ts
+  s_d612bb0f746e5b::t_dd0431844739c8 1,542-551,561,685-686,731,751,774-775,786-787
+src/types/currency.ts
+  s_d612bb0f746e5b::t_dd0431844739c8 10-26
+src/components/ItineraryWorkbench.tsx
+  s_d612bb0f746e5b::t_dd0431844739c8 1-2
+src/components/MobileTripViewer.tsx
+  s_d612bb0f746e5b::t_dd0431844739c8 75-76
+src/types/tripSchema.ts
+  s_d612bb0f746e5b::t_d100e3bb013a45 143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "18cbf133f1916009f4bea254fff6d5e5b221e5b3",
+  "prompts": {},
+  "sessions": {
+    "s_d612bb0f746e5b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296e2-021f-7f31-a178-ad39a1b30ff2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
