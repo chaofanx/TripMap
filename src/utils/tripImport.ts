@@ -39,6 +39,12 @@ export function parseImportedTripsJson(
     const trip = result.data;
     const id = usedIds.has(trip.id) ? `trip_${crypto.randomUUID()}` : trip.id;
     usedIds.add(id);
-    return normalizeAlternatives({ ...trip, id, updatedAt: Date.now() });
+    const travelers = trip.travelers?.map(({ userId: _removed, ...rest }) => rest);
+    return normalizeAlternatives({
+      ...trip,
+      ...(travelers ? { travelers } : {}),
+      id,
+      updatedAt: Date.now(),
+    });
   });
 }

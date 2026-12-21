@@ -507,6 +507,17 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
   const myBalance = myTravelerId
     ? summary.balances.find((b) => b.traveler.id === myTravelerId)
     : undefined;
+  const myOutgoing = myTravelerId
+    ? summary.transfers.filter((t) => t.fromId === myTravelerId)
+    : [];
+  const myIncoming = myTravelerId
+    ? summary.transfers.filter((t) => t.toId === myTravelerId)
+    : [];
+  const myActionLine = myOutgoing.length > 0
+    ? `我需要转给 ${myOutgoing.map((t) => `${members.get(t.toId)?.name || '同伴'} ${money(t.amount)}`).join('、')}`
+    : myIncoming.length > 0
+    ? `${myIncoming.map((t) => `${members.get(t.fromId)?.name || '同伴'} 需转给我 ${money(t.amount)}`).join('、')}`
+    : '';
   const transfer = ({ fromId, toId, amount }: Pick<TripSettlement, 'fromId' | 'toId' | 'amount'>) => (
     <>
       <span className="flex flex-1 min-w-0 items-center gap-1.5">
@@ -534,23 +545,26 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
         </div>
       </div>
       {myBalance && summary.assignedCount > 0 && (
-        <div className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 font-semibold ${
+        <div className={`space-y-1 rounded-xl px-3 py-2 ${
           myBalance.net > 0
             ? 'bg-emerald-500/10 text-emerald-800'
             : myBalance.net < 0
             ? 'bg-rose-500/10 text-rose-700'
             : 'bg-[#4A6FA5]/10 text-[#2E4D7B]'
         }`}>
-          <span>
-            {myBalance.net > 0
-              ? `我的净收付：应收回 ${money(myBalance.net)}`
-              : myBalance.net < 0
-              ? `我的净收付：需转出 ${money(-myBalance.net)}`
-              : '我的账目已结平'}
-          </span>
-          <span className="text-[11px] font-normal opacity-80">
-            实付 {money(myBalance.paid)} · 消费 {money(myBalance.consumed)}
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+            <span>
+              {myActionLine ||
+                (myBalance.net > 0
+                  ? `我的净收付：应收回 ${money(myBalance.net)}`
+                  : myBalance.net < 0
+                  ? `我的净收付：需转出 ${money(-myBalance.net)}`
+                  : '我的账目已结平')}
+            </span>
+            <span className="text-[11px] font-normal opacity-80">
+              实付 {money(myBalance.paid)} · 消费 {money(myBalance.consumed)}
+            </span>
+          </div>
         </div>
       )}
       {summary.unassignedCount > 0 && (
@@ -605,8 +619,9 @@ interface Filters {
   day?: string;
 }
 
-function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpense, onSelectPlace }: Pick<CostsViewProps, 'trip' | 'onOpenEditExpense' | 'onSelectPlace'> & {
+function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, onOpenEditExpense, onSelectPlace }: Pick<CostsViewProps, 'trip' | 'onOpenEditExpense' | 'onSelectPlace'> & {
   members: MemberLookup;
+  myTravelerId?: string;
   stats: ExpenseCategoryStat[];
   days: DailyExpenseStat[];
   filters: Filters;
@@ -662,6 +677,9 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
                     onClick={() => onFilter({ ...filters, [key]: filters[key] === t.id ? undefined : t.id, unassigned: false })}>
                     <span className="size-2 rounded-full" style={{ backgroundColor: t.color }} />
                     <span className="max-w-28 truncate">{t.name}</span>
+                    {myTravelerId && t.id === myTravelerId && (
+                      <span className="text-[10px] opacity-80">我</span>
+                    )}
                   </Pill>
                 ))}
                 {key === 'payer' && (
@@ -706,7 +724,9 @@ function Ledger({ trip, members, stats, days, filters, onFilter, onOpenEditExpen
                       {payer ? (
                         <span className="inline-flex max-w-full w-fit items-center gap-1 rounded-full bg-white/60 pr-2 text-[11px]">
                           <Avatar traveler={payer} />
-                          <span className="max-w-24 truncate">{payer.name}</span>
+                          <span className="max-w-24 truncate">
+                            {payer.name}{myTravelerId && payer.id === myTravelerId ? ' (我)' : ''}
+                          </span>
                           <span className="shrink-0">付 · {badge}</span>
                         </span>
                       ) : <span className="text-[11px] text-amber-700">未指定付款人</span>}
@@ -906,7 +926,7 @@ function Dashboard({ trip, currentUser, onUpdateTravelers, onAddSettlement, onRe
           {estimate ? (
             <Estimate budget={budget} stats={stats} onOpenAddExpense={onOpenAddExpense} />
           ) : (
-            <Ledger trip={trip} members={members} stats={stats} days={days} filters={filters}
+            <Ledger trip={trip} members={members} myTravelerId={myTravelerId} stats={stats} days={days} filters={filters}
               onFilter={setFilters} onOpenEditExpense={onOpenEditExpense} onSelectPlace={onSelectPlace} />
           )}
         </div>

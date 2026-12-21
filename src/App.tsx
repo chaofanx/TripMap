@@ -1607,7 +1607,7 @@ export function App() {
   const handleQuickRecordBookings = async (items: TripBookingItem[]) => {
     for (const item of items) {
       if (!item.cost || item.cost <= 0) continue;
-      const expense = buildExpenseFromBooking(item, activeTrip);
+      const expense = buildExpenseFromBooking(item, activeTrip, currentUser?.id);
       await commitExpenseChange(null, expense);
     }
   };
@@ -2535,6 +2535,7 @@ export function App() {
             {workspaceTab === 'lists' && (
               <ListsView
                 trip={activeTrip}
+                currentUserId={currentUser?.id}
                 onSaveChecklists={(checklists: TripChecklistGroup[]) =>
                   updateActiveTrip((prev) => ({ ...prev, checklists }))
                 }

@@ -253,7 +253,8 @@ export function buildExpensePrefillFromBooking(
 
 export function buildExpenseFromBooking(
   booking: TripBookingItem,
-  trip: Pick<TripPlan, 'days' | 'travelers'>
+  trip: Pick<TripPlan, 'days' | 'travelers'>,
+  currentUserId?: string
 ): TripExpense {
   const day = booking.dayId
     ? trip.days.find((d) => d.id === booking.dayId)
@@ -269,6 +270,9 @@ export function buildExpenseFromBooking(
   const amount = roundMoney(Math.max(0.01, Number(booking.cost) || 0));
   const travelers = trip.travelers || [];
   const hasTravelers = travelers.length > 0;
+  const defaultPayerId =
+    (currentUserId ? travelers.find((t) => t.userId === currentUserId)?.id : undefined) ??
+    travelers[0]?.id;
 
   return {
     id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -280,9 +284,9 @@ export function buildExpenseFromBooking(
     placeId: booking.placeId || undefined,
     bookingId: booking.id,
     note: booking.title.trim().slice(0, 500) || undefined,
-    ...(hasTravelers
+    ...(hasTravelers && defaultPayerId
       ? {
-          paidBy: travelers[0].id,
+          paidBy: defaultPayerId,
           splitMode: 'equal' as const,
           splits: splitAmountEqually(
             amount,

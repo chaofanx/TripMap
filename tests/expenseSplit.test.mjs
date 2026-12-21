@@ -281,6 +281,18 @@ test('calcBudgetEstimate includes bookings & extraTransports without double-coun
   assert.equal(generated.splitMode, 'equal');
   assert.equal(generated.splits?.length, 3);
 
+  // When currentUserId matches a bound traveler, booking expense defaults paidBy to that traveler
+  const tripWithBound = {
+    ...trip,
+    travelers: [
+      { id: 'alice', name: 'Alice', color: '#4A6FA5', userId: 'usr_a' },
+      { id: 'bob', name: 'Bob', color: '#B8925A', userId: 'usr_b' },
+      { id: 'carol', name: 'Carol', color: '#C06C54' },
+    ],
+  };
+  const generatedForBob = buildExpenseFromBooking(unrecorded[0], tripWithBound, 'usr_b');
+  assert.equal(generatedForBob.paidBy, 'bob');
+
   // Once recorded, it is no longer flagged as unrecorded
   const afterRecord = findUnrecordedBookedItems({
     ...trip,

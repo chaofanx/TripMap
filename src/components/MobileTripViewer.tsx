@@ -1186,6 +1186,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               {moreSection === 'lists' && (
                 <ListsView
                   trip={trip}
+                  currentUserId={currentUser?.id}
                   onSaveChecklists={onSaveChecklists}
                 />
               )}

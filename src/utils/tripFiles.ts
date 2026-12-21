@@ -9,9 +9,17 @@ export async function readTripFile(file: File, existingIds?: Set<string>): Promi
   return parseImportedTripsJson(text, existingIds);
 }
 
+function sanitizeTripForExport(trip: TripPlan): TripPlan {
+  if (!trip.travelers?.length) return trip;
+  return {
+    ...trip,
+    travelers: trip.travelers.map(({ userId: _removed, ...rest }) => rest),
+  };
+}
+
 export function downloadTripJson(trip: TripPlan): void {
   const safeName = (trip.name || '行程').replace(/[\\/:*?"<>|]/g, '_');
-  const blob = new Blob([JSON.stringify(trip, null, 2)], {
+  const blob = new Blob([JSON.stringify(sanitizeTripForExport(trip), null, 2)], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);
@@ -27,7 +35,7 @@ export function downloadAllTripsJson(
   activeTripId: string
 ): void {
   const blob = new Blob(
-    [JSON.stringify({ trips, activeTripId }, null, 2)],
+    [JSON.stringify({ trips: trips.map(sanitizeTripForExport), activeTripId }, null, 2)],
     { type: 'application/json' }
   );
   const url = URL.createObjectURL(blob);

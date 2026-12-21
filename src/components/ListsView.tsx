@@ -11,6 +11,7 @@ import type {
 
 export interface ListsViewProps {
   trip: TripPlan;
+  currentUserId?: string;
   onSaveChecklists: (groups: TripChecklistGroup[]) => void;
 }
 
@@ -28,8 +29,14 @@ const input = 'min-w-0 text-sm';
 const remove =
   'shrink-0 rounded-full p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700';
 
-function newItem(text: string, quantity?: string): TripChecklistItem {
-  return { id: crypto.randomUUID(), text, done: false, quantity };
+function newItem(text: string, quantity?: string, assigneeId?: string): TripChecklistItem {
+  return {
+    id: crypto.randomUUID(),
+    text,
+    done: false,
+    quantity,
+    ...(assigneeId ? { assigneeId } : {}),
+  };
 }
 
 function EditableText({
@@ -85,20 +92,27 @@ function EditableText({
 function GroupCard({
   group,
   travelers,
+  myTravelerId,
   hideDone,
+  onlyMine,
   update,
   onDelete,
 }: {
   group: TripChecklistGroup;
   travelers: TripTraveler[];
+  myTravelerId?: string;
   hideDone: boolean;
+  onlyMine: boolean;
   update: (group: TripChecklistGroup) => void;
   onDelete: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const textInput = useRef<HTMLInputElement>(null);
-  const done = group.items.filter((item) => item.done).length;
-  const visible = group.items.filter((item) => !hideDone || !item.done);
+  const scopedItems = onlyMine && myTravelerId
+    ? group.items.filter((item) => item.assigneeId === myTravelerId)
+    : group.items;
+  const done = scopedItems.filter((item) => item.done).length;
+  const visible = scopedItems.filter((item) => !hideDone || !item.done);
   const full = group.items.length >= 500;
   function patch(id: string, change: Partial<TripChecklistItem>) {
     update({
@@ -121,12 +135,12 @@ function GroupCard({
         <span
           className={
             'rounded-full px-2 py-1 text-xs tabular-nums ' +
-            (done && done === group.items.length
+            (done && done === scopedItems.length
               ? 'bg-emerald-100 text-emerald-800'
               : 'bg-[#4A6FA5]/10 text-[#2C4A76]')
           }
         >
-          {done}/{group.items.length}
+          {done}/{scopedItems.length}
         </span>
         <Button variant="ghost" size="sm"
           type="button"
@@ -195,7 +209,7 @@ function GroupCard({
                   <Option value="">未分配</Option>
                   {travelers.map((t) => (
                     <Option key={t.id} value={t.id}>
-                      {t.name}
+                      {t.name}{myTravelerId && t.id === myTravelerId ? ' (我)' : ''}
                     </Option>
                   ))}
                 </TripSelect>
@@ -216,7 +230,13 @@ function GroupCard({
       </ul>
       {!visible.length && (
         <p className="py-2 text-center text-xs text-slate-500">
-          {done ? '本组已全部完成' : '还没有条目'}
+          {onlyMine
+            ? done
+              ? '本组指派给我的条目已全部完成'
+              : '本组暂无指派给我的条目'
+            : done
+            ? '本组已全部完成'
+            : '还没有条目'}
         </p>
       )}
       {full ? (
@@ -231,7 +251,13 @@ function GroupCard({
             const text = String(data.get('text') || '').trim();
             const quantity = String(data.get('quantity') || '').trim();
             if (!text) return;
-            update({ ...group, items: [...group.items, newItem(text, quantity || undefined)] });
+            update({
+              ...group,
+              items: [
+                ...group.items,
+                newItem(text, quantity || undefined, onlyMine ? myTravelerId : undefined),
+              ],
+            });
             form.reset();
             textInput.current?.focus();
           }}
@@ -264,11 +290,23 @@ function GroupCard({
   );
 }
 
-export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
+export const ListsView = ({ trip, currentUserId, onSaveChecklists }: ListsViewProps) => {
   const [hideDone, setHideDone] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [creating, setCreating] = useState(false);
+  const travelers = trip.travelers ?? [];
+  const myTraveler = currentUserId
+    ? travelers.find((t) => t.userId === currentUserId)
+    : undefined;
+  const effectiveOnlyMine = Boolean(onlyMine && myTraveler);
   const groups = trip.checklists ?? [];
-  const items = groups.flatMap((group) => group.items);
+  const allItems = groups.flatMap((group) => group.items);
+  const myItemsCount = myTraveler
+    ? allItems.filter((item) => item.assigneeId === myTraveler.id).length
+    : 0;
+  const items = effectiveOnlyMine && myTraveler
+    ? allItems.filter((item) => item.assigneeId === myTraveler.id)
+    : allItems;
   const done = items.filter((item) => item.done).length;
   const percent = items.length ? Math.round((done / items.length) * 100) : 0;
   const missing = recommendations.filter(
@@ -315,17 +353,30 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
           <div className="flex flex-wrap items-center gap-3">
             <strong className="text-xl text-[#2C4A76] tabular-nums">{percent}%</strong>
             <span className="text-xs text-slate-600">
-              已完成 {done} / {items.length} 项
+              {effectiveOnlyMine ? '指派给我：' : ''}已完成 {done} / {items.length} 项
             </span>
-            <Checkbox className="ml-auto flex cursor-pointer items-center gap-2 text-xs"
-              isSelected={hideDone}
-              onChange={selected => setHideDone(selected)}
-            >
-              <Checkbox.Content>
-                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                隐藏已完成
-              </Checkbox.Content>
-            </Checkbox>
+            <div className="ml-auto flex flex-wrap items-center gap-3">
+              {myTraveler && (
+                <Checkbox className="flex cursor-pointer items-center gap-2 text-xs"
+                  isSelected={onlyMine}
+                  onChange={selected => setOnlyMine(selected)}
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                    只看指派给我的 ({myItemsCount})
+                  </Checkbox.Content>
+                </Checkbox>
+              )}
+              <Checkbox className="flex cursor-pointer items-center gap-2 text-xs"
+                isSelected={hideDone}
+                onChange={selected => setHideDone(selected)}
+              >
+                <Checkbox.Content>
+                  <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                  隐藏已完成
+                </Checkbox.Content>
+              </Checkbox>
+            </div>
           </div>
           <progress
             aria-label="清单完成进度"
@@ -396,8 +447,10 @@ export const ListsView = ({ trip, onSaveChecklists }: ListsViewProps) => {
             <GroupCard
               key={group.id}
               group={group}
-              travelers={trip.travelers ?? []}
+              travelers={travelers}
+              myTravelerId={myTraveler?.id}
               hideDone={hideDone}
+              onlyMine={effectiveOnlyMine}
               update={(next) =>
                 onSaveChecklists(groups.map((g) => (g.id === group.id ? next : g)))
               }

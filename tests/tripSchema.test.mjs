@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeStoredTrip, tripPlanSchema } from '../src/types/tripSchema.ts';
+import { parseImportedTripsJson } from '../src/utils/tripImport.ts';
 import { stateSchema } from '../server/schemas.ts';
 
 test('legacy trips receive defaults for missing fields', () => {
@@ -90,4 +91,21 @@ test('stateSchema validates and normalizes trip payloads before writing', () => 
     activeTripId: 'trip_6',
   });
   assert.equal(invalid.success, false);
+});
+
+test('parseImportedTripsJson strips traveler account userId bindings on import', () => {
+  const imported = parseImportedTripsJson(JSON.stringify({
+    id: 'trip_import',
+    name: '导入行程',
+    places: [],
+    days: [],
+    travelers: [
+      { id: 't1', name: '小明', color: '#4A6FA5', userId: 'usr_secret_1' },
+      { id: 't2', name: '爸爸', color: '#B8925A' },
+    ],
+  }));
+  assert.equal(imported.length, 1);
+  assert.equal(imported[0].travelers?.length, 2);
+  assert.equal('userId' in imported[0].travelers[0], false);
+  assert.equal(imported[0].travelers[0].name, '小明');
 });
