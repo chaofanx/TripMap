@@ -150,8 +150,21 @@ model TripRecord {
   updatedAt      DateTime      @updatedAt
   members        TripMember[]
   invites        InviteToken[]
+  shares         TripShare[]
 
   @@index([workspaceId, sortOrder])
+}
+
+model TripShare {
+  id            String     @id @default(cuid())
+  token         String     @unique @default("")
+  tripId        String     @unique @default("")
+  trip          TripRecord @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdById   String     @default("")
+  showDate      Boolean    @default(false)
+  includeImages Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 }
 
 model TripMember {

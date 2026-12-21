@@ -168,6 +168,11 @@ const TravelerManagerModal = lazy(() =>
     default: m.TravelerManagerModal,
   }))
 );
+const PublicSharePage = lazy(() =>
+  import('./components/PublicSharePage').then((m) => ({
+    default: m.PublicSharePage,
+  }))
+);
 
 const lazyFallback = (
   <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
@@ -189,6 +194,8 @@ export function App() {
   const routeSection: TripRouteSection = parsedTripRoute?.section ?? 'plan';
   const routeInviteCode =
     matchPath('/invite/:inviteCode', location.pathname)?.params.inviteCode ?? null;
+  const routeShareToken =
+    matchPath('/s/:token', location.pathname)?.params.token ?? null;
   const viewPage: 'home' | 'editor' = routeTripId ? 'editor' : 'home';
   const {
     authChecking,
@@ -287,6 +294,8 @@ export function App() {
     setTrips,
     tripRoles,
     setTripRoles,
+    sharedTripIds,
+    setTripShareActive,
     activeTripId,
     setActiveTripId,
     config,
@@ -1368,6 +1377,25 @@ export function App() {
     return !syncRef.current.conflict && !syncRef.current.changes(nextTrips);
   };
 
+  if (routeShareToken) {
+    return (
+      <Suspense fallback={lazyFallback}>
+        <PublicSharePage
+          token={routeShareToken}
+          currentUser={currentUser}
+          onBackHome={() => {
+            navigate('/');
+          }}
+          onClonedTrip={async (clonedTripId) => {
+            await loadWorkspaceState();
+            setActiveTripId(clonedTripId);
+            navigate(buildTripPath(clonedTripId, 'plan'));
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   if (authChecking) {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
@@ -2227,10 +2255,21 @@ export function App() {
             <Button variant="primary" size="sm"
               type="button"
               onPress={() => setShowExportModal(true)}
+              aria-label={
+                activeTrip && sharedTripIds.has(activeTrip.id)
+                  ? '导出行程单 · 当前已开启公开分享'
+                  : '导出行程单'
+              }
               className="text-xs flex gap-1.5"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span className="hidden md:inline">导出行程单</span>
+              {activeTrip && sharedTripIds.has(activeTrip.id) && (
+                <span
+                  className="w-2 h-2 rounded-full bg-emerald-300 ring-2 ring-emerald-200/40 shrink-0"
+                  title="当前已开启公开分享"
+                />
+              )}
             </Button>
 
             {currentUser && (
@@ -2649,6 +2688,8 @@ export function App() {
         isOpen={showExportModal}
         trip={activeTrip}
         existingTripIds={new Set(trips.map((t) => t.id))}
+        shareActive={sharedTripIds.has(activeTrip.id)}
+        onShareActiveChange={setTripShareActive}
         onClose={() => setShowExportModal(false)}
         onImportTripJson={(imported) => {
           handleImportTripsList(imported, true);

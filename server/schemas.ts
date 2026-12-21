@@ -121,6 +121,12 @@ export const updateTripMemberRoleSchema = z.object({
   role: z.enum(['member', 'admin']),
 });
 
+export const tripShareUpdateSchema = z.object({
+  showDate: z.boolean().optional(),
+  includeImages: z.boolean().optional(),
+  regenerate: z.boolean().optional(),
+});
+
 export const configSchema = z.object({
   amapWebServiceKey: shortText.optional(),
   amapJsKey: shortText.optional(),

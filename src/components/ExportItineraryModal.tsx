@@ -11,6 +11,7 @@ import {
   Columns2,
   Copy,
   Download,
+  Globe,
   Image as ImageIcon,
   LayoutGrid,
   Loader2,
@@ -61,16 +62,19 @@ import {
   downloadTripJson,
   readTripFile,
 } from '../utils/tripFiles';
+import { TripSharePanel } from './TripSharePanel';
 
 interface ExportItineraryModalProps {
   isOpen: boolean;
   trip: TripPlan;
   existingTripIds?: Set<string>;
+  shareActive?: boolean;
+  onShareActiveChange?: (tripId: string, active: boolean) => void;
   onClose: () => void;
   onImportTripJson: (imported: TripPlan[]) => void;
 }
 
-type ExportViewMode = 'a4' | 'long';
+type ExportViewMode = 'a4' | 'long' | 'share';
 
 function formatShortDate(dateStr?: string): string {
   if (!dateStr) return '';
@@ -875,6 +879,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   isOpen,
   trip,
   existingTripIds,
+  shareActive = false,
+  onShareActiveChange,
   onClose,
   onImportTripJson,
 }) => {
@@ -1296,7 +1302,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     打印 / 存 PDF
                   </Button>
                 </>
-              ) : (
+              ) : viewMode === 'long' ? (
                 <Button variant="primary" size="sm"
                   type="button"
                   onPress={handleDownloadLongPng}
@@ -1310,7 +1316,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   )}
                   {exportingImg ? exportStatus || '生成中...' : '下载完整高清长图 (PNG)'}
                 </Button>
-              )}
+              ) : null}
 
               <Button variant="ghost" size="sm"
                 type="button"
@@ -1396,9 +1402,25 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   <Smartphone className="w-3.5 h-3.5" />
                   手机高清长图
                 </Button>
+                <Button variant="ghost" size="sm"
+                  type="button"
+                  onPress={() => setViewMode('share')}
+                  className={`h-7 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    viewMode === 'share'
+                      ? 'bg-slate-900 text-white shadow-2xs hover:bg-slate-800'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/65'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  公开分享
+                  {shareActive && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                  )}
+                </Button>
               </div>
 
               {/* Options Controls */}
+              {viewMode !== 'share' && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {viewMode === 'a4' && (
                   <>
@@ -1487,6 +1509,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   </Checkbox.Content>
                 </Checkbox>
               </div>
+              )}
             </div>
 
             {/* Per-card 1/4 vs Wide horizontal toggle bar */}
@@ -1560,7 +1583,12 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
           {/* Scrollable Preview Area */}
           <div className="flex-1 overflow-auto p-5 bg-slate-200/70">
-            {viewMode === 'a4' ? (
+            {viewMode === 'share' ? (
+              <TripSharePanel
+                tripId={trip.id}
+                onShareActiveChange={onShareActiveChange}
+              />
+            ) : viewMode === 'a4' ? (
               <div className="flex flex-col items-center gap-6 min-w-fit">
                 {a4Plan.pages.map((page, idx) => (
                   <div

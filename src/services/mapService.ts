@@ -26,6 +26,7 @@ interface StateResponse {
   savedTrips?: {
     versions: Record<string, number>;
     roles?: Record<string, TripRole>;
+    sharedTripIds?: string[];
     trips: TripPlan[];
     activeTripId: string;
   } | null;
@@ -91,6 +92,7 @@ export async function loadInitialState(expectedWorkspace?: string): Promise<{
   savedTrips: {
     versions: Record<string, number>;
     roles?: Record<string, TripRole>;
+    sharedTripIds?: string[];
     trips: TripPlan[];
     activeTripId: string;
   } | null;

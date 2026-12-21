@@ -8,6 +8,7 @@ import { normalizeStoredTrip } from '../src/types/tripSchema.ts';
 export interface SavedTripsPayload {
   versions: Record<string, number>;
   roles: Record<string, TripRole>;
+  sharedTripIds?: string[];
   trips: Array<Record<string, any>>;
   activeTripId: string;
 }
@@ -47,6 +48,7 @@ export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPay
       },
       include: {
         members: { where: { userId: workspaceId }, select: { role: true } },
+        shares: { select: { id: true }, take: 1 },
       },
       orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
     }),
@@ -66,6 +68,7 @@ export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPay
   return {
     versions: Object.fromEntries(rows.map(r => [r.id, r.updatedAt.getTime()])),
     roles,
+    sharedTripIds: rows.filter(r => r.shares.length > 0).map(r => r.id),
     trips: rows.map((r) => normalizeStoredTrip(r.data)),
     activeTripId: ws?.activeTripId && rows.some(r => r.id === ws.activeTripId)
       ? ws.activeTripId

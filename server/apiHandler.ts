@@ -22,9 +22,10 @@ import { uploadRoutes } from './routes/upload.js';
 import { flightRoutes } from './routes/flight.js';
 import { trainRoutes } from './routes/train.js';
 import { amapRoutes } from './routes/amap.js';
+import { protectedShareRoutes, publicShareRoutes } from './routes/shares.js';
 import { handleUploadAssetRoute } from './routes/uploads.js';
 
-const coreRoutes = [...stateRoutes, ...tripCollabRoutes, ...configRoutes, ...llmRoutes, ...uploadRoutes];
+const coreRoutes = [...stateRoutes, ...tripCollabRoutes, ...protectedShareRoutes, ...configRoutes, ...llmRoutes, ...uploadRoutes];
 const externalRoutes = [...flightRoutes, ...trainRoutes, ...amapRoutes];
 
 function resolveRequestUrl(req: IncomingMessage): URL {
@@ -80,6 +81,13 @@ app.all('/api/auth/*', async c => {
   }
   return done();
 });
+
+for (const route of publicShareRoutes) {
+  app.on(route.method, route.path, async c => {
+    await route.handle({ ...c.env, pathname: c.env.parsedUrl.pathname });
+    return done();
+  });
+}
 
 app.use('*', async (c, next) => {
   const { req, res } = c.env;

@@ -30,6 +30,7 @@ export function useTripStore({
 }: UseTripStoreOptions) {
   const [trips, setTrips] = useState<TripPlan[]>([]);
   const [tripRoles, setTripRoles] = useState<Record<string, TripRole>>({});
+  const [sharedTripIds, setSharedTripIds] = useState<Set<string>>(() => new Set());
   const [activeTripId, setActiveTripId] = useState<string>('');
   const [config, setConfig] = useState<AmapConfig>(EMPTY_CONFIG);
   const [hydrated, setHydrated] = useState(false);
@@ -75,6 +76,7 @@ export function useTripStore({
     onWorkspaceLoaded?.();
     setTrips(normalized);
     setTripRoles(res.savedTrips?.roles || {});
+    setSharedTripIds(new Set(res.savedTrips?.sharedTripIds || []));
     setActiveTripId(initActiveId);
     setDbSaveError(null);
     setHydrated(true);
@@ -281,9 +283,21 @@ export function useTripStore({
     });
   }, []);
 
+  const setTripShareActive = useCallback((tripId: string, active: boolean) => {
+    setSharedTripIds((prev) => {
+      const has = prev.has(tripId);
+      if (has === active) return prev;
+      const next = new Set(prev);
+      if (active) next.add(tripId);
+      else next.delete(tripId);
+      return next;
+    });
+  }, []);
+
   const resetSync = useCallback(() => {
     syncRef.current = new TripSync([], {});
     setTripRoles({});
+    setSharedTripIds(new Set());
   }, []);
 
   return {
@@ -291,6 +305,8 @@ export function useTripStore({
     setTrips,
     tripRoles,
     setTripRoles,
+    sharedTripIds,
+    setTripShareActive,
     activeTripId,
     setActiveTripId,
     config,
