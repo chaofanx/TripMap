@@ -110,6 +110,8 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       setOwnerInfo(collabRes.owner ?? null);
       setMembers(collabRes.members);
       setInvites(collabRes.invites);
+    } else if (collabRes.message) {
+      setErrorMsg(collabRes.message);
     }
     if (membersRes.ok) {
       setSiteMembers(membersRes.members);
@@ -130,8 +132,15 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
     setSelectedBindUserId('');
     setConfirmLeave(false);
     setEffectiveRole(tripRole);
+  }, [isOpen, trip.travelers, tripRole]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setOwnerInfo(null);
+    setMembers([]);
+    setInvites([]);
     void loadCollab();
-  }, [isOpen, trip.travelers, tripRole, loadCollab]);
+  }, [isOpen, loadCollab]);
 
   const userLookup = useMemo(() => {
     const map = new Map<string, SiteMemberItem>();
@@ -150,10 +159,13 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
   const memberRoleMap = useMemo(() => {
     const map = new Map<string, TripRole>();
+    if (effectiveRole === 'owner' && currentUser?.id) {
+      map.set(currentUser.id, 'owner');
+    }
     if (ownerInfo) map.set(ownerInfo.id, 'owner');
     for (const m of members) map.set(m.userId, m.role);
     return map;
-  }, [ownerInfo, members]);
+  }, [effectiveRole, currentUser?.id, ownerInfo, members]);
 
   const boundUserIds = useMemo(
     () => new Set(draft.map((t) => t.userId).filter((id): id is string => Boolean(id))),
@@ -763,24 +775,26 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                     {isTripAdmin && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         {member.userId ? (
-                          !isOwnerTraveler && (
+                          !collabLoading && ownerInfo && !isOwnerTraveler && (
                             <>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                type="button"
-                                isDisabled={collabBusy === `role_${member.userId}`}
-                                onPress={() => {
-                                  if (!member.userId) return;
-                                  void handleToggleMemberRole(
-                                    member.userId,
-                                    boundRole === 'admin' ? 'member' : 'admin'
-                                  );
-                                }}
-                                className="text-[11px] h-6 px-2"
-                              >
-                                {boundRole === 'admin' ? '降为成员' : '设为管理员'}
-                              </Button>
+                              {(boundRole === 'member' || boundRole === 'admin') && (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  type="button"
+                                  isDisabled={collabBusy === `role_${member.userId}`}
+                                  onPress={() => {
+                                    if (!member.userId) return;
+                                    void handleToggleMemberRole(
+                                      member.userId,
+                                      boundRole === 'admin' ? 'member' : 'admin'
+                                    );
+                                  }}
+                                  className="text-[11px] h-6 px-2"
+                                >
+                                  {boundRole === 'admin' ? '降为成员' : '设为管理员'}
+                                </Button>
+                              )}
                               <Button
                                 variant="danger-soft"
                                 size="sm"
