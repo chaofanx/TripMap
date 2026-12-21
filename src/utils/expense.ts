@@ -1,4 +1,4 @@
-import { converted, convertExpense, exchangeRate, settlementAmount } from './ledger.ts';
+import { converted, convertExpense, effectiveExchangeRate, exchangeRate, settlementAmount } from './ledger.ts';
 import {
   getTransportEmoji,
   getTransportTypeLabel,
@@ -800,7 +800,7 @@ export function exportExpensesCsv(
       day ? `Day ${day.dayNumber}` : '',
       meta.label,
       amount.toFixed(2),
-      original.fx?.currency ?? 'CNY', original.amount.toFixed(2), String(exchangeRate(trip.exchange, original.fx)),
+      original.fx?.currency ?? 'CNY', original.amount.toFixed(2), String(effectiveExchangeRate(original, trip.exchange)),
       place ? place.name : '',
       e.note || '',
       e.paidBy ? travelerName(e.paidBy) : '',

@@ -38,8 +38,9 @@ export async function persistExpense(
   };
 }
 
-export async function loadRates() {
-  const result = await api.get('/api/exchange-rates');
+export async function loadRates(options?: { refresh?: boolean }) {
+  const url = options?.refresh ? '/api/exchange-rates?refresh=1' : '/api/exchange-rates';
+  const result = await api.get(url);
   const data = ratesSchema.safeParse(result.data);
   if (!result.ok || !data.success) throw new Error('获取汇率失败，请稍后重试');
   return data.data;

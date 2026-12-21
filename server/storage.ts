@@ -2,6 +2,7 @@ import type { TripChanges } from './schemas';
 import { applyTripChanges, TripConflict } from './tripChanges.js';
 import path from 'node:path';
 import { getPrisma } from './prismaClient.js';
+import { ratesSchema, type Rates } from '../src/types/currency.ts';
 import type { TripRole } from '../src/types/trip.ts';
 import { normalizeStoredTrip } from '../src/types/tripSchema.ts';
 
@@ -195,4 +196,31 @@ export async function loadUploadedImage(
   const file = await prisma.uploadedFile.findUnique({ where: { id: safeName } });
   if (!file) return null;
   return { mimeType: file.mimeType, data: Buffer.from(file.data) };
+}
+
+export async function loadExchangeRatesCache(): Promise<Rates | null> {
+  const prisma = getPrisma();
+  const row = await prisma.exchangeRateCache.findUnique({ where: { id: 'default' } });
+  if (!row) return null;
+  const parsed = ratesSchema.safeParse({
+    fetchedAt: Number(row.fetchedAt),
+    rates: row.rates,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+export async function saveExchangeRatesCache(next: Rates): Promise<void> {
+  const prisma = getPrisma();
+  await prisma.exchangeRateCache.upsert({
+    where: { id: 'default' },
+    create: {
+      id: 'default',
+      rates: next.rates,
+      fetchedAt: BigInt(next.fetchedAt),
+    },
+    update: {
+      rates: next.rates,
+      fetchedAt: BigInt(next.fetchedAt),
+    },
+  });
 }

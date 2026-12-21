@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { currencies, currencySchema, ratesSchema, type Rates } from '../../src/types/currency.ts';
 import { sendJson } from '../routeUtils.js';
+import { loadExchangeRatesCache, saveExchangeRatesCache } from '../storage.js';
 import type { RouteDefinition } from './types.js';
 
+const TTL_MS = 12 * 60 * 60_000;
+const REFRESH_COOLDOWN_MS = 60_000;
 const quotes = currencies.filter(code => code !== 'CNY');
 const responseSchema = z.array(z.object({
   base: z.literal('CNY'), quote: currencySchema.exclude(['CNY']), rate: z.number().positive(),
 }));
-let cached: Rates | undefined;
 let pending: Promise<Rates> | undefined;
 
 async function fetchRates(): Promise<Rates> {
@@ -22,13 +24,30 @@ async function fetchRates(): Promise<Rates> {
 
 export const exchangeRoutes: RouteDefinition[] = [{
   method: 'GET', path: '/api/exchange-rates',
-  async handle({ res }) {
+  async handle({ res, parsedUrl }) {
     try {
-      if (!cached || Date.now() - cached.fetchedAt >= 12 * 60 * 60_000) {
-        pending ??= fetchRates().finally(() => { pending = undefined; });
-        cached = await pending;
+      const refresh = parsedUrl.searchParams.get('refresh') === '1';
+      const now = Date.now();
+      const cached = await loadExchangeRatesCache();
+      if (cached) {
+        const age = now - cached.fetchedAt;
+        if (!refresh && age < TTL_MS) {
+          sendJson(res, 200, cached);
+          return;
+        }
+        if (refresh && age < REFRESH_COOLDOWN_MS) {
+          sendJson(res, 200, cached);
+          return;
+        }
       }
-      sendJson(res, 200, cached);
+      pending ??= fetchRates()
+        .then(async fresh => {
+          await saveExchangeRatesCache(fresh);
+          return fresh;
+        })
+        .finally(() => { pending = undefined; });
+      const fresh = await pending;
+      sendJson(res, 200, fresh);
     } catch {
       sendJson(res, 502, { error: '获取汇率失败，请稍后重试' });
     }

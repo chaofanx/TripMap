@@ -20,6 +20,7 @@ export const fake = {
   uploadedImage: null,
   expenseResult: null,
   lastExpense: null,
+  exchangeRatesCache: null,
 };
 
 export function resetFake() {
@@ -44,6 +45,7 @@ export function resetFake() {
   fake.uploadedImage = null;
   fake.expenseResult = null;
   fake.lastExpense = null;
+  fake.exchangeRatesCache = null;
 }
 
 export async function loadSavedTrips() {
@@ -80,6 +82,14 @@ export async function saveUploadedImage(filename, mimeType, data, workspaceId) {
 
 export async function loadUploadedImage() {
   return fake.uploadedImage;
+}
+
+export async function loadExchangeRatesCache() {
+  return fake.exchangeRatesCache;
+}
+
+export async function saveExchangeRatesCache(next) {
+  fake.exchangeRatesCache = next;
 }
 
 export function getPrisma() {

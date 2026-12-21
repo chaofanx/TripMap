@@ -26,3 +26,8 @@ export const expenseFxSchema = z.object({
   rate,
 });
 export type ExpenseFx = z.infer<typeof expenseFxSchema>;
+export const lockedSettlementSchema = z.object({
+  currency: currencySchema,
+  amount: z.number().positive().max(9_999_999),
+});
+export type LockedSettlement = z.infer<typeof lockedSettlementSchema>;

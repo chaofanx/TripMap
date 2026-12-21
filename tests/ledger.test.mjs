@@ -82,3 +82,49 @@ test('ledger details keep original bills editable and export both amounts with c
   assert.match(await csv, /1600.00,USD,10.00,160/);
   assert.match(await csv, /a JPY 533.34；b JPY 533.33；c JPY 533.33/);
 });
+
+test('locked settled amount stays fixed on rate refresh and converts from locked base on currency switch', async t => {
+  const locked = {
+    ...expense,
+    amount: 10000,
+    fx: { currency: 'JPY', rate: 20 },
+    settled: { currency: 'CNY', amount: 465.2 },
+  };
+  const change = { previous: null, tripId: 't', expense: locked };
+  assert.deepEqual(expenseChangeSchema.parse(change).expense.settled, locked.settled);
+  assert.equal(
+    expenseChangeSchema.safeParse({ ...change, expense: { ...locked, settled: { currency: 'CNY', amount: 0 } } }).success,
+    false
+  );
+  assert.deepEqual(tripPlanSchema.parse({ id: 't', expenses: [locked] }).expenses[0].settled, locked.settled);
+
+  // Even when JPY rate moves dramatically, locked CNY settled amount does not drift.
+  const movedRates = { ...rates, JPY: 25, USD: 0.1 };
+  const cnyTrip = { travelers, expenses: [locked], exchange: { currency: 'CNY', fetchedAt: 2, rates: movedRates } };
+  assert.equal(ledgerTotal(cnyTrip), 465.2);
+  const cnyLedger = settlementLedger(cnyTrip);
+  assert.equal(cnyLedger.expenses[0].amount, 465.2);
+  assert.deepEqual(cnyLedger.expenses[0].splits.map(s => s.amount), [155.07, 155.07, 155.06]);
+
+  // Switching settlement currency to USD converts the locked 465.20 CNY at the new CNY->USD rate (0.1).
+  const usdTrip = { travelers, expenses: [locked], exchange: { currency: 'USD', fetchedAt: 2, rates: movedRates } };
+  assert.equal(ledgerTotal(usdTrip), 46.52);
+
+  // A CNY original bill can also lock an actual settled amount in a foreign settlement currency.
+  const cnyLockedInJpy = {
+    id: 'hotel', amount: 100, category: 'hotel', date: '2026-10-05', time: '18:00', createdAt: 2,
+    settled: { currency: 'JPY', amount: 2450 },
+  };
+  const jpyTrip = { travelers, expenses: [cnyLockedInJpy], exchange: { currency: 'JPY', fetchedAt: 2, rates: movedRates } };
+  assert.equal(ledgerTotal(jpyTrip), 2450);
+
+  let csv;
+  t.mock.method(URL, 'createObjectURL', blob => { csv = blob.text(); return 'blob:trip'; });
+  globalThis.document = { createElement: () => ({ click() {} }) };
+  try {
+    exportExpensesCsv({ ...cnyTrip, days: [], places: [] }, cnyTrip.expenses);
+  } finally {
+    delete globalThis.document;
+  }
+  assert.match(await csv, /465.20,JPY,10000.00,0.04652/);
+});

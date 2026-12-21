@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveConta
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
-  Download, MapPin, Pencil, Plus, ReceiptText, Users, Wallet,
+  Download, MapPin, Pencil, Plus, ReceiptText, RefreshCw, Users, Wallet,
 } from 'lucide-react';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
@@ -503,9 +503,16 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
                     </span>
                     <strong className="sm:min-w-24 text-right text-sm text-slate-900">
                       {money(settlementAmount(e, trip.exchange))}
-                      {(e.fx?.currency ?? 'CNY') !== (trip.exchange?.currency ?? 'CNY') && (
+                      {((e.fx?.currency ?? 'CNY') !== (trip.exchange?.currency ?? 'CNY') || e.settled) && (
                         <span className="block text-xs font-normal text-slate-500">
-                          {unit(e.fx?.currency)}{formatMoney(e.amount)}
+                          {(e.fx?.currency ?? 'CNY') !== (trip.exchange?.currency ?? 'CNY') && (
+                            <>{unit(e.fx?.currency)}{formatMoney(e.amount)}</>
+                          )}
+                          {e.settled && (
+                            <span className="ml-1 rounded bg-[#4A6FA5]/12 px-1 py-0.5 text-[10px] font-medium text-[#2E4D7B]">
+                              实付锁定
+                            </span>
+                          )}
                         </span>
                       )}
                     </strong>
@@ -583,6 +590,20 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
       setSwitching(false);
     }
   };
+  const refreshRates = async () => {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      const latest = await loadRates({ refresh: true });
+      const unchanged = latest.fetchedAt === trip.exchange?.fetchedAt;
+      onExchange({ ...latest, currency });
+      toast.success(unchanged ? '当前已是最新汇率' : '汇率已更新');
+    } catch {
+      toast.danger('刷新汇率失败，请稍后重试');
+    } finally {
+      setSwitching(false);
+    }
+  };
   const [estimate, setEstimate] = useState(false);
   const [filters, setFilters] = useState<Filters>({});
   const [importingBookings, setImportingBookings] = useState(false);
@@ -652,9 +673,13 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">结算币种</span>
             <CurrencySelect label="结算币种" value={currency} onChange={changeCurrency} disabled={switching} />
+            <Button type="button" variant="secondary" size="sm" isDisabled={switching} onPress={() => void refreshRates()}>
+              <RefreshCw className={`size-3.5 ${switching ? 'animate-spin' : ''}`} />
+              刷新汇率
+            </Button>
             <span className={muted}>
-              {switching ? '正在获取汇率…' : '切换时按最新参考汇率重算账目、分摊和已结清记录，保留原币金额。'}
-              {trip.exchange && ` 汇率获取时间 ${new Date(trip.exchange.fetchedAt).toLocaleString('zh-CN')}`}
+              {switching ? '正在获取汇率…' : '切换或刷新时按最新参考汇率重算未锁定账目，已锁定实付金额的账单不变。'}
+              {trip.exchange && ` 汇率更新于 ${new Date(trip.exchange.fetchedAt).toLocaleString('zh-CN')}`}
             </span>
           </div>
         </Surface>

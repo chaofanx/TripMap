@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { currencySchema, exchangeSchema, expenseFxSchema } from './currency.ts';
+import { currencySchema, exchangeSchema, expenseFxSchema, lockedSettlementSchema } from './currency.ts';
 import type { TripPlan } from './trip';
 
 export const placeCategorySchema = z.enum(['spot', 'hotel', 'transport_hub', 'food', 'photo']);
@@ -211,6 +211,7 @@ const checklistGroupSchema = z.looseObject({
 
 const expenseSchema = z.looseObject({
   fx: expenseFxSchema.optional(),
+  settled: lockedSettlementSchema.optional(),
   id: z.string().min(1).max(200),
   category: expenseCategorySchema.default('other'),
   customIcon: z.string().max(100).optional(),

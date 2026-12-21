@@ -12,7 +12,24 @@ export function converted(amount: number, rate: number) {
 }
 
 export function settlementAmount(expense: TripExpense, exchange?: Exchange) {
+  if (expense.settled) {
+    const target = exchange?.currency ?? 'CNY';
+    if (expense.settled.currency === target) return expense.settled.amount;
+    if (exchange) {
+      return converted(
+        expense.settled.amount,
+        exchange.rates[target] / exchange.rates[expense.settled.currency]
+      );
+    }
+  }
   return converted(expense.amount, exchangeRate(exchange, expense.fx));
+}
+
+export function effectiveExchangeRate(expense: TripExpense, exchange?: Exchange) {
+  if (expense.settled && expense.amount > 0) {
+    return Number((settlementAmount(expense, exchange) / expense.amount).toPrecision(6));
+  }
+  return exchangeRate(exchange, expense.fx);
 }
 
 export function ledgerTotal({ expenses = [], exchange }: TripPlan) {
@@ -20,9 +37,10 @@ export function ledgerTotal({ expenses = [], exchange }: TripPlan) {
 }
 
 export function convertExpense(expense: TripExpense, exchange?: Exchange): TripExpense {
-  const rate = exchangeRate(exchange, expense.fx);
-  if (rate === 1) return expense;
-  const amount = converted(expense.amount, rate);
+  const amount = settlementAmount(expense, exchange);
+  const target = exchange?.currency ?? 'CNY';
+  const originalCurrency = expense.fx?.currency ?? 'CNY';
+  if (!expense.settled && originalCurrency === target) return expense;
   const entries = expense.splits;
   if (!entries?.length) return { ...expense, amount };
 

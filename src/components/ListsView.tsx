@@ -1,8 +1,8 @@
 import { generateChecklist, isLlmConfigured, type ChecklistSuggestion } from '@/services/llmService';
-import { appendChecklist, checklistAdditions } from '@/utils/checklist';
+import { additionItemKey, appendChecklist, checklistAdditions, filterChecklistAdditions } from '@/utils/checklist';
 import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
-import { ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type {
   AmapConfig,
@@ -310,8 +310,41 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<ChecklistSuggestion[]>();
+  const [deselected, setDeselected] = useState<Set<string>>(() => new Set());
   const additions = suggestions ? checklistAdditions(groups, suggestions) : [];
-  const count = additions.reduce((sum, g) => sum + g.items.length, 0);
+  const totalCount = additions.reduce((sum, g) => sum + g.items.length, 0);
+  const selectedAdditions = filterChecklistAdditions(additions, deselected);
+  const selectedCount = selectedAdditions.reduce((sum, g) => sum + g.items.length, 0);
+
+  const toggleItem = (groupTitle: string, itemText: string) => {
+    const id = additionItemKey(groupTitle, itemText);
+    setDeselected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleGroup = (groupTitle: string, groupItems: string[], selectAll: boolean) => {
+    setDeselected(prev => {
+      const next = new Set(prev);
+      for (const item of groupItems) {
+        const id = additionItemKey(groupTitle, item);
+        if (selectAll) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleAllSuggestions = () => {
+    if (selectedCount === totalCount) {
+      setDeselected(new Set(additions.flatMap(g => g.items.map(item => additionItemKey(g.title, item)))));
+    } else {
+      setDeselected(new Set());
+    }
+  };
 
   async function generate() {
     setError('');
@@ -322,6 +355,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
     setGenerating(true);
     try {
       setSuggestions(await generateChecklist(trip));
+      setDeselected(new Set());
     } catch (err) {
       setError(err instanceof Error ? err.message : '清单生成失败，请重试');
     } finally {
@@ -358,23 +392,78 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
         {error && <p role="alert" className="text-rose-700">{error}</p>}
         {suggestions && (
           <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
-            <h2 className="font-bold">推荐清单预览</h2>
-            {additions.map(group => (
-              <div key={group.title} className="space-y-1 wrap-anywhere">
-                <h3 className="font-semibold">{group.icon} {group.title}</h3>
-                <p className="text-slate-600">{group.items.join(' · ')}</p>
-              </div>
-            ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold">
+                推荐清单预览
+                {totalCount > 0 && (
+                  <span className="ml-2 text-xs font-normal text-slate-500 tabular-nums">
+                    已选 {selectedCount} / {totalCount} 项
+                  </span>
+                )}
+              </h2>
+              {totalCount > 0 && (
+                <Button size="sm" variant="ghost" type="button" className="text-xs text-[#4A6FA5]"
+                  onPress={toggleAllSuggestions}>
+                  {selectedCount === totalCount ? '全不选' : '全选'}
+                </Button>
+              )}
+            </div>
+            {additions.map(group => {
+              const groupSelected = group.items.filter(
+                item => !deselected.has(additionItemKey(group.title, item))
+              ).length;
+              const allChecked = groupSelected === group.items.length;
+              return (
+                <div key={group.title} className="space-y-2 rounded-2xl bg-white/40 p-3 wrap-anywhere">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold">
+                      {group.icon} {group.title}
+                      <span className="ml-1.5 text-xs font-normal text-slate-500 tabular-nums">
+                        {groupSelected}/{group.items.length}
+                      </span>
+                    </h3>
+                    <Button size="sm" variant="ghost" type="button"
+                      className="h-auto px-2 py-0.5 text-xs text-slate-600 hover:text-slate-900"
+                      onPress={() => toggleGroup(group.title, group.items, !allChecked)}>
+                      {allChecked ? '取消本组' : '全选本组'}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.items.map(item => {
+                      const checked = !deselected.has(additionItemKey(group.title, item));
+                      return (
+                        <Button key={item} size="sm" type="button"
+                          variant={checked ? 'primary' : 'secondary'}
+                          aria-pressed={checked}
+                          className={`h-auto min-w-0 gap-1 rounded-full px-2.5 py-1 text-xs whitespace-normal text-left ${
+                            checked ? '' : 'opacity-55 line-through'
+                          }`}
+                          onPress={() => toggleItem(group.title, item)}>
+                          {checked && <Check size={12} className="shrink-0" />}
+                          <span>{item}</span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
             <p className="text-xs text-slate-500" aria-live="polite">
-              {count ? '已排除重复项，确认后追加，保留原有勾选和指派。' : '没有可追加的条目，推荐项已存在或分组已满。'}
+              {totalCount
+                ? '已自动排除重复项，可点击单项取消不需要的条目；确认后追加，保留原有勾选和指派。'
+                : '没有可追加的条目，推荐项已存在或分组已满。'}
             </p>
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="secondary" onPress={() => setSuggestions(undefined)}>取消</Button>
-              <Button size="sm" isDisabled={!count} onPress={() => {
-                onSaveChecklists(appendChecklist(groups, additions));
+              <Button size="sm" variant="secondary" type="button" onPress={() => {
+                setSuggestions(undefined);
+                setDeselected(new Set());
+              }}>取消</Button>
+              <Button size="sm" variant="primary" type="button" isDisabled={!selectedCount} onPress={() => {
+                onSaveChecklists(appendChecklist(groups, selectedAdditions));
                 setOnlyMine(false);
                 setSuggestions(undefined);
-              }}>确认追加 {count} 项</Button>
+                setDeselected(new Set());
+              }}>确认追加 {selectedCount} 项</Button>
             </div>
           </Surface>
         )}

@@ -1,4 +1,4 @@
-import type { Currency, Exchange, ExpenseFx } from './currency';
+import type { Currency, Exchange, ExpenseFx, LockedSettlement } from './currency';
 export type PlaceCategory = 'spot' | 'hotel' | 'transport_hub' | 'food' | 'photo';
 
 export type PlacePriority = 'confirmed' | 'candidate';
@@ -235,6 +235,8 @@ export interface TripExpense {
   customIcon?: string;
   /** Original amount and rate. Domestic expenses are denominated in CNY. */
   fx?: ExpenseFx;
+  /** Optional locked actual settled amount in the trip settlement currency at entry time. */
+  settled?: LockedSettlement;
   amount: number;
   /** YYYY-MM-DD */
   date: string;

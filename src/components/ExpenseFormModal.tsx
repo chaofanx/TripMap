@@ -272,8 +272,25 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const [currency, setCurrency] = useState<Currency>('CNY');
   const [rates, setRates] = useState<Rates>();
   const [rateError, setRateError] = useState(false);
+  const [amountText, setAmountText] = useState('');
+  const [settledText, setSettledText] = useState('');
+  const [preserveForeignLock, setPreserveForeignLock] = useState(false);
+  const amountNumeric = Number.parseFloat(amountText);
+  const settledNumeric = Number.parseFloat(settledText);
+  const hasSettledInput = settledText.trim().length > 0;
   const originalRate = expense?.fx?.currency === currency ? expense.fx.rate : undefined;
-  const quote = exchange?.rates[currency] ?? originalRate ?? rates?.rates[currency];
+  const rawQuote = exchange?.rates[currency] ?? originalRate ?? rates?.rates[currency];
+  const impliedCnyRate =
+    settlement === 'CNY' &&
+    Number.isFinite(amountNumeric) && amountNumeric > 0 &&
+    Number.isFinite(settledNumeric) && settledNumeric > 0
+      ? amountNumeric / settledNumeric
+      : undefined;
+  const effectiveQuote = rawQuote ?? impliedCnyRate;
+  const quote =
+    effectiveQuote !== undefined && effectiveQuote >= 0.000001 && effectiveQuote <= 1_000_000
+      ? effectiveQuote
+      : undefined;
   const needsRate = currency !== 'CNY' && !quote;
   const fx = currency !== 'CNY' && quote ? { currency, rate: quote } : undefined;
   const rate = exchangeRate(exchange, fx);
@@ -288,7 +305,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     return () => { cancelled = true; };
   }, [needsRate, rateError, isOpen]);
 
-  const [amountText, setAmountText] = useState('');
   const [split, setSplit] = useState(() => initialSplit(expense));
   const allocation = getAllocation(
     split,
@@ -325,6 +341,18 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     setConfirmingDelete(false);
     setSplit(initialSplit(expense));
     setCurrency(expense || prefill?.amount ? expense?.fx?.currency ?? 'CNY' : settlement);
+    if (expense?.settled) {
+      if (expense.settled.currency === settlement) {
+        setSettledText(String(expense.settled.amount));
+        setPreserveForeignLock(false);
+      } else {
+        setSettledText('');
+        setPreserveForeignLock(true);
+      }
+    } else {
+      setSettledText('');
+      setPreserveForeignLock(false);
+    }
     setRateError(false);
 
     if (expense) {
@@ -368,6 +396,16 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     if (parts.length > 2) return;
     if (parts[1] && parts[1].length > 2) return;
     setAmountText(cleaned);
+    if (errorMsg) setErrorMsg('');
+  };
+
+  const handleSettledChange = (raw: string) => {
+    const cleaned = raw.replace(/[^\d.]/g, '');
+    const parts = cleaned.split('.');
+    if (parts.length > 2) return;
+    if (parts[1] && parts[1].length > 2) return;
+    setSettledText(cleaned);
+    setPreserveForeignLock(false);
     if (errorMsg) setErrorMsg('');
   };
 
@@ -445,6 +483,23 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       return;
     }
 
+    let settled: TripExpense['settled'];
+    if (currency !== settlement) {
+      if (hasSettledInput) {
+        if (!Number.isFinite(settledNumeric) || settledNumeric <= 0) {
+          setErrorMsg(`实际结算金额需大于 0`);
+          return;
+        }
+        if (settledNumeric > 9_999_999) {
+          setErrorMsg(`实际结算金额不能超过 9,999,999 ${settlement}`);
+          return;
+        }
+        settled = { currency: settlement, amount: roundMoney(settledNumeric) };
+      } else if (preserveForeignLock && expense?.settled) {
+        settled = expense.settled;
+      }
+    }
+
     if (allocation.error || needsRate) return;
     const saved: TripExpense = {
       id: expense?.id || draft.id,
@@ -452,6 +507,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       customIcon: category === 'other' && customIcon ? customIcon : undefined,
       amount: roundMoney(numeric),
       fx,
+      ...(settled ? { settled } : {}),
       ...(allocation.paidBy && {
         paidBy: allocation.paidBy,
         splitMode: split.mode,
@@ -575,14 +631,66 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   />
                 </div>
                 {currency !== settlement && (
-                  <div aria-live="polite" className="text-xs text-slate-600">
-                    {needsRate ? rateError ? (
-                      <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
-                        获取汇率失败，点击重试
-                      </Button>
-                    ) : '正在获取汇率…' : (
-                      <>1 {currency} ≈ {Number(rate.toPrecision(6))} {settlement} · 折合 {converted(Number(amountText) || 0, rate).toFixed(2)} {settlement}</>
-                    )}
+                  <div className="space-y-2 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-slate-600">
+                    <div aria-live="polite">
+                      {needsRate ? rateError ? (
+                        <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
+                          获取汇率失败，点击重试
+                        </Button>
+                      ) : '正在获取参考汇率…' : (
+                        <>参考汇率：1 {currency} ≈ {Number(rate.toPrecision(6))} {settlement} · 约 {unit(settlement)}{converted(Number(amountText) || 0, rate).toFixed(2)}</>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={`${titleId}-settled`} className="font-semibold text-slate-700">
+                          实际结算金额（{settlement}，选填）
+                        </label>
+                        {hasSettledInput && (
+                          <Button variant="ghost" size="sm" type="button"
+                            className="h-auto px-1.5 py-0.5 text-[11px] text-slate-500 hover:text-slate-800"
+                            onPress={() => setSettledText('')}>
+                            清除
+                          </Button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 rounded-xl bg-white/75 px-3 py-1.5 border border-white/80 focus-within:border-[#4A6FA5]/50">
+                        <span className="text-xs font-semibold text-slate-500 select-none shrink-0">
+                          {unit(settlement).trim()}
+                        </span>
+                        <Input
+                          id={`${titleId}-settled`}
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder={needsRate ? '可直接填银行实际扣款金额' : `留空按参考汇率 ≈ ${converted(Number(amountText) || 0, rate).toFixed(2)}`}
+                          value={settledText}
+                          onChange={(e) => handleSettledChange(e.target.value)}
+                          className="min-w-0 flex-1 text-sm font-semibold tabular-nums"
+                        />
+                      </div>
+                      {hasSettledInput && Number.isFinite(settledNumeric) && settledNumeric > 0 && (
+                        <p className="text-[11px] text-[#2E4D7B]">
+                          已锁定按 {unit(settlement)}{roundMoney(settledNumeric).toFixed(2)} 入账
+                          {Number.isFinite(amountNumeric) && amountNumeric > 0
+                            ? `（折算 1 ${currency} ≈ ${Number((settledNumeric / amountNumeric).toPrecision(6))} ${settlement}）`
+                            : ''}
+                          ，刷新汇率不变。
+                        </p>
+                      )}
+                      {!hasSettledInput && preserveForeignLock && expense?.settled && (
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#2E4D7B]">
+                          <span>
+                            当前保留原实付锁定 {unit(expense.settled.currency)}{expense.settled.amount.toFixed(2)}；填写将改按 {settlement} 锁定
+                          </span>
+                          <Button variant="ghost" size="sm" type="button"
+                            className="h-auto px-1.5 py-0.5 text-[11px] text-rose-600"
+                            onPress={() => setPreserveForeignLock(false)}>
+                            解除锁定
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { generateChecklist } from '../src/services/llmService.ts';
-import { appendChecklist, checklistAdditions } from '../src/utils/checklist.ts';
+import { additionItemKey, appendChecklist, checklistAdditions, filterChecklistAdditions } from '../src/utils/checklist.ts';
 
 const groups = [{ title: '行前待办', id: 'g', items: [
   { id: 'i', text: '护照', done: true, assigneeId: 'me', quantity: '1', note: 'private' },
@@ -48,4 +48,22 @@ test('limits still allow appending to existing groups', () => {
   full[0].items = Array(499).fill({ text: '护照' });
   const preview = checklistAdditions(full, [{ title: '新组', items: ['a'] }, { title: '0', items: ['b', 'c'] }]);
   assert.deepEqual(preview.map(g => g.items), [['b']]);
+});
+
+test('deselected preview items are excluded and empty groups are dropped on append', () => {
+  const preview = checklistAdditions(groups, [
+    { title: '行前待办', items: ['预约门票', '换汇'] },
+    { title: '打包', items: ['雨伞'] },
+  ]);
+  const deselected = new Set([
+    additionItemKey('行前待办', '换汇'),
+    additionItemKey('打包', '雨伞'),
+  ]);
+  const selected = filterChecklistAdditions(preview, deselected);
+  assert.deepEqual(selected.map(g => ({ title: g.title, items: g.items })), [
+    { title: '行前待办', items: ['预约门票'] },
+  ]);
+  const next = appendChecklist(groups, selected);
+  assert.equal(next.length, 1);
+  assert.deepEqual(next[0].items.map(i => i.text), ['护照', '预约门票']);
 });

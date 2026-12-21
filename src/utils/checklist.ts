@@ -25,6 +25,22 @@ export function checklistAdditions(groups: TripChecklistGroup[], suggestions: Ch
   return [...additions.values()];
 }
 
+export function additionItemKey(groupTitle: string, itemText: string) {
+  return `${key(groupTitle)}\0${key(itemText)}`;
+}
+
+export function filterChecklistAdditions(
+  additions: ReturnType<typeof checklistAdditions>,
+  deselected: ReadonlySet<string>
+) {
+  return additions
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => !deselected.has(additionItemKey(group.title, item))),
+    }))
+    .filter(group => group.items.length > 0);
+}
+
 export function appendChecklist(groups: TripChecklistGroup[], additions: ReturnType<typeof checklistAdditions>) {
   const next = [...groups];
   for (const { title, icon, items, targetId } of additions) {
