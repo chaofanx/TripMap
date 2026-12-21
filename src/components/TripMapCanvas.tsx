@@ -7,7 +7,6 @@ import {
   AlertCircle,
   Banknote,
   Clock,
-  Compass,
   Eye,
   EyeOff,
   FileText,
@@ -19,10 +18,11 @@ import {
   Navigation,
   Pencil,
   Plus,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { PlaceCategory, PlaceItem, TripDay, TripPlan } from '../types/trip';
-import { CATEGORY_META, TRANSPORT_META } from '../constants/ui';
-import { buildCurvedArc, formatDistance, formatDuration } from '../utils/geo';
+import { CATEGORY_META } from '../constants/ui';
+import { buildCurvedArc, formatDuration } from '../utils/geo';
 import {
   CategoryIcon,
   getCategorySvgString,
@@ -98,6 +98,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   const [satelliteMode, setSatelliteMode] = useState(false);
   const [hideCandidates, setHideCandidates] = useState(false);
   const [activeCategories, setActiveCategories] = useState<PlaceCategory[]>([]);
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const lastTripIdRef = useRef<string>('');
 
   const categoryCounts = useMemo(() => {
@@ -435,7 +436,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
     orderedDays.forEach((day: TripDay) => {
       const lineOpacity = 0.96;
-      const lineWeight = focusedDayId === 'all' ? 4.5 : 5.5;
+      const lineWeight = focusedDayId === 'all' ? 5 : 6;
 
       for (let i = 0; i < day.stops.length - 1; i++) {
         const fromStop = day.stops[i];
@@ -457,11 +458,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           pathCoords = buildCurvedArc(p1.lat, p1.lng, p2.lat, p2.lng, 0.08, 16);
         }
 
-        // White halo casing for crisp legibility on map roads
+        // Crisp white halo casing for legibility
         L.polyline(pathCoords, {
           color: '#FFFFFF',
-          weight: lineWeight + 4,
-          opacity: 0.94,
+          weight: lineWeight + 5,
+          opacity: 0.96,
           interactive: false,
         }).addTo(group);
 
@@ -476,36 +477,51 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           interactive: false,
         }).addTo(group);
 
-        // Direction arrow + transport pill at midpoint
+        // Direction arrow (minimal chevron on focused single-day route; compact pill on all-days view)
         if (pathCoords.length >= 2) {
           const midIdx = Math.floor(pathCoords.length / 2);
           const midPt = pathCoords[midIdx];
           const prevPt = pathCoords[Math.max(0, midIdx - 1)];
           const nextPt = pathCoords[Math.min(pathCoords.length - 1, midIdx + 1)];
+          // In screen space lat increases upward (-dy)
           const angleDeg =
-            (Math.atan2(nextPt[1] - prevPt[1], nextPt[0] - prevPt[0]) * 180) /
+            (Math.atan2(-(nextPt[0] - prevPt[0]), nextPt[1] - prevPt[1]) * 180) /
             Math.PI;
 
-          const tSvg = getTransportSvgString(mode, 11);
-          const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
-          const badgeHtml = `
-            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:#ffffff;border:1.5px solid ${day.color};color:#16181d;padding:2.5px 8px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(16,24,40,0.16);">
-              <span style="color:${day.color};display:inline-flex;">${tSvg}</span>
-              <span>${durText}</span>
-              <span style="display:inline-block;color:${day.color};font-size:9px;transform:rotate(${Math.round(
-            angleDeg - 90
-          )}deg);">▸</span>
-            </div>
-          `;
-
-          L.marker(midPt, {
-            interactive: false,
-            icon: L.divIcon({
-              className: 'tripmap-seg-pill',
-              html: badgeHtml,
-              iconSize: [0, 0],
-            }),
-          }).addTo(group);
+          if (focusedDayId !== 'all') {
+            const arrowHtml = `
+              <div style="transform:translate(-50%,-50%) rotate(${Math.round(angleDeg)}deg);width:18px;height:18px;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                  <path d="M3 1.5L7 5L3 8.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            `;
+            L.marker(midPt, {
+              interactive: false,
+              icon: L.divIcon({
+                className: 'tripmap-seg-pill',
+                html: arrowHtml,
+                iconSize: [0, 0],
+              }),
+            }).addTo(group);
+          } else {
+            const tSvg = getTransportSvgString(mode, 11);
+            const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
+            const badgeHtml = `
+              <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:#ffffff;border:1.5px solid ${day.color};color:#16181d;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(16,24,40,0.14);">
+                <span style="color:${day.color};display:inline-flex;">${tSvg}</span>
+                <span>${durText}</span>
+              </div>
+            `;
+            L.marker(midPt, {
+              interactive: false,
+              icon: L.divIcon({
+                className: 'tripmap-seg-pill',
+                html: badgeHtml,
+                iconSize: [0, 0],
+              }),
+            }).addTo(group);
+          }
         }
       }
     });
@@ -557,49 +573,57 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       const primaryBadge = backup ? undefined : focusedMatches[0] || schedules[0];
       const pinColor = primaryBadge ? primaryBadge.color : meta.color;
 
-      let topBadgeText = backup ? '备' : meta.emoji;
-      if (focusedDayId !== 'all' && focusedMatches.length > 0) {
-        topBadgeText = focusedMatches.map((m) => m.order).join(',');
-      } else if (!backup && schedules.length > 0) {
-        topBadgeText = `D${schedules[0].dayNumber}·${schedules[0].order}`;
-      }
-
-      const borderStyle =
-        place.priority === 'candidate' && schedules.length === 0
-          ? '2px dashed #fff'
-          : '2.5px solid #fff';
-
-      const scale = isSelected ? 'scale(1.14)' : 'scale(1)';
+      const isScheduled = !backup && schedules.length > 0;
       const opacity = dimmed ? '0.45' : '1';
       const bookingDot = place.bookingRequired
-        ? `<span title="需提前预约" style="position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:999px;background:#EF4444;border:2px solid #fff;"></span>`
+        ? `<span title="需提前预约" style="position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:999px;background:#e11d48;border:2px solid #fff;"></span>`
         : '';
 
-      const catSvg = getCategorySvgString(place.category, 13);
-      const selectedHalo = isSelected
-        ? `box-shadow:0 0 0 6px ${pinColor}2a, 0 6px 16px rgba(16,24,40,0.28);`
-        : `box-shadow:0 4px 12px rgba(16,24,40,0.24);`;
-      const html = `
-        <div style="transform:translate(-50%,-100%) ${scale};opacity:${opacity};display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.16s cubic-bezier(0.2,0.8,0.2,1);">
-          <div style="position:relative;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;gap:4px;${selectedHalo}">
-            ${
-              schedules.length > 0
-                ? `${catSvg}<span>${topBadgeText}</span>`
-                : catSvg
-            }
-            ${bookingDot}
+      let html = '';
+      if (isScheduled) {
+        const label =
+          focusedDayId !== 'all' && focusedMatches.length > 0
+            ? focusedMatches.map((m) => m.order).join(',')
+            : `${schedules[0].dayNumber}·${schedules[0].order}`;
+        const size = isSelected ? 38 : 30;
+        const fontSize = isSelected ? 14 : label.length > 2 ? 10 : 12;
+        const borderW = isSelected ? 3.5 : 3;
+        const haloRing = isSelected
+          ? `<span style="position:absolute;width:68px;height:68px;border-radius:999px;background:${pinColor}24;pointer-events:none;"></span>`
+          : '';
+        html = `
+          <div style="transform:translate(-50%,-50%);opacity:${opacity};position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+            ${haloRing}
+            <div style="position:relative;min-width:${size}px;height:${size}px;padding:0 ${label.length > 2 ? '6px' : '0'};border-radius:999px;background:${pinColor};border:${borderW}px solid #ffffff;color:#ffffff;font-weight:700;font-size:${fontSize}px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(16,24,40,0.28);transition:transform 0.16s cubic-bezier(0.2,0.8,0.2,1);font-variant-numeric:tabular-nums;">
+              ${label}
+              ${bookingDot}
+            </div>
           </div>
-          <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ${pinColor};margin-top:-1px;"></div>
-          <div style="margin-top:3px;max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#ffffff;color:#16181d;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;border:1px solid ${
-            isSelected ? pinColor : 'rgba(16,24,40,0.08)'
-          };box-shadow:0 3px 10px rgba(16,24,40,0.14);">
-            ${escapeHtml(place.name)}
+        `;
+      } else {
+        const catSvg = getCategorySvgString(place.category, 12);
+        const size = isSelected ? 30 : 24;
+        const borderStyle =
+          place.priority === 'candidate'
+            ? '2px dashed #ffffff'
+            : '2px solid #ffffff';
+        const haloRing = isSelected
+          ? `<span style="position:absolute;width:52px;height:52px;border-radius:999px;background:${pinColor}24;pointer-events:none;"></span>`
+          : '';
+        html = `
+          <div style="transform:translate(-50%,-50%);opacity:${opacity};position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+            ${haloRing}
+            <div style="position:relative;width:${size}px;height:${size}px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#ffffff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(16,24,40,0.22);">
+              ${backup ? '<span style="font-size:10px;font-weight:700;">备</span>' : catSvg}
+              ${bookingDot}
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
 
       const marker = L.marker([place.lat, place.lng], {
-        zIndexOffset: isSelected ? 1000 : schedules.length > 0 ? 500 : 100,
+        title: place.name,
+        zIndexOffset: isSelected ? 1000 : isScheduled ? 500 : 100,
         icon: L.divIcon({
           className: 'tripmap-custom-pin',
           html,
@@ -652,6 +676,31 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
   };
 
   const selectedPlace = selectedPlaceId ? placeById[selectedPlaceId] : null;
+  const selectedScheduleMeta = useMemo(() => {
+    if (!selectedPlace) return null;
+    for (const d of trip.days) {
+      if (focusedDayId !== 'all' && d.id !== focusedDayId) continue;
+      const idx = d.stops.findIndex((s) => s.placeId === selectedPlace.id);
+      if (idx >= 0) {
+        return {
+          day: d,
+          order: idx + 1,
+          timeSlot: d.stops[idx].timeSlot || '',
+        };
+      }
+    }
+    for (const d of trip.days) {
+      const idx = d.stops.findIndex((s) => s.placeId === selectedPlace.id);
+      if (idx >= 0) {
+        return {
+          day: d,
+          order: idx + 1,
+          timeSlot: d.stops[idx].timeSlot || '',
+        };
+      }
+    }
+    return null;
+  }, [selectedPlace, trip.days, focusedDayId]);
   const activeTargetDay =
     trip.days.find((d) => d.id === focusedDayId) || trip.days[0];
 
@@ -796,201 +845,222 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         </>
       ) : (
         <>
-          {/* Desktop Top-Center Floating Place Category Filter Capsule (Trek-inspired) */}
+          {/* Desktop Top-Right Floating Day Legend Pill + Filter Popover */}
           <div
-            className="absolute z-[500] pointer-events-none flex flex-col items-center gap-2 transition-[left,right,top] duration-200"
+            className="absolute top-4 z-[500] pointer-events-none flex flex-col items-end gap-2 transition-[right] duration-200"
             style={{
-              left: `${leftInsetPx > 0 ? leftInsetPx + 12 : 14}px`,
-              right: `${rightInsetPx > 0 ? rightInsetPx + 12 : 14}px`,
-              top: `${topInsetPx > 0 ? topInsetPx : 14}px`,
+              right: `${rightInsetPx > 0 ? rightInsetPx + 16 : 16}px`,
             }}
           >
-            <Surface
-              className="shadow-surface pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-2xl shadow-[0_6px_22px_rgba(15,23,42,0.08)]"
-            >
-              <Button variant="ghost" size="sm"
-                type="button"
-                onPress={() => setActiveCategories([])}
-                className={`h-7 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  activeCategories.length === 0
-                    ? 'bg-[#16181d] text-white shadow-xs hover:bg-[#272b34]'
-                    : 'text-[#5f6672] hover:bg-white/65 hover:text-[#16181d]'
-                }`}
-              >
-                全部
-                <span className="ml-1 text-[10px] opacity-75">
-                  {trip.places.length}
-                </span>
-              </Button>
-              <span className="w-px h-4 bg-slate-900/10 mx-0.5" aria-hidden="true" />
-              {MAP_FILTER_CATEGORIES.map((cat) => {
-                const active = activeCategories.includes(cat);
-                const meta = CATEGORY_META[cat];
-                const count = categoryCounts[cat];
+            <div className="tripmap-map-pill pointer-events-auto p-1.5 rounded-[14px] flex items-center gap-1 max-w-[calc(100vw-460px)] overflow-x-auto no-scrollbar">
+              {trip.days.map((d) => {
+                const active = focusedDayId === d.id;
                 return (
-                  <Button variant="ghost" size="sm"
-                    key={cat}
+                  <button
+                    key={d.id}
                     type="button"
-                    onPress={() => toggleCategoryFilter(cat)}
-                    aria-label={`筛选${meta.label} (${count})`}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    onClick={() => onChangeFocusedDay?.(active ? 'all' : d.id)}
+                    className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 tabular-nums ${
                       active
-                        ? 'text-white shadow-xs'
-                        : 'text-[#363b45] hover:bg-white/70'
+                        ? 'bg-[#f7f8fa] text-[#16181d]'
+                        : focusedDayId === 'all'
+                          ? 'text-[#5f6672] hover:bg-[#f7f8fa] hover:text-[#16181d]'
+                          : 'text-[#9aa1ad] hover:bg-[#f7f8fa] hover:text-[#16181d]'
                     }`}
-                    style={
-                      active
-                        ? { backgroundColor: meta.color }
-                        : undefined
-                    }
                   >
-                    <CategoryIcon
-                      category={cat}
-                      className="w-3.5 h-3.5 shrink-0"
-                    />
-                    <span>{meta.shortLabel}</span>
                     <span
-                      className={`text-[10px] tabular-nums ${
-                        active ? 'text-white/85' : 'text-[#9aa1ad]'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </Button>
+                      className="w-[14px] h-[4px] rounded-full shrink-0"
+                      style={{
+                        backgroundColor: d.color,
+                        opacity: active || focusedDayId === 'all' ? 1 : 0.45,
+                      }}
+                    />
+                    D{d.dayNumber}
+                  </button>
                 );
               })}
-            </Surface>
 
-            {/* Compact Day Route Legend Pills below category filter when multiple days exist */}
-            {trip.days.length > 0 && (
-              <Surface
-                className="shadow-surface pointer-events-auto hidden lg:inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-xl"
+              <span className="w-px h-4 bg-[#eceef2] mx-0.5 shrink-0" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={() => setShowFilterMenu((v) => !v)}
+                aria-expanded={showFilterMenu}
+                aria-label="筛选地图图层与地点类别"
+                className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 ${
+                  showFilterMenu || activeCategories.length > 0 || satelliteMode || hideCandidates || pickMode
+                    ? 'bg-[#16181d] text-white'
+                    : 'text-[#5f6672] hover:bg-[#f7f8fa] hover:text-[#16181d]'
+                }`}
               >
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => onChangeFocusedDay?.('all')}
-                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full transition cursor-pointer ${
-                    focusedDayId === 'all'
-                      ? 'bg-slate-900/85 text-white'
-                      : 'text-[#5f6672] hover:bg-white/70'
-                  }`}
-                >
-                  <Compass className="w-3 h-3" /> 全部路线
-                </Button>
-                {trip.days.map((d) => {
-                  const active = focusedDayId === d.id;
-                  return (
-                    <Button variant="ghost" size="sm"
-                      key={d.id}
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>筛选</span>
+                {activeCategories.length > 0 && (
+                  <span className="text-[10px] opacity-80 tabular-nums">
+                    {activeCategories.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {showFilterMenu && (
+              <div className="tripmap-map-pill pointer-events-auto w-[264px] rounded-[18px] p-3 space-y-3 bg-white">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6672]">
+                    <span>地点类别</span>
+                    {activeCategories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveCategories([])}
+                        className="text-[#1a6dff] hover:underline cursor-pointer"
+                      >
+                        清空
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MAP_FILTER_CATEGORIES.map((cat) => {
+                      const active = activeCategories.includes(cat);
+                      const meta = CATEGORY_META[cat];
+                      const count = categoryCounts[cat];
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => toggleCategoryFilter(cat)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                            active
+                              ? 'text-white'
+                              : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                          }`}
+                          style={
+                            active ? { backgroundColor: meta.color } : undefined
+                          }
+                        >
+                          <CategoryIcon category={cat} className="w-3 h-3 shrink-0" />
+                          <span>{meta.shortLabel}</span>
+                          <span
+                            className={`text-[10px] tabular-nums ${
+                              active ? 'text-white/80' : 'text-[#9aa1ad]'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="pt-2.5 border-t border-[#eceef2] grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSatelliteMode(!satelliteMode)}
+                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      satelliteMode
+                        ? 'bg-[#16181d] text-white'
+                        : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    {satelliteMode ? '街道图' : '卫星图'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHideCandidates(!hideCandidates)}
+                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      hideCandidates
+                        ? 'bg-[#16181d] text-white'
+                        : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                    }`}
+                  >
+                    {hideCandidates ? (
+                      <Eye className="w-3.5 h-3.5" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    )}
+                    {hideCandidates ? '显示备选' : '隐藏备选'}
+                  </button>
+                  {onTogglePickMode && (
+                    <button
                       type="button"
-                      onPress={() =>
-                        onChangeFocusedDay?.(active ? 'all' : d.id)
-                      }
-                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border transition cursor-pointer ${
-                        active
-                          ? 'bg-slate-900/85 text-white border-slate-900/20'
-                          : 'bg-white/55 border-white/70 text-[#16181d] hover:bg-white/80'
-                      }`}
-                      style={{
-                        opacity:
-                          focusedDayId === 'all' || active ? 1 : 0.48,
+                      onClick={() => {
+                        onTogglePickMode();
+                        setShowFilterMenu(false);
                       }}
+                      className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        pickMode
+                          ? 'bg-[#1a6dff] text-white'
+                          : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                      }`}
                     >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: d.color }}
-                      />
-                      Day {d.dayNumber}
-                      <span className="opacity-70 font-normal">
-                        {d.stops.length}
-                      </span>
-                    </Button>
-                  );
-                })}
-              </Surface>
+                      <MapPinPlus className="w-3.5 h-3.5" />
+                      {pickMode ? '退出标点' : '地图标点'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleFitAll();
+                      setShowFilterMenu(false);
+                    }}
+                    className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3] transition cursor-pointer"
+                  >
+                    <LocateFixed className="w-3.5 h-3.5" />
+                    看全图
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 
-          {/* Desktop Bottom-Right Map Action Rail (stays cleanly left of right panel) */}
+          {/* Desktop Bottom-Right Pure White Zoom Control + Locate */}
           <div
             className="absolute bottom-4 z-[500] pointer-events-auto flex flex-col items-end gap-2 transition-[right] duration-200"
             style={{
-              right: `${rightInsetPx > 0 ? rightInsetPx + 14 : 16}px`,
+              right: `${rightInsetPx > 0 ? rightInsetPx + 16 : 16}px`,
             }}
           >
-            {onTogglePickMode && (
-              <Button variant="ghost" size="sm"
+            {pickMode && onTogglePickMode && (
+              <button
                 type="button"
-                onPress={onTogglePickMode}
-                aria-label={pickMode ? '点击地图落点 (ESC取消)' : '在地图上点击添加自定义地点'}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
-                  pickMode
-                    ? 'bg-accent text-accent-foreground shadow-sm ring-4 ring-accent/20 hover:bg-accent-hover'
-                    : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface hover:bg-surface-hover text-[#16181d]'
-                }`}
+                onClick={onTogglePickMode}
+                className="px-3.5 py-2 rounded-full text-xs font-semibold bg-[#1a6dff] text-white shadow-[0_6px_18px_-4px_rgba(26,109,255,0.45)] flex items-center gap-1.5 cursor-pointer"
               >
                 <MapPinPlus className="w-3.5 h-3.5" />
-                <span>{pickMode ? '点击落点' : '地图标点'}</span>
-              </Button>
+                点击落点 · 退出
+              </button>
             )}
 
-            <Surface
-              className="shadow-surface flex flex-col items-center rounded-2xl p-1 gap-0.5"
+            <button
+              type="button"
+              onClick={handleFitAll}
+              aria-label="看全图"
+              title="看全图"
+              className="w-10 h-10 rounded-[14px] bg-white border border-black/[0.06] shadow-[0_4px_16px_-4px_rgba(16,24,40,0.18)] text-[#16181d] hover:bg-[#f7f8fa] flex items-center justify-center transition cursor-pointer"
             >
-              <Button variant="ghost" isIconOnly size="sm"
+              <LocateFixed className="w-4 h-4" />
+            </button>
+
+            <div className="bg-white rounded-[14px] border border-black/[0.06] shadow-[0_4px_16px_-4px_rgba(16,24,40,0.18)] overflow-hidden flex flex-col">
+              <button
                 type="button"
-                onPress={() => mapRef.current?.zoomIn()}
+                onClick={() => mapRef.current?.zoomIn()}
                 aria-label="放大地图"
-                className="w-8 h-8 flex items-center justify-center text-[#363b45] hover:bg-white/70 min-w-0"
+                className="w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-[#f7f8fa] transition cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
-              </Button>
-              <Button variant="ghost" isIconOnly size="sm"
+                <Plus className="w-[18px] h-[18px]" />
+              </button>
+              <div className="h-px bg-[#eceef2]" />
+              <button
                 type="button"
-                onPress={() => mapRef.current?.zoomOut()}
+                onClick={() => mapRef.current?.zoomOut()}
                 aria-label="缩小地图"
-                className="w-8 h-8 flex items-center justify-center text-[#363b45] hover:bg-white/70 min-w-0"
+                className="w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-[#f7f8fa] transition cursor-pointer"
               >
-                <Minus className="w-4 h-4" />
-              </Button>
-              <div className="w-5 h-px bg-slate-900/10 my-0.5" />
-              <Button variant="ghost" isIconOnly size="sm"
-                type="button"
-                onPress={handleFitAll}
-                aria-label="看全图"
-                className="w-8 h-8 flex items-center justify-center text-[#363b45] hover:bg-white/70 min-w-0"
-              >
-                <LocateFixed className="w-4 h-4" />
-              </Button>
-              <Button variant="ghost" isIconOnly size="sm"
-                type="button"
-                onPress={() => setSatelliteMode(!satelliteMode)}
-                aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
-                className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition min-w-0 ${
-                  satelliteMode
-                    ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
-                    : 'text-[#363b45] hover:bg-white/70'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-              </Button>
-              <Button variant="ghost" isIconOnly size="sm"
-                type="button"
-                onPress={() => setHideCandidates(!hideCandidates)}
-                aria-label={hideCandidates ? '显示未排备选点' : '隐藏未排备选点'}
-                className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition min-w-0 ${
-                  hideCandidates
-                    ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
-                    : 'text-[#363b45] hover:bg-white/70'
-                }`}
-              >
-                {hideCandidates ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </Button>
-            </Surface>
+                <Minus className="w-[18px] h-[18px]" />
+              </button>
+            </div>
           </div>
         </>
       )}
@@ -1008,13 +1078,13 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         </div>
       )}
 
-      {/* Selected Place Floating Inspector Card at Bottom of Map */}
+      {/* Selected Place Floating Callout Card */}
       {selectedPlace && (
-        <Surface
-          className={`absolute z-[600] rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-[left] duration-200 ${
+        <div
+          className={`absolute z-[600] bg-white rounded-[18px] p-4 shadow-[0_10px_30px_-8px_rgba(16,24,40,0.25)] border border-black/[0.05] space-y-2.5 transition-[left] duration-200 ${
             mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto'
-              : 'bottom-4 right-14 sm:right-auto sm:w-[400px]'
+              : 'bottom-4 right-16 sm:right-auto sm:w-[356px]'
           }`}
           style={
             !mobileLayout
@@ -1024,27 +1094,34 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent/16 text-accent inline-flex items-center gap-1">
-                  <CategoryIcon category={selectedPlace.category} className="w-3 h-3" />
-                  {CATEGORY_META[selectedPlace.category].shortLabel}
-                </span>
+              <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                    selectedPlace.priority === 'confirmed'
-                      ? 'bg-warning-soft text-warning-soft-foreground'
-                      : 'bg-white/55 border border-white/70 text-[#5f6672]'
-                  }`}
+                  className="text-xs font-semibold tabular-nums"
+                  style={{
+                    color: selectedScheduleMeta
+                      ? selectedScheduleMeta.day.color
+                      : CATEGORY_META[selectedPlace.category].color,
+                  }}
                 >
-                  {selectedPlace.priority === 'confirmed' ? '必去 / 已定' : '备选'}
+                  {selectedScheduleMeta
+                    ? `${
+                        focusedDayId === 'all'
+                          ? `D${selectedScheduleMeta.day.dayNumber} · `
+                          : ''
+                      }第 ${selectedScheduleMeta.order} 站${
+                        selectedScheduleMeta.timeSlot
+                          ? ` · ${selectedScheduleMeta.timeSlot}`
+                          : ''
+                      }`
+                    : CATEGORY_META[selectedPlace.category].shortLabel}
                 </span>
                 {selectedPlace.bookingRequired && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-700 inline-flex items-center gap-1">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#e11d48]/10 text-[#be123c] inline-flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> 需预约
                   </span>
                 )}
               </div>
-              <h3 className="text-base font-bold text-[#16181d] mt-1.5 truncate">
+              <h3 className="text-[18px] font-semibold tracking-tight text-[#16181d] mt-1 truncate">
                 {selectedPlace.name}
               </h3>
               {selectedPlace.address && (
@@ -1057,7 +1134,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => onSelectPlace(null)}
-              className="text-xs text-[#9aa1ad] hover:text-[#363b45] px-2 py-1 shrink-0 min-w-0"
+              className="text-xs text-[#9aa1ad] hover:text-[#16181d] w-7 h-7 p-0 rounded-full shrink-0 min-w-0"
               aria-label="关闭"
             >
               ✕
@@ -1191,24 +1268,15 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               </>
             )}
           </div>
-        </Surface>
+        </div>
       )}
 
-      {/* Subtle Distance Hint Bottom Left when nothing selected */}
-      {!selectedPlace && (
+      {/* Subtle Place Count Pill on mobile only */}
+      {mobileLayout && !selectedPlace && (
         <Surface
-          className={`absolute z-[400] text-[11px] text-[#363b45] px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
-            mobileLayout
-              ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-32 w-fit'
-              : 'bottom-3'
-          }`}
-          style={{
-            left: `${!mobileLayout && leftInsetPx > 0 ? leftInsetPx + 14 : 12}px`,
-          }}
+          className="absolute z-[400] text-[11px] text-[#363b45] px-3 py-1 rounded-xl pointer-events-none bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-32 w-fit"
         >
-          {mobileLayout
-            ? `共 ${trip.places.length} 个收藏点`
-            : `高德火星坐标系 (GCJ-02) · 右键地图任意位置可直接打点 · 共 ${trip.places.length} 个收藏点`}
+          {`共 ${trip.places.length} 个收藏点`}
         </Surface>
       )}
     </div>
