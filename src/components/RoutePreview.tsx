@@ -79,7 +79,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
           isDisabled={loading} onPress={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</Button>}
         <Button variant="ghost" size="sm" type="button" className="px-2 py-2 min-w-0" onPress={onClose}>取消</Button>
       </div>
-      {!place && <p className="mb-3 text-xs text-slate-500">固定首尾酒店、机场车站、手填时段、已锁定站点和受保护路段。仅调整站序。
+      {!place && <p className="mb-3 text-xs text-[#5f6672]">固定首尾酒店、机场车站、手填时段、已锁定站点和受保护路段。仅调整站序。
         {selected && source.stops.some(s => s.aiPlanned && s.timeSlot?.trim()) && '请复核调整后的 AI 时段。'}
       </p>}
       {message && <p role="status">{message}</p>}

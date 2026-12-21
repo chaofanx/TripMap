@@ -51,7 +51,7 @@ export function DragHandle() {
 function grip(label: string, drag: Pick<ReturnType<typeof useDraggable>, 'setActivatorNodeRef' | 'attributes' | 'listeners'>) {
   return <button type="button" ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners}
     aria-label={`拖动${label}`} onClick={e => e.stopPropagation()}
-    className="relative touch-none cursor-grab p-1 -m-1 text-slate-400 hover:text-slate-700 active:cursor-grabbing">
+    className="relative touch-none cursor-grab p-1 -m-1 text-[#9aa1ad] hover:text-[#363b45] active:cursor-grabbing">
     <GripVertical className="size-4" />
   </button>;
 }

@@ -118,13 +118,13 @@ const ExpenseRingChart: React.FC<ExpenseRingChartProps> = ({
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-3">
-        <span className="text-[10px] font-medium text-slate-500 truncate max-w-full">
+        <span className="text-[10px] font-medium text-[#5f6672] truncate max-w-full">
           {activeStat ? activeStat.label : '总支出'}
         </span>
-        <span className="text-sm font-bold text-slate-900 tabular-nums leading-tight mt-0.5">
+        <span className="text-sm font-bold text-[#16181d] tabular-nums leading-tight mt-0.5">
           ¥{formatMoney(activeStat ? activeStat.amount : total)}
         </span>
-        <span className="text-[10px] text-slate-400 tabular-nums mt-0.5">
+        <span className="text-[10px] text-[#9aa1ad] tabular-nums mt-0.5">
           {activeStat ? `${activeStat.percent}%` : `${count} 笔`}
         </span>
       </div>
@@ -195,15 +195,15 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
   return (
     <div className="space-y-3">
       {/* Hero Summary Card */}
-      <div className="bg-gradient-to-br from-accent/12 via-white/90 to-cyan-400/12 border border-white/75 shadow-[0_8px_24px_rgba(30,41,59,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] text-slate-900 rounded-2xl p-4 space-y-3">
+      <div className="bg-gradient-to-br from-accent/12 via-white/90 to-cyan-400/12 border border-white/75 shadow-[0_8px_24px_rgba(30,41,59,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] text-[#16181d] rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-slate-600 font-semibold inline-flex items-center gap-1.5">
+          <span className="text-xs text-[#5f6672] font-semibold inline-flex items-center gap-1.5">
             <Wallet className="w-3.5 h-3.5 text-accent" />
             {subTab === 'ledger' ? '行程实际支出' : '行程预估开销'}
           </span>
 
           {editableTravelers && onUpdateTravelersCount ? (
-            <div className="flex items-center gap-1.5 bg-white/55 border border-white/75 px-2.5 py-1 rounded-full text-xs text-slate-700">
+            <div className="flex items-center gap-1.5 bg-white/55 border border-white/75 px-2.5 py-1 rounded-full text-xs text-[#363b45]">
               <Users className="w-3.5 h-3.5 text-accent" />
               <span>同行</span>
               <Input
@@ -222,7 +222,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               <span>人</span>
             </div>
           ) : (
-            <span className="inline-flex items-center gap-1 bg-white/55 border border-white/75 px-2.5 py-0.5 rounded-full text-xs font-semibold text-slate-700">
+            <span className="inline-flex items-center gap-1 bg-white/55 border border-white/75 px-2.5 py-0.5 rounded-full text-xs font-semibold text-[#363b45]">
               <Users className="w-3 h-3 text-accent" /> {travelersCount}{' '}
               人同行
             </span>
@@ -232,22 +232,22 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
         {/* Big Numbers */}
         <div className="flex items-end justify-between gap-3">
           <div>
-            <div className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+            <div className="text-2xl font-bold tracking-tight text-[#16181d] tabular-nums">
               ¥
               {formatMoney(
                 subTab === 'ledger' ? actualTotal : estimateSummary.grandTotal
               )}
-              <span className="text-xs font-normal text-slate-500 ml-1.5">
+              <span className="text-xs font-normal text-[#5f6672] ml-1.5">
                 总计
               </span>
             </div>
-            <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
+            <div className="text-xs text-[#5f6672] mt-0.5 tabular-nums">
               人均 ¥
               {formatMoney(
                 subTab === 'ledger' ? actualPerPerson : estimateSummary.perPerson
               )}
               {subTab === 'ledger' && expenses.length > 0 && (
-                <span className="ml-2 text-slate-400">
+                <span className="ml-2 text-[#9aa1ad]">
                   · 共 {expenses.length} 笔账单
                 </span>
               )}
@@ -281,9 +281,9 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
         {estimateTotal > 0 && (
           <div className="pt-2 border-t border-slate-900/[0.06] space-y-1.5">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-600">
+              <span className="text-[#5f6672]">
                 已实花{' '}
-                <strong className="text-slate-800 tabular-nums">
+                <strong className="text-[#16181d] tabular-nums">
                   ¥{formatMoney(actualTotal)}
                 </strong>{' '}
                 / 行程预估{' '}
@@ -322,7 +322,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'ledger'
               ? 'bg-accent/16 text-accent'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
+              : 'text-[#5f6672] hover:text-[#16181d] hover:bg-white/45'
           }`}
         >
           <ReceiptText className="size-3.5 m-0" />
@@ -340,13 +340,13 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'estimate'
               ? 'bg-accent/16 text-accent'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
+              : 'text-[#5f6672] hover:text-[#16181d] hover:bg-white/45'
           }`}
         >
           <Wallet className="size-3.5 m-0" />
           <span>行程预估</span>
           {estimateTotal > 0 && (
-            <span className="text-[10px] text-slate-500 tabular-nums">
+            <span className="text-[10px] text-[#5f6672] tabular-nums">
               ¥{formatMoney(estimateTotal)}
             </span>
           )}
@@ -362,10 +362,10 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                 <ReceiptText className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <div className="text-sm font-semibold text-slate-800">
+                <div className="text-sm font-semibold text-[#16181d]">
                   还没有记账记录
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-[#5f6672] leading-relaxed">
                   随时记录餐饮、打车、伴手礼等自定义花销，自动按日汇总与分类统计。
                 </p>
               </div>
@@ -393,7 +393,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
             <>
               {/* Category Ring Chart + Ranking Card */}
               <div className="bg-white/44 rounded-2xl border border-white/70 p-3.5 space-y-3">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
                   <span>支出分类统计</span>
                   {activeFilter !== 'all' && (
                     <Button variant="ghost" size="sm"
@@ -431,17 +431,17 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px]">
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 truncate">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-[#363b45] truncate">
                               <span
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: st.color }}
                               />
                               <span>{st.label}</span>
-                              <span className="text-[10px] font-normal text-slate-400">
+                              <span className="text-[10px] font-normal text-[#9aa1ad]">
                                 {st.percent}%
                               </span>
                             </span>
-                            <span className="font-semibold text-slate-800 tabular-nums shrink-0">
+                            <span className="font-semibold text-[#16181d] tabular-nums shrink-0">
                               ¥{formatMoney(st.amount)}
                             </span>
                           </div>
@@ -503,7 +503,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                     {/* Date Header */}
                     <div className="px-3.5 py-2 bg-white/35 border-b border-slate-900/[0.06] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-xs font-semibold text-slate-800 truncate">
+                        <span className="text-xs font-semibold text-[#16181d] truncate">
                           {group.displayLabel}
                         </span>
                         {group.dayBadge && (
@@ -553,7 +553,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
 
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-semibold text-slate-900 truncate">
+                                  <span className="text-xs font-semibold text-[#16181d] truncate">
                                     {item.note || meta.label}
                                   </span>
                                   {item.note && (
@@ -569,7 +569,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[#5f6672]">
                                   {item.time && (
                                     <span className="tabular-nums shrink-0">
                                       {item.time}
@@ -604,7 +604,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                               <Button variant="ghost" size="sm"
                                 type="button"
                                 onPress={() => onOpenEditExpense(item)}
-                                className="text-sm font-bold text-slate-900 tabular-nums"
+                                className="text-sm font-bold text-[#16181d] tabular-nums"
                               >
                                 ¥{formatMoney(item.amount)}
                               </Button>
@@ -626,7 +626,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
         <div className="space-y-3">
           {/* Hotel Estimate */}
           <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
               <span className="inline-flex items-center gap-1.5">
                 <HotelIcon className="w-3.5 h-3.5 text-accent" />
                 住宿开销（按晚累计）
@@ -636,14 +636,14 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               </span>
             </div>
             {estimateSummary.hotelLines.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#5f6672]">
                 暂未指定每晚入住酒店或未填写每晚房价
               </p>
             ) : (
               estimateSummary.hotelLines.map((line) => (
                 <div
                   key={line.key}
-                  className="flex items-center justify-between gap-2 text-xs text-slate-600 pt-1.5 border-t border-slate-900/[0.06]"
+                  className="flex items-center justify-between gap-2 text-xs text-[#5f6672] pt-1.5 border-t border-slate-900/[0.06]"
                 >
                   <span className="truncate">{line.label}</span>
                   <div className="flex items-center gap-2 shrink-0">
@@ -669,7 +669,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
 
           {/* Transport Estimate */}
           <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
               <span className="inline-flex items-center gap-1.5">
                 <TaxiIcon className="w-3.5 h-3.5 text-accent" />
                 交通与大交通开销
@@ -679,14 +679,14 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               </span>
             </div>
             {estimateSummary.transportLines.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#5f6672]">
                 点击每日路线连线上的耗时可展开填写机票/高铁/打车费
               </p>
             ) : (
               estimateSummary.transportLines.map((line) => (
                 <div
                   key={line.key}
-                  className="flex items-center justify-between gap-2 text-xs text-slate-600 pt-1.5 border-t border-slate-900/[0.06]"
+                  className="flex items-center justify-between gap-2 text-xs text-[#5f6672] pt-1.5 border-t border-slate-900/[0.06]"
                 >
                   <span className="truncate">{line.label}</span>
                   <div className="flex items-center gap-2 shrink-0">
@@ -712,7 +712,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
 
           {/* Ticket & Food Estimate */}
           <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
               <span className="inline-flex items-center gap-1.5">
                 <Ticket className="w-3.5 h-3.5 text-accent" />
                 门票与美食预算
@@ -722,14 +722,14 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               </span>
             </div>
             {estimateSummary.ticketLines.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#5f6672]">
                 在地点详情卡片填写门票或人均餐饮后自动汇总
               </p>
             ) : (
               estimateSummary.ticketLines.map((line) => (
                 <div
                   key={line.key}
-                  className="flex items-center justify-between gap-2 text-xs text-slate-600 pt-1.5 border-t border-slate-900/[0.06]"
+                  className="flex items-center justify-between gap-2 text-xs text-[#5f6672] pt-1.5 border-t border-slate-900/[0.06]"
                 >
                   <span className="truncate">{line.label}</span>
                   <div className="flex items-center gap-2 shrink-0">

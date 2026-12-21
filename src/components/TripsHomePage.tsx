@@ -1,15 +1,14 @@
-import { Button, Card, Input, Surface } from '@heroui/react';
+import { Button, Input, Surface } from '@heroui/react';
 import { tripPhase } from '../utils/tripPhase';
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Calendar,
+  ArrowRight,
   Check,
   Copy,
   Crown,
   Download,
-  FolderOpen,
   KeyRound,
   LogOut,
   MapPin,
@@ -38,6 +37,7 @@ import {
   readTripFile,
 } from '../utils/tripFiles';
 import { isLlmConfigured } from '../services/llmService';
+import { CityCover } from './ui/CityCover';
 
 interface TripsHomePageProps {
   trips: TripPlan[];
@@ -60,6 +60,8 @@ interface TripsHomePageProps {
   onOpenAccountSettings: (tab?: 'profile' | 'admin') => void;
 }
 
+type PhaseFilter = 'all' | 'plan' | 'road' | 'review';
+
 function formatUpdatedAt(ts?: number): string {
   if (!ts) return '刚刚';
   try {
@@ -74,21 +76,26 @@ function formatUpdatedAt(ts?: number): string {
   }
 }
 
-const TRIP_BANNER_GRADIENTS = [
-  'linear-gradient(125deg, #1677E8 0%, #0EA5E9 52%, #0CBDBB 100%)',
-  'linear-gradient(125deg, #F97316 0%, #FB923C 55%, #FBBF24 100%)',
-  'linear-gradient(125deg, #2563EB 0%, #4F46E5 58%, #38BDF8 100%)',
-  'linear-gradient(125deg, #0D9488 0%, #14B8A6 56%, #38BDF8 100%)',
-  'linear-gradient(125deg, #E11D48 0%, #FB7185 56%, #F59E0B 100%)',
-  'linear-gradient(125deg, #0284C7 0%, #06B6D4 58%, #34D399 100%)',
-];
+function formatDateRange(trip: TripPlan): string {
+  const first = trip.days[0]?.date;
+  const last = trip.days[trip.days.length - 1]?.date;
+  if (!first) return '日期待定';
+  const fmt = (d: string) => {
+    const parts = d.split('-');
+    if (parts.length !== 3) return d;
+    return `${Number(parts[1])}月${Number(parts[2])}日`;
+  };
+  if (!last || last === first) return fmt(first);
+  return `${fmt(first)} – ${fmt(last)}`;
+}
 
-function getTripBannerGradient(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return TRIP_BANNER_GRADIENTS[hash % TRIP_BANNER_GRADIENTS.length];
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 6) return '夜深了';
+  if (h < 12) return '早上好';
+  if (h < 14) return '中午好';
+  if (h < 18) return '下午好';
+  return '晚上好';
 }
 
 export const TripsHomePage: React.FC<TripsHomePageProps> = ({
@@ -113,6 +120,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [searchText, setSearchText] = useState('');
+  const [phaseFilter, setPhaseFilter] = useState<PhaseFilter>('all');
   const [importNotice, setImportNotice] = useState<{
     ok: boolean;
     text: string;
@@ -127,10 +135,24 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   const hasLlm = isLlmConfigured(config);
   const isAdmin = currentUser?.role === 'admin';
 
+  // Pick featured trip for the Hero section (active trip, or first active/upcoming trip)
+  const heroTrip = useMemo(() => {
+    if (trips.length === 0) return null;
+    const byActive = trips.find((t) => t.id === activeTripId);
+    if (byActive) return byActive;
+    const onRoad = trips.find((t) => tripPhase(t.days, today).kind === 'road');
+    if (onRoad) return onRoad;
+    const upcoming = trips.find((t) => tripPhase(t.days, today).kind === 'plan');
+    return upcoming || trips[0];
+  }, [trips, activeTripId, today]);
+
   const filteredTrips = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    if (!q) return trips;
     return trips.filter((t) => {
+      if (phaseFilter !== 'all' && tripPhase(t.days, today).kind !== phaseFilter) {
+        return false;
+      }
+      if (!q) return true;
       const cities = getTripCities(t).join(' ');
       return (
         t.name.toLowerCase().includes(q) ||
@@ -138,17 +160,15 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
         (t.departureCity || '').toLowerCase().includes(q)
       );
     });
-  }, [trips, searchText]);
+  }, [trips, searchText, phaseFilter, today]);
 
-  const totalStats = useMemo(() => {
-    let totalDays = 0;
-    let totalPlaces = 0;
-    trips.forEach((t) => {
-      totalDays += t.days.length;
-      totalPlaces += t.places.length;
-    });
-    return { totalDays, totalPlaces };
-  }, [trips]);
+  const phaseCounts = useMemo(() => {
+    const counts = { all: trips.length, plan: 0, road: 0, review: 0 };
+    for (const t of trips) {
+      counts[tripPhase(t.days, today).kind] += 1;
+    }
+    return counts;
+  }, [trips, today]);
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -173,8 +193,21 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
     }
   };
 
+  const heroCities = heroTrip ? getTripCities(heroTrip) : [];
+  const heroPrimaryCity = heroCities[0] || heroTrip?.name || '';
+  const heroPhase = heroTrip ? tripPhase(heroTrip.days, today) : null;
+  const heroScheduledStops = heroTrip
+    ? heroTrip.days.reduce((sum, d) => sum + d.stops.length, 0)
+    : 0;
+  const heroPlannedDays = heroTrip
+    ? heroTrip.days.filter((d) => d.stops.length > 0).length
+    : 0;
+  const heroHotels = heroTrip
+    ? heroTrip.places.filter((p) => p.category === 'hotel').length
+    : 0;
+
   return (
-    <div className="min-h-svh w-full tripmap-ambient-bg flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+    <div className="min-h-svh w-full tripmap-ambient-bg flex flex-col pb-[env(safe-area-inset-bottom,0px)] text-[#16181d]">
       {/* Hidden shared JSON file input */}
       <input
         ref={fileInputRef}
@@ -184,122 +217,133 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
         className="hidden"
       />
 
-      {/* Top Navigation Bar */}
-      <div className="sticky top-0 z-20 px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-1 shrink-0">
-        <Surface
-          className="shadow-surface max-w-6xl mx-auto rounded-2xl px-3 sm:px-5 min-h-14 py-2 flex-wrap sm:h-16 flex items-center justify-between gap-3 sm:gap-4"
-        >
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <img src="/tripmap.svg" alt="" className="size-8 sm:size-9 shrink-0" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-bold tracking-tight text-sm sm:text-base text-slate-900 truncate">
-                  TripMap
-                </span>
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200/70 text-sky-800 text-[11px] font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Prisma Postgres
-                </span>
-                {savingDb && (
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    同步中...
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 hidden sm:block">
-                行程规划、地图连线与便携路书管理
-              </p>
-            </div>
+      {/* Fusion Frosted 60px Top Bar */}
+      <header className="sticky top-0 z-20 tripmap-topbar pt-[env(safe-area-inset-top,0px)] shrink-0">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src="/tripmap.svg" alt="" className="size-8 shrink-0" />
+            <span className="font-semibold tracking-tight text-[17px] text-[#16181d] truncate">
+              TripMap
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1.5 ml-1 text-xs text-[#5f6672]">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  savingDb ? 'bg-[#f59e0b] animate-pulse' : 'bg-[#12a150]'
+                }`}
+              />
+              {savingDb ? '同步中...' : '云端已同步'}
+            </span>
           </div>
 
-            <div className="flex flex-wrap items-center gap-1 sm:gap-2">
-              <Button variant="secondary" size="sm"
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              aria-label="导入 JSON"
+              onPress={() => fileInputRef.current?.click()}
+              className="text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">导入</span>
+            </Button>
+
+            {trips.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
-                aria-label="导入 JSON" onPress={() => fileInputRef.current?.click()}
-                className="text-xs gap-1.5"
+                onPress={() => downloadAllTripsJson(trips, activeTripId)}
+                className="hidden md:inline-flex text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
+                aria-label="将当前全部行程打包下载为一份 JSON 备份"
               >
-                <Upload className="w-3.5 h-3.5 text-accent" />
-                <span className="hidden sm:inline">导入 JSON</span>
+                <Download className="w-3.5 h-3.5" />
+                备份
               </Button>
+            )}
 
-              {trips.length > 0 && (
-                <Button variant="secondary" size="sm"
-                  type="button"
-                  onPress={() => downloadAllTripsJson(trips, activeTripId)}
-                  className="hidden md:inline-flex text-xs gap-1.5"
-                  aria-label="将当前全部行程打包下载为一份 JSON 备份"
-                >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
-                  全部备份
-                </Button>
-              )}
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              aria-label="API 配置"
+              onPress={onOpenKeySettings}
+              className="text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  hasAmapKey ? 'bg-[#12a150]' : 'bg-[#f59e0b]'
+                }`}
+              />
+              <KeyRound className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">
+                {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
+              </span>
+            </Button>
 
-              <Button variant="secondary" size="sm"
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
-                aria-label="API 配置" onPress={onOpenKeySettings}
-                className="text-xs gap-1.5"
+                onPress={() => onOpenAccountSettings('admin')}
+                aria-label="生成邀请链接、管理熟人成员"
+                className="hidden sm:inline-flex text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    hasAmapKey ? 'bg-emerald-500' : 'bg-amber-500'
-                  }`}
-                />
-                <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                <span className="hidden sm:inline">
-                  {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
-                </span>
+                <UserPlus className="w-3.5 h-3.5" />
+                邀请
               </Button>
+            )}
 
-              {isAdmin && (
-                <Button variant="secondary" size="sm"
-                  type="button"
-                  onPress={() => onOpenAccountSettings('admin')}
-                  aria-label="生成邀请链接、管理熟人成员"
-                  className="hidden sm:inline-flex text-xs gap-1.5"
-                >
-                  <UserPlus className="w-3.5 h-3.5 text-accent" />
-                  邀请熟人
-                </Button>
-              )}
+            <Button
+              variant="primary"
+              size="sm"
+              type="button"
+              onPress={onCreateNewTrip}
+              className="tripmap-dark-pill text-xs sm:text-[13px] font-medium px-3.5 sm:px-4 h-9 gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              新建行程
+            </Button>
 
-              <Button variant="primary" size="sm"
+            {currentUser && (
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
-                onPress={onCreateNewTrip}
-                className="text-xs gap-1.5"
+                onPress={() => onOpenAccountSettings('profile')}
+                aria-label={`${currentUser.displayName} (@${currentUser.username}) · 账号与通行密钥设置`}
+                className="pl-1 pr-2 sm:pr-2.5 h-9 rounded-full text-xs gap-1.5 min-w-0"
               >
-                <Plus className="w-3.5 h-3.5" />
-                新建行程
-              </Button>
-
-              {currentUser && (
-                <Button variant="secondary" size="sm"
-                  type="button"
-                  onPress={() => onOpenAccountSettings('profile')}
-                  aria-label={`${currentUser.displayName} (@${currentUser.username}) · 账号与通行密钥设置`}
-                  className="pl-1.5 pr-3 text-xs gap-1.5"
-                >
-                  {currentUser.avatarUrl ? (
-                    <img
-                      src={currentUser.avatarUrl}
-                      alt={currentUser.displayName}
-                      className="w-6 h-6 rounded-full object-cover border border-white/80"
-                    />
-                  ) : (
-                    <span className="w-6 h-6 rounded-full bg-accent text-white text-[11px] font-bold flex items-center justify-center">
-                      {currentUser.displayName.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                  <span className="hidden md:inline max-w-[88px] truncate text-slate-800">
-                    {currentUser.displayName}
+                {currentUser.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.displayName}
+                    className="w-7 h-7 rounded-full object-cover border border-black/10"
+                  />
+                ) : (
+                  <span
+                    className="w-7 h-7 rounded-full text-white text-xs font-semibold flex items-center justify-center shrink-0"
+                    style={{
+                      background: 'linear-gradient(135deg, #1a6dff, #12b5a6)',
+                    }}
+                  >
+                    {currentUser.displayName.slice(0, 1).toUpperCase()}
                   </span>
-                  {isAdmin && <Crown className="w-3 h-3 text-amber-600 hidden lg:inline" />}
-                </Button>
-              )}
-            </div>
-        </Surface>
-      </div>
+                )}
+                <span className="hidden md:inline max-w-[84px] truncate text-[#16181d] font-medium">
+                  {currentUser.displayName}
+                </span>
+                {isAdmin && (
+                  <Crown className="w-3 h-3 text-[#f59e0b] hidden lg:inline" />
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-7 sm:pt-10 pb-12 space-y-8 sm:space-y-10">
         {saveNotice}
 
         {/* Import Feedback Banner */}
@@ -307,22 +351,24 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
           <Surface
             className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs ${
               importNotice.ok
-                ? 'bg-success-soft text-emerald-950'
-                : 'bg-danger-soft text-rose-950'
+                ? 'bg-[#12a150]/10 text-[#0d7a3c]'
+                : 'bg-[#e11d48]/10 text-[#be123c]'
             }`}
           >
             <div className="flex items-center gap-2 font-semibold">
               {importNotice.ok ? (
-                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <Check className="w-4 h-4 shrink-0" />
               ) : (
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" />
               )}
               <span>{importNotice.text}</span>
             </div>
-            <Button variant="ghost" size="sm"
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               onPress={() => setImportNotice(null)}
-              className="text-slate-600 hover:text-slate-900 font-bold"
+              className="text-[#5f6672] hover:text-[#16181d] font-semibold"
             >
               关闭
             </Button>
@@ -331,359 +377,544 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
         {trips.length === 0 ? (
           /* Empty Database Onboarding */
-          <Surface
-            className="shadow-surface rounded-3xl p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto mt-6"
-          >
-            <img src="/tripmap.svg" alt="" className="size-14 mx-auto drop-shadow-sm" />
-            <div className="space-y-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                欢迎来到 TripMap
+          <div className="tripmap-card rounded-[28px] p-8 sm:p-14 text-center space-y-6 max-w-2xl mx-auto mt-6">
+            <img src="/tripmap.svg" alt="" className="size-16 mx-auto" />
+            <div className="space-y-2.5">
+              <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-[#16181d]">
+                规划下一段旅程
               </h1>
-              <p className="text-sm text-slate-600 max-w-md mx-auto">
-                当前还没有行程。你可以导入 JSON 行程文件，或新建一份旅行规划。
+              <p className="text-sm sm:text-base text-[#5f6672] max-w-md mx-auto leading-relaxed">
+                当前还没有行程。新建一份旅行规划、导入 JSON 备份，或加载示例快速体验。
               </p>
             </div>
 
-            <>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                <Button
-                  type="button"
-                  onPress={onCreateNewTrip}
-                  className="text-sm"
-                >
-                  <Plus className="w-4 h-4" />
-                  新建空白行程
-                </Button>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Button
+                type="button"
+                variant="primary"
+                onPress={onCreateNewTrip}
+                className="rounded-full px-6 h-11 text-sm font-semibold gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                新建空白行程
+              </Button>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onPress={() => fileInputRef.current?.click()}
-                  className="text-sm"
-                >
-                  <Upload className="w-4 h-4 text-slate-600" />
-                  导入 JSON 行程
-                </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onPress={() => fileInputRef.current?.click()}
+                className="rounded-full px-5 h-11 text-sm font-medium gap-1.5"
+              >
+                <Upload className="w-4 h-4 text-[#5f6672]" />
+                导入 JSON 行程
+              </Button>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onPress={onLoadDemoTrip}
-                  className="text-sm"
-                >
-                  <Sparkles className="w-4 h-4 text-slate-500" />
-                  加载泉州示例
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onPress={onLoadDemoTrip}
+                className="rounded-full px-5 h-11 text-sm font-medium gap-1.5"
+              >
+                <Sparkles className="w-4 h-4 text-[#ff5b36]" />
+                加载泉州示例
+              </Button>
+            </div>
 
-              <div className="text-xs text-slate-500 pt-2">
-                支持导入单行程文件（<code className="bg-white/55 px-1.5 py-0.5 rounded border border-white/70">*_tripmap.json</code>）与工作区备份（<code className="bg-white/55 px-1.5 py-0.5 rounded border border-white/70">trips.json</code>）
-              </div>
-            </>
-          </Surface>
+            <div className="text-xs text-[#9aa1ad] pt-2">
+              支持导入单行程文件（<code className="bg-[#f1f3f6] text-[#5f6672] px-1.5 py-0.5 rounded">*_tripmap.json</code>）与工作区备份（<code className="bg-[#f1f3f6] text-[#5f6672] px-1.5 py-0.5 rounded">trips.json</code>）
+            </div>
+          </div>
         ) : (
           <>
-            {/* Summary + Search Filter Bar */}
-            <Surface
-              className="shadow-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5"
-            >
-              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-                <span>
-                  共 <strong className="text-slate-900 text-sm">{trips.length}</strong> 个行程
-                </span>
-                <span className="text-slate-300">|</span>
-                <span>
-                  累计 <strong className="text-slate-900">{totalStats.totalDays}</strong> 天行程 ·{' '}
-                  <strong className="text-slate-900">{totalStats.totalPlaces}</strong> 个收藏地点
-                </span>
-                <span className="text-slate-300 hidden md:inline">|</span>
-                <span className="hidden md:inline text-slate-500">
-                  AI 模型：{hasLlm ? config.llmModel : '未配置'}
-                </span>
-              </div>
+            {/* Editorial Greeting + Featured Hero Trip Card */}
+            {heroTrip && heroPhase && (
+              <section className="space-y-5 sm:space-y-6">
+                <div>
+                  <p className="text-sm sm:text-[15px] text-[#5f6672]">
+                    {getGreeting()}
+                    {currentUser?.displayName ? `，${currentUser.displayName}` : ''}
+                  </p>
+                  <h1 className="text-3xl sm:text-[44px] font-semibold tracking-tight leading-[1.12] text-[#16181d] mt-1.5">
+                    下一站，{heroPrimaryCity}
+                    <span className="text-[#ff5b36] font-semibold">
+                      {' '}
+                      · {heroPhase.label}
+                    </span>
+                  </h1>
+                </div>
 
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <Input
-                  type="text"
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="筛选行程名称或城市..."
-                  className="w-full pl-8 pr-3 text-base sm:text-xs"
-                />
-              </div>
-            </Surface>
-
-            {/* Trip Cards Grid */}
-            {filteredTrips.length === 0 ? (
-              <Surface
-                className="shadow-surface rounded-2xl p-10 text-center text-sm text-slate-600"
-              >
-                没有匹配「{searchText}」的行程
-              </Surface>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {filteredTrips.map((trip) => {
-                  const cities = getTripCities(trip);
-                  const citiesLabel = formatTripCitiesLabel(cities);
-                  const isActive = trip.id === activeTripId;
-                  const scheduledStops = trip.days.reduce(
-                    (sum, d) => sum + d.stops.length,
-                    0
-                  );
-                  const hotelCount = trip.places.filter(
-                    (p) => p.category === 'hotel'
-                  ).length;
-                  const role = tripRoles[trip.id] ?? 'owner';
-                  const isShared = role !== 'owner';
-                  const phase = tripPhase(trip.days, today);
-                  const bannerBg = getTripBannerGradient(cities[0] || trip.id);
-
-                  return (
-                    <Card
-                      key={trip.id}
-                      className={`gap-0 p-0 bg-white transition-all duration-200 flex flex-col overflow-hidden hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-12px_rgba(25,119,218,0.18)] ${
-                        isActive
-                          ? 'ring-2 ring-accent/35'
-                          : ''
-                      }`}
-                    >
-                      {/* Sky Island Destination Banner */}
-                      <button
-                        type="button"
-                        onClick={() => onOpenTrip(trip.id)}
-                        className="w-full text-left relative px-4 py-3 text-white cursor-pointer select-none overflow-hidden"
-                        style={{ background: bannerBg }}
-                      >
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0"
-                          style={{
-                            background:
-                              'radial-gradient(circle at 88% 18%, rgba(255,255,255,0.28), transparent 48%), radial-gradient(circle at 10% 110%, rgba(15,23,42,0.14), transparent 54%)',
-                          }}
-                        />
-                        <div className="relative z-10 flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/22 backdrop-blur-md border border-white/35 text-white text-[11px] font-semibold truncate max-w-[200px]">
-                            <MapPin className="w-3 h-3 text-white shrink-0" />
-                            {citiesLabel}
+                <div className="bg-white rounded-[28px] overflow-hidden border border-black/[0.05] shadow-[0_1px_2px_rgba(16,24,40,0.04),0_20px_50px_-20px_rgba(16,24,40,0.2)] grid grid-cols-1 lg:grid-cols-[1.45fr_1fr]">
+                  {/* Scenic CityCover Visual */}
+                  <button
+                    type="button"
+                    onClick={() => onOpenTrip(heroTrip.id)}
+                    className="relative min-h-[240px] sm:min-h-[320px] w-full text-left overflow-hidden cursor-pointer group focus:outline-none"
+                  >
+                    <CityCover
+                      seed={heroPrimaryCity || heroTrip.id}
+                      scrim
+                      className="w-full h-full block transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    />
+                    <div className="absolute inset-x-6 bottom-6 z-10 text-white">
+                      <div className="flex flex-wrap gap-2">
+                        <span className="text-xs font-medium px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30">
+                          {formatDateRange(heroTrip)}
+                        </span>
+                        <span className="text-xs font-medium px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30">
+                          {heroTrip.days.length} 天 · {heroTrip.travelersCount || 2} 人
+                        </span>
+                        {heroTrip.departureCity && (
+                          <span className="text-xs font-medium px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 inline-flex items-center gap-1">
+                            {isTrainTransport(
+                              heroTrip.outboundFlight || heroTrip.returnFlight
+                            ) ? (
+                              <TrainFront className="w-3 h-3" />
+                            ) : (
+                              <PlaneTakeoff className="w-3 h-3" />
+                            )}
+                            {heroTrip.departureCity}出发
                           </span>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-black/15 backdrop-blur-sm text-white text-[11px] font-semibold shrink-0">
+                        )}
+                      </div>
+                      <div className="text-2xl sm:text-[30px] font-semibold tracking-tight mt-3 drop-shadow-xs">
+                        {heroTrip.name}
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* Right Stats + Daily Progress + Primary CTAs */}
+                  <div className="p-6 sm:p-7 flex flex-col justify-between gap-6">
+                    <div className="grid grid-cols-2 gap-x-5 gap-y-5">
+                      <div>
+                        <div className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#16181d] tabular-nums">
+                          {heroScheduledStops}
+                        </div>
+                        <div className="text-xs sm:text-[13px] text-[#5f6672] mt-0.5">
+                          已排站点数
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#16181d] tabular-nums">
+                          {heroTrip.places.length}
+                        </div>
+                        <div className="text-xs sm:text-[13px] text-[#5f6672] mt-0.5">
+                          收藏地点
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#12b5a6] tabular-nums">
+                          {heroPlannedDays}/{heroTrip.days.length}
+                        </div>
+                        <div className="text-xs sm:text-[13px] text-[#5f6672] mt-0.5">
+                          天已排程
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#16181d] tabular-nums">
+                          {heroHotels}
+                        </div>
+                        <div className="text-xs sm:text-[13px] text-[#5f6672] mt-0.5">
+                          备选/已订住宿
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Day-colored Progress Bars */}
+                    <div>
+                      <div className="flex items-center justify-between text-xs text-[#5f6672] mb-2">
+                        <span>每日进度</span>
+                        <span className="text-[#9aa1ad]">
+                          {hasLlm ? `AI · ${config.llmModel}` : `更新于 ${formatUpdatedAt(heroTrip.updatedAt)}`}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                        {heroTrip.days.slice(0, 5).map((d) => {
+                          const fillPct =
+                            d.stops.length === 0
+                              ? 12
+                              : Math.min(100, Math.round((d.stops.length / 5) * 100));
+                          return (
+                            <div key={d.id}>
+                              <div
+                                className="h-1.5 rounded-full overflow-hidden"
+                                style={{ backgroundColor: `${d.color}22` }}
+                              >
+                                <div
+                                  className="h-full rounded-full transition-all"
+                                  style={{
+                                    width: `${fillPct}%`,
+                                    backgroundColor: d.color,
+                                  }}
+                                />
+                              </div>
+                              <div className="text-[11px] text-[#5f6672] mt-1.5 font-medium tabular-nums truncate">
+                                D{d.dayNumber}{' '}
+                                <span className="text-[#9aa1ad]">{d.stops.length}站</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Hero CTAs */}
+                    <div className="flex items-center gap-2.5 pt-1">
+                      <Button
+                        variant="primary"
+                        type="button"
+                        onPress={() => onOpenTrip(heroTrip.id)}
+                        className="flex-1 rounded-full h-11 text-sm font-semibold gap-1.5"
+                      >
+                        继续规划
+                        <ArrowRight className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        onPress={() => downloadTripJson(heroTrip)}
+                        className="rounded-full h-11 px-4 text-sm font-medium gap-1.5"
+                      >
+                        <Download className="w-4 h-4 text-[#5f6672]" />
+                        备份 JSON
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* All Trips Section Header + Segmented Phase Filter + Search */}
+            <section className="space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-baseline gap-2.5">
+                  <h2 className="text-2xl font-semibold tracking-tight text-[#16181d]">
+                    全部行程
+                  </h2>
+                  <span className="text-xs sm:text-sm text-[#5f6672] tabular-nums">
+                    共 {trips.length} 个
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {/* Segmented Phase Filter */}
+                  <div className="tripmap-seg-track inline-flex items-center gap-0.5 text-xs">
+                    {(
+                      [
+                        ['all', `全部 ${phaseCounts.all}`],
+                        ['plan', `行前 ${phaseCounts.plan}`],
+                        ['road', `行中 ${phaseCounts.road}`],
+                        ['review', `已结束 ${phaseCounts.review}`],
+                      ] as const
+                    ).map(([key, label]) => {
+                      const active = phaseFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setPhaseFilter(key)}
+                          className={`px-3 py-1.5 rounded-[9px] transition cursor-pointer tabular-nums ${
+                            active
+                              ? 'tripmap-seg-active'
+                              : 'text-[#5f6672] hover:text-[#16181d]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Sleek Search Input */}
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-[#9aa1ad] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      type="text"
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                      placeholder="筛选行程或城市..."
+                      className="w-full pl-8 pr-3 h-9 rounded-xl text-sm sm:text-xs bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Trip Cards Grid */}
+              {filteredTrips.length === 0 ? (
+                <div className="tripmap-card p-10 text-center text-sm text-[#5f6672]">
+                  {searchText.trim()
+                    ? `没有匹配「${searchText}」的行程`
+                    : '该分类下暂无行程'}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {filteredTrips.map((trip) => {
+                    const cities = getTripCities(trip);
+                    const citiesLabel = formatTripCitiesLabel(cities);
+                    const isActive = trip.id === activeTripId;
+                    const scheduledStops = trip.days.reduce(
+                      (sum, d) => sum + d.stops.length,
+                      0
+                    );
+                    const role = tripRoles[trip.id] ?? 'owner';
+                    const isShared = role !== 'owner';
+                    const phase = tripPhase(trip.days, today);
+
+                    return (
+                      <article
+                        key={trip.id}
+                        className={`tripmap-card tripmap-card-interactive p-2 flex flex-col ${
+                          isActive ? 'ring-2 ring-[#1a6dff]/35' : ''
+                        }`}
+                      >
+                        {/* Rounded Scenic CityCover */}
+                        <div className="relative aspect-[16/10] rounded-[16px] overflow-hidden group">
+                          <button
+                            type="button"
+                            onClick={() => onOpenTrip(trip.id)}
+                            className="w-full h-full block cursor-pointer focus:outline-none"
+                            aria-label={`打开行程 ${trip.name}`}
+                          >
+                            <CityCover
+                              seed={cities[0] || trip.id}
+                              className="w-full h-full block transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                            />
+                          </button>
+
+                          {/* Frosted Status Badge */}
+                          <span
+                            className={`pointer-events-none absolute left-2.5 top-2.5 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md bg-white/85 shadow-xs ${
+                              phase.kind === 'road' || phase.label.includes('天后')
+                                ? 'text-[#ff5b36]'
+                                : 'text-[#16181d]'
+                            }`}
+                          >
                             {phase.label}
                           </span>
-                        </div>
-                        <div className="relative z-10 mt-2 flex items-center justify-between gap-2 text-[11px] text-white/90 font-medium">
-                          <span className="truncate">
-                            {trip.days[0]?.date || '日期待定'} · {trip.days.length}天 · {trip.travelersCount || 2}人
-                          </span>
-                          <span className="text-white/80 shrink-0">
-                            {formatUpdatedAt(trip.updatedAt)}
-                          </span>
-                        </div>
-                      </button>
 
-                      <div className="p-4 sm:p-5 flex-1 flex flex-col gap-3">
-                        {/* Title (or Inline Rename) */}
-                        {renamingId === trip.id ? (
-                          <form data-trip-draft
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const trimmed = renameDraft.trim();
-                              if (trimmed) onRenameTrip(trip.id, trimmed);
-                              setRenamingId(null);
-                            }}
-                            className="flex items-center gap-1.5"
-                          >
-                            <Input
-                              type="text"
-                              autoFocus
-                              value={renameDraft}
-                              onChange={(e) => setRenameDraft(e.target.value)}
-                              className="flex-1 min-w-0 px-2.5 text-sm font-bold"
-                            />
-                            <Button variant="primary" size="sm"
-                              type="submit"
-                              className="px-2.5 py-1 text-xs font-semibold min-w-0"
-                            >
-                              保存
-                            </Button>
-                            <Button variant="ghost" size="sm"
-                              type="button"
-                              onPress={() => setRenamingId(null)}
-                              className="px-2 py-1 text-slate-600 text-xs min-w-0"
-                            >
-                              取消
-                            </Button>
-                          </form>
-                        ) : (
-                          <div className="flex items-start justify-between gap-2">
-                            <h2
-                              onClick={() => onOpenTrip(trip.id)}
-                              className="text-base font-bold tracking-tight text-slate-900 leading-snug cursor-pointer hover:text-accent line-clamp-2 transition-colors"
-                            >
-                              {trip.name}
-                            </h2>
-                            <Button variant="ghost" isIconOnly size="sm"
-                              type="button"
-                              onPress={() => {
-                                setRenamingId(trip.id);
-                                setRenameDraft(trip.name);
-                              }}
-                              aria-label="重命名行程"
-                              className="p-1 text-slate-400 hover:text-accent hover:bg-sky-50 shrink-0 min-w-0"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                        )}
+                          {/* City Pill Bottom-Left */}
+                          <span className="pointer-events-none absolute left-2.5 bottom-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/30 backdrop-blur-md text-white text-[11px] font-medium max-w-[75%] truncate">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            {citiesLabel}
+                          </span>
 
-                        {/* Key Meta Tags */}
-                        <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
                           {isShared && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-accent-soft text-accent-soft-foreground font-semibold">
-                              <Users className="w-3 h-3" />
-                              {role === 'admin' ? '协作 · 管理员' : '协作行程'}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200/75 font-medium text-slate-700">
-                            <Calendar className="w-3 h-3 text-accent" />
-                            {trip.days[0]?.date || '日期待定'} · {trip.days.length}天
-                          </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200/75 font-medium text-slate-700">
-                            <Users className="w-3 h-3 text-slate-400" />
-                            {trip.travelersCount || 2}人
-                          </span>
-                          {trip.departureCity && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50/80 border border-sky-200/65 font-medium text-sky-900">
-                              {isTrainTransport(
-                                trip.outboundFlight || trip.returnFlight
-                              ) ? (
-                                <TrainFront className="w-3 h-3 text-accent" />
-                              ) : (
-                                <PlaneTakeoff className="w-3 h-3 text-accent" />
-                              )}
-                              {trip.departureCity}出发
-                              {trip.outboundFlight?.flightNo
-                                ? ` ${trip.outboundFlight.flightNo}`
-                                : ''}
+                            <span className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1a6dff]/90 text-white text-[10px] font-semibold">
+                              <Users className="w-2.5 h-2.5" />
+                              {role === 'admin' ? '协作管理员' : '协作'}
                             </span>
                           )}
                         </div>
 
-                        {/* Day Preview List */}
-                        <div className="bg-slate-50/85 border border-slate-200/70 rounded-xl p-2.5 space-y-1.5 text-[11px] flex-1">
-                          <div className="flex items-center justify-between text-slate-500 font-medium pb-1.5 border-b border-slate-200/70">
-                            <span>收藏 {trip.places.length} 处 · 已排 {scheduledStops} 站</span>
-                            <span>{hotelCount} 家住宿</span>
-                          </div>
-                          {trip.days.slice(0, 4).map((d) => (
-                            <div
-                              key={d.id}
-                              className="flex items-center gap-1.5 text-slate-700"
+                        {/* Card Body */}
+                        <div className="px-2.5 pt-3.5 pb-2.5 flex-1 flex flex-col gap-3">
+                          {renamingId === trip.id ? (
+                            <form
+                              data-trip-draft
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                const trimmed = renameDraft.trim();
+                                if (trimmed) onRenameTrip(trip.id, trimmed);
+                                setRenamingId(null);
+                              }}
+                              className="flex items-center gap-1.5"
                             >
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: d.color }}
+                              <Input
+                                type="text"
+                                autoFocus
+                                value={renameDraft}
+                                onChange={(e) => setRenameDraft(e.target.value)}
+                                className="flex-1 min-w-0 px-2.5 text-sm font-semibold"
                               />
-                              <span className="font-semibold text-slate-900 shrink-0">
-                                D{d.dayNumber}
-                              </span>
-                              <span className="truncate flex-1">
-                                {d.title || '未命名'}
-                              </span>
-                              <span className="text-[10px] text-slate-500 shrink-0 tabular-nums">
-                                {d.stops.length}站
-                              </span>
-                            </div>
-                          ))}
-                          {trip.days.length > 4 && (
-                            <div className="text-[10px] text-slate-500 text-right">
-                              + 还有 {trip.days.length - 4} 天
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Card Footer Actions */}
-                      <div className="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-200/70 flex items-center justify-between gap-2">
-                        <Button variant="primary" size="sm"
-                          type="button"
-                          onPress={() => onOpenTrip(trip.id)}
-                          className="flex-1 text-xs gap-1.5"
-                        >
-                          <FolderOpen className="w-3.5 h-3.5" />
-                          打开行程
-                        </Button>
-
-                        <>
-                          <Button variant="secondary" size="sm"
-                            type="button"
-                            onPress={() => downloadTripJson(trip)}
-                            aria-label="导出此行程的 JSON 文件"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </Button>
-
-                          <Button variant="secondary" size="sm"
-                            type="button"
-                            onPress={() => onDuplicateTrip(trip)}
-                            aria-label="复制一份行程方案"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </Button>
-
-                          {isShared ? (
-                            confirmDeleteId === trip.id ? (
-                              <Button variant="danger-soft" size="sm"
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                type="submit"
+                                className="px-2.5 py-1 text-xs font-semibold min-w-0 rounded-full"
+                              >
+                                保存
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                type="button"
+                                onPress={() => setRenamingId(null)}
+                                className="px-2 py-1 text-[#5f6672] text-xs min-w-0 rounded-full"
+                              >
+                                取消
+                              </Button>
+                            </form>
+                          ) : (
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="text-[17px] font-semibold tracking-tight text-[#16181d] leading-snug line-clamp-2 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenTrip(trip.id)}
+                                  className="text-left cursor-pointer hover:text-[#1a6dff] transition-colors"
+                                >
+                                  {trip.name}
+                                </button>
+                              </h3>
+                              <Button
+                                variant="ghost"
+                                isIconOnly
+                                size="sm"
                                 type="button"
                                 onPress={() => {
+                                  setRenamingId(trip.id);
+                                  setRenameDraft(trip.name);
+                                }}
+                                aria-label="重命名行程"
+                                className="p-1 text-[#9aa1ad] hover:text-[#1a6dff] shrink-0 min-w-0 rounded-full"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          )}
+
+                          <p className="text-[13px] text-[#5f6672] flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                            <span>{formatDateRange(trip)}</span>
+                            <span className="text-[#9aa1ad]">·</span>
+                            <span>{trip.days.length} 天</span>
+                            <span className="text-[#9aa1ad]">·</span>
+                            <span>{trip.travelersCount || 2} 人</span>
+                            {trip.departureCity && (
+                              <>
+                                <span className="text-[#9aa1ad]">·</span>
+                                <span>{trip.departureCity}出发</span>
+                              </>
+                            )}
+                          </p>
+
+                          {/* Day Color Progress Segments + Place Count */}
+                          <div className="flex items-center justify-between gap-3 pt-1 mt-auto">
+                            <div
+                              className="flex items-center gap-1"
+                              title={`共 ${trip.days.length} 天`}
+                            >
+                              {trip.days.slice(0, 7).map((d) => (
+                                <span
+                                  key={d.id}
+                                  className="block h-1.5 w-4 rounded-full"
+                                  style={{
+                                    backgroundColor: d.color,
+                                    opacity: d.stops.length > 0 ? 1 : 0.2,
+                                  }}
+                                />
+                              ))}
+                              {trip.days.length > 7 && (
+                                <span className="text-[10px] text-[#9aa1ad] ml-0.5">
+                                  +{trip.days.length - 7}
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-xs text-[#5f6672] tabular-nums shrink-0">
+                              {trip.places.length} 地点 · {scheduledStops} 站
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Card Footer */}
+                        <div className="px-2.5 pt-2.5 pb-1.5 mt-1 border-t border-[#eceef2] flex items-center justify-between gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            onPress={() => onOpenTrip(trip.id)}
+                            className="text-xs font-semibold text-[#1a6dff] hover:bg-[#1a6dff]/10 rounded-full px-3 gap-1"
+                          >
+                            进入规划
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Button>
+
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              isIconOnly
+                              size="sm"
+                              type="button"
+                              onPress={() => downloadTripJson(trip)}
+                              aria-label="导出此行程的 JSON 文件"
+                              className="text-[#5f6672] hover:text-[#16181d] rounded-full min-w-0"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </Button>
+
+                            <Button
+                              variant="ghost"
+                              isIconOnly
+                              size="sm"
+                              type="button"
+                              onPress={() => onDuplicateTrip(trip)}
+                              aria-label="复制一份行程方案"
+                              className="text-[#5f6672] hover:text-[#16181d] rounded-full min-w-0"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </Button>
+
+                            {isShared ? (
+                              confirmDeleteId === trip.id ? (
+                                <Button
+                                  variant="danger-soft"
+                                  size="sm"
+                                  type="button"
+                                  onPress={() => {
+                                    setConfirmDeleteId(null);
+                                    void onLeaveTrip?.(trip.id);
+                                  }}
+                                  onBlur={() => setConfirmDeleteId(null)}
+                                  className="px-2.5 py-1 bg-[#e11d48]/12 text-[#be123c] text-[11px] font-semibold min-w-0 rounded-full"
+                                >
+                                  确认退出
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  isIconOnly
+                                  size="sm"
+                                  type="button"
+                                  onPress={() => setConfirmDeleteId(trip.id)}
+                                  aria-label="退出协作行程"
+                                  className="text-[#5f6672] hover:text-[#e11d48] rounded-full min-w-0"
+                                >
+                                  <LogOut className="w-3.5 h-3.5" />
+                                </Button>
+                              )
+                            ) : confirmDeleteId === trip.id ? (
+                              <Button
+                                variant="danger-soft"
+                                size="sm"
+                                type="button"
+                                onPress={() => {
+                                  onDeleteTrip(trip.id);
                                   setConfirmDeleteId(null);
-                                  void onLeaveTrip?.(trip.id);
                                 }}
                                 onBlur={() => setConfirmDeleteId(null)}
-                                className="px-2.5 py-1.5 bg-rose-500/15 text-rose-700 text-[11px] font-semibold min-w-0"
+                                className="px-2.5 py-1 bg-[#e11d48]/12 text-[#be123c] text-[11px] font-semibold min-w-0 rounded-full"
                               >
-                                确认退出
+                                确认删
                               </Button>
                             ) : (
-                              <Button variant="secondary" size="sm"
+                              <Button
+                                variant="ghost"
+                                isIconOnly
+                                size="sm"
                                 type="button"
                                 onPress={() => setConfirmDeleteId(trip.id)}
-                                aria-label="退出协作行程"
-                                className="hover:text-rose-600"
+                                aria-label="删除行程"
+                                className="text-[#5f6672] hover:text-[#e11d48] rounded-full min-w-0"
                               >
-                                <LogOut className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </Button>
-                            )
-                          ) : confirmDeleteId === trip.id ? (
-                            <Button variant="danger-soft" size="sm"
-                              type="button"
-                              onPress={() => {
-                                onDeleteTrip(trip.id);
-                                setConfirmDeleteId(null);
-                              }}
-                              onBlur={() => setConfirmDeleteId(null)}
-                              className="px-2.5 py-1.5 bg-rose-500/15 text-rose-700 text-[11px] font-semibold min-w-0"
-                            >
-                              确认删
-                            </Button>
-                          ) : (
-                            <Button variant="secondary" size="sm"
-                              type="button"
-                              onPress={() => setConfirmDeleteId(trip.id)}
-                              aria-label="删除行程"
-                              className="hover:text-rose-600"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </Button>
-                          )}
-                        </>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           </>
         )}
       </main>

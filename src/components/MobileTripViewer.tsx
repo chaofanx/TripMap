@@ -160,7 +160,7 @@ const BigTransportReadCard: React.FC<{
       className={`rounded-xl border p-3 space-y-1.5 backdrop-blur-sm ${
         isTrain
           ? 'bg-violet-50/75 border-violet-200/80'
-          : 'bg-sky-50/75 border-sky-200/80'
+          : 'bg-[#1a6dff]/[0.06] border-[#1a6dff]/18'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -172,17 +172,17 @@ const BigTransportReadCard: React.FC<{
           >
             {label}
           </span>
-          <span className="text-xs font-extrabold text-slate-900 truncate">
+          <span className="text-xs font-extrabold text-[#16181d] truncate">
             {getTransportEmoji(info)}{' '}
             {info.flightNo || getTransportTypeLabel(info)}
           </span>
           {info.airline && (
-            <span className="text-[11px] text-slate-500 truncate">
+            <span className="text-[11px] text-[#5f6672] truncate">
               {info.airline}
             </span>
           )}
         </div>
-        <div className="text-[11px] text-slate-500 shrink-0">
+        <div className="text-[11px] text-[#5f6672] shrink-0">
           {info.date}
           {info.cost ? ` · ¥${info.cost}` : ''}
         </div>
@@ -190,24 +190,24 @@ const BigTransportReadCard: React.FC<{
 
       <div className="flex items-center justify-between gap-2 bg-white/80 rounded-lg px-2.5 py-2">
         <div className="min-w-0">
-          <div className="text-sm font-extrabold text-slate-900 leading-tight">
+          <div className="text-sm font-extrabold text-[#16181d] leading-tight">
             {info.depTime || '--:--'}
           </div>
-          <div className="text-[11px] text-slate-600 truncate">
+          <div className="text-[11px] text-[#5f6672] truncate">
             {info.depAirport || info.depCity}
             {info.depTerminal ? ` ${info.depTerminal}` : ''}
           </div>
         </div>
 
         <div className="text-center px-2 shrink-0">
-          <div className="text-[10px] text-slate-400">
+          <div className="text-[10px] text-[#9aa1ad]">
             {info.durationMinutes > 0 ? formatDuration(info.durationMinutes) : '直达'}
           </div>
-          <div className="text-xs text-slate-400 leading-none">───▶</div>
+          <div className="text-xs text-[#9aa1ad] leading-none">───▶</div>
         </div>
 
         <div className="min-w-0 text-right">
-          <div className="text-sm font-extrabold text-slate-900 leading-tight">
+          <div className="text-sm font-extrabold text-[#16181d] leading-tight">
             {info.arrTime || '--:--'}
             {info.arriveDayDiff ? (
               <span className="text-[10px] text-orange-600 font-bold ml-0.5">
@@ -215,7 +215,7 @@ const BigTransportReadCard: React.FC<{
               </span>
             ) : null}
           </div>
-          <div className="text-[11px] text-slate-600 truncate">
+          <div className="text-[11px] text-[#5f6672] truncate">
             {info.arrAirport || info.arrCity}
             {info.arrTerminal ? ` ${info.arrTerminal}` : ''}
           </div>
@@ -223,7 +223,7 @@ const BigTransportReadCard: React.FC<{
       </div>
 
       {(info.seatInfo || info.note) && (
-        <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+        <div className="text-[11px] text-[#5f6672] flex flex-wrap gap-x-2 gap-y-0.5">
           {info.seatInfo && <span>💺 {info.seatInfo}</span>}
           {info.note && <span>📝 {info.note}</span>}
         </div>
@@ -420,37 +420,37 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       }`}
     >
       {/* Compact Mobile Frosted Header */}
-      <header className="sticky top-0 z-[1000] bg-surface backdrop-blur-xl border-b border-white/75 shadow-surface safe-pt rounded-none border-x-0 border-t-0">
+      <header className="sticky top-0 z-[1000] tripmap-topbar safe-pt rounded-none border-x-0 border-t-0">
         <div className="px-3 h-14 flex items-center justify-between gap-2">
           <Button variant="ghost" isIconOnly size="sm"
             type="button"
             onPress={onBackHome}
             aria-label="返回行程主页"
-            className="w-9 h-9 bg-white/50 active:bg-white/80 text-slate-700 flex items-center justify-center shrink-0 min-w-0"
+            className="w-9 h-9 bg-[#f7f8fa] active:bg-[#eef0f3] text-[#16181d] rounded-full flex items-center justify-center shrink-0 min-w-0"
           >
-            <Home className="w-4 h-4 text-slate-700" />
+            <Home className="w-4 h-4 text-[#16181d]" />
           </Button>
 
           {/* Trip Switcher Button */}
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => setShowTripMenu((v) => !v)}
-            className="flex-1 min-w-0 px-2.5 py-1.5 bg-white/45 active:bg-white/75 flex items-center justify-between gap-1.5 text-left min-w-0"
+            className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#f7f8fa] active:bg-[#eef0f3] rounded-xl flex items-center justify-between gap-1.5 text-left"
           >
             <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-900 truncate leading-tight">
+              <div className="text-xs font-semibold text-[#16181d] truncate leading-tight">
                 {trip.name}
               </div>
-              <div className="text-[10px] text-slate-500 truncate leading-tight mt-0.5">
+              <div className="text-[10px] text-[#5f6672] truncate leading-tight mt-0.5">
                 {citiesLabel} · {trip.days.length}天
               </div>
             </div>
             {trips.length > 1 && (
-              <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+              <ChevronDown className="w-4 h-4 text-[#5f6672] shrink-0" />
             )}
           </Button>
 
-          {offlineBadge || <span className="px-2 py-1 rounded-lg bg-white/50 border border-white/65 text-slate-700 text-[10px] font-semibold shrink-0">
+          {offlineBadge || <span className="px-2.5 py-1 rounded-full bg-[#ff5b36]/10 text-[#ff5b36] text-[10px] font-semibold shrink-0">
             {phase.label}{saving && ' · 同步中'}
           </span>}
         </div>
@@ -463,7 +463,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           onDismiss={() => setShowTripMenu(false)} closeOnBackdrop
           placement="top" className="w-full rounded-2xl p-2 z-[1200] max-h-[60dvh] overflow-y-auto overscroll-contain space-y-1"
         >
-            <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-bold text-slate-500">
+            <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-bold text-[#5f6672]">
               <span>切换行程 ({trips.length})</span>
               <Button variant="ghost" size="sm"
                 type="button"
@@ -487,11 +487,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition cursor-pointer ${
                   t.id === trip.id
                     ? 'bg-orange-500/12 text-orange-900 font-bold'
-                    : 'active:bg-white/60 text-slate-700'
+                    : 'active:bg-white/60 text-[#363b45]'
                 }`}
               >
                 <div className="truncate">{t.name}</div>
-                <div className="text-[10px] text-slate-500 font-normal mt-0.5">
+                <div className="text-[10px] text-[#5f6672] font-normal mt-0.5">
                   📍 {formatTripCitiesLabel(getTripCities(t))} · {t.days.length}天 ·{' '}
                   {t.places.length}处收藏
                 </div>
@@ -527,7 +527,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             onViewPlaceDetail={(p) => setDetailPlace(p)}
           />
           {activeTab === 'map' && !selectedPlaceId && (
-            <Button variant="primary" size="sm" type="button" className="absolute right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[500] bg-slate-900 text-white px-4 py-2.5 text-xs font-bold min-w-0"
+            <Button variant="primary" size="sm" type="button" className="absolute right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[500] bg-[#16181d] text-white px-4 py-2.5 text-xs font-bold min-w-0"
               onPress={() => { onSelectPlace(null); setPicking(!picking); }}>
               {picking ? '轻点地图选址 · 取消' : '＋ 地图选点'}
             </Button>
@@ -712,11 +712,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           className="w-1 h-4 rounded-full shrink-0"
                           style={{ backgroundColor: day.color }}
                         />
-                        <span className="font-bold text-xs text-slate-900 shrink-0">
+                        <span className="font-bold text-xs text-[#16181d] shrink-0">
                           Day {day.dayNumber}
                         </span>
                         <WeatherBadge weather={weatherByDate[day.date]} />
-                        <span className="text-xs font-medium text-slate-700 truncate">
+                        <span className="text-xs font-medium text-[#363b45] truncate">
                           {day.title || '当日行程'}
                         </span>
                       </div>
@@ -729,14 +729,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {day.stops.length > 0 && (
                       <div className="px-3.5 py-2 bg-white/15 border-b border-slate-900/[0.06] text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[11px] text-slate-700 flex items-center gap-1.5">
+                          <span className="font-semibold text-[11px] text-[#363b45] flex items-center gap-1.5">
                             <span
                               className="w-2 h-2 rounded-full shrink-0"
                               style={{ backgroundColor: workload.barColor }}
                             />
                             {workload.badge}
                           </span>
-                          <span className="text-[11px] text-slate-500 font-medium">
+                          <span className="text-[11px] text-[#5f6672] font-medium">
                             玩 {formatDuration(visitMins)} + 路途{' '}
                             {formatDuration(transitMins)}
                           </span>
@@ -763,8 +763,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                               onPress={() => setDetailPlace(tonightHotel)}
                               className="flex items-center gap-1.5 min-w-0 text-left"
                             >
-                              <BedDouble className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                              <span className="text-xs font-semibold text-slate-800 truncate">
+                              <BedDouble className="w-3.5 h-3.5 text-[#5f6672] shrink-0" />
+                              <span className="text-xs font-semibold text-[#16181d] truncate">
                                 当晚住：{tonightHotel.name}
                               </span>
                             </Button>
@@ -772,7 +772,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                               href={buildAmapNavUrl(tonightHotel)}
                               target="_blank"
                               rel="noreferrer"
-                              className="px-2 py-1 rounded-lg bg-white/60 border border-slate-900/10 text-slate-700 text-[10px] font-semibold shrink-0 inline-flex items-center gap-0.5"
+                              className="px-2 py-1 rounded-lg bg-white/60 border border-slate-900/10 text-[#363b45] text-[10px] font-semibold shrink-0 inline-flex items-center gap-0.5"
                             >
                               <Navigation className="w-3 h-3" /> 导航
                             </a>
@@ -796,8 +796,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         )}
 
                         {day.luggageNote && (
-                          <div className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                            <Luggage className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                          <div className="flex items-start gap-1.5 text-[11px] text-[#5f6672]">
+                            <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-0.5" />
                             <span>{day.luggageNote}</span>
                           </div>
                         )}
@@ -807,7 +807,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {/* Stops List */}
                     <div className="p-3 space-y-1">
                       {day.stops.length === 0 ? (
-                        <div className="py-6 text-center text-xs text-slate-400">
+                        <div className="py-6 text-center text-xs text-[#9aa1ad]">
                           当天暂未安排站点
                         </div>
                       ) : (
@@ -840,37 +840,37 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   <div className="flex-1 min-w-0 space-y-1">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       {stop.timeSlot && (
-                                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/60 border border-white/75 text-slate-600 shrink-0">
+                                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/60 border border-white/75 text-[#5f6672] shrink-0">
                                           {stop.timeSlot}
                                         </span>
                                       )}
-                                      <h3 className="text-sm font-semibold text-slate-900 leading-snug inline-flex items-center gap-1.5">
+                                      <h3 className="text-sm font-semibold text-[#16181d] leading-snug inline-flex items-center gap-1.5">
                                         <CategoryIcon category={place.category} className="w-3.5 h-3.5 text-accent shrink-0" />
                                         <span>{place.name}{stop.locked && ' · 已锁定'}</span>
                                       </h3>
                                     </div>
 
                                     {place.address && (
-                                      <p className="text-[11px] text-slate-500 line-clamp-1">
+                                      <p className="text-[11px] text-[#5f6672] line-clamp-1">
                                         {place.address}
                                       </p>
                                     )}
 
-                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500">
+                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#5f6672]">
                                       {mins > 0 && (
                                         <span className="inline-flex items-center gap-1">
-                                          <Clock className="w-3 h-3 text-slate-400" /> 玩 {formatDuration(mins)}
+                                          <Clock className="w-3 h-3 text-[#9aa1ad]" /> 玩 {formatDuration(mins)}
                                         </span>
                                       )}
                                       {place.cost > 0 && (
                                         <span className="inline-flex items-center gap-0.5 tabular-nums">
-                                          <Banknote className="w-3 h-3 text-slate-400" /> ¥{place.cost}
+                                          <Banknote className="w-3 h-3 text-[#9aa1ad]" /> ¥{place.cost}
                                           {place.category === 'hotel' ? '/晚' : ''}
                                         </span>
                                       )}
                                       {place.openingHours && (
                                         <span className="inline-flex items-center gap-1">
-                                          <Clock className="w-3 h-3 text-slate-400" /> {place.openingHours}
+                                          <Clock className="w-3 h-3 text-[#9aa1ad]" /> {place.openingHours}
                                         </span>
                                       )}
                                       {place.images.length > 0 && (
@@ -904,7 +904,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                     )}
 
                                     {place.notes && (
-                                      <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed flex items-start gap-1.5">
+                                      <p className="text-[11px] text-[#5f6672] line-clamp-2 leading-relaxed flex items-start gap-1.5">
                                         <Lightbulb className="w-3 h-3 text-amber-500 shrink-0 mt-0.5" />
                                         <span>{place.notes}</span>
                                       </p>
@@ -955,7 +955,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                     onPress={() => setDetailPlace(place)}
                                     className="flex-1 text-xs gap-1"
                                   >
-                                    <FileText className="w-3.5 h-3.5 text-slate-500" /> 详情
+                                    <FileText className="w-3.5 h-3.5 text-[#5f6672]" /> 详情
                                   </Button>
 
                                   <Button variant="secondary" size="sm"
@@ -963,7 +963,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                     onPress={() => handleLocateOnMap(place.id, day.id)}
                                     className="flex-1 text-xs gap-1"
                                   >
-                                    <MapPin className="w-3.5 h-3.5 text-slate-500" /> 定位
+                                    <MapPin className="w-3.5 h-3.5 text-[#5f6672]" /> 定位
                                   </Button>
 
                                   <a
@@ -989,7 +989,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                         <TransportIcon mode={seg.mode} className="w-3 h-3" />
                                         {TRANSPORT_META[seg.mode].short}
                                       </span>
-                                      <span className="font-medium text-slate-600 tabular-nums">
+                                      <span className="font-medium text-[#5f6672] tabular-nums">
                                         {formatDistance(seg.distanceMeters)} ·{' '}
                                         {formatDuration(seg.durationMinutes)}
                                       </span>
@@ -1000,8 +1000,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       )}
                                     </div>
                                     {(seg.transportNote || seg.autoSummary) && (
-                                      <div className="text-[11px] text-slate-500 leading-snug flex items-center gap-1">
-                                        <StickyNote className="w-3 h-3 text-slate-400 shrink-0" />
+                                      <div className="text-[11px] text-[#5f6672] leading-snug flex items-center gap-1">
+                                        <StickyNote className="w-3 h-3 text-[#9aa1ad] shrink-0" />
                                         <span>{seg.transportNote || seg.autoSummary}</span>
                                       </div>
                                     )}
@@ -1015,7 +1015,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     </div>
 
                     {!!day.alternativeIds?.length && (
-                      <details className="border-t border-slate-200 bg-white/40 px-4 py-3 text-xs text-slate-700">
+                      <details className="border-t border-[#eceef2] bg-white/40 px-4 py-3 text-xs text-[#363b45]">
                         <summary className="font-semibold">当天备选 · {day.alternativeIds.length}</summary>
                         {day.alternativeIds.map(id => (
                           <Button variant="ghost" size="sm" type="button" key={id} className="block w-full pt-3 text-left text-blue-900 min-w-0"
@@ -1071,7 +1071,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               {notice && <p role="status">{notice}</p>}
               {results.map(poi => (
                 <div key={poi.id} className="flex gap-2 items-center border-t border-white/70 pt-3">
-                  <div className="flex-1 min-w-0"><b>{poi.name}</b><p className="truncate text-slate-500">{poi.address}</p></div>
+                  <div className="flex-1 min-w-0"><b>{poi.name}</b><p className="truncate text-[#5f6672]">{poi.address}</p></div>
                   <Button variant="secondary" size="sm" type="button" onPress={async () => {
                     await onAdd(poi, null);
                     setResults(items => items.filter(x => x !== poi));
@@ -1085,13 +1085,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 </div>
               ))}
             </Surface>
-            <h2 className="font-bold text-slate-700 px-1">候选池 · {unscheduledPlaces.length} 处未安排</h2>
-            {unscheduledPlaces.length === 0 && <p className="p-4 text-center text-slate-500">搜索收藏地点，或从行程中移回候选。</p>}
+            <h2 className="font-bold text-[#363b45] px-1">候选池 · {unscheduledPlaces.length} 处未安排</h2>
+            {unscheduledPlaces.length === 0 && <p className="p-4 text-center text-[#5f6672]">搜索收藏地点，或从行程中移回候选。</p>}
             {unscheduledPlaces.map(place => (
               <Surface className="shadow-surface rounded-xl p-3 flex items-center gap-2" key={place.id}>
                 <Button variant="ghost" size="sm" type="button" className="flex-1 min-w-0 text-left" onPress={() => setDetailPlace(place)}>
                   <b>{CATEGORY_META[place.category].emoji} {place.name}</b>
-                  <p className="truncate text-slate-500">{place.address || place.notes}</p>
+                  <p className="truncate text-[#5f6672]">{place.address || place.notes}</p>
                 </Button>
                 <Button variant="ghost" size="sm" type="button" className="py-2 px-1 min-w-0" onPress={() => handleLocateOnMap(place.id, 'all')}>定位</Button>
                 {target && <Button variant="primary" size="sm" type="button" onPress={async () => {
@@ -1109,7 +1109,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           <div className="pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
             <Suspense
               fallback={
-                <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-500">
+                <div className="py-16 flex items-center justify-center gap-2 text-xs text-[#5f6672]">
                   <Loader2 className="w-4 h-4 animate-spin text-accent" />
                   正在加载费用页…
                 </div>
@@ -1175,8 +1175,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       }}
                       className={`w-full min-w-0 h-auto min-h-9 px-2 py-2 rounded-xl text-xs leading-tight font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         active
-                          ? 'bg-slate-900 text-white shadow-xs hover:bg-slate-800'
-                          : 'text-slate-600 hover:bg-white/60'
+                          ? 'bg-[#16181d] text-white shadow-xs hover:bg-[#272b34]'
+                          : 'text-[#5f6672] hover:bg-white/60'
                       }`}
                     >
                       {item.icon}
@@ -1189,7 +1189,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
             <Suspense
               fallback={
-                <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-500">
+                <div className="py-16 flex items-center justify-center gap-2 text-xs text-[#5f6672]">
                   <Loader2 className="w-4 h-4 animate-spin text-accent" />
                   正在加载…
                 </div>
@@ -1237,14 +1237,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 <div className="p-3">
                   <Surface className="shadow-surface rounded-2xl p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <h2 className="text-xs font-bold text-[#16181d] flex items-center gap-1.5">
                         <HotelIcon className="w-4 h-4 text-accent" />
                         住宿安排与候选酒店 ({hotels.length})
                       </h2>
                     </div>
 
                     {hotels.length === 0 ? (
-                      <p className="text-xs text-slate-400">暂无保存的酒店信息</p>
+                      <p className="text-xs text-[#9aa1ad]">暂无保存的酒店信息</p>
                     ) : (
                       <div className="space-y-2.5">
                         {hotels.map((h) => {
@@ -1268,7 +1268,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                                         assignedDays.length > 0
                                           ? 'bg-accent/16 text-accent'
-                                          : 'bg-white/55 border border-white/70 text-slate-500'
+                                          : 'bg-white/55 border border-white/70 text-[#5f6672]'
                                       }`}
                                     >
                                       {assignedDays.length > 0
@@ -1283,11 +1283,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       </span>
                                     )}
                                   </div>
-                                  <div className="text-sm font-semibold text-slate-900 mt-1">
+                                  <div className="text-sm font-semibold text-[#16181d] mt-1">
                                     {h.name}
                                   </div>
                                   {h.address && (
-                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                    <div className="text-[11px] text-[#5f6672] mt-0.5">
                                       {h.address}
                                     </div>
                                   )}
@@ -1296,15 +1296,15 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   <div className="text-sm font-bold text-accent-soft-foreground tabular-nums">
                                     {h.cost ? `¥${h.cost}` : '待定'}
                                   </div>
-                                  <div className="text-[10px] text-slate-400">每晚</div>
+                                  <div className="text-[10px] text-[#9aa1ad]">每晚</div>
                                 </div>
                               </div>
 
                               {coreSpots.length > 0 && m && (
-                                <div className="flex items-center justify-between text-[11px] text-slate-600 bg-white/45 rounded-lg px-2.5 py-1.5 border border-white/65">
+                                <div className="flex items-center justify-between text-[11px] text-[#5f6672] bg-white/45 rounded-lg px-2.5 py-1.5 border border-white/65">
                                   <span>
                                     距必去点平均{' '}
-                                    <strong className="text-slate-800 tabular-nums">
+                                    <strong className="text-[#16181d] tabular-nums">
                                       {formatDistance(m.avgMeters)}
                                     </strong>
                                   </span>
@@ -1388,7 +1388,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               className={`w-full h-auto min-h-[52px] px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] leading-tight font-semibold transition cursor-pointer ${
                 activeTab === id
                   ? 'bg-accent-soft text-accent shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800'
+                  : 'text-[#5f6672] hover:text-[#16181d]'
               }`}
             >
               <Icon className="size-5 m-0" />
@@ -1410,7 +1410,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               setDetailPlace(null);
             }}>编辑地点</Button>
             {/* Grabber & Sheet Header */}
-            <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 shrink-0">
+            <div className="pt-2.5 pb-3 px-4 border-b border-[#f1f3f6] shrink-0">
               <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2.5" />
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -1427,7 +1427,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
                         detailPlace.priority === 'confirmed'
                           ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-600'
+                          : 'bg-[#f1f3f6] text-[#5f6672]'
                       }`}
                     >
                       {detailPlace.priority === 'confirmed' ? '⭐ 必去/已定' : '🤔 备选'}
@@ -1438,12 +1438,12 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       </span>
                     )}
                   </div>
-                  <h2 className="text-lg font-extrabold text-slate-900 mt-1.5 leading-snug">
+                  <h2 className="text-lg font-extrabold text-[#16181d] mt-1.5 leading-snug">
                     {detailPlace.name}
                   </h2>
                   {detailPlace.address && (
-                    <p className="text-xs text-slate-500 mt-0.5 flex items-start gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-[#5f6672] mt-0.5 flex items-start gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-0.5" />
                       <span>{detailPlace.address}</span>
                     </p>
                   )}
@@ -1452,7 +1452,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() => setDetailPlace(null)}
-                  className="p-2 bg-slate-100 text-slate-500 shrink-0 min-w-0"
+                  className="p-2 bg-[#f1f3f6] text-[#5f6672] shrink-0 min-w-0"
                   aria-label="关闭详情"
                 >
                   <X className="w-4 h-4" />
@@ -1468,28 +1468,28 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 detailPlace.openingHours) && (
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {detailPlace.visitMinutes > 0 && (
-                    <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                      <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                    <div className="bg-[#f7f8fa] rounded-xl p-2.5 border border-[#f1f3f6]">
+                      <div className="text-[10px] text-[#9aa1ad] flex items-center gap-1">
                         <Clock className="w-3 h-3" /> 建议停留
                       </div>
-                      <div className="font-bold text-slate-800 mt-0.5">
+                      <div className="font-bold text-[#16181d] mt-0.5">
                         {formatDuration(detailPlace.visitMinutes)}
                       </div>
                     </div>
                   )}
                   {detailPlace.cost > 0 && (
-                    <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                      <div className="text-[10px] text-slate-400">预估费用</div>
-                      <div className="font-bold text-slate-800 mt-0.5">
+                    <div className="bg-[#f7f8fa] rounded-xl p-2.5 border border-[#f1f3f6]">
+                      <div className="text-[10px] text-[#9aa1ad]">预估费用</div>
+                      <div className="font-bold text-[#16181d] mt-0.5">
                         ¥{detailPlace.cost}
                         {detailPlace.category === 'hotel' ? ' / 晚' : ' / 人'}
                       </div>
                     </div>
                   )}
                   {detailPlace.openingHours && (
-                    <div className="col-span-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                      <div className="text-[10px] text-slate-400">营业 / 开放时间</div>
-                      <div className="font-bold text-slate-800 mt-0.5">
+                    <div className="col-span-2 bg-[#f7f8fa] rounded-xl p-2.5 border border-[#f1f3f6]">
+                      <div className="text-[10px] text-[#9aa1ad]">营业 / 开放时间</div>
+                      <div className="font-bold text-[#16181d] mt-0.5">
                         🕒 {detailPlace.openingHours}
                       </div>
                     </div>
@@ -1515,7 +1515,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   <div className="text-xs font-extrabold text-amber-900">
                     💡 攻略贴士 & 避坑备注
                   </div>
-                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-xs text-[#363b45] leading-relaxed whitespace-pre-wrap">
                     {detailPlace.notes}
                   </p>
                 </div>
@@ -1537,10 +1537,10 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               {/* Screenshots Gallery */}
               {detailPlace.images && detailPlace.images.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <div className="text-xs font-extrabold text-[#16181d] flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-orange-500" />
                     攻略截图 ({detailPlace.images.length})
-                    <span className="text-[10px] font-normal text-slate-400">
+                    <span className="text-[10px] font-normal text-[#9aa1ad]">
                       点击查看大图
                     </span>
                   </div>
@@ -1550,7 +1550,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         key={url}
                         type="button"
                         onPress={() => setPreviewImg(url)}
-                        className="w-full h-auto p-0 rounded-xl overflow-hidden bg-slate-50 aspect-[4/3]"
+                        className="w-full h-auto p-0 rounded-xl overflow-hidden bg-[#f7f8fa] aspect-[4/3]"
                       >
                         <img
                           src={url}
@@ -1567,7 +1567,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 !detailPlace.bookingNote &&
                 !detailPlace.sourceUrl &&
                 (!detailPlace.images || detailPlace.images.length === 0) && (
-                  <p className="text-xs text-slate-400 text-center py-4">
+                  <p className="text-xs text-[#9aa1ad] text-center py-4">
                     暂无更多攻略备注与截图
                   </p>
                 )}

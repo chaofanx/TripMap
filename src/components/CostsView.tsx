@@ -40,8 +40,8 @@ export interface CostsViewProps {
 }
 
 const card = 'min-w-0 rounded-3xl p-4 sm:p-5 space-y-4';
-const heading = 'flex items-center gap-2 text-sm font-bold text-slate-900 [&>svg]:size-4 [&>svg]:text-accent';
-const muted = 'text-xs text-slate-500';
+const heading = 'flex items-center gap-2 text-sm font-bold text-[#16181d] [&>svg]:size-4 [&>svg]:text-accent';
+const muted = 'text-xs text-[#5f6672]';
 const CurrencyContext = createContext<Currency>('CNY');
 function useMoney() {
   const prefix = unit(useContext(CurrencyContext));
@@ -90,7 +90,7 @@ function SummaryCards({ trip, total, top, budget, summary }: {
   const usage = estimated ? Math.round(total / estimated * 100) : 0;
   const over = estimated > 0 && total > estimated;
   const pending = summary.transfers.reduce((sum, t) => sum + t.amount, 0);
-  const value = 'text-xl sm:text-2xl font-bold tracking-tight text-slate-900 wrap-anywhere';
+  const value = 'text-xl sm:text-2xl font-bold tracking-tight text-[#16181d] wrap-anywhere';
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <Surface className={`${card} relative overflow-hidden bg-linear-to-br from-sky-50/90 via-white to-cyan-50/50`}>
@@ -153,7 +153,7 @@ function CategoryChart({ stats, total, selected, onSelect }: {
           </PieChart>
           <div className="absolute inset-5 flex flex-col items-center justify-center gap-1 text-center pointer-events-none">
             <span className={muted}>{active?.label ?? '总支出'}</span>
-            <strong className="max-w-full wrap-anywhere text-sm text-slate-900">{money(active?.amount ?? total)}</strong>
+            <strong className="max-w-full wrap-anywhere text-sm text-[#16181d]">{money(active?.amount ?? total)}</strong>
           </div>
         </div>
         <div className="w-full min-w-0 space-y-1">
@@ -182,7 +182,7 @@ function DailyChart({ days }: { days: DailyExpenseStat[] }) {
     <Surface className={`${card} flex flex-col`}>
       <h2 className={heading}><ChartNoAxesColumn />按日支出趋势</h2>
       <div className="flex flex-1 items-end overflow-x-auto">
-        {!days.length && <p className="m-auto text-slate-500">暂无每日支出</p>}
+        {!days.length && <p className="m-auto text-[#5f6672]">暂无每日支出</p>}
         {!!days.length && (
           <div className="h-52 w-full" style={{ minWidth: days.length * 76 }}>
             <ResponsiveContainer>
@@ -227,7 +227,7 @@ function Balances({ summary, myTravelerId }: { summary: SmartSplitSummary; myTra
                   <th className="flex items-center gap-1.5 py-3 pl-1 text-left">
                     <Avatar traveler={traveler} />
                     <div className="min-w-0">
-                      <span className="flex items-center gap-1 font-semibold text-slate-900" title={traveler.name}>
+                      <span className="flex items-center gap-1 font-semibold text-[#16181d]" title={traveler.name}>
                         <span className="max-w-24 truncate">{traveler.name}</span>
                         {isMe && (
                           <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-soft-foreground shrink-0">
@@ -236,7 +236,7 @@ function Balances({ summary, myTravelerId }: { summary: SmartSplitSummary; myTra
                         )}
                       </span>
                       {traveler.note && (
-                        <span className="block max-w-28 truncate text-[10px] font-normal text-slate-400" title={traveler.note}>
+                        <span className="block max-w-28 truncate text-[10px] font-normal text-[#9aa1ad]" title={traveler.note}>
                           {traveler.note}
                         </span>
                       )}
@@ -246,7 +246,7 @@ function Balances({ summary, myTravelerId }: { summary: SmartSplitSummary; myTra
                   <td className="pl-2">{money(consumed)}</td>
                   <td className="pl-2 pr-1">
                     <span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${
-                      net > 0 ? 'bg-emerald-500/10 text-emerald-700' : net < 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-slate-500'
+                      net > 0 ? 'bg-emerald-500/10 text-emerald-700' : net < 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-[#5f6672]'
                     }`}>
                       {net > 0 ? `应收 +${money(net)}` : net < 0 ? `应付 -${money(-net)}` : '已结平'}
                     </span>
@@ -305,7 +305,7 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
           {myTravelerId && toId === myTravelerId ? ' (我)' : ''}
         </span>
       </span>
-      <strong className="text-slate-900">{money(amount)}</strong>
+      <strong className="text-[#16181d]">{money(amount)}</strong>
     </>
   );
   return (
@@ -348,7 +348,7 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
         </div>
       )}
       {!summary.transfers.length && (
-        <p className="flex items-center justify-center gap-1.5 py-6 text-slate-500">
+        <p className="flex items-center justify-center gap-1.5 py-6 text-[#5f6672]">
           <Check className="size-4 text-emerald-600" />{summary.assignedCount ? '已全部结清' : '暂无待结清转账'}
         </p>
       )}
@@ -371,10 +371,10 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
       </div>
       {Boolean(trip.settlements?.length) && (
         <details className="border-t border-slate-900/6 pt-3">
-          <summary className="cursor-pointer text-slate-500">已结清记录 · {trip.settlements?.length} 笔 · {money(summary.settledTotal)}</summary>
+          <summary className="cursor-pointer text-[#5f6672]">已结清记录 · {trip.settlements?.length} 笔 · {money(summary.settledTotal)}</summary>
           {trip.settlements?.slice().sort((a,b) => b.settledAt - a.settledAt).map((s) => (
             <div key={s.id} className="flex items-center gap-2 pt-3">
-              <span className="hidden sm:block text-slate-500">{new Date(s.settledAt).toLocaleDateString('zh-CN')}</span>
+              <span className="hidden sm:block text-[#5f6672]">{new Date(s.settledAt).toLocaleDateString('zh-CN')}</span>
               {transfer(s)}
               <Button type="button" variant="secondary" size="sm" onPress={() => onRemoveSettlement(s.id)}>撤销</Button>
             </div>
@@ -430,7 +430,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
       {stats.length > 0 && (
         <div className="space-y-2">
           <div className={filterRow}>
-            <span className="w-10 text-slate-500">分类</span>
+            <span className="w-10 text-[#5f6672]">分类</span>
             <Pill active={!filters.category} onClick={() => onFilter({ ...filters, category: undefined })}>全部</Pill>
             {stats.map(({ category, label }) => (
               <Pill key={category} active={filters.category === category}
@@ -442,7 +442,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
           {(['payer', 'participant'] as const).map((key) => (
             (key === 'payer' || members.size > 0) && (
               <div key={key} className={filterRow}>
-                <span className="w-10 text-slate-500">{key === 'payer' ? '付款人' : '参与人'}</span>
+                <span className="w-10 text-[#5f6672]">{key === 'payer' ? '付款人' : '参与人'}</span>
                 <Pill active={!filters[key] && !(key === 'payer' && filters.unassigned)}
                   onClick={() => onFilter({ ...filters, [key]: undefined, unassigned: key === 'payer' ? false : filters.unassigned })}>
                   全部
@@ -468,7 +468,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
         </div>
       )}
       {!filtered.length && (
-        <p className="py-8 text-center text-slate-500">{hasFilters ? '没有符合筛选条件的账单' : '还没有账单，点击「记一笔」记录第一笔支出。'}</p>
+        <p className="py-8 text-center text-[#5f6672]">{hasFilters ? '没有符合筛选条件的账单' : '还没有账单，点击「记一笔」记录第一笔支出。'}</p>
       )}
       {groups.map((group) => (
         <div key={group.groupKey} className="overflow-hidden rounded-2xl border border-white/75 bg-white/30">
@@ -493,8 +493,8 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
                     </span>
                     <span className="flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-slate-900">{e.note || place || meta.label}</span>
-                        <span className="block truncate text-[11px] text-slate-500">{e.time} · {meta.label}{place && e.note && ` · ${place}`}</span>
+                        <span className="block truncate font-semibold text-[#16181d]">{e.note || place || meta.label}</span>
+                        <span className="block truncate text-[11px] text-[#5f6672]">{e.time} · {meta.label}{place && e.note && ` · ${place}`}</span>
                       </span>
                       {payer ? (
                         <span className="inline-flex max-w-full w-fit items-center gap-1 rounded-full bg-white/60 pr-2 text-[11px]">
@@ -506,10 +506,10 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
                         </span>
                       ) : <span className="text-[11px] text-amber-700">未指定付款人</span>}
                     </span>
-                    <strong className="sm:min-w-24 text-right text-sm text-slate-900">
+                    <strong className="sm:min-w-24 text-right text-sm text-[#16181d]">
                       {money(settlementAmount(e, trip.exchange))}
                       {((e.fx?.currency ?? 'CNY') !== (trip.exchange?.currency ?? 'CNY') || e.settled) && (
-                        <span className="block text-xs font-normal text-slate-500">
+                        <span className="block text-xs font-normal text-[#5f6672]">
                           {(e.fx?.currency ?? 'CNY') !== (trip.exchange?.currency ?? 'CNY') && (
                             <>{unit(e.fx?.currency)}{formatMoney(e.amount)}</>
                           )}
@@ -561,10 +561,10 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
         return (
           <div key={section.label} className="rounded-2xl bg-white/40 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-bold text-slate-900">{section.label}</h3>
+              <h3 className="font-bold text-[#16181d]">{section.label}</h3>
               <span>预估 {money(section.total)} · 实际 {money(actual)}</span>
             </div>
-            {!section.lines.length && <p className="pt-2 text-slate-500">暂无预估项目</p>}
+            {!section.lines.length && <p className="pt-2 text-[#5f6672]">暂无预估项目</p>}
             {section.lines.map((line) => (
               <div key={line.key} className="mt-2 flex items-center gap-2 border-t border-slate-900/6 pt-2">
                 <span className="flex-1 wrap-anywhere">{line.label}</span>
@@ -651,11 +651,11 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
   };
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto text-xs text-slate-700 tabular-nums">
+    <div className="h-full min-h-0 overflow-y-auto text-xs text-[#363b45] tabular-nums">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <Surface className={card}>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="mr-auto text-xl font-bold tracking-tight text-slate-900">行程费用与智能分账</h1>
+            <h1 className="mr-auto text-xl font-bold tracking-tight text-[#16181d]">行程费用与智能分账</h1>
             <div className="flex gap-1 rounded-full border border-white/70 bg-white/30 p-1">
               <Pill active={!estimate} onClick={() => showLedger(filters)}>实际账本</Pill>
               <Pill active={estimate} onClick={() => { setEstimate(true); showDetails(); }}>预算预估对比</Pill>
@@ -695,10 +695,10 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
               <div className="flex items-center gap-2">
                 <CalendarCheck2 className="size-4 text-accent shrink-0" />
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-bold text-[#16181d]">
                     有 {unrecordedBookings.length} 笔「已预订」费用尚未计入实际账单（合计 {money(unrecordedBookingsTotal)}）
                   </h2>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-[#5f6672]">
                     一键入账将自动记入账单并{trip.travelers?.length ? '默认按全员AA均摊（入账后可点击修改付款人）' : '汇总到支出统计'}
                   </p>
                 </div>
@@ -726,7 +726,7 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
                   key={b.id}
                   className="inline-flex items-center gap-2 rounded-2xl border border-white/80 bg-white/70 px-3 py-1.5 text-xs"
                 >
-                  <span className="max-w-44 truncate font-semibold text-slate-800">{b.title}</span>
+                  <span className="max-w-44 truncate font-semibold text-[#16181d]">{b.title}</span>
                   <strong className="text-accent-soft-foreground">{money(converted(b.cost || 0, cnyRate))}</strong>
                   <Button variant="ghost" size="sm"
                     type="button"

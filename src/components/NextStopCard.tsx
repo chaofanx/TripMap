@@ -31,7 +31,7 @@ export function NextStopCard(props: Props) {
   }, []);
   const day = nextStopDay(trip.days, focusedDayId, now);
   if (!day) return (
-    <Surface className="shadow-surface rounded-2xl p-4 text-sm text-slate-700">
+    <Surface className="shadow-surface rounded-2xl p-4 text-sm text-[#363b45]">
       {trip.days.length ? '今天不在行程日期内。请在上方选择行程日，查看下一站。' : '暂无行程安排'}
     </Surface>
   );
@@ -48,7 +48,7 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
   const previous = day.stops[index - 1];
   const leg = previous && day.segments[`${previous.id}__${stop.id}`];
   return (
-    <Surface className="shadow-surface rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
+    <Surface className="shadow-surface rounded-2xl p-4 space-y-2.5 text-xs text-[#363b45]">
       <div className="flex items-center gap-2">
         <strong className="mr-auto text-accent-soft-foreground">{preview ? '路书预览' : '下一站'} · D{day.dayNumber} {day.date}</strong>
         <span>同行 {arrived.size}/{day.stops.length}</span>
@@ -73,7 +73,7 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
             <p className="rounded-lg bg-amber-50 p-2 text-amber-900">预约提醒 · {place.bookingNote || '需提前预约'}</p>
           )}
           <div className="flex gap-2">
-            {place && <a className="bg-default hover:bg-default-hover border border-white/75 text-slate-800 flex flex-1 items-center justify-center gap-1 rounded-full py-2.5 transition"
+            {place && <a className="bg-default hover:bg-default-hover border border-white/75 text-[#16181d] flex flex-1 items-center justify-center gap-1 rounded-full py-2.5 transition"
               href={navigationUrl(place)} target="_blank" rel="noreferrer">
               <Navigation className="h-3.5 w-3.5" /> 高德导航
             </a>}

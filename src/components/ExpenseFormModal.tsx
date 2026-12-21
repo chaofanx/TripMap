@@ -141,10 +141,10 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
     onChange({ shares: { ...draft.shares, [id]: value } });
 
   return (
-    <section className="space-y-2.5 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-slate-700">
+    <section className="space-y-2.5 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-[#363b45]">
       <h2 className="font-semibold">付款人与分摊</h2>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-slate-500">付款人</span>
+        <span className="text-[#5f6672]">付款人</span>
         {legacy && (
           <Button type="button" aria-pressed={!paidBy} variant={!paidBy ? 'primary' : 'secondary'} size="sm"
             onPress={() => onChange({ payer: '' })}>不指定</Button>
@@ -161,7 +161,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
         ))}
       </div>
       {!paidBy ? (
-        <p className="text-[11px] text-slate-500">未指定付款人的账单不计入智能分账。</p>
+        <p className="text-[11px] text-[#5f6672]">未指定付款人的账单不计入智能分账。</p>
       ) : (
         <>
           <fieldset className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1 text-[11px]">
@@ -175,7 +175,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
           </fieldset>
           {mode === 'equal' || mode === 'personal' ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-slate-500">{mode === 'equal' ? '参与人' : '受益人'}</span>
+              <span className="text-[#5f6672]">{mode === 'equal' ? '参与人' : '受益人'}</span>
               {members.map(({ id, name }) => {
                 const selected = mode === 'equal' ? participants.includes(id) : beneficiary === id;
                 return (
@@ -564,11 +564,11 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               <div>
                 <h1
                   id={titleId}
-                  className="text-base font-bold text-slate-900 leading-tight"
+                  className="text-base font-bold text-[#16181d] leading-tight"
                 >
                   {isEditing ? '编辑账单' : '记一笔'}
                 </h1>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#5f6672]">
                   按 {settlement} 结算 · 分摊金额按支出币种填写
                 </p>
               </div>
@@ -579,7 +579,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               onPress={onClose}
               isDisabled={saving}
               aria-label="关闭记账窗口"
-              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
+              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -602,14 +602,14 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     onPress={() => receiptInput.current?.click()}>
                     <ScanLine size={16} />{reading ? '识别中…' : '识图填单'}
                   </Button>
-                  <span className="text-xs text-slate-500">选图或粘贴小票交给模型识别，核对后保存</span>
+                  <span className="text-xs text-[#5f6672]">选图或粘贴小票交给模型识别，核对后保存</span>
                 </div>
               )}
               {/* Amount Input */}
               <div className="space-y-1.5">
                 <label
                   htmlFor={`${titleId}-amount`}
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-[#363b45]"
                 >
                   支出金额
                 </label>
@@ -632,7 +632,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   />
                 </div>
                 {currency !== settlement && (
-                  <div className="space-y-2 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-slate-600">
+                  <div className="space-y-2 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-[#5f6672]">
                     <div aria-live="polite">
                       {needsRate ? rateError ? (
                         <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
@@ -644,19 +644,19 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     </div>
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <label htmlFor={`${titleId}-settled`} className="font-semibold text-slate-700">
+                        <label htmlFor={`${titleId}-settled`} className="font-semibold text-[#363b45]">
                           实际结算金额（{settlement}，选填）
                         </label>
                         {hasSettledInput && (
                           <Button variant="ghost" size="sm" type="button"
-                            className="h-auto px-1.5 py-0.5 text-[11px] text-slate-500 hover:text-slate-800"
+                            className="h-auto px-1.5 py-0.5 text-[11px] text-[#5f6672] hover:text-[#16181d]"
                             onPress={() => setSettledText('')}>
                             清除
                           </Button>
                         )}
                       </div>
                       <div className="flex items-center gap-2 rounded-xl bg-white/75 px-3 py-1.5 border border-white/80 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgba(25,119,218,0.14)] transition">
-                        <span className="text-xs font-semibold text-slate-500 select-none shrink-0">
+                        <span className="text-xs font-semibold text-[#5f6672] select-none shrink-0">
                           {unit(settlement).trim()}
                         </span>
                         <Input
@@ -698,7 +698,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
               {/* Category Grid */}
               <div className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-700">
+                <span className="block text-xs font-semibold text-[#363b45]">
                   消费分类
                 </span>
                 <div className="grid grid-cols-4 gap-2">
@@ -718,7 +718,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                         className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
                           selected
                             ? 'shadow-sm'
-                            : 'bg-white/45 border-white/70 text-slate-600 hover:bg-white/70'
+                            : 'bg-white/45 border-white/70 text-[#5f6672] hover:bg-white/70'
                         }`}
                         style={
                           selected
@@ -759,13 +759,13 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               {/* Custom Emoji Picker for 'other' category */}
               {category === 'other' && (
                 <div className="space-y-1.5 bg-white/35 border border-white/65 rounded-2xl p-3">
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 font-medium">
+                  <div className="flex items-center justify-between text-[11px] text-[#5f6672] font-medium">
                     <span>可选自定义图标（仅「其他」分类）</span>
                     {customIcon && (
                       <Button variant="ghost" size="sm"
                         type="button"
                         onPress={() => setCustomIcon('')}
-                        className="text-slate-400 hover:text-slate-700"
+                        className="text-[#9aa1ad] hover:text-[#363b45]"
                       >
                         恢复默认
                       </Button>
@@ -805,7 +805,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
               {/* Date & Time */}
               <div className="space-y-2">
-                <span className="block text-xs font-semibold text-slate-700">
+                <span className="block text-xs font-semibold text-[#363b45]">
                   日期与时间
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -837,8 +837,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <label htmlFor={`${titleId}-date`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
-                    <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <label htmlFor={`${titleId}-date`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-[#363b45]">
+                    <CalendarDays className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
                     <Input
                       id={`${titleId}-date`} aria-label="支出日期"
                       type="date"
@@ -847,8 +847,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                       className="w-full min-w-0 text-xs font-medium"
                     />
                   </label>
-                  <label htmlFor={`${titleId}-time`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
-                    <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <label htmlFor={`${titleId}-time`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-[#363b45]">
+                    <Clock className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
                     <Input
                       id={`${titleId}-time`} aria-label="支出时间"
                       type="time"
@@ -865,7 +865,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 <div className="min-w-0 space-y-1">
                   <label
                     htmlFor={`${titleId}-day`}
-                    className="block text-[11px] font-semibold text-slate-600"
+                    className="block text-[11px] font-semibold text-[#5f6672]"
                   >
                     归属行程天（选填）
                   </label>
@@ -889,9 +889,9 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 <div className="min-w-0 space-y-1">
                   <label
                     htmlFor={`${titleId}-place`}
-                    className="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1"
+                    className="text-[11px] font-semibold text-[#5f6672] inline-flex items-center gap-1"
                   >
-                    <MapPin className="w-3 h-3 text-slate-400" />
+                    <MapPin className="w-3 h-3 text-[#9aa1ad]" />
                     关联地点（选填）
                   </label>
                   <TripSelect aria-label="关联地点"
@@ -914,9 +914,9 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               <div className="space-y-1.5">
                 <label
                   htmlFor={`${titleId}-note`}
-                  className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-[#363b45] inline-flex items-center gap-1"
                 >
-                  <StickyNote className="w-3.5 h-3.5 text-slate-400" />
+                  <StickyNote className="w-3.5 h-3.5 text-[#9aa1ad]" />
                   备注说明（选填）
                 </label>
                 <Input

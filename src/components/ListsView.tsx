@@ -22,7 +22,7 @@ export interface ListsViewProps {
 
 const input = 'min-w-0 text-sm';
 const remove =
-  'shrink-0 rounded-full p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700';
+  'shrink-0 rounded-full p-1.5 text-[#5f6672] hover:bg-rose-50 hover:text-rose-700';
 
 function newItem(text: string, quantity?: string, assigneeId?: string): TripChecklistItem {
   return {
@@ -53,7 +53,7 @@ function EditableText({
         aria-label={`${label} ${value}`}
         className={
           'min-w-0 h-auto flex-1 rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-white/50 ' +
-          (done ? 'text-slate-500 line-through' : '')
+          (done ? 'text-[#5f6672] line-through' : '')
         }
         onPress={() => setEditing(true)}
       >
@@ -153,7 +153,7 @@ function GroupCard({
           <span className="mr-auto">删除分组及全部条目？</span>
           <Button variant="ghost" size="sm"
             type="button"
-            className="p-1 text-slate-600 min-w-0"
+            className="p-1 text-[#5f6672] min-w-0"
             onPress={() => setConfirm(false)}
           >
             取消
@@ -190,7 +190,7 @@ function GroupCard({
               {item.quantity && (
                 <span
                   title={item.quantity}
-                  className="max-w-14 truncate rounded-md bg-white/60 px-1 text-xs text-slate-600"
+                  className="max-w-14 truncate rounded-md bg-white/60 px-1 text-xs text-[#5f6672]"
                 >
                   ×{item.quantity}
                 </span>
@@ -226,7 +226,7 @@ function GroupCard({
         })}
       </ul>
       {!visible.length && (
-        <p className="py-2 text-center text-xs text-slate-500">
+        <p className="py-2 text-center text-xs text-[#5f6672]">
           {onlyMine
             ? done
               ? '本组指派给我的条目已全部完成'
@@ -237,7 +237,7 @@ function GroupCard({
         </p>
       )}
       {full ? (
-        <p className="text-xs text-slate-500">本组已达 500 项上限</p>
+        <p className="text-xs text-[#5f6672]">本组已达 500 项上限</p>
       ) : (
         <form
           className="flex items-center gap-2"
@@ -364,7 +364,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto text-sm text-slate-800">
+    <div className="h-full min-h-0 overflow-y-auto text-sm text-[#16181d]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold">
@@ -396,7 +396,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
               <h2 className="font-bold">
                 推荐清单预览
                 {totalCount > 0 && (
-                  <span className="ml-2 text-xs font-normal text-slate-500 tabular-nums">
+                  <span className="ml-2 text-xs font-normal text-[#5f6672] tabular-nums">
                     已选 {selectedCount} / {totalCount} 项
                   </span>
                 )}
@@ -418,12 +418,12 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-semibold">
                       {group.icon} {group.title}
-                      <span className="ml-1.5 text-xs font-normal text-slate-500 tabular-nums">
+                      <span className="ml-1.5 text-xs font-normal text-[#5f6672] tabular-nums">
                         {groupSelected}/{group.items.length}
                       </span>
                     </h3>
                     <Button size="sm" variant="ghost" type="button"
-                      className="h-auto px-2 py-0.5 text-xs text-slate-600 hover:text-slate-900"
+                      className="h-auto px-2 py-0.5 text-xs text-[#5f6672] hover:text-[#16181d]"
                       onPress={() => toggleGroup(group.title, group.items, !allChecked)}>
                       {allChecked ? '取消本组' : '全选本组'}
                     </Button>
@@ -448,7 +448,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                 </div>
               );
             })}
-            <p className="text-xs text-slate-500" aria-live="polite">
+            <p className="text-xs text-[#5f6672]" aria-live="polite">
               {totalCount
                 ? '已自动排除重复项，可点击单项取消不需要的条目；确认后追加，保留原有勾选和指派。'
                 : '没有可追加的条目，推荐项已存在或分组已满。'}
@@ -470,7 +470,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
         <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
           <div className="flex flex-wrap items-center gap-3">
             <strong className="text-xl text-[#2C4A76] tabular-nums">{percent}%</strong>
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-[#5f6672]">
               {effectiveOnlyMine ? '指派给我：' : ''}已完成 {done} / {items.length} 项
             </span>
             <div className="ml-auto flex flex-wrap items-center gap-3">
@@ -500,7 +500,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
             aria-label="清单完成进度"
             value={done}
             max={items.length || 1}
-            className="block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent accent-accent"
+            className="block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#e8ebf0] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent accent-accent"
           />
         </Surface>
         {creating && !full && (
@@ -551,11 +551,11 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
             </form>
           </Surface>
         )}
-        {full && <p className="text-xs text-slate-500">已达 100 个分组上限</p>}
+        {full && <p className="text-xs text-[#5f6672]">已达 100 个分组上限</p>}
         {!groups.length && !creating && !suggestions && (
           <div className="rounded-3xl border border-dashed border-accent/40 bg-white/30 px-4 py-10 text-center">
             <h2 className="font-bold">从第一份旅行清单开始</h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-[#5f6672]">
               根据行程生成推荐清单，预览后添加，或新建自己的分组。
             </p>
           </div>

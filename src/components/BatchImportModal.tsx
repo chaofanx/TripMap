@@ -63,7 +63,7 @@ interface CandidateRow {
   chosenOptionId: string;
 }
 
-const card = 'rounded-2xl border border-white/80 bg-white/55 p-3 text-sm text-slate-700 shadow-2xs backdrop-blur-md';
+const card = 'rounded-2xl border border-white/80 bg-white/55 p-3 text-sm text-[#363b45] shadow-2xs backdrop-blur-md';
 const categories = { hotel: '住宿', ticket: '门票', restaurant: '餐厅', transport: '交通', activity: '活动', other: '其他' };
 
 function Tick({ checked, onChange, children }: {
@@ -335,12 +335,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     >
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-[#363b45]">
               <Sparkles className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">AI 智能导入（文本 / 截图）</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-base font-bold text-[#16181d]">AI 智能导入（文本 / 截图）</h2>
+              <p className="text-xs text-[#5f6672]">
                 目的地范围：{cities.join(' · ')} · 地点、交通与预订
               </p>
             </div>
@@ -349,7 +349,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
             type="button"
             isDisabled={Boolean(busy)} aria-label="关闭"
             onPress={onClose}
-            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
+            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -366,7 +366,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   className={`h-7 px-2.5 rounded-lg font-bold transition cursor-pointer ${
                     scopeCity === 'all'
                       ? 'bg-accent text-white hover:bg-[#3B5D8F]'
-                      : 'bg-white/75 text-slate-700 border border-white/80 hover:bg-white'
+                      : 'bg-white/75 text-[#363b45] border border-white/80 hover:bg-white'
                   }`}
                 >
                   全部 {cities.length} 城智能联搜
@@ -379,7 +379,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                     className={`h-7 px-2.5 rounded-lg font-bold transition cursor-pointer ${
                       scopeCity === c
                         ? 'bg-accent text-white hover:bg-[#3B5D8F]'
-                        : 'bg-white/75 text-slate-700 border border-white/80 hover:bg-white'
+                        : 'bg-white/75 text-[#363b45] border border-white/80 hover:bg-white'
                     }`}
                   >
                     仅 {c}
@@ -399,7 +399,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               }} />
               <Button variant="secondary" size="sm" isDisabled={images.length >= 3}
                 onPress={() => fileInput.current?.click()}><ImagePlus size={15} />选择截图 · {images.length}/3</Button>
-              <p className="mt-2 text-xs text-slate-500">可拖入或直接粘贴截图，最多 3 张</p>
+              <p className="mt-2 text-xs text-[#5f6672]">可拖入或直接粘贴截图，最多 3 张</p>
               <div className="flex justify-center gap-2">
                 {images.map((url, i) => (
                   <Button key={url} variant="ghost" className="mt-2 h-20" aria-label={`移除截图 ${i + 1}`}
@@ -425,7 +425,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   </div>
                   <p className="mt-1 text-xs">{leg.depLocation} {leg.depTime} → {leg.arrLocation} {leg.arrTime} {leg.seatInfo}</p>
                   {leg.cost != null && <p className="mt-1 text-xs">¥{leg.cost}</p>}
-                  {leg.note && <p className="mt-1 text-xs text-slate-500">{leg.note}</p>}
+                  {leg.note && <p className="mt-1 text-xs text-[#5f6672]">{leg.note}</p>}
                 </div>
               ))}
             </section>}
@@ -458,8 +458,8 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               })}
             </section>}
             <h3 className="text-sm font-bold text-accent-soft-foreground">攻略地点</h3>
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div className="flex items-center gap-2 text-xs text-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f7f8fa] p-3 rounded-xl border border-[#eceef2]">
+              <div className="flex items-center gap-2 text-xs text-[#363b45]">
                 <span className="font-semibold">
                   共提取 {rows.length} 个地点，已匹配坐标 {matchedSelectedCount} 个
                 </span>
@@ -482,7 +482,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   onPress={handleAddManualRow}
-                  className="px-2.5 py-1.5 bg-slate-800 text-white text-xs hover:bg-slate-900 flex items-center gap-1 min-w-0"
+                  className="px-2.5 py-1.5 bg-[#272b34] text-white text-xs hover:bg-[#16181d] flex items-center gap-1 min-w-0"
                 >
                   <Plus className="w-3.5 h-3.5" /> 添加
                 </Button>
@@ -499,8 +499,8 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                     key={row.rowId}
                     className={`p-3 rounded-xl border transition ${
                       row.selected
-                        ? 'bg-white border-slate-200 shadow-2xs'
-                        : 'bg-slate-50 border-slate-200/60 opacity-60'
+                        ? 'bg-white border-[#eceef2] shadow-2xs'
+                        : 'bg-[#f7f8fa] border-slate-200/60 opacity-60'
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">
@@ -570,7 +570,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                               row.targetCity
                             )
                           }
-                          className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 min-w-0"
+                          className="p-1.5 text-[#5f6672] hover:text-rose-600 hover:bg-rose-50 min-w-0"
                         >
                           <Search className="w-3.5 h-3.5" />
                         </Button>
@@ -621,7 +621,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
                       <div className="flex-1 min-w-[80%] sm:min-w-[190px]">
                         {row.searching ? (
-                          <span className="text-xs text-slate-400 inline-flex items-center gap-1">
+                          <span className="text-xs text-[#9aa1ad] inline-flex items-center gap-1">
                             <Loader2 className="w-3.5 h-3.5 animate-spin" /> 搜索坐标中...
                           </span>
                         ) : row.options.length > 0 ? (
@@ -668,14 +668,14 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             prev.filter((r) => r.rowId !== row.rowId)
                           )
                         }
-                        className="p-1 text-slate-400 hover:text-red-500 min-w-0"
+                        className="p-1 text-[#9aa1ad] hover:text-red-500 min-w-0"
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>
 
                     {row.info && (
-                      <p className="mt-1.5 pl-6 text-xs text-slate-500">
+                      <p className="mt-1.5 pl-6 text-xs text-[#5f6672]">
                         {[
                           row.info.visitMinutes && `停留 ${row.info.visitMinutes} 分钟`,
                           row.info.cost != null && `¥${row.info.cost}`,
@@ -695,17 +695,17 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
         {error && <p role="alert" className="px-5 py-2 text-xs text-rose-700">{error}</p>}
         {busy && <p role="status" className="px-5 py-2 text-xs text-accent-soft-foreground">{busy}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-slate-50 border-t border-slate-200 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-[#f7f8fa] border-t border-[#eceef2] shrink-0">
           {step === 'paste' ? (
             <>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-[#5f6672]">
                 内容将交给配置的模型识别，仅勾选附件时保存截图。
               </span>
               <div className="flex gap-2.5">
                 <Button variant="ghost" size="sm"
                   type="button"
                   isDisabled={Boolean(busy)} onPress={onClose}
-                  className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200/70 min-w-0"
+                  className="px-4 py-2 text-sm text-[#5f6672] hover:bg-slate-200/70 min-w-0"
                 >
                   取消
                 </Button>
@@ -725,7 +725,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   isDisabled={Boolean(busy) || batchSearching} onPress={() => { setStep('paste'); setError(''); }}
-                  className="text-slate-600 hover:text-slate-900 underline mr-2"
+                  className="text-[#5f6672] hover:text-[#16181d] underline mr-2"
                 >
                   ← 返回修改
                 </Button>

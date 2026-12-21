@@ -44,7 +44,7 @@ const categories: Record<BookingCategory, string> = {
 const statuses = {
   pending: { label: '待预订', style: 'bg-amber-100/75 text-amber-900', next: 'booked' },
   booked: { label: '已预订', style: 'bg-emerald-100/75 text-emerald-800', next: 'cancelled' },
-  cancelled: { label: '已取消', style: 'bg-slate-200/75 text-slate-600', next: 'pending' },
+  cancelled: { label: '已取消', style: 'bg-slate-200/75 text-[#5f6672]', next: 'pending' },
 } as const;
 const statusKeys = Object.keys(statuses) as BookingStatus[];
 const input = 'w-full min-w-0 text-sm';
@@ -330,7 +330,7 @@ function BookingEditor({
     <Modal title="预订详情" onDismiss={close} className="max-w-[38rem]">
       <Surface className="shadow-surface max-h-[90dvh] overflow-y-auto rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0">
         <form
-          className="space-y-4 p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-xs text-slate-700"
+          className="space-y-4 p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-xs text-[#363b45]"
           onPaste={(e) => {
             const files = Array.from(e.clipboardData.files).filter((file) =>
               file.type.startsWith('image/')
@@ -478,7 +478,7 @@ function BookingEditor({
             remove={(url) => update({ images: draft.images?.filter((image) => image !== url) })}
           />
           {canAutoRecord && (
-            <Checkbox className="flex items-center gap-2 rounded-2xl border border-accent/20 bg-accent/[0.06] px-3.5 py-2.5 text-xs text-slate-700 cursor-pointer"
+            <Checkbox className="flex items-center gap-2 rounded-2xl border border-accent/20 bg-accent/[0.06] px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
               isSelected={syncExpense}
               onChange={selected => setSyncExpense(selected)}
             >
@@ -612,7 +612,7 @@ export const BookingsView = ({
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto text-sm text-slate-800">
+    <div className="h-full min-h-0 overflow-y-auto text-sm text-[#16181d]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-xl font-bold">
@@ -658,7 +658,7 @@ export const BookingsView = ({
                   : `同步 ${unrecordedBooked.length} 笔已订费用入账 (¥${formatMoney(unrecordedTotal)})`}
               </Button>
             )}
-            <div className="text-xs text-slate-500">
+            <div className="text-xs text-[#5f6672]">
               预订总额（不含已取消）{' '}
               <strong className="text-lg text-[#2C4A76]">¥{formatMoney(total)}</strong>
             </div>
@@ -683,11 +683,11 @@ export const BookingsView = ({
                     <strong>
                       {categories[item.category]} · {item.title}
                     </strong>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-[#5f6672]">
                       {schedule(item)} {item.cost != null && ` · ¥${formatMoney(item.cost)}`}
                     </p>
                     {item.note && (
-                      <p className="line-clamp-2 text-xs text-slate-500">{item.note}</p>
+                      <p className="line-clamp-2 text-xs text-[#5f6672]">{item.note}</p>
                     )}
                     <div className="mt-auto flex flex-wrap items-center gap-3">
                       <Button variant="primary" size="sm"
@@ -768,7 +768,7 @@ export const BookingsView = ({
             </TripSelect>
           </div>
           {!visible.length && (
-            <p className="rounded-2xl border border-dashed border-slate-400/50 p-8 text-center text-slate-500">
+            <p className="rounded-2xl border border-dashed border-slate-400/50 p-8 text-center text-[#5f6672]">
               {bookings.length
                 ? '没有符合筛选条件的预订'
                 : '暂无预订，可新建预订或从行程中转入。'}
@@ -814,7 +814,7 @@ export const BookingsView = ({
                       </Button>
                     </div>
                   )}
-                  <div className="space-y-1 text-xs text-slate-600">
+                  <div className="space-y-1 text-xs text-[#5f6672]">
                     <p>
                       {schedule(item)} {day && ` · 第 ${day.dayNumber} 天`}
                     </p>
@@ -835,7 +835,7 @@ export const BookingsView = ({
                     )}
                   </div>
                   {item.note && (
-                    <p className="whitespace-pre-wrap text-xs text-slate-600">{item.note}</p>
+                    <p className="whitespace-pre-wrap text-xs text-[#5f6672]">{item.note}</p>
                   )}
                   <Vouchers images={item.images} />
                   <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-slate-900/5 pt-3">

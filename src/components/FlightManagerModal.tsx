@@ -339,7 +339,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
       ? 'bg-violet-50 border-b border-violet-100'
       : 'bg-purple-50 border-b border-purple-100'
     : direction === 'outbound'
-    ? 'bg-sky-50 border-b border-sky-100'
+    ? 'bg-[#1a6dff]/[0.07] border-b border-sky-100'
     : 'bg-indigo-50 border-b border-indigo-100';
 
   const titleLabel =
@@ -352,7 +352,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
       : '返程航班';
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+    <div className="bg-white rounded-2xl border border-[#eceef2] overflow-hidden shadow-2xs">
       {/* Header */}
       <div
         className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${headerBg}`}
@@ -365,24 +365,24 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
           ) : (
             <PlaneLanding className="w-4 h-4 text-indigo-600" />
           )}
-          <span className="text-sm font-extrabold text-slate-900">
+          <span className="text-sm font-extrabold text-[#16181d]">
             {titleLabel}
           </span>
-          <span className="text-xs text-slate-500 font-medium">
+          <span className="text-xs text-[#5f6672] font-medium">
             ({defaultDepCity} → {defaultArrCity})
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           {/* Per-leg Flight / Train Mode Switcher */}
-          <div className="inline-flex rounded-lg bg-white/90 border border-slate-200 p-0.5 text-[11px] font-bold">
+          <div className="inline-flex rounded-lg bg-white/90 border border-[#eceef2] p-0.5 text-[11px] font-bold">
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => handleSwitchMode('flight')}
               className={`px-2 py-0.5 rounded-md transition inline-flex items-center gap-1 cursor-pointer ${
                 !isTrain
                   ? 'bg-sky-600 text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-[#5f6672] hover:text-[#16181d]'
               }`}
             >
               ✈️ 飞机
@@ -393,7 +393,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
               className={`px-2 py-0.5 rounded-md transition inline-flex items-center gap-1 cursor-pointer ${
                 isTrain
                   ? 'bg-violet-600 text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  : 'text-[#5f6672] hover:text-[#16181d]'
               }`}
             >
               🚄 火车/高铁
@@ -420,7 +420,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 setQueryInput('');
                 setFeedback(null);
               }}
-              className="p-1 text-slate-400 hover:text-red-500 min-w-0"
+              className="p-1 text-[#9aa1ad] hover:text-red-500 min-w-0"
               aria-label="清空此程大交通"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -447,7 +447,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 ? '输入车次号（如 G1654 / D3135）或直接粘贴 12306 / 携程火车票短信...'
                 : '输入航班号（如 MU5655 / HO1111）或直接粘贴携程/航旅纵横机票短信...'
             }
-            className={`flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 ${
+            className={`flex-1 px-3 py-2 text-xs border border-[#dde1e8] rounded-xl focus:outline-none focus:ring-2 ${
               isTrain ? 'focus:ring-violet-500' : 'focus:ring-sky-500'
             }`}
           />
@@ -455,7 +455,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             type="button"
             isDisabled={lookingUp || !queryInput.trim()}
             onPress={() => void handleLookup()}
-            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 min-w-0"
+            className="px-4 py-2 bg-[#16181d] hover:bg-[#272b34] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 min-w-0"
           >
             {lookingUp ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -468,7 +468,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => updateField({})}
-              className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shrink-0 min-w-0"
+              className="px-3 py-2 bg-white hover:bg-[#f7f8fa] text-[#363b45] text-xs font-semibold shrink-0 min-w-0"
             >
               手动填写
             </Button>
@@ -557,11 +557,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
 
         {/* Boarding-Pass / Train-Ticket Editable Details */}
         {flight && (
-          <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-3">
+          <div className="bg-[#f7f8fa] rounded-xl border border-[#eceef2] p-3.5 space-y-3">
             {/* Top Meta Row */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div>
-                <label className="block text-[10px] text-slate-500 mb-0.5">
+                <label className="block text-[10px] text-[#5f6672] mb-0.5">
                   {isTrain ? '车次号' : '航班号'}
                 </label>
                 <Input
@@ -581,7 +581,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-500 mb-0.5">
+                <label className="block text-[10px] text-[#5f6672] mb-0.5">
                   {isTrain ? '列车类型' : '航空公司'}
                 </label>
                 <Input
@@ -593,7 +593,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-500 mb-0.5">
+                <label className="block text-[10px] text-[#5f6672] mb-0.5">
                   {isTrain ? '乘车日期' : '飞行日期'}
                 </label>
                 <Input
@@ -604,7 +604,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-500 mb-0.5">
+                <label className="block text-[10px] text-[#5f6672] mb-0.5">
                   {isTrain ? '单人车票 (¥/人)' : '单人机票 (¥/人)'}
                 </label>
                 <Input
@@ -623,11 +623,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             </div>
 
             {/* Departure -> Duration -> Arrival Visual Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center bg-white p-3 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center bg-white p-3 rounded-xl border border-[#eceef2]">
               {/* Departure */}
               <div className="sm:col-span-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className="text-[10px] font-bold text-[#9aa1ad]">
                     {isTrain ? '发车时间' : '起飞时间'}
                   </span>
                   <Input
@@ -735,7 +735,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                     ? '约 3h'
                     : '约 2h'}
                 </span>
-                <div className="flex items-center gap-1 w-full justify-center my-0.5 text-slate-300">
+                <div className="flex items-center gap-1 w-full justify-center my-0.5 text-[#c4c9d4]">
                   <div className="h-[1px] flex-1 bg-slate-300" />
                   <ArrowRight
                     className={`w-4 h-4 shrink-0 ${
@@ -744,7 +744,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                   />
                   <div className="h-[1px] flex-1 bg-slate-300" />
                 </div>
-                <span className="text-[10px] text-slate-400">
+                <span className="text-[10px] text-[#9aa1ad]">
                   {isTrain
                     ? intermediateStopCount > 0
                       ? `共 ${intermediateStopCount} 区间`
@@ -758,7 +758,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
               {/* Arrival */}
               <div className="sm:col-span-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className="text-[10px] font-bold text-[#9aa1ad]">
                     {isTrain ? '到站时间' : '到达时间'}
                   </span>
                   {isTrain ? (
@@ -874,7 +874,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             {/* Optional Seat / Coach info for Train */}
             {isTrain && (
               <div className="flex items-center gap-2 text-xs">
-                <label className="text-[11px] font-semibold text-slate-500 shrink-0">
+                <label className="text-[11px] font-semibold text-[#5f6672] shrink-0">
                   车厢席位 / 备注
                 </label>
                 <Input
@@ -889,7 +889,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
 
             {/* One-Click Sync Hub to Map & Day Schedule */}
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[#5f6672]">
                 {direction === 'outbound'
                   ? isTrain
                     ? '一键将到达火车/高铁站加到地图并排为 Day 1 第一站（自动填到站时刻）'
@@ -983,14 +983,14 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-slate-700">
+            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-[#363b45]">
               <PlaneTakeoff className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-[#16181d]">
                 出发城市与往返大交通
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#5f6672]">
                 {depCity || '出发地'} ⇄ {tripCities.join(' · ')} · 支持飞机 / 高铁车次查询与短信识别
               </p>
             </div>
@@ -1000,21 +1000,21 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => onOpenApiKeySettings('flight')}
-              className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 bg-white/55 hover:bg-white/85 text-slate-700 min-w-0"
+              className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 bg-white/55 hover:bg-white/85 text-[#363b45] min-w-0"
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   hasFlightApiKey ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
-              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+              <KeyRound className="w-3.5 h-3.5 text-[#5f6672]" />
               {hasFlightApiKey ? '航班API已连' : '配航班Key'}
             </Button>
             <Button variant="ghost" isIconOnly size="sm"
               type="button"
               aria-label="关闭"
               onPress={onClose}
-              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
+              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -1024,9 +1024,9 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
         {/* Scrollable Body */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1">
           {/* Departure City Selector */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+              <label className="text-xs font-extrabold text-[#16181d] flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-sky-600" />
                 行程出发城市
               </label>
@@ -1048,7 +1048,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
                   className={`px-2.5 py-1 rounded-lg text-xs border transition cursor-pointer ${
                     depCity === c
                       ? 'bg-sky-600 text-white border-sky-600 font-bold'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                      : 'bg-[#f7f8fa] hover:bg-[#f1f3f6] text-[#363b45] border-[#eceef2]'
                   }`}
                 >
                   {c}
@@ -1100,14 +1100,14 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/50 border-t border-white/75 shrink-0">
-          <span className="text-xs text-slate-600">
+          <span className="text-xs text-[#5f6672]">
             往返大交通时刻与票价将自动同步到「开销账本」「AI 排程」与「导出行程单」
           </span>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onClose}
-              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 min-w-0"
+              className="px-4 py-2 text-sm text-[#363b45] hover:bg-white/70 min-w-0"
             >
               取消
             </Button>

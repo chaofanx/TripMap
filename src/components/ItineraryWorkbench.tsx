@@ -64,6 +64,7 @@ import { lookupFlightSchedule } from '../services/flightService';
 import { lookupTrainSchedule } from '../services/trainService';
 import {
   assessDayWorkload,
+  CATEGORY_META,
   TRANSPORT_META,
 } from '../constants/ui';
 import {
@@ -237,34 +238,34 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
   return (
     <Surface
-      className="tripmap-map-float shadow-surface w-[348px] lg:w-[392px] shrink-0 rounded-2xl flex flex-col h-full overflow-hidden"
+      className="tripmap-map-float w-[356px] lg:w-[404px] shrink-0 rounded-[24px] flex flex-col h-full overflow-hidden"
     >
       {/* Top Workbench Segmented Control */}
-      <div className="p-2 bg-white/60 border-b border-slate-200/70 shrink-0 flex items-center gap-1.5">
-        <div className="flex-1 grid grid-cols-2 gap-1 p-1 rounded-xl bg-sky-50/80 border border-sky-200/65 shadow-[inset_0_1px_2px_rgba(25,119,218,0.04)]">
+      <div className="p-2.5 bg-white border-b border-[#eceef2] shrink-0 flex items-center gap-1.5">
+        <div className="flex-1 grid grid-cols-2 gap-1 tripmap-seg-track">
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => setActiveTab('days')}
-            className={`w-full min-w-0 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            className={`w-full min-w-0 py-1.5 px-2 rounded-[9px] text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
               activeTab === 'days'
-                ? 'bg-white text-accent shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                ? 'tripmap-seg-active'
+                : 'text-[#5f6672] hover:text-[#16181d]'
             }`}
           >
-            <CalendarDays className="size-3.5 m-0" />
+            <CalendarDays className={`size-3.5 m-0 ${activeTab === 'days' ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}`} />
             每日排程
           </Button>
 
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => setActiveTab('hotels')}
-            className={`w-full min-w-0 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            className={`w-full min-w-0 py-1.5 px-2 rounded-[9px] text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
               activeTab === 'hotels'
-                ? 'bg-white text-accent shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                ? 'tripmap-seg-active'
+                : 'text-[#5f6672] hover:text-[#16181d]'
             }`}
           >
-            <BedDouble className="size-3.5 m-0" />
+            <BedDouble className={`size-3.5 m-0 ${activeTab === 'hotels' ? 'text-[#8b5cf6]' : 'text-[#9aa1ad]'}`} />
             住宿选址 ({hotels.length})
           </Button>
         </div>
@@ -274,7 +275,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             type="button"
             onPress={onCollapse}
             aria-label="收起排程面板"
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-white/60 shrink-0 min-w-0"
+            className="p-1.5 text-[#9aa1ad] hover:text-[#16181d] hover:bg-[#f1f3f6] rounded-full shrink-0 min-w-0"
           >
             <PanelLeftClose className="w-4 h-4" />
           </Button>
@@ -285,12 +286,18 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       {activeTab === 'days' && (
         <>
           {/* Day Filter Bar */}
-          <div className="px-2.5 py-2 bg-white/10 border-b border-slate-900/[0.06] space-y-1.5 shrink-0">
+          <div className="px-3 py-2.5 bg-white border-b border-[#eceef2] space-y-2 shrink-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 type="button"
                 onPress={() => onChangeFocusedDay('all')}
-                variant={focusedDayId === 'all' ? 'primary' : 'secondary'} size="sm" className="h-7 px-2.5 text-[11px] shrink-0"
+                variant="ghost"
+                size="sm"
+                className={`h-7.5 px-3 rounded-xl text-xs font-semibold shrink-0 transition ${
+                  focusedDayId === 'all'
+                    ? 'bg-[#16181d] text-white shadow-xs hover:bg-[#272b34]'
+                    : 'bg-[#f7f8fa] text-[#16181d] hover:bg-[#eef0f3]'
+                }`}
               >
                 全部
               </Button>
@@ -302,13 +309,25 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     key={d.id}
                     type="button"
                     onPress={() => onChangeFocusedDay(d.id)}
-                    variant={active ? 'primary' : 'secondary'} size="sm" className="h-7 px-2.5 text-[11px] shrink-0 gap-1"
+                    variant="ghost"
+                    size="sm"
+                    className={`h-7.5 px-2.5 rounded-xl text-xs font-semibold shrink-0 gap-1.5 transition ${
+                      active ? 'text-white' : 'bg-[#f7f8fa] text-[#16181d] hover:bg-[#eef0f3]'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: d.color,
+                            boxShadow: `0 4px 12px -4px ${d.color}bb`,
+                          }
+                        : undefined
+                    }
                   >
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: d.color }}
+                      style={{ backgroundColor: active ? '#ffffff' : d.color }}
                     />
-                    Day {d.dayNumber}
+                    D{d.dayNumber}
                   </Button>
                 );
               })}
@@ -319,7 +338,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 type="button"
                 onPress={onAddDay}
                 aria-label="增加一天"
-                className="h-7 px-2.5 text-[11px] shrink-0 gap-1"
+                className="h-7 px-2.5 rounded-full text-[11px] font-medium text-[#5f6672] shrink-0 gap-1"
               >
                 <Plus className="w-3 h-3" /> 加一天
               </Button>
@@ -331,7 +350,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     onPress={onRefreshAllRealRoutes}
                     isDisabled={refreshingRoutes}
                     aria-label="使用高德 API 刷新全部真实路线耗时"
-                    className="h-7 w-7 shrink-0 min-w-0"
+                    className="h-7 w-7 rounded-full shrink-0 min-w-0 text-[#5f6672]"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${refreshingRoutes ? 'animate-spin' : ''}`}
@@ -339,7 +358,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   </Button>
                 )}
 
-                <Button variant="primary" size="sm"
+                <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() =>
                     onOpenAiPlanner(
@@ -347,9 +366,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     )
                   }
                   aria-label="使用 AI 补全游玩时段、停留时长与交通方式，并支持建议增删景点"
-                  className="tripmap-ai-btn h-7 px-2.5 text-[11px] shrink-0 gap-1"
+                  className="h-7 px-3 rounded-full bg-[#ff5b36]/10 hover:bg-[#ff5b36]/16 text-[#ff5b36] text-[11px] font-semibold shrink-0 gap-1"
                 >
-                  <Sparkles className="w-3 h-3 text-white" /> AI 规划
+                  <Sparkles className="w-3 h-3 text-[#ff5b36]" /> AI 补全空档
                 </Button>
               </div>
             </div>
@@ -360,22 +379,22 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onOpenFlightManager}
-              className="w-full h-auto text-left bg-sky-50/75 hover:bg-sky-50 border border-sky-200/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 min-w-0"
+              className="w-full h-auto text-left bg-[#f7f8fa] hover:bg-[#f1f3f6] border border-[#eceef2] rounded-2xl px-3 py-2 flex items-center justify-between gap-2 min-w-0"
             >
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="text-[11px] font-semibold text-slate-800 flex items-center gap-1.5">
+                <div className="text-[11px] font-semibold text-[#16181d] flex items-center gap-1.5">
                   {isTrainTransport(
                     trip.outboundFlight || trip.returnFlight
                   ) ? (
-                    <BulletTrainIcon className="w-3.5 h-3.5 text-accent shrink-0" />
+                    <BulletTrainIcon className="w-3.5 h-3.5 text-[#1a6dff] shrink-0" />
                   ) : (
-                    <FlightIcon className="w-3.5 h-3.5 text-accent shrink-0" />
+                    <FlightIcon className="w-3.5 h-3.5 text-[#1a6dff] shrink-0" />
                   )}
                   <span className="truncate">
                     {trip.departureCity || '上海'}出发 · 往返大交通
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-500 truncate">
+                <div className="text-[11px] text-[#5f6672] truncate">
                   {trip.outboundFlight || trip.returnFlight ? (
                     <>
                       {trip.outboundFlight
@@ -409,7 +428,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   )}
                 </div>
               </div>
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/60 text-slate-600 border border-white/80 shrink-0">
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white text-[#16181d] border border-[#e2e5eb] shrink-0">
                 {trip.outboundFlight || trip.returnFlight ? '管理' : '设置'}
               </span>
             </Button>
@@ -458,7 +477,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
               return (
                 <div
                   key={day.id}
-                  className="bg-white/95 rounded-2xl border border-slate-200/80 shadow-[0_6px_18px_-8px_rgba(25,119,218,0.12)] overflow-hidden"
+                  className="bg-white rounded-[20px] border border-[#eceef2] shadow-[0_1px_2px_rgba(16,24,40,0.03),0_8px_22px_-12px_rgba(16,24,40,0.12)] overflow-hidden"
                 >
                   {/* Crisp Top Day Accent Ribbon */}
                   <div
@@ -466,14 +485,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     style={{ backgroundColor: day.color }}
                   />
                   {/* Editorial Day Header */}
-                  <div className="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3.5 py-2.5 bg-[#fafbfd] border-b border-[#eceef2] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-1 min-w-60">
                       <span
                         className="w-1 h-4 rounded-full shrink-0"
                         style={{ backgroundColor: day.color }}
                       />
-                      <span className="font-bold text-xs text-slate-900 shrink-0 tracking-tight">
-                        Day {day.dayNumber}
+                      <span className="font-semibold text-[15px] text-[#16181d] shrink-0 tracking-tight">
+                        第 {day.dayNumber} 天
                       </span>
                       <WeatherBadge weather={weatherByDate[day.date]} />
                       <Input
@@ -498,9 +517,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                         type="button"
                         onPress={() => onOpenAiPlanner(day.id)}
                         aria-label={`AI 规划 Day ${day.dayNumber} 的空白时段与交通`}
-                        className="px-2 py-0.5 bg-white/60 hover:bg-white/90 text-slate-700 text-[10px] font-semibold inline-flex items-center gap-0.5 min-w-0"
+                        className="px-2 py-0.5 bg-white/60 hover:bg-white/90 text-[#363b45] text-[10px] font-semibold inline-flex items-center gap-0.5 min-w-0"
                       >
-                        <Sparkles className="w-2.5 h-2.5 text-slate-600" /> AI 排今日
+                        <Sparkles className="w-2.5 h-2.5 text-[#5f6672]" /> AI 排今日
                       </Button>
                       <Input
                         type="date"
@@ -515,7 +534,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           type="button"
                           onPress={() => onDeleteDay(day.id)}
                           aria-label="删除这一天"
-                          className="p-1 hover:bg-slate-900/[0.06] text-slate-400 hover:text-rose-600 min-w-0"
+                          className="p-1 hover:bg-slate-900/[0.06] text-[#9aa1ad] hover:text-rose-600 min-w-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
@@ -526,14 +545,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   {/* Quiet Anti-Burnout Workload Meter */}
                   <div className="px-3.5 py-2 bg-white/20 border-b border-slate-900/[0.06] text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-[11px] text-slate-700 flex items-center gap-1.5">
+                      <span className="font-semibold text-[11px] text-[#363b45] flex items-center gap-1.5">
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: workload.barColor }}
                         />
                         {workload.badge}
                       </span>
-                      <span className="text-[11px] text-slate-500 font-medium">
+                      <span className="text-[11px] text-[#5f6672] font-medium">
                         玩 {formatDuration(visitMins)} + 路途 {formatDuration(transitMins)}
                       </span>
                     </div>
@@ -546,14 +565,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                         }}
                       />
                     </div>
-                    <p className="text-[10px] text-slate-500">{workload.advice}</p>
+                    <p className="text-[10px] text-[#5f6672]">{workload.advice}</p>
                   </div>
 
                   {/* Accommodation & Luggage Bar */}
                   <div className="px-3.5 py-2 bg-white/15 border-b border-slate-900/[0.06] space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-600 flex items-center gap-1 shrink-0">
-                        <BedDouble className="w-3.5 h-3.5 text-slate-500" /> 当晚住:
+                      <span className="text-[11px] font-semibold text-[#5f6672] flex items-center gap-1 shrink-0">
+                        <BedDouble className="w-3.5 h-3.5 text-[#5f6672]" /> 当晚住:
                       </span>
                       <TripSelect aria-label="当晚住宿"
                         value={day.stayHotelId || ''}
@@ -576,7 +595,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     {/* Multi-night or Switch badge + 1-click Start/End buttons */}
                     <div className="flex flex-wrap items-center gap-1.5">
                       {isSameMultiNight && (
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/60 border border-slate-900/10 text-slate-700">
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/60 border border-slate-900/10 text-[#363b45]">
                           与前一晚连住（免搬行李）
                         </span>
                       )}
@@ -598,9 +617,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                 'start'
                               )
                             }
-                            className="text-[10px] font-medium px-2 py-0.5 bg-white/55 text-slate-700 hover:bg-white/90 inline-flex items-center gap-0.5 min-w-0"
+                            className="text-[10px] font-medium px-2 py-0.5 bg-white/55 text-[#363b45] hover:bg-white/90 inline-flex items-center gap-0.5 min-w-0"
                           >
-                            <Sun className="w-3 h-3 text-slate-500" /> 设酒店为起点
+                            <Sun className="w-3 h-3 text-[#5f6672]" /> 设酒店为起点
                           </Button>
                         )}
 
@@ -610,16 +629,16 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           onPress={() =>
                             onSetHotelAsDayEndpoint(day.id, tonightHotel.id, 'end')
                           }
-                          className="text-[10px] font-medium px-2 py-0.5 bg-white/55 text-slate-700 hover:bg-white/90 inline-flex items-center gap-0.5 min-w-0"
+                          className="text-[10px] font-medium px-2 py-0.5 bg-white/55 text-[#363b45] hover:bg-white/90 inline-flex items-center gap-0.5 min-w-0"
                         >
-                          <Moon className="w-3 h-3 text-slate-500" /> 设酒店为终点
+                          <Moon className="w-3 h-3 text-[#5f6672]" /> 设酒店为终点
                         </Button>
                       )}
                     </div>
 
                     {/* Luggage Memo */}
                     <div className="flex items-center gap-1.5">
-                      <Luggage className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
                       <Input
                         type="text"
                         value={day.luggageNote}
@@ -636,7 +655,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   <DayList dayId={day.id} stops={day.stops}>
                     {day.stops.length === 0 ? (
                       <div
-                        className="border-2 border-dashed rounded-xl p-5 text-center text-xs transition border-slate-200 text-slate-400"
+                        className="border-2 border-dashed rounded-xl p-5 text-center text-xs transition border-[#eceef2] text-[#9aa1ad]"
                       >
                         把右侧「候选地点池」的地点拖到这里，或点击地图标点加入 Day{' '}
                         {day.dayNumber}
@@ -656,14 +675,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           <StopRow key={stop.id} id={stop.id} dayId={day.id} index={idx} label={place.name}>
                             {/* Stop Card */}
                             <div
-                              className="group relative rounded-xl border p-2.5 bg-white/55 hover:bg-white/80 transition cursor-pointer border-white/70"
+                              className="group relative rounded-2xl border p-2.5 bg-white hover:bg-[#fafbfd] transition cursor-pointer border-[#eceef2] hover:border-[#d8dde6]"
                             >
                               <button type="button" data-card-select aria-label={`在地图上查看${place.name}`}
                                 className="absolute inset-0 cursor-pointer rounded-[inherit]" onClick={() => onSelectPlace(place.id)} />
-                              <div className="flex items-start gap-2">
+                              <div className="flex items-start gap-2.5">
                                 <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0">
                                   <span
-                                    className="w-5 h-5 rounded-full text-white text-[11px] font-extrabold flex items-center justify-center shadow-2xs"
+                                    className="w-5.5 h-5.5 rounded-full text-white text-[11px] font-bold flex items-center justify-center shadow-2xs"
                                     style={{ backgroundColor: day.color }}
                                   >
                                     {idx + 1}
@@ -673,18 +692,26 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between gap-1.5">
-                                    <div className="flex items-center gap-1 min-w-0 flex-1">
-                                      <CategoryIcon
-                                        category={place.category}
-                                        className="w-3.5 h-3.5 text-accent shrink-0"
-                                      />
-                                      <span className="text-xs font-semibold text-slate-800 truncate">
+                                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                      <span
+                                        className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
+                                        style={{
+                                          backgroundColor: `${CATEGORY_META[place.category].color}16`,
+                                          color: CATEGORY_META[place.category].color,
+                                        }}
+                                      >
+                                        <CategoryIcon
+                                          category={place.category}
+                                          className="w-3.5 h-3.5"
+                                        />
+                                      </span>
+                                      <span className="text-[13px] font-semibold text-[#16181d] truncate">
                                         {place.name}
                                       </span>
                                       {stop.aiPlanned && (
                                         <span
                                           title="由 AI 规划补全，手动修改或重新规划时可调整"
-                                          className="text-[9px] px-1.5 py-0.2 rounded-full bg-accent/12 text-accent-soft-foreground font-semibold shrink-0"
+                                          className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#ff5b36]/12 text-[#ff5b36] font-semibold shrink-0"
                                         >
                                           AI
                                         </span>
@@ -699,7 +726,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                         type="button"
                                         isDisabled={idx === 0}
                                         onPress={() => onMoveStopOrder(day.id, idx, -1)}
-                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-slate-700 min-w-0"
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
                                         aria-label="上移"
                                       >
                                         <ArrowUp className="w-3 h-3" />
@@ -708,7 +735,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                         type="button"
                                         isDisabled={idx === day.stops.length - 1}
                                         onPress={() => onMoveStopOrder(day.id, idx, 1)}
-                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-slate-700 min-w-0"
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
                                         aria-label="下移"
                                       >
                                         <ArrowDown className="w-3 h-3" />
@@ -716,7 +743,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       <Button variant="ghost" isIconOnly size="sm"
                                         type="button"
                                         onPress={() => onEditPlace(place)}
-                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-slate-700 min-w-0"
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
                                         aria-label="编辑攻略卡片"
                                       >
                                         <Pencil className="w-3 h-3" />
@@ -724,7 +751,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       <Button variant="danger-soft" isIconOnly size="sm"
                                         type="button"
                                         onPress={() => onRemoveStop(day.id, stop.id)}
-                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-slate-400 hover:text-red-600 min-w-0"
+                                        className="h-6 w-6 md:h-6 md:w-6 p-0 text-[#9aa1ad] hover:text-red-600 min-w-0"
                                         aria-label="从当天移除（保留在候选池）"
                                       >
                                         <Trash2 className="w-3 h-3" />
@@ -732,7 +759,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                     </div>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-slate-500">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-[#5f6672]">
                                     <Input
                                       type="text"
                                       value={stop.timeSlot || ''}
@@ -748,7 +775,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       className="relative h-6 w-[84px] rounded-md px-1.5 py-0 text-[11px] sm:text-[11px] font-medium leading-tight focus:bg-white/90 shrink-0 tabular-nums"
                                     />
                                     <Button variant="ghost" size="sm" type="button" aria-pressed={!!stop.locked}
-                                      className="relative h-6 md:h-6 px-1.5 text-[11px] text-slate-500 aria-pressed:text-blue-800"
+                                      className="relative h-6 md:h-6 px-1.5 text-[11px] text-[#5f6672] aria-pressed:text-blue-800"
                                       aria-label="锁定这次到访的顺序，仅用于路线优化"
                                       onClick={e => {
                                         e.stopPropagation();
@@ -758,13 +785,13 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       }}>{stop.locked ? '已锁定' : '锁定'}</Button>
                                     {getStopMinutes(stop, place) > 0 && (
                                       <span className="inline-flex items-center gap-1">
-                                        <Clock className="w-3 h-3 text-slate-400" />
+                                        <Clock className="w-3 h-3 text-[#9aa1ad]" />
                                         玩 {formatDuration(getStopMinutes(stop, place))}
                                       </span>
                                     )}
                                     {place.cost > 0 && (
                                       <span className="inline-flex items-center gap-0.5 tabular-nums">
-                                        <Banknote className="w-3 h-3 text-slate-400" />
+                                        <Banknote className="w-3 h-3 text-[#9aa1ad]" />
                                         ¥{place.cost}
                                         {place.category === 'hotel' ? '/晚' : ''}
                                       </span>
@@ -793,7 +820,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                   )}
 
                                   {place.notes && (
-                                    <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+                                    <p className="text-[11px] text-[#5f6672] mt-1 flex items-center gap-1">
                                       <Lightbulb className="w-3 h-3 text-amber-500 shrink-0" />
                                       <span className="truncate">{place.notes}</span>
                                     </p>
@@ -840,7 +867,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                             className={`inline-flex items-center justify-center gap-1 rounded-full transition-all duration-200 cursor-pointer ${
                                               active
                                                 ? 'bg-accent/16 text-accent px-2 py-0.5 text-[10px] font-semibold'
-                                                : 'w-6 h-6 text-slate-400 hover:text-slate-700 hover:bg-white/65'
+                                                : 'w-6 h-6 text-[#9aa1ad] hover:text-[#363b45] hover:bg-white/65'
                                             }`}
                                           >
                                             <TransportIcon mode={m} className="w-3.5 h-3.5 shrink-0" />
@@ -860,10 +887,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                             : `${day.id}_${segKey}`
                                         )
                                       }
-                                      className="text-[11px] font-medium text-slate-600 hover:text-accent-soft-foreground bg-white/40 hover:bg-white/75 px-2 py-0.5 inline-flex items-center gap-1 tabular-nums min-w-0"
+                                      className="text-[11px] font-medium text-[#5f6672] hover:text-accent-soft-foreground bg-white/40 hover:bg-white/75 px-2 py-0.5 inline-flex items-center gap-1 tabular-nums min-w-0"
                                     >
                                       <span>{formatDistance(seg.distanceMeters)}</span>
-                                      <span className="text-slate-300">·</span>
+                                      <span className="text-[#c4c9d4]">·</span>
                                       <span>{formatDuration(seg.durationMinutes)}</span>
                                       {seg.cost > 0 && (
                                         <span className="text-accent-soft-foreground font-semibold">
@@ -871,16 +898,16 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                         </span>
                                       )}
                                       {isSegExpanded ? (
-                                        <ChevronUp className="w-3 h-3 text-slate-400" />
+                                        <ChevronUp className="w-3 h-3 text-[#9aa1ad]" />
                                       ) : (
-                                        <ChevronDown className="w-3 h-3 text-slate-400" />
+                                        <ChevronDown className="w-3 h-3 text-[#9aa1ad]" />
                                       )}
                                     </Button>
                                   </div>
 
                                   {(seg.transportNote || seg.autoSummary) && (
-                                    <div className="text-[10px] text-slate-500 flex items-center gap-1 truncate">
-                                      <StickyNote className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                                    <div className="text-[10px] text-[#5f6672] flex items-center gap-1 truncate">
+                                      <StickyNote className="w-2.5 h-2.5 text-[#9aa1ad] shrink-0" />
                                       <span className="truncate">
                                         {seg.transportNote || seg.autoSummary}
                                       </span>
@@ -892,7 +919,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                     <div className="bg-white/50 rounded-xl p-2.5 space-y-2 border border-white/75 text-xs">
                                       <div className="grid grid-cols-2 gap-2">
                                         <div>
-                                          <label htmlFor={`segment-duration-${segKey}`} className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                                          <label htmlFor={`segment-duration-${segKey}`} className="block text-[10px] font-semibold text-[#5f6672] mb-0.5">
                                             预计耗时 (分钟)
                                           </label>
                                           <Input id={`segment-duration-${segKey}`}
@@ -912,7 +939,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                           />
                                         </div>
                                         <div>
-                                          <label htmlFor={`segment-cost-${segKey}`} className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                                          <label htmlFor={`segment-cost-${segKey}`} className="block text-[10px] font-semibold text-[#5f6672] mb-0.5">
                                             {seg.mode === 'taxi'
                                               ? '整车打车费 (¥)'
                                               : '单人票价 (¥/人)'}
@@ -936,7 +963,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                         </div>
                                       </div>
                                       <div>
-                                        <label htmlFor={`segment-note-${segKey}`} className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                                        <label htmlFor={`segment-note-${segKey}`} className="block text-[10px] font-semibold text-[#5f6672] mb-0.5">
                                           车次 / 航班号 / 换乘备注
                                         </label>
                                         <div className="flex gap-1.5">
@@ -1046,9 +1073,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     )}
                   </DayList>
 
-                  <section className="mx-3 mb-3 rounded-xl border border-dashed border-slate-300 bg-white/40 p-2.5 text-xs">
+                  <section className="mx-3 mb-3 rounded-xl border border-dashed border-[#dde1e8] bg-white/40 p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <strong className="shrink-0 text-slate-600">当天备选 · {day.alternativeIds?.length || 0}</strong>
+                      <strong className="shrink-0 text-[#5f6672]">当天备选 · {day.alternativeIds?.length || 0}</strong>
                       <TripSelect className="min-w-0 max-w-[60%] text-[11px]"
                         aria-label={`D${day.dayNumber} 添加备选`} value=""
                         onValueChange={(nextValue) => onUpdateDayMeta(day.id, {
@@ -1072,7 +1099,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             if (promoteAt !== null) onDropItemToDay({ type: 'pool_place', placeId: id }, day.id, promoteAt);
                           }}>转正式</Button>
                         <Button variant="ghost" size="sm" type="button" onPress={() => onInsert(placeById[id], day)}>顺路插入</Button>
-                        <Button variant="ghost" size="sm" type="button" className="text-slate-500" onPress={() =>
+                        <Button variant="ghost" size="sm" type="button" className="text-[#5f6672]" onPress={() =>
                           onUpdateDayMeta(day.id, { alternativeIds: day.alternativeIds?.filter(x => x !== id) })}>移除</Button>
                       </div>
                     ))}
@@ -1080,7 +1107,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
                   {/* Day Footer Memo */}
                   <div className="px-3.5 py-2 bg-white/20 border-t border-slate-900/[0.06] flex items-center gap-1.5">
-                    <StickyNote className="w-3 h-3 text-slate-400 shrink-0" />
+                    <StickyNote className="w-3 h-3 text-[#9aa1ad] shrink-0" />
                     <Input
                       type="text"
                       value={day.dayNote}
@@ -1101,18 +1128,18 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       {/* TAB 2: CANDIDATE HOTELS COMPARISON */}
       {activeTab === 'hotels' && (
         <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-          <div className="bg-white/36 border border-white/65 rounded-2xl p-3 text-xs text-slate-700 space-y-1">
-            <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+          <div className="bg-white/36 border border-white/65 rounded-2xl p-3 text-xs text-[#363b45] space-y-1">
+            <div className="font-semibold text-[#16181d] flex items-center gap-1.5">
               <HotelIcon className="w-3.5 h-3.5 text-accent" />
               备选酒店位置对比
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+            <p className="text-[11px] text-[#5f6672] leading-relaxed">
               开启 1km / 3km / 5km 距离参考圈，自动测算每家酒店到必去景点的平均距离，选定后直接勾选入住晚数。
             </p>
           </div>
 
           {hotels.length === 0 ? (
-            <div className="bg-white/38 rounded-2xl border border-white/65 p-6 text-center text-xs text-slate-500">
+            <div className="bg-white/38 rounded-2xl border border-white/65 p-6 text-center text-xs text-[#5f6672]">
               还没有添加候选酒店，请在顶部搜索框搜索并加入备选酒店。
             </div>
           ) : (
@@ -1138,7 +1165,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                             assignedDays.length > 0
                               ? 'bg-accent/16 text-accent'
-                              : 'bg-white/50 border border-white/70 text-slate-500'
+                              : 'bg-white/50 border border-white/70 text-[#5f6672]'
                           }`}
                         >
                           {assignedDays.length > 0
@@ -1151,11 +1178,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           </span>
                         )}
                       </div>
-                      <h4 className="text-sm font-semibold text-slate-900 mt-1.5 leading-snug">
+                      <h4 className="text-sm font-semibold text-[#16181d] mt-1.5 leading-snug">
                         {h.name}
                       </h4>
                       {h.address && (
-                        <p className="text-[11px] text-slate-500 mt-0.5">{h.address}</p>
+                        <p className="text-[11px] text-[#5f6672] mt-0.5">{h.address}</p>
                       )}
                     </div>
 
@@ -1163,7 +1190,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       <div className="text-sm font-bold text-accent-soft-foreground tabular-nums">
                         {h.cost ? `¥${h.cost}` : '待填价'}
                       </div>
-                      <div className="text-[10px] text-slate-400">每晚</div>
+                      <div className="text-[10px] text-[#9aa1ad]">每晚</div>
                     </div>
                   </div>
 
@@ -1171,13 +1198,13 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   {coreSpots.length > 0 && m && (
                     <div className="grid grid-cols-2 gap-2 bg-white/38 border border-white/60 rounded-xl px-2.5 py-2 text-[11px]">
                       <div>
-                        <span className="text-slate-500">距必去点平均 </span>
-                        <span className="font-semibold text-slate-800 tabular-nums">
+                        <span className="text-[#5f6672]">距必去点平均 </span>
+                        <span className="font-semibold text-[#16181d] tabular-nums">
                           {formatDistance(m.avgMeters)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-500">3km 内必去 </span>
+                        <span className="text-[#5f6672]">3km 内必去 </span>
                         <span className="font-semibold text-accent-soft-foreground tabular-nums">
                           {m.within3km}/{coreSpots.length} 处
                         </span>
@@ -1189,8 +1216,8 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   <div
                     className="relative flex items-center justify-between gap-2 pt-0.5"
                   >
-                    <span className="text-[11px] font-medium text-slate-600 inline-flex items-center gap-1">
-                      <Compass className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-[11px] font-medium text-[#5f6672] inline-flex items-center gap-1">
+                      <Compass className="w-3.5 h-3.5 text-[#9aa1ad]" />
                       地图参考圈
                     </span>
                     <div className="flex gap-1.5">
@@ -1214,7 +1241,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   <div
                     className="relative pt-2 border-t border-slate-900/[0.06] space-y-1.5"
                   >
-                    <div className="text-[11px] font-medium text-slate-600">
+                    <div className="text-[11px] font-medium text-[#5f6672]">
                       入住晚数（可连住或分晚切换）
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1244,7 +1271,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   </div>
 
                   {h.notes && (
-                    <p className="text-[11px] text-slate-600 bg-white/38 border border-white/60 px-2.5 py-2 rounded-xl flex items-start gap-1.5">
+                    <p className="text-[11px] text-[#5f6672] bg-white/38 border border-white/60 px-2.5 py-2 rounded-xl flex items-start gap-1.5">
                       <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
                       <span>{h.notes}</span>
                     </p>
@@ -1264,11 +1291,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           aria-label="查看费用统计与智能分账"
           className="flex-1 flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white/55 hover:bg-white/85 text-left min-w-0"
         >
-          <span className="text-[11px] font-semibold text-slate-600 inline-flex items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-[#5f6672] inline-flex items-center gap-1.5">
             <Wallet className="w-3.5 h-3.5 text-accent" />
             {actualExpenseTotal > 0 ? '实际总支出' : '预估总花销'}
           </span>
-          <span className="text-xs font-bold text-slate-900 tabular-nums">
+          <span className="text-xs font-bold text-[#16181d] tabular-nums">
             {unit(trip.exchange?.currency)}{formatMoney(actualExpenseTotal > 0 ? actualExpenseTotal : budgetEstimate.grandTotal)}
           </span>
         </Button>

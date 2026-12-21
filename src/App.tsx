@@ -1,6 +1,7 @@
 import { Button, Dropdown, Surface, toast } from '@heroui/react';
 import { useBeijingDate } from './hooks/useBeijingDate';
 import { useAuth } from './hooks/useAuth';
+import { CityCover } from './components/ui/CityCover';
 import { useTripStore } from './hooks/useTripStore';
 import { AUTH_REQUIRED_EVENT } from './services/http';
 import type { MicroChange } from '../server/schemas';
@@ -17,7 +18,6 @@ import {
   ChevronDown,
   Compass,
   FolderPlus,
-  Home,
   KeyRound,
   ListChecks,
   Loader2,
@@ -180,7 +180,7 @@ const PublicSharePage = lazy(() =>
 );
 
 const lazyFallback = (
-  <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
+  <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#5f6672] gap-2">
     <Loader2 className="w-5 h-5 animate-spin text-accent" />
     <span className="text-sm font-semibold">正在加载…</span>
   </div>
@@ -1513,7 +1513,7 @@ export function App() {
 
   if (authChecking) {
     return (
-      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
+      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#5f6672] gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-accent" />
         <span className="text-sm font-semibold">正在检查登录状态...</span>
       </div>
@@ -1561,20 +1561,20 @@ export function App() {
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-extrabold text-slate-900">
+            <h1 className="text-lg font-extrabold text-[#16181d]">
               读取 Prisma Postgres 数据库失败
             </h1>
             <p className="text-xs text-rose-700 bg-rose-50/80 border border-rose-200 rounded-xl px-3 py-2 break-words">
               {dbLoadError}
             </p>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[#5f6672]">
               请检查网络连接或登录状态后重试。
             </p>
           </div>
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => window.location.reload()}
-            className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 min-w-0"
+            className="w-full py-2.5 bg-[#16181d] hover:bg-[#272b34] text-white text-sm font-bold flex items-center justify-center gap-2 min-w-0"
           >
             <RefreshCw className="w-4 h-4" />
             重试连接数据库
@@ -1586,7 +1586,7 @@ export function App() {
 
   if (!hydrated) {
     return (
-      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-700">
+      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#363b45]">
         <Surface className="shadow-surface px-5 py-3 rounded-2xl flex items-center gap-2.5">
           <Loader2 className="w-5 h-5 animate-spin text-accent" />
           <span className="text-sm font-semibold">正在从数据库加载 TripMap 行程...</span>
@@ -2171,7 +2171,7 @@ export function App() {
       {workspaceTab === 'plan' && undo && activeTrip.places === undo.places && activeTrip.days.includes(undo.after) && (
         <Button variant="ghost" size="sm"
           type="button"
-          className="absolute bottom-5 z-[800] bg-slate-900 px-4 py-2 text-sm text-white min-w-0"
+          className="absolute bottom-5 z-[800] bg-[#16181d] px-4 py-2 text-sm text-white min-w-0"
           style={{ right: `${mapRightInsetPx > 0 ? mapRightInsetPx + 64 : 68}px` }}
           onPress={() => {
             updateActiveTrip(prev => prev.places !== undo.places ? prev : {
@@ -2221,35 +2221,35 @@ export function App() {
         {saveNotice}
 
         <Surface
-          className="tripmap-map-float shadow-surface pointer-events-auto h-13 rounded-2xl px-3 flex items-center justify-between gap-2.5"
+          className="tripmap-map-float pointer-events-auto h-14 rounded-2xl px-3 flex items-center justify-between gap-2.5"
         >
-          {/* Left: Brand + Home + Trip Switcher */}
+          {/* Left: Brand + Trip Switcher */}
           <div className="flex items-center gap-1.5 shrink-0">
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => navigate('/')}
-              className="flex items-center gap-1.5 pr-0.5"
+              className="flex items-center gap-1.5 px-1.5 rounded-xl hover:bg-[#f1f3f6]"
               aria-label="返回行程主页"
             >
               <img src="/tripmap.svg" alt="返回行程主页" className="size-7" />
             </Button>
 
-            <Button variant="secondary" size="sm"
-              type="button"
-              onPress={() => navigate('/')}
-              aria-label="返回行程管理主页"
-              className="text-xs hidden 2xl:inline-flex gap-1"
-            >
-              <Home className="w-3.5 h-3.5 text-accent" />
-              <span>主页</span>
-            </Button>
-
             {offlineBadge}
-            {/* Trip Selector Dropdown */}
+            {/* Trip Selector Dropdown with CityCover thumbnail */}
             <Dropdown>
-              <Button variant="secondary" size="sm" className="max-w-[190px] xl:max-w-[230px]">
-                <span className="truncate">{activeTrip.name} · {tripPhase(activeTrip.days, today).label}</span>
-                <ChevronDown className="size-4 shrink-0" />
+              <Button variant="ghost" size="sm" className="h-10 pl-1.5 pr-2.5 rounded-xl hover:bg-[#f7f8fa] max-w-[220px] xl:max-w-[260px] gap-2">
+                <span className="w-8 h-8 rounded-[9px] overflow-hidden shrink-0 shadow-2xs">
+                  <CityCover seed={getTripCities(activeTrip)[0] || activeTrip.id} />
+                </span>
+                <span className="min-w-0 text-left flex flex-col leading-tight">
+                  <span className="text-[13px] font-semibold text-[#16181d] truncate">
+                    {activeTrip.name}
+                  </span>
+                  <span className="text-[11px] text-[#5f6672] truncate">
+                    {tripPhase(activeTrip.days, today).label}
+                  </span>
+                </span>
+                <ChevronDown className="size-3.5 text-[#9aa1ad] shrink-0" />
               </Button>
               <Dropdown.Popover className="w-76 z-[1500]">
                 <Dropdown.Menu aria-label="我的旅行方案">
@@ -2310,32 +2310,32 @@ export function App() {
               </Dropdown.Popover>
             </Dropdown>
 
-            <Button variant="secondary" size="sm"
+            <Button variant="ghost" size="sm"
               type="button"
               onPress={() => setShowTravelerModal(true)}
               aria-label="管理同行人昵称、备注与色标"
-              className="text-xs gap-1"
+              className="text-xs gap-1 text-[#5f6672] hover:text-[#16181d] rounded-full px-2.5"
             >
-              <Users className="w-3.5 h-3.5 text-accent" />
+              <Users className="w-3.5 h-3.5 text-[#1a6dff]" />
               <span className="hidden xl:inline">同行人</span>
-              <span className="text-[11px] text-slate-500 tabular-nums">
+              <span className="text-[11px] text-[#5f6672] tabular-nums">
                 {activeTrip.travelers?.length || activeTrip.travelersCount}
               </span>
             </Button>
 
-            <Button variant="secondary" size="sm"
+            <Button variant="ghost" size="sm"
               type="button"
               onPress={() => setShowNewTripModal(true)}
-              className="text-xs hidden 2xl:inline-flex gap-1"
+              className="text-xs hidden 2xl:inline-flex gap-1 text-[#5f6672] hover:text-[#16181d] rounded-full px-2.5"
             >
-              <Plus className="w-3.5 h-3.5 text-accent" /> 新建
+              <Plus className="w-3.5 h-3.5 text-[#1a6dff]" /> 新建
             </Button>
           </div>
 
-          {/* Center: 5 Vertical Module Tabs */}
+          {/* Center: 5 Vertical Module Tabs (Fusion Segmented Track) */}
           <nav
             aria-label="行程功能视图切换"
-            className="flex items-center gap-1 p-1 rounded-full bg-sky-50/80 border border-sky-200/70 shadow-[inset_0_1px_2px_rgba(25,119,218,0.05)] overflow-x-auto no-scrollbar"
+            className="tripmap-seg-track flex items-center gap-0.5 overflow-x-auto no-scrollbar"
           >
             {workspaceTabs.map((tab) => {
               const active = workspaceTab === tab.id;
@@ -2344,20 +2344,22 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onPress={() => setWorkspaceTab(tab.id)}
-                  className={`h-7 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
+                  className={`h-8 px-3.5 rounded-[9px] text-[13px] flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
                     active
-                      ? 'tripmap-nav-pill-active'
-                      : 'text-slate-600 hover:text-accent hover:bg-white/85'
+                      ? 'tripmap-seg-active'
+                      : 'text-[#5f6672] font-medium hover:text-[#16181d]'
                   }`}
                 >
-                  {tab.icon}
+                  <span className={active ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}>
+                    {tab.icon}
+                  </span>
                   <span>{tab.label}</span>
                   {typeof tab.badge === 'number' && (
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-semibold ${
                         active
-                          ? 'bg-white/25 text-white'
-                          : 'bg-sky-900/[0.07] text-slate-600'
+                          ? 'bg-[#1a6dff]/12 text-[#1a6dff]'
+                          : 'bg-black/[0.06] text-[#5f6672]'
                       }`}
                     >
                       {tab.badge}
@@ -2377,7 +2379,7 @@ export function App() {
                   focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
                 )
               }
-              variant="primary" size="sm" className="tripmap-ai-btn text-xs flex gap-1"
+              variant="secondary" size="sm" className="tripmap-ai-pill h-8.5 px-3.5 text-xs font-semibold flex gap-1.5"
               aria-label={
                 showAiPlannerModal && aiPlannerMinimized
                   ? '恢复已收起的 AI 规划窗口'
@@ -2386,26 +2388,26 @@ export function App() {
                   : '使用 AI 规划当日空白时段与交通方式'
               }
             >
-              <Sparkles className="w-3.5 h-3.5 text-white" />
+              <Sparkles className="w-3.5 h-3.5 text-[#ff5b36]" />
               <span className="hidden lg:inline">
                 {showAiPlannerModal && aiPlannerMinimized ? 'AI 规划中' : 'AI 规划'}
               </span>
             </Button>
 
-            <Button variant="secondary" size="sm"
+            <Button variant="ghost" size="sm"
               type="button"
               onPress={() => {
                 setKeyModalInitialTab('amap');
                 setShowKeyModal(true);
               }}
-              className="text-xs flex gap-1.5"
+              className="text-xs text-[#5f6672] hover:text-[#16181d] rounded-full flex gap-1.5 px-2.5"
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  hasAmapKey ? 'bg-emerald-500' : 'bg-amber-500'
+                  hasAmapKey ? 'bg-[#12a150]' : 'bg-[#f59e0b]'
                 }`}
               />
-              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+              <KeyRound className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">
                 {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
               </span>
@@ -2419,39 +2421,44 @@ export function App() {
                   ? '导出行程单 · 当前已开启公开分享'
                   : '导出行程单'
               }
-              className="text-xs flex gap-1.5"
+              className="tripmap-dark-pill h-8.5 px-3.5 text-xs font-semibold flex gap-1.5"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">导出行程单</span>
+              <span className="hidden md:inline">分享 / 导出</span>
               {activeTrip && sharedTripIds.has(activeTrip.id) && (
                 <span
-                  className="w-2 h-2 rounded-full bg-emerald-300 ring-2 ring-emerald-200/40 shrink-0"
+                  className="w-2 h-2 rounded-full bg-[#12b5a6] ring-2 ring-[#12b5a6]/35 shrink-0"
                   title="当前已开启公开分享"
                 />
               )}
             </Button>
 
             {currentUser && (
-              <Button variant="secondary" size="sm"
+              <Button variant="ghost" size="sm"
                 type="button"
                 onPress={() => {
                   openAccountModal('profile');
                 }}
                 aria-label={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
-                className="pl-1 pr-2.5 text-xs flex gap-1.5"
+                className="pl-1 pr-2 h-8.5 rounded-full text-xs flex gap-1.5 min-w-0"
               >
                 {currentUser.avatarUrl ? (
                   <img
                     src={currentUser.avatarUrl}
                     alt={currentUser.displayName}
-                    className="w-5 h-5 rounded-full object-cover border border-white/80"
+                    className="w-6.5 h-6.5 rounded-full object-cover border border-black/10"
                   />
                 ) : (
-                  <span className="w-5 h-5 rounded-full bg-accent text-white text-[10px] font-bold flex items-center justify-center">
+                  <span
+                    className="w-6.5 h-6.5 rounded-full text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
+                    style={{
+                      background: 'linear-gradient(135deg, #1a6dff, #12b5a6)',
+                    }}
+                  >
                     {currentUser.displayName.slice(0, 1).toUpperCase()}
                   </span>
                 )}
-                <span className="hidden 2xl:inline max-w-[76px] truncate text-slate-800">
+                <span className="hidden 2xl:inline max-w-[76px] truncate text-[#16181d] font-medium">
                   {currentUser.displayName}
                 </span>
               </Button>
@@ -2568,7 +2575,7 @@ export function App() {
                 type="button"
                 onPress={() => setShowWorkbenchColumn(true)}
                 aria-label="展开每日排程面板"
-                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
+                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-[#16181d] inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
               >
                 <PanelLeftOpen className="w-4 h-4 text-accent" />
                 <CalendarDays className="w-3.5 h-3.5 text-accent" />
@@ -2665,7 +2672,7 @@ export function App() {
                 type="button"
                 onPress={() => setShowPoolColumn(true)}
                 aria-label="展开候选地点池"
-                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
+                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-[#16181d] inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
               >
                 <PanelRightOpen className="w-4 h-4 text-accent" />
                 <span>候选池 ({activeTrip.places.length})</span>
@@ -2683,7 +2690,7 @@ export function App() {
         >
           <Suspense
             fallback={
-              <div className="h-64 flex items-center justify-center text-slate-500 gap-2 text-sm">
+              <div className="h-64 flex items-center justify-center text-[#5f6672] gap-2 text-sm">
                 <Loader2 className="w-4 h-4 animate-spin text-accent" />
                 正在加载视图…
               </div>

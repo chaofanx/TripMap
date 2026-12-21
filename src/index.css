@@ -4,130 +4,142 @@
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
-  /* TripMap Sky Island daylight theme over HeroUI v3 (harmonized with tripmap.svg) */
+  /* TripMap Fusion Theme (Apple-grade clarity & typography + Trip.com editorial warmth + Day color system) */
   :root,
   :host,
   .light,
   .default,
   [data-theme="light"],
   [data-theme="default"] {
-    /* Brand & semantic palette: Sky Cerulean #1977DA, Island Aqua #0CBDBB, Sunlight Gold #FFCF58 */
-    --background: oklch(0.978 0.008 242);
-    --foreground: oklch(0.205 0.024 256);
-    --muted: oklch(0.495 0.022 252);
+    /* Core Neutrals */
+    --background: #f7f8fa;
+    --foreground: #16181d;
+    --muted: #5f6672;
 
-    --accent: oklch(0.575 0.165 253);
-    --accent-foreground: oklch(0.995 0 0);
-    --accent-hover: oklch(0.51 0.168 253);
-    --accent-soft: color-mix(in oklab, var(--accent) 12%, white);
-    --accent-soft-foreground: oklch(0.44 0.145 253);
-    --accent-soft-hover: color-mix(in oklab, var(--accent) 19%, white);
+    /* Primary Accent: Electric Cobalt #1A6DFF */
+    --accent: #1a6dff;
+    --accent-foreground: #ffffff;
+    --accent-hover: #125ce6;
+    --accent-soft: color-mix(in oklab, var(--accent) 11%, white);
+    --accent-soft-foreground: #1252cc;
+    --accent-soft-hover: color-mix(in oklab, var(--accent) 17%, white);
     --focus: var(--accent);
 
-    /* Companion travel highlights */
-    --brand-aqua: oklch(0.715 0.128 190);
-    --brand-sun: oklch(0.845 0.145 86);
-    --brand-gradient: linear-gradient(135deg, #1977da 0%, #0ea5e9 52%, #0cbdbb 100%);
-    --brand-nav-active: linear-gradient(135deg, #1977da 0%, #0ea5e9 100%);
+    /* Fusion Travel Accents */
+    --brand-coral: #ff5b36;
+    --brand-coral-soft: rgba(255, 91, 54, 0.11);
+    --brand-teal: #12b5a6;
+    --brand-violet: #9b5cf6;
+    --brand-sun: #f59e0b;
+    --brand-gradient: linear-gradient(135deg, #1a6dff 0%, #3b82f6 52%, #12b5a6 100%);
+    --brand-ai-gradient: linear-gradient(135deg, #1a6dff 0%, #ff5b36 100%);
+    --brand-nav-active: #16181d;
 
-    --success: oklch(0.6 0.145 162);
-    --success-foreground: oklch(0.995 0 0);
-    --success-hover: color-mix(in oklab, var(--success) 90%, var(--foreground) 10%);
-    --success-soft: color-mix(in oklab, var(--success) 13%, white);
-    --success-soft-foreground: oklch(0.42 0.118 162);
-    --success-soft-hover: color-mix(in oklab, var(--success) 20%, white);
+    /* Semantic Status Colors */
+    --success: #12a150;
+    --success-foreground: #ffffff;
+    --success-hover: #0e8642;
+    --success-soft: rgba(18, 161, 80, 0.11);
+    --success-soft-foreground: #0d7a3c;
+    --success-soft-hover: rgba(18, 161, 80, 0.17);
 
-    --warning: oklch(0.76 0.155 76);
-    --warning-foreground: oklch(0.25 0.05 70);
-    --warning-hover: color-mix(in oklab, var(--warning) 90%, var(--foreground) 10%);
-    --warning-soft: color-mix(in oklab, var(--warning) 18%, white);
-    --warning-soft-foreground: oklch(0.47 0.125 68);
-    --warning-soft-hover: color-mix(in oklab, var(--warning) 26%, white);
+    --warning: #f59e0b;
+    --warning-foreground: #1c1917;
+    --warning-hover: #d97706;
+    --warning-soft: rgba(245, 158, 11, 0.14);
+    --warning-soft-foreground: #b45309;
+    --warning-soft-hover: rgba(245, 158, 11, 0.21);
 
-    --danger: oklch(0.59 0.2 22);
-    --danger-foreground: oklch(0.995 0 0);
-    --danger-hover: color-mix(in oklab, var(--danger) 90%, var(--foreground) 10%);
-    --danger-soft: color-mix(in oklab, var(--danger) 12%, white);
-    --danger-soft-foreground: oklch(0.47 0.165 22);
-    --danger-soft-hover: color-mix(in oklab, var(--danger) 19%, white);
+    --danger: #e11d48;
+    --danger-foreground: #ffffff;
+    --danger-hover: #be123c;
+    --danger-soft: rgba(225, 29, 72, 0.1);
+    --danger-soft-foreground: #be123c;
+    --danger-soft-hover: rgba(225, 29, 72, 0.16);
 
-    /* Crisp luminous white surfaces & bright floating overlays */
-    --surface: oklch(1 0 0 / 95%);
+    /* Pure Crisp White Surfaces & Elevation */
+    --surface: #ffffff;
     --surface-foreground: var(--foreground);
-    --surface-secondary: oklch(0.985 0.006 244 / 94%);
+    --surface-secondary: #f7f8fa;
     --surface-secondary-foreground: var(--foreground);
-    --surface-tertiary: oklch(0.968 0.01 244 / 92%);
+    --surface-tertiary: #f1f3f6;
     --surface-tertiary-foreground: var(--foreground);
-    --surface-hover: oklch(1 0 0 / 100%);
+    --surface-hover: #ffffff;
 
-    --overlay: oklch(1 0 0 / 95%);
+    --overlay: #ffffff;
     --overlay-foreground: var(--foreground);
-    --backdrop: rgba(15, 23, 42, 0.26);
+    --backdrop: rgba(16, 24, 40, 0.34);
 
-    /* Crisp white control pills & form fields */
-    --default: oklch(1 0 0 / 92%);
-    --default-foreground: oklch(0.26 0.025 256);
-    --default-hover: oklch(0.975 0.012 246 / 100%);
-    --default-soft: oklch(0.975 0.008 244 / 88%);
-    --default-soft-foreground: var(--default-foreground);
-    --default-soft-hover: oklch(0.955 0.014 246 / 100%);
+    /* Controls & Form Fields */
+    --default: #ffffff;
+    --default-foreground: #16181d;
+    --default-hover: #f7f8fa;
+    --default-soft: #f1f3f6;
+    --default-soft-foreground: #16181d;
+    --default-soft-hover: #e8ebf0;
 
-    --fill: oklch(0.575 0.165 253 / 7%);
-    --fill-hover: oklch(0.575 0.165 253 / 12%);
+    --fill: rgba(26, 109, 255, 0.08);
+    --fill-hover: rgba(26, 109, 255, 0.13);
 
-    --segment: oklch(1 0 0 / 96%);
-    --segment-foreground: var(--foreground);
+    --segment: #ffffff;
+    --segment-foreground: #16181d;
 
-    --field-background: oklch(0.992 0.004 244);
-    --field-foreground: var(--foreground);
-    --field-placeholder: var(--muted);
-    --field-hover: oklch(1 0 0);
-    --field-focus: oklch(1 0 0);
-    --field-border: oklch(0.865 0.018 248);
+    --field-background: #f7f8fa;
+    --field-foreground: #16181d;
+    --field-placeholder: #9aa1ad;
+    --field-hover: #ffffff;
+    --field-focus: #ffffff;
+    --field-border: #e2e5eb;
     --field-border-width: 1px;
-    --field-border-hover: oklch(0.575 0.165 253 / 42%);
-    --field-border-focus: oklch(0.575 0.165 253 / 70%);
+    --field-border-hover: rgba(26, 109, 255, 0.4);
+    --field-border-focus: rgba(26, 109, 255, 0.72);
 
-    --border: oklch(0.89 0.015 246);
-    --separator: oklch(0.3 0.025 252 / 7%);
-    --link: var(--accent-soft-foreground);
+    --border: #eceef2;
+    --separator: rgba(16, 24, 40, 0.07);
+    --link: var(--accent);
 
-    --glass-rim: rgba(219, 232, 246, 0.92);
+    --glass-rim: rgba(16, 24, 40, 0.06);
     --surface-shadow:
-      0 10px 28px -10px rgba(25, 119, 218, 0.11),
-      0 2px 8px rgba(15, 23, 42, 0.04),
-      0 0 0 1px rgba(148, 179, 214, 0.22);
+      0 1px 2px rgba(16, 24, 40, 0.04),
+      0 10px 30px -12px rgba(16, 24, 40, 0.12);
     --overlay-shadow:
-      0 22px 50px -10px rgba(15, 35, 66, 0.16),
-      0 4px 14px rgba(15, 23, 42, 0.06),
-      0 0 0 1px rgba(148, 179, 214, 0.26);
-    --field-shadow:
-      inset 0 1px 2px rgba(15, 23, 42, 0.03),
-      0 1px 0 rgba(255, 255, 255, 0.85);
+      0 1px 2px rgba(16, 24, 40, 0.05),
+      0 20px 50px -16px rgba(16, 24, 40, 0.22);
+    --field-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.03);
   }
 }
 
 @layer components {
-  /* Crisp luminous white surfaces & bright floating overlays */
+  /* Crisp elevated white card surface */
   .surface:not(.surface--transparent) {
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
     border: 1px solid var(--glass-rim);
     box-shadow: var(--surface-shadow);
   }
 
-  /* Higher-translucency crisp white glass for floating map overlays */
+  /* Fusion Frosted Top Navigation Bar */
+  .tripmap-topbar {
+    background: rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border-bottom: 1px solid rgba(16, 24, 40, 0.06);
+  }
+
+  /* Pure white floating map panels with refined Fusion shadow */
   .tripmap-map-float {
-    --surface: oklch(1 0 0 / 90%);
-    background: rgba(255, 255, 255, 0.9);
-    -webkit-backdrop-filter: blur(20px) saturate(170%);
-    backdrop-filter: blur(20px) saturate(170%);
-    border: 1px solid rgba(255, 255, 255, 0.88);
+    --surface: #ffffff;
+    background: #ffffff;
+    border: 1px solid rgba(16, 24, 40, 0.06);
     box-shadow:
-      0 12px 32px -8px rgba(15, 35, 66, 0.13),
-      0 2px 8px rgba(15, 23, 42, 0.05),
-      0 0 0 1px rgba(148, 179, 214, 0.24),
-      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      0 1px 2px rgba(16, 24, 40, 0.05),
+      0 16px 44px -14px rgba(16, 24, 40, 0.22);
+  }
+
+  .tripmap-map-pill {
+    background: rgba(255, 255, 255, 0.92);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid rgba(16, 24, 40, 0.06);
+    box-shadow: 0 4px 16px -4px rgba(16, 24, 40, 0.16);
   }
 
   .modal__dialog,
@@ -137,53 +149,106 @@
   .select__popover,
   .combo-box__popover,
   .toast {
-    -webkit-backdrop-filter: blur(22px) saturate(170%);
-    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
     border: 1px solid var(--glass-rim);
+    box-shadow: var(--overlay-shadow);
   }
 
-  /* Unified TripMap button surfaces (sky-blue primary + crisp white secondary + aqua AI accent) */
-  .button--primary {
+  /* Fusion Card Elevation & Hover */
+  .tripmap-card {
+    background: #ffffff;
+    border-radius: 22px;
+    border: 1px solid rgba(16, 24, 40, 0.05);
     box-shadow:
-      0 3px 10px color-mix(in oklab, var(--accent) 28%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.26);
+      0 1px 2px rgba(16, 24, 40, 0.04),
+      0 10px 30px -12px rgba(16, 24, 40, 0.12);
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms ease;
+  }
+  .tripmap-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 2px 4px rgba(16, 24, 40, 0.05),
+      0 18px 40px -14px rgba(16, 24, 40, 0.18);
   }
 
-  .tripmap-ai-btn {
-    background: var(--brand-gradient) !important;
+  /* Segmented Control Track & Active Pill */
+  .tripmap-seg-track {
+    background: #f1f3f6;
+    border-radius: 12px;
+    padding: 3px;
+  }
+  .tripmap-seg-active {
+    background: #ffffff !important;
+    color: #16181d !important;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
+  }
+
+  /* Unified TripMap Buttons */
+  .button--primary {
+    box-shadow: 0 4px 14px -4px rgba(26, 109, 255, 0.42);
+  }
+
+  /* Signature Apple/Fusion Dark Pill CTA */
+  .tripmap-dark-pill {
+    background: #16181d !important;
     color: #ffffff !important;
     border: none !important;
-    box-shadow:
-      0 4px 14px rgba(14, 165, 233, 0.3),
-      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    border-radius: 9999px !important;
+    box-shadow: 0 4px 14px -4px rgba(22, 24, 29, 0.35);
+  }
+  .tripmap-dark-pill:hover {
+    background: #272b34 !important;
+  }
+
+  /* Signature Fusion Gradient-Bordered AI Pill */
+  .tripmap-ai-pill {
+    color: #16181d !important;
+    border: 1.5px solid transparent !important;
+    border-radius: 9999px !important;
+    background:
+      linear-gradient(#ffffff, #ffffff) padding-box,
+      linear-gradient(135deg, #1a6dff, #ff5b36) border-box !important;
+    box-shadow: 0 2px 10px -4px rgba(26, 109, 255, 0.24);
+  }
+  .tripmap-ai-pill:hover {
+    background:
+      linear-gradient(#f9fbff, #fff9f7) padding-box,
+      linear-gradient(135deg, #1a6dff, #ff5b36) border-box !important;
+    box-shadow: 0 4px 14px -4px rgba(255, 91, 54, 0.32);
+  }
+
+  /* Solid Gradient AI CTA (for modals / prominent actions) */
+  .tripmap-ai-btn {
+    background: var(--brand-ai-gradient) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 4px 16px -4px rgba(255, 91, 54, 0.4);
   }
   .tripmap-ai-btn:hover {
     filter: brightness(0.96);
-    box-shadow:
-      0 6px 18px rgba(14, 165, 233, 0.38),
-      inset 0 1px 0 rgba(255, 255, 255, 0.34);
+    box-shadow: 0 6px 20px -4px rgba(255, 91, 54, 0.48);
   }
 
   .tripmap-nav-pill-active {
-    background: var(--brand-nav-active) !important;
-    color: #ffffff !important;
-    box-shadow: 0 3px 10px rgba(25, 119, 218, 0.28);
+    background: #ffffff !important;
+    color: #16181d !important;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
   }
 
   .button--secondary {
-    --button-bg: var(--default);
-    --button-bg-hover: var(--default-hover);
-    --button-bg-pressed: color-mix(in oklab, var(--default-hover) 94%, var(--accent) 6%);
-    --button-fg: var(--default-foreground);
-    border: 1px solid rgba(203, 218, 236, 0.85);
-    box-shadow:
-      0 1px 2px rgba(15, 23, 42, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    --button-bg: #ffffff;
+    --button-bg-hover: #f7f8fa;
+    --button-bg-pressed: #f1f3f6;
+    --button-fg: #16181d;
+    border: 1px solid #e2e5eb;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
   }
 
   .button--ghost {
-    --button-bg-hover: oklch(0.965 0.012 246 / 80%);
-    --button-bg-pressed: oklch(0.945 0.018 248 / 92%);
+    --button-bg-hover: rgba(16, 24, 40, 0.045);
+    --button-bg-pressed: rgba(16, 24, 40, 0.08);
   }
 }
 
@@ -191,11 +256,13 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #f4f8fc;
-  color: var(--foreground);
+  background-color: #f7f8fa;
+  color: #16181d;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
 }
 
 #root {
@@ -227,55 +294,53 @@ body {
   border: none !important;
 }
 
+/* Muted editorial basemap so day routes & pins take visual priority (not applied to satellite mode) */
+.tripmap-map-muted-tiles .leaflet-tile-pane {
+  filter: saturate(0.55) brightness(1.04) contrast(0.95);
+}
+
 .tripmap-readonly-map .leaflet-control-zoom {
   display: none !important;
 }
 
 /* Leaflet zoom controls */
 .leaflet-control-zoom {
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
-  border-radius: 16px !important;
+  border: 1px solid rgba(16, 24, 40, 0.06) !important;
+  border-radius: 14px !important;
   overflow: hidden;
-  -webkit-backdrop-filter: blur(20px) saturate(170%) !important;
-  backdrop-filter: blur(20px) saturate(170%) !important;
-  box-shadow:
-    0 12px 28px rgba(15, 35, 66, 0.12),
-    0 0 0 1px rgba(148, 179, 214, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
-  background: rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 4px 16px -4px rgba(16, 24, 40, 0.18) !important;
+  background: #ffffff !important;
 }
 .leaflet-control-zoom a {
-  background: transparent !important;
-  color: #334155 !important;
-  border-bottom-color: rgba(30, 41, 59, 0.07) !important;
-  width: 34px !important;
-  height: 34px !important;
-  line-height: 34px !important;
+  background: #ffffff !important;
+  color: #16181d !important;
+  border-bottom-color: #eceef2 !important;
+  width: 38px !important;
+  height: 38px !important;
+  line-height: 38px !important;
   font-weight: 500 !important;
-  transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), color 220ms ease;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 .leaflet-control-zoom a:hover {
-  background: rgba(232, 243, 255, 0.85) !important;
-  color: #1977da !important;
+  background: #f7f8fa !important;
+  color: #1a6dff !important;
 }
 
-/* Luminous Sky Island daylight backdrop */
+/* Clean luminous Fusion backdrop */
 .tripmap-ambient-bg {
-  background-color: #f4f8fc;
+  background-color: #f7f8fa;
   background-image:
-    radial-gradient(52% 46% at 8% 0%, rgba(25, 119, 218, 0.11) 0%, rgba(25, 119, 218, 0) 68%),
-    radial-gradient(48% 44% at 94% 6%, rgba(12, 189, 187, 0.12) 0%, rgba(12, 189, 187, 0) 65%),
-    radial-gradient(46% 42% at 82% 98%, rgba(255, 207, 88, 0.13) 0%, rgba(255, 207, 88, 0) 62%),
-    linear-gradient(180deg, #f7fbff 0%, #f3f8fd 52%, #f6fafd 100%);
+    radial-gradient(50% 42% at 6% 0%, rgba(26, 109, 255, 0.045) 0%, rgba(26, 109, 255, 0) 70%),
+    radial-gradient(45% 38% at 96% 4%, rgba(255, 91, 54, 0.04) 0%, rgba(255, 91, 54, 0) 68%),
+    linear-gradient(180deg, #fafbfd 0%, #f7f8fa 50%, #f5f7fa 100%);
   background-attachment: fixed;
 }
 @media (max-width: 767px) {
   .tripmap-ambient-bg {
     background-attachment: scroll;
     background-image:
-      radial-gradient(80% 32% at 15% 0%, rgba(25, 119, 218, 0.1) 0%, rgba(25, 119, 218, 0) 70%),
-      radial-gradient(70% 28% at 92% 4%, rgba(12, 189, 187, 0.11) 0%, rgba(12, 189, 187, 0) 68%),
-      linear-gradient(180deg, #f7fbff 0%, #f3f8fd 48%, #f6fafd 100%);
+      radial-gradient(75% 28% at 15% 0%, rgba(26, 109, 255, 0.04) 0%, rgba(26, 109, 255, 0) 70%),
+      linear-gradient(180deg, #fafbfd 0%, #f7f8fa 100%);
   }
 }
 
@@ -288,11 +353,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
+  background: rgba(154, 161, 173, 0.42);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.7);
+  background: rgba(95, 102, 114, 0.65);
 }
 
 /* Dedicated A4 Portrait Print Support */

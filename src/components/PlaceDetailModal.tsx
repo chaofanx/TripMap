@@ -118,14 +118,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 text-accent flex items-center justify-center">
               <CategoryIcon category={draft.category} className="w-4 h-4" />
             </span>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-[#16181d]">
               {isNew ? '添加地图标点详情' : '编辑地点攻略卡片'}
             </h2>
           </div>
           <Button variant="ghost" isIconOnly size="sm"
             aria-label="关闭"
             onPress={onClose}
-            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
+            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -135,7 +135,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           {/* Name & Category & Priority */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-6">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 地点名称
               </label>
               <Input
@@ -148,7 +148,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 分类图标
               </label>
               <TripSelect aria-label="地点类别"
@@ -175,7 +175,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 想去程度
               </label>
               <TripSelect aria-label="地点优先级"
@@ -193,8 +193,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
 
           {/* Address */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-slate-400" /> 详细地址
+            <label className="block text-xs font-semibold text-[#363b45] mb-1 flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-[#9aa1ad]" /> 详细地址
             </label>
             <Input
               type="text"
@@ -238,8 +238,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {draft.category !== 'hotel' && (
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" /> 建议游玩/停留时长（计入每日防特种兵统计）
+                <label className="block text-xs font-semibold text-[#363b45] mb-1 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-[#9aa1ad]" /> 建议游玩/停留时长（计入每日防特种兵统计）
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Input
@@ -255,7 +255,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                     }
                     className="w-20 px-2.5 text-sm font-medium"
                   />
-                  <span className="text-xs text-slate-500 mr-1">分钟</span>
+                  <span className="text-xs text-[#5f6672] mr-1">分钟</span>
                   {DURATION_PRESETS.map((p) => (
                     <Button variant="ghost" size="sm"
                       key={p.mins}
@@ -264,7 +264,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       className={`px-2 py-1 text-xs rounded-md border transition cursor-pointer ${
                         draft.visitMinutes === p.mins
                           ? 'bg-orange-100 border-orange-400 text-orange-800 font-semibold'
-                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                          : 'bg-[#f7f8fa] border-[#eceef2] text-[#5f6672] hover:bg-[#f1f3f6]'
                       }`}
                     >
                       {p.label}
@@ -275,7 +275,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             )}
 
             <div className={draft.category === 'hotel' ? 'sm:col-span-1' : ''}>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 {meta.costLabel}
               </label>
               <Input
@@ -294,7 +294,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </div>
 
             <div className={draft.category === 'hotel' ? 'sm:col-span-2' : 'sm:col-span-3'}>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 营业 / 开放时间
               </label>
               <Input
@@ -334,7 +334,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
 
           {/* Xiaohongshu Notes & Link */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-[#363b45] mb-1">
               小红书攻略笔记 & 避坑贴士
             </label>
             <TextArea
@@ -347,7 +347,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-[#363b45] mb-1">
               小红书原帖链接（选填）
             </label>
             <div className="flex gap-2">
@@ -374,10 +374,10 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           {/* Guide Screenshots (Paste or Upload) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-slate-700">
+              <label className="text-xs font-semibold text-[#363b45]">
                 攻略截图 / 机位参考图（可直接在此弹窗按 Ctrl+V 粘贴截图！）
               </label>
-              <label className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition">
+              <label className="px-2.5 py-1 bg-[#f1f3f6] hover:bg-[#e8ebf0] text-[#363b45] text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition">
                 <ImagePlus className="w-3.5 h-3.5" />
                 {uploading ? '上传中...' : '上传图片'}
                 <input
@@ -395,7 +395,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 {draft.images.map((img, i) => (
                   <div
                     key={i}
-                    className="relative group aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+                    className="relative group aspect-square rounded-xl overflow-hidden border border-[#eceef2] bg-[#f1f3f6]"
                   >
                     <img
                       src={img}
@@ -419,14 +419,14 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="border border-dashed border-slate-300 rounded-xl p-3 text-center text-xs text-slate-400">
+              <div className="border border-dashed border-[#dde1e8] rounded-xl p-3 text-center text-xs text-[#9aa1ad]">
                 暂无附图 · 看到小红书好机位截图可直接 Ctrl+V 粘贴进来保存
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-slate-50 border-t border-slate-200 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-[#f7f8fa] border-t border-[#eceef2] shrink-0">
           {!isNew && onDelete ? (
             <Button variant="danger-soft" size="sm"
               type="button"
@@ -446,7 +446,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onClose}
-              className="px-4 py-2 text-sm text-slate-700 hover:bg-white/70 min-w-0"
+              className="px-4 py-2 text-sm text-[#363b45] hover:bg-white/70 min-w-0"
             >
               取消
             </Button>

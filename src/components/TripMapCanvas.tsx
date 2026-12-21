@@ -400,14 +400,42 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     if (!group) return;
     group.clearLayers();
 
+    // Render non-focused days as subtle ghost dashed routes when focusing a single day
+    if (focusedDayId !== 'all') {
+      trip.days
+        .filter((d) => d.id !== focusedDayId)
+        .forEach((day: TripDay) => {
+          for (let i = 0; i < day.stops.length - 1; i++) {
+            const fromStop = day.stops[i];
+            const toStop = day.stops[i + 1];
+            const p1 = placeById[fromStop.placeId];
+            const p2 = placeById[toStop.placeId];
+            if (!p1 || !p2) continue;
+            const seg = day.segments[`${fromStop.id}__${toStop.id}`];
+            const pathCoords: [number, number][] =
+              seg?.polyline && seg.polyline.length > 1
+                ? seg.polyline
+                : buildCurvedArc(p1.lat, p1.lng, p2.lat, p2.lng, 0.08, 12);
+            L.polyline(pathCoords, {
+              color: day.color,
+              weight: 3,
+              opacity: 0.24,
+              dashArray: '3 8',
+              lineCap: 'round',
+              interactive: false,
+            }).addTo(group);
+          }
+        });
+    }
+
     const orderedDays =
       focusedDayId === 'all'
         ? trip.days
         : trip.days.filter((d) => d.id === focusedDayId);
 
     orderedDays.forEach((day: TripDay) => {
-      const lineOpacity = 0.92;
-      const lineWeight = 4.5;
+      const lineOpacity = 0.96;
+      const lineWeight = focusedDayId === 'all' ? 4.5 : 5.5;
 
       for (let i = 0; i < day.stops.length - 1; i++) {
         const fromStop = day.stops[i];
@@ -432,8 +460,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         // White halo casing for crisp legibility on map roads
         L.polyline(pathCoords, {
           color: '#FFFFFF',
-          weight: lineWeight + 3,
-          opacity: 0.85,
+          weight: lineWeight + 4,
+          opacity: 0.94,
           interactive: false,
         }).addTo(group);
 
@@ -461,7 +489,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           const tSvg = getTransportSvgString(mode, 11);
           const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
           const badgeHtml = `
-            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.96);border:1.5px solid ${day.color};color:#1e293b;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(15,23,42,0.14);">
+            <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:#ffffff;border:1.5px solid ${day.color};color:#16181d;padding:2.5px 8px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(16,24,40,0.16);">
               <span style="color:${day.color};display:inline-flex;">${tSvg}</span>
               <span>${durText}</span>
               <span style="display:inline-block;color:${day.color};font-size:9px;transform:rotate(${Math.round(
@@ -548,9 +576,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         : '';
 
       const catSvg = getCategorySvgString(place.category, 13);
+      const selectedHalo = isSelected
+        ? `box-shadow:0 0 0 6px ${pinColor}2a, 0 6px 16px rgba(16,24,40,0.28);`
+        : `box-shadow:0 4px 12px rgba(16,24,40,0.24);`;
       const html = `
-        <div style="transform:translate(-50%,-100%) ${scale};opacity:${opacity};display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.15s ease;">
-          <div style="position:relative;min-width:28px;height:28px;padding:0 7px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;gap:4px;box-shadow:0 4px 12px rgba(15,23,42,0.22);">
+        <div style="transform:translate(-50%,-100%) ${scale};opacity:${opacity};display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform 0.16s cubic-bezier(0.2,0.8,0.2,1);">
+          <div style="position:relative;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:${pinColor};border:${borderStyle};color:#fff;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;gap:4px;${selectedHalo}">
             ${
               schedules.length > 0
                 ? `${catSvg}<span>${topBadgeText}</span>`
@@ -559,9 +590,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             ${bookingDot}
           </div>
           <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ${pinColor};margin-top:-1px;"></div>
-          <div style="margin-top:2px;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(255,255,255,0.96);color:#1e293b;font-size:11px;font-weight:600;padding:1.5px 7px;border-radius:8px;border:1px solid ${
-            isSelected ? pinColor : 'rgba(255,255,255,0.85)'
-          };box-shadow:0 2px 8px rgba(15,23,42,0.12);">
+          <div style="margin-top:3px;max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#ffffff;color:#16181d;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;border:1px solid ${
+            isSelected ? pinColor : 'rgba(16,24,40,0.08)'
+          };box-shadow:0 3px 10px rgba(16,24,40,0.14);">
             ${escapeHtml(place.name)}
           </div>
         </div>
@@ -628,7 +659,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     <div
       className={`relative w-full h-full select-none ${
         pickMode ? 'cursor-crosshair' : ''
-      } ${mobileLayout ? 'tripmap-readonly-map' : ''}`}
+      } ${mobileLayout ? 'tripmap-readonly-map' : ''} ${
+        !satelliteMode ? 'tripmap-map-muted-tiles' : ''
+      }`}
     >
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
@@ -646,8 +679,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   onPress={() => onChangeFocusedDay('all')}
                   className={`h-7 px-2.5 rounded-xl text-[11px] font-bold shrink-0 transition cursor-pointer ${
                     focusedDayId === 'all'
-                      ? 'bg-slate-900 text-white shadow-2xs hover:bg-slate-800'
-                      : 'bg-white/65 text-slate-700 hover:bg-white/85'
+                      ? 'bg-[#16181d] text-white shadow-2xs hover:bg-[#272b34]'
+                      : 'bg-white/65 text-[#363b45] hover:bg-white/85'
                   }`}
                 >
                   全部
@@ -663,7 +696,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border ${
                       active
                         ? 'bg-slate-900/88 text-white border-slate-900/20'
-                        : 'bg-white/55 text-slate-800 border-white/70'
+                        : 'bg-white/55 text-[#16181d] border-white/70'
                     }`}
                     style={{
                       opacity: focusedDayId === 'all' || active ? 1 : 0.72,
@@ -690,7 +723,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
                   activeCategories.length === 0
                     ? 'bg-accent/16 text-accent'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-[#5f6672] hover:text-[#16181d]'
                 }`}
               >
                 全部类
@@ -706,8 +739,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     onPress={() => toggleCategoryFilter(cat)}
                     className={`h-7 inline-flex items-center gap-1 px-2 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
                       active
-                        ? 'bg-slate-900 text-white hover:bg-slate-800'
-                        : 'bg-white/50 text-slate-700 hover:bg-white/80'
+                        ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
+                        : 'bg-white/50 text-[#363b45] hover:bg-white/80'
                     }`}
                   >
                     <CategoryIcon category={cat} className="w-3 h-3" />
@@ -727,7 +760,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               type="button"
               onPress={handleFitAll}
               aria-label="看全图"
-              className="w-10 h-10 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-slate-800 flex items-center justify-center min-w-0"
+              className="w-10 h-10 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-[#16181d] flex items-center justify-center min-w-0"
             >
               <LocateFixed className="w-4 h-4" />
             </Button>
@@ -737,8 +770,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 satelliteMode
-                  ? 'bg-slate-900/90 text-white shadow-md border border-slate-800 hover:bg-slate-800'
-                  : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-slate-800'
+                  ? 'bg-slate-900/90 text-white shadow-md border border-[#272b34] hover:bg-[#272b34]'
+                  : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-[#16181d]'
               }`}
             >
               <Layers className="w-4 h-4" />
@@ -749,8 +782,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               aria-label={hideCandidates ? '显示备选点' : '隐藏备选点'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 hideCandidates
-                  ? 'bg-slate-900/90 text-white shadow-md border border-slate-800 hover:bg-slate-800'
-                  : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-slate-800'
+                  ? 'bg-slate-900/90 text-white shadow-md border border-[#272b34] hover:bg-[#272b34]'
+                  : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-[#16181d]'
               }`}
             >
               {hideCandidates ? (
@@ -780,8 +813,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 onPress={() => setActiveCategories([])}
                 className={`h-7 px-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                   activeCategories.length === 0
-                    ? 'bg-slate-900 text-white shadow-xs hover:bg-slate-800'
-                    : 'text-slate-600 hover:bg-white/65 hover:text-slate-900'
+                    ? 'bg-[#16181d] text-white shadow-xs hover:bg-[#272b34]'
+                    : 'text-[#5f6672] hover:bg-white/65 hover:text-[#16181d]'
                 }`}
               >
                 全部
@@ -803,7 +836,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition cursor-pointer ${
                       active
                         ? 'text-white shadow-xs'
-                        : 'text-slate-700 hover:bg-white/70'
+                        : 'text-[#363b45] hover:bg-white/70'
                     }`}
                     style={
                       active
@@ -818,7 +851,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     <span>{meta.shortLabel}</span>
                     <span
                       className={`text-[10px] tabular-nums ${
-                        active ? 'text-white/85' : 'text-slate-400'
+                        active ? 'text-white/85' : 'text-[#9aa1ad]'
                       }`}
                     >
                       {count}
@@ -839,7 +872,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full transition cursor-pointer ${
                     focusedDayId === 'all'
                       ? 'bg-slate-900/85 text-white'
-                      : 'text-slate-600 hover:bg-white/70'
+                      : 'text-[#5f6672] hover:bg-white/70'
                   }`}
                 >
                   <Compass className="w-3 h-3" /> 全部路线
@@ -856,7 +889,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                       className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border transition cursor-pointer ${
                         active
                           ? 'bg-slate-900/85 text-white border-slate-900/20'
-                          : 'bg-white/55 border-white/70 text-slate-800 hover:bg-white/80'
+                          : 'bg-white/55 border-white/70 text-[#16181d] hover:bg-white/80'
                       }`}
                       style={{
                         opacity:
@@ -893,7 +926,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                   pickMode
                     ? 'bg-accent text-accent-foreground shadow-sm ring-4 ring-accent/20 hover:bg-accent-hover'
-                    : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface hover:bg-surface-hover text-slate-800'
+                    : 'bg-surface backdrop-blur-xl border border-white/75 shadow-surface hover:bg-surface-hover text-[#16181d]'
                 }`}
               >
                 <MapPinPlus className="w-3.5 h-3.5" />
@@ -908,7 +941,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 type="button"
                 onPress={() => mapRef.current?.zoomIn()}
                 aria-label="放大地图"
-                className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-white/70 min-w-0"
+                className="w-8 h-8 flex items-center justify-center text-[#363b45] hover:bg-white/70 min-w-0"
               >
                 <Plus className="w-4 h-4" />
               </Button>
@@ -916,7 +949,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 type="button"
                 onPress={() => mapRef.current?.zoomOut()}
                 aria-label="缩小地图"
-                className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-white/70 min-w-0"
+                className="w-8 h-8 flex items-center justify-center text-[#363b45] hover:bg-white/70 min-w-0"
               >
                 <Minus className="w-4 h-4" />
               </Button>
@@ -925,7 +958,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 type="button"
                 onPress={handleFitAll}
                 aria-label="看全图"
-                className="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-white/70 min-w-0"
+                className="w-8 h-8 flex items-center justify-center text-[#363b45] hover:bg-white/70 min-w-0"
               >
                 <LocateFixed className="w-4 h-4" />
               </Button>
@@ -935,8 +968,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
                 className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition min-w-0 ${
                   satelliteMode
-                    ? 'bg-slate-900 text-white hover:bg-slate-800'
-                    : 'text-slate-700 hover:bg-white/70'
+                    ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
+                    : 'text-[#363b45] hover:bg-white/70'
                 }`}
               >
                 <Layers className="w-4 h-4" />
@@ -947,8 +980,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 aria-label={hideCandidates ? '显示未排备选点' : '隐藏未排备选点'}
                 className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition min-w-0 ${
                   hideCandidates
-                    ? 'bg-slate-900 text-white hover:bg-slate-800'
-                    : 'text-slate-700 hover:bg-white/70'
+                    ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
+                    : 'text-[#363b45] hover:bg-white/70'
                 }`}
               >
                 {hideCandidates ? (
@@ -1000,7 +1033,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
                     selectedPlace.priority === 'confirmed'
                       ? 'bg-warning-soft text-warning-soft-foreground'
-                      : 'bg-white/55 border border-white/70 text-slate-500'
+                      : 'bg-white/55 border border-white/70 text-[#5f6672]'
                   }`}
                 >
                   {selectedPlace.priority === 'confirmed' ? '必去 / 已定' : '备选'}
@@ -1011,11 +1044,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   </span>
                 )}
               </div>
-              <h3 className="text-base font-bold text-slate-900 mt-1.5 truncate">
+              <h3 className="text-base font-bold text-[#16181d] mt-1.5 truncate">
                 {selectedPlace.name}
               </h3>
               {selectedPlace.address && (
-                <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                <p className="text-xs text-[#5f6672] mt-0.5 line-clamp-1">
                   {selectedPlace.address}
                 </p>
               )}
@@ -1024,7 +1057,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => onSelectPlace(null)}
-              className="text-xs text-slate-400 hover:text-slate-700 px-2 py-1 shrink-0 min-w-0"
+              className="text-xs text-[#9aa1ad] hover:text-[#363b45] px-2 py-1 shrink-0 min-w-0"
               aria-label="关闭"
             >
               ✕
@@ -1034,23 +1067,23 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           {(selectedPlace.visitMinutes > 0 ||
             selectedPlace.cost > 0 ||
             selectedPlace.openingHours) && (
-            <div className="flex flex-wrap gap-3 text-[11px] text-slate-600 bg-white/45 border border-white/65 px-2.5 py-1.5 rounded-xl">
+            <div className="flex flex-wrap gap-3 text-[11px] text-[#5f6672] bg-white/45 border border-white/65 px-2.5 py-1.5 rounded-xl">
               {selectedPlace.visitMinutes > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-slate-400" />
+                  <Clock className="w-3 h-3 text-[#9aa1ad]" />
                   建议玩 {formatDuration(selectedPlace.visitMinutes)}
                 </span>
               )}
               {selectedPlace.cost > 0 && (
                 <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Banknote className="w-3 h-3 text-slate-400" />
+                  <Banknote className="w-3 h-3 text-[#9aa1ad]" />
                   ¥{selectedPlace.cost}
                   {selectedPlace.category === 'hotel' ? '/晚' : '/人'}
                 </span>
               )}
               {selectedPlace.openingHours && (
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-slate-400" />
+                  <Clock className="w-3 h-3 text-[#9aa1ad]" />
                   {selectedPlace.openingHours}
                 </span>
               )}
@@ -1065,7 +1098,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           )}
 
           {selectedPlace.notes && (
-            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 sm:line-clamp-3 flex items-start gap-1.5">
+            <p className="text-xs text-[#5f6672] leading-relaxed line-clamp-2 sm:line-clamp-3 flex items-start gap-1.5">
               <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
               <span>{selectedPlace.notes}</span>
             </p>
@@ -1073,7 +1106,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
           {!mobileLayout && selectedPlace.category === 'hotel' && onToggleHotelCircle && (
             <div className="flex items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] font-medium text-slate-600">
+              <span className="text-[11px] font-medium text-[#5f6672]">
                 距离参考圈
               </span>
               {[1, 3, 5].map((km) => {
@@ -1150,7 +1183,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   }&name=${encodeURIComponent(selectedPlace.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-default hover:bg-default-hover border border-white/75 text-slate-800 flex items-center gap-1 transition"
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-default hover:bg-default-hover border border-white/75 text-[#16181d] flex items-center gap-1 transition"
                   title="唤起高德地图查看详情或导航"
                 >
                   <Navigation className="w-3.5 h-3.5 text-accent" /> 导航
@@ -1164,7 +1197,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       {/* Subtle Distance Hint Bottom Left when nothing selected */}
       {!selectedPlace && (
         <Surface
-          className={`absolute z-[400] text-[11px] text-slate-700 px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
+          className={`absolute z-[400] text-[11px] text-[#363b45] px-3 py-1 rounded-xl pointer-events-none transition-[left] duration-200 ${
             mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-32 w-fit'
               : 'bottom-3'

@@ -474,7 +474,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-bold text-slate-900 leading-tight">
+              <h2 className="text-base font-bold text-[#16181d] leading-tight">
                 同行人与协作
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent/12 text-accent-soft-foreground">
@@ -485,7 +485,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                   : '协作成员'}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[#5f6672]">
               管理同行人昵称、绑定熟人账号或生成邀请链接，同步用于协作规划与智能分账
             </p>
           </div>
@@ -494,7 +494,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           type="button"
           onPress={onClose}
           aria-label="关闭同行人与协作"
-          className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white/60 min-w-0"
+          className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
         >
           <X className="w-4 h-4" />
         </Button>
@@ -522,11 +522,11 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           <section className="rounded-2xl border border-accent/20 bg-accent/[0.05] p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold text-[#16181d] flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5 text-accent" />
                   邀请熟人加入本行程
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-[#5f6672] mt-0.5">
                   {canInviteNewUsers
                     ? '多人可用链接：发到群里，新老熟人点开同意后均会自动加入为本行程同行人。'
                     : '多人可用链接：仅限站内已注册熟人登录后一键加入为本行程同行人。'}
@@ -558,19 +558,19 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-[#16181d]">
                           行程通用邀请
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-medium">
                           多人可用 · 已加入 {inv.useCount} 次
                         </span>
                         {!inv.allowSignup && (
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
+                          <span className="px-1.5 py-0.5 rounded bg-[#f1f3f6] text-[#5f6672] text-[10px]">
                             仅限已有账号
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[10px] text-[#5f6672]">
                         到期：{formatExpiry(inv.expiresAt)}
                       </div>
                     </div>
@@ -615,7 +615,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
         {/* Section 2: Travelers List */}
         {draft.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300/80 bg-white/40 p-6 text-center space-y-3">
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[#5f6672]">
               当前行程尚未配置具名同行人（默认按 {trip.travelersCount} 人计算人均）。
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -707,7 +707,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                           ? `${member.name}已绑定账号，请先解绑再移除`
                           : `移除${member.name || '同行人'}`
                       }
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 shrink-0 min-w-0 disabled:opacity-35"
+                      className="p-1.5 text-[#9aa1ad] hover:text-rose-600 hover:bg-rose-500/10 shrink-0 min-w-0 disabled:opacity-35"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -742,7 +742,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
                   {/* Account Binding & Invite Controls */}
                   <div className="pl-10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex flex-wrap items-center gap-1.5 text-slate-500">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[#5f6672]">
                       {member.userId ? (
                         <>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-800 font-semibold">
@@ -763,10 +763,10 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                           待认领 · 有效期至 {formatExpiry(pendingInvite.expiresAt)}
                         </span>
                       ) : (
-                        <span className="text-slate-400">未绑定账号（虚拟同行人）</span>
+                        <span className="text-[#9aa1ad]">未绑定账号（虚拟同行人）</span>
                       )}
                       {linkedCount > 0 && (
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-[#9aa1ad]">
                           · 已参与 {linkedCount} 笔账单
                         </span>
                       )}
@@ -929,7 +929,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           className="rounded-2xl border border-white/75 bg-white/45 p-3.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-800">
+            <span className="text-xs font-bold text-[#16181d]">
               添加新同行人
             </span>
             {currentUser && !draft.some((t) => t.userId === currentUser.id) && (
@@ -987,7 +987,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
           {isTripAdmin && availableSiteMembers.length > 0 && (
             <div className="pt-2 border-t border-slate-900/[0.06] flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-slate-500">直接拉站内熟人：</span>
+              <span className="text-[11px] text-[#5f6672]">直接拉站内熟人：</span>
               {availableSiteMembers.map((u) => (
                 <Button
                   key={u.id}
@@ -1000,7 +1000,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 >
                   <Plus className="w-3 h-3" />
                   {u.displayName}
-                  <span className="text-slate-400">@{u.username}</span>
+                  <span className="text-[#9aa1ad]">@{u.username}</span>
                 </Button>
               ))}
             </div>
@@ -1011,7 +1011,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       {/* Footer */}
       <div className="px-5 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-[#5f6672]">
             共 {draft.length} 位具名成员
             {draft.length === 0 ? `（保留默认 ${trip.travelersCount} 人）` : ''}
           </span>

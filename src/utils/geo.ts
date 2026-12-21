@@ -242,13 +242,13 @@ export function formatDuration(minutes: number): string {
 }
 
 export const DAY_PALETTE = [
-  '#EA580C', // Day 1: Vibrant Coral Orange
-  '#2563EB', // Day 2: Royal Cobalt Blue
-  '#059669', // Day 3: Emerald Green
-  '#7C3AED', // Day 4: Violet Purple
-  '#DB2777', // Day 5: Rose Magenta
-  '#0891B2', // Day 6: Ocean Cyan
-  '#CA8A04', // Day 7: Amber Gold
+  '#1A6DFF', // Day 1: Electric Cobalt
+  '#FF5B36', // Day 2: Sunset Coral
+  '#12B5A6', // Day 3: Bay Teal
+  '#9B5CF6', // Day 4: Vivid Violet
+  '#F59E0B', // Day 5: Sunlit Amber
+  '#EC4899', // Day 6: Blossom Rose
+  '#0EA5E9', // Day 7: Ocean Sky
 ];
 
 export const CHINA_HOT_CITIES: Array<{
