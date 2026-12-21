@@ -4,6 +4,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { Calendar, Compass, MapPin, PlaneTakeoff, Plus, Sparkles, X } from 'lucide-react';
 import { CHINA_HOT_CITIES, DAY_PALETTE } from '../utils/geo';
+import { generateTripId } from '../utils/tripId';
 import { POPULAR_DEPARTURE_CITIES } from '../data/airports';
 import type { AmapConfig, TripDay, TripPlan } from '../types/trip';
 import { searchPois } from '../services/mapService';
@@ -202,7 +203,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
         tripName.trim() || buildAutoTitle(finalCities, daysCount);
 
       const newTrip: TripPlan = {
-        id: `trip_${Date.now()}`,
+        id: generateTripId(),
         name: finalName,
         departureCity: departureCity.trim() || '上海',
         outboundFlight: null,

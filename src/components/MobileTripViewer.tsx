@@ -73,6 +73,12 @@ import { tripPhase } from '../utils/tripPhase';
 import { calcExpenseCategoryStats } from '../utils/expense';
 import { searchPoisAcrossCities } from '../services/mapService';
 import type { AmapConfig, DayStop, SearchPoiResult, TripDay } from '../types/trip';
+import {
+  toMobileView,
+  type MobileMoreSection,
+  type MobileTab,
+  type TripRouteSection,
+} from '../utils/tripRoute';
 
 const CostsView = lazy(() =>
   import('./CostsView').then((m) => ({ default: m.CostsView }))
@@ -121,18 +127,17 @@ interface MobileTripViewerProps {
   userId: string;
   trip: TripPlan;
   trips: TripPlan[];
+  section: TripRouteSection;
   focusedDayId: string;
   selectedPlaceId: string | null;
   onBackHome: () => void;
   onSwitchTrip: (tripId: string) => void;
+  onChangeSection: (section: TripRouteSection) => void;
   onChangeFocusedDay: (dayId: string) => void;
   onSelectPlace: (placeId: string | null) => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
   onOpenEditExpense: (expense: TripExpense) => void;
 }
-
-type MobileTab = 'schedule' | 'map' | 'pool' | 'costs' | 'more';
-type MobileMoreSection = 'transports' | 'bookings' | 'lists' | 'hotels';
 
 function buildAmapNavUrl(place: Pick<PlaceItem, 'lng' | 'lat' | 'name'>): string {
   return `https://uri.amap.com/marker?position=${place.lng},${
@@ -232,10 +237,12 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   userId,
   trip,
   trips,
+  section,
   focusedDayId: initialFocus,
   selectedPlaceId,
   onBackHome,
   onSwitchTrip,
+  onChangeSection,
   onChangeFocusedDay: changeFocus,
   onSelectPlace,
   onOpenAddExpense,
@@ -265,9 +272,18 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     changeFocus(id);
     setEditId('');
   };
-  const [activeTab, setActiveTab] = useState<MobileTab>('schedule');
-  const [moreSection, setMoreSection] = useState<MobileMoreSection>('transports');
-  const [mapMounted, setMapMounted] = useState(false);
+  const { tab: activeTab, moreSection: routeMoreSection } = toMobileView(section);
+  const [lastMoreSection, setLastMoreSection] = useState<MobileMoreSection>(
+    routeMoreSection ?? 'transports'
+  );
+  const moreSection: MobileMoreSection = routeMoreSection ?? lastMoreSection;
+  const [mapMounted, setMapMounted] = useState(activeTab === 'map');
+  useEffect(() => {
+    if (routeMoreSection) setLastMoreSection(routeMoreSection);
+  }, [routeMoreSection]);
+  useEffect(() => {
+    if (activeTab === 'map') setMapMounted(true);
+  }, [activeTab]);
   const [showTripMenu, setShowTripMenu] = useState(false);
   const [showBigTransport, setShowBigTransport] = useState(false);
   const [detailPlace, setDetailPlace] = useState<PlaceItem | null>(null);
@@ -368,7 +384,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     if (activeTab !== 'map') {
       tabScrollRef.current[activeTab] = window.scrollY;
     }
-    setActiveTab(nextTab);
+    const nextSection: TripRouteSection =
+      nextTab === 'schedule'
+        ? 'plan'
+        : nextTab === 'more'
+        ? lastMoreSection
+        : nextTab;
+    onChangeSection(nextSection);
   };
 
   const handleSelectScheduleDay = (id: string) => {
@@ -1131,7 +1153,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     <Button variant="ghost" size="sm"
                       key={item.id}
                       type="button"
-                      onPress={() => setMoreSection(item.id)}
+                      onPress={() => {
+                        setLastMoreSection(item.id);
+                        if (activeTab === 'more' && moreSection === item.id) return;
+                        onChangeSection(item.id);
+                      }}
                       className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer ${
                         active
                           ? 'bg-slate-900 text-white shadow-xs hover:bg-slate-800'

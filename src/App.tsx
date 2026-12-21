@@ -86,6 +86,13 @@ import {
   stripStationSuffix,
 } from './data/trainStations';
 import { downloadAllTripsJson, readTripFile } from './utils/tripFiles';
+import { generateTripId } from './utils/tripId';
+import {
+  buildTripPath,
+  parseTripRoute,
+  toDesktopTab,
+  type TripRouteSection,
+} from './utils/tripRoute';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 
 // Heavy views and modals are split into async chunks so the initial bundle stays small.
@@ -162,19 +169,6 @@ const TravelerManagerModal = lazy(() =>
   }))
 );
 
-const VALID_WORKSPACE_TABS: ReadonlySet<TripWorkspaceTab> = new Set([
-  'plan',
-  'transports',
-  'bookings',
-  'lists',
-  'costs',
-]);
-
-function parseWorkspaceTab(search: string): TripWorkspaceTab {
-  const raw = new URLSearchParams(search).get('tab') as TripWorkspaceTab | null;
-  return raw && VALID_WORKSPACE_TABS.has(raw) ? raw : 'plan';
-}
-
 const lazyFallback = (
   <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-slate-600 gap-2">
     <Loader2 className="w-5 h-5 animate-spin text-[#4A6FA5]" />
@@ -187,7 +181,12 @@ export function App() {
   const today = useBeijingDate();
   const navigate = useNavigate();
   const location = useLocation();
-  const routeTripId = matchPath('/trip/:tripId', location.pathname)?.params.tripId ?? null;
+  const parsedTripRoute = useMemo(
+    () => parseTripRoute(location.pathname),
+    [location.pathname]
+  );
+  const routeTripId = parsedTripRoute?.tripId ?? null;
+  const routeSection: TripRouteSection = parsedTripRoute?.section ?? 'plan';
   const routeInviteCode =
     matchPath('/invite/:inviteCode', location.pathname)?.params.inviteCode ?? null;
   const viewPage: 'home' | 'editor' = routeTripId ? 'editor' : 'home';
@@ -215,25 +214,21 @@ export function App() {
   const headerImportInputRef = useRef<HTMLInputElement | null>(null);
 
   // UI view state
-  const workspaceTab = parseWorkspaceTab(location.search);
+  const workspaceTab = toDesktopTab(routeSection);
+  const navigateToSection = useCallback(
+    (section: TripRouteSection) => {
+      if (!routeTripId) return;
+      const nextPath = buildTripPath(routeTripId, section);
+      if (nextPath === location.pathname && !location.search) return;
+      navigate(nextPath);
+    },
+    [location.pathname, location.search, navigate, routeTripId]
+  );
   const setWorkspaceTab = useCallback(
     (tab: TripWorkspaceTab) => {
-      const params = new URLSearchParams(location.search);
-      if (tab === 'plan') {
-        params.delete('tab');
-      } else {
-        params.set('tab', tab);
-      }
-      const nextSearch = params.toString();
-      navigate(
-        {
-          pathname: location.pathname,
-          search: nextSearch ? `?${nextSearch}` : '',
-        },
-        { replace: true }
-      );
+      navigateToSection(tab);
     },
-    [location.pathname, location.search, navigate]
+    [navigateToSection]
   );
   const [focusedDayId, setFocusedDayId] = useState<string>('all');
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
@@ -366,18 +361,34 @@ export function App() {
     }
   }, [isTablet]);
 
-  // Keep the URL and active trip in sync (`/trip/:tripId` is shareable / deep-linkable)
+  // Keep the URL and active trip in sync (`/trip/:tripId/:section` is shareable / deep-linkable)
   useEffect(() => {
-    if (!hydrated || !routeTripId) return;
-    const exists = trips.some((t) => t.id === routeTripId);
+    if (!hydrated || !parsedTripRoute) return;
+    const { tripId, section, needsCanonicalize } = parsedTripRoute;
+    const exists = trips.some((t) => t.id === tripId);
     if (!exists) {
       navigate('/', { replace: true });
       return;
     }
-    if (activeTripId !== routeTripId) {
-      setActiveTripId(routeTripId);
+    if (activeTripId !== tripId) {
+      setActiveTripId(tripId);
     }
-  }, [hydrated, routeTripId, trips, activeTripId, navigate]);
+    const canonicalSection: TripRouteSection = isMobile
+      ? section
+      : toDesktopTab(section);
+    const canonicalPath = buildTripPath(tripId, canonicalSection);
+    if (needsCanonicalize || location.pathname !== canonicalPath) {
+      navigate(canonicalPath, { replace: true });
+    }
+  }, [
+    hydrated,
+    parsedTripRoute,
+    trips,
+    activeTripId,
+    isMobile,
+    location.pathname,
+    navigate,
+  ]);
 
   // ESC cancels pickMode or dropdowns
   useEffect(() => {
@@ -1280,14 +1291,19 @@ export function App() {
 
   const handleImportTripsList = (source: TripPlan[], openEditor = false) => {
     // Imported files can come from another account. Record ids are globally unique.
-    const imported = source.map((trip, i) => ({ ...trip, id: `trip_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 10)}` }));
+    const usedIds = new Set(trips.map((t) => t.id));
+    const imported = source.map((trip) => {
+      const id = generateTripId(usedIds);
+      usedIds.add(id);
+      return { ...trip, id };
+    });
     if (imported.length === 0) return;
     setTrips((prev) => [...imported, ...prev]);
     setActiveTripId(imported[0].id);
     setFocusedDayId('all');
     setSelectedPlaceId(null);
     if (openEditor) {
-      navigate(`/trip/${encodeURIComponent(imported[0].id)}`);
+      navigate(buildTripPath(imported[0].id, 'plan'));
     }
   };
 
@@ -1378,7 +1394,7 @@ export function App() {
           setHydrated(false);
           if (redirectTripId) {
             setActiveTripId(redirectTripId);
-            navigate(`/trip/${encodeURIComponent(redirectTripId)}`, { replace: true });
+            navigate(buildTripPath(redirectTripId, 'plan'), { replace: true });
           } else if (routeInviteCode) {
             navigate('/', { replace: true });
           }
@@ -1492,7 +1508,7 @@ export function App() {
           setSearchScopeCity('all');
           setFocusedDayId(newTrip.days[0]?.id || 'all');
           setSelectedPlaceId(null);
-          navigate(`/trip/${encodeURIComponent(newTrip.id)}`);
+          navigate(buildTripPath(newTrip.id, 'plan'));
         }}
       />
 
@@ -1516,14 +1532,14 @@ export function App() {
             setActiveTripId(tripId);
             setFocusedDayId('all');
             setSelectedPlaceId(null);
-            navigate(`/trip/${encodeURIComponent(tripId)}`);
+            navigate(buildTripPath(tripId, 'plan'));
           }}
           onCreateNewTrip={() => setShowNewTripModal(true)}
           onImportTrips={(imported) => handleImportTripsList(imported, false)}
           onDuplicateTrip={(src) => {
             const copy: TripPlan = {
               ...JSON.parse(JSON.stringify(src)),
-              id: `trip_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              id: generateTripId(new Set(trips.map((t) => t.id))),
               name: `${src.name} (副本)`,
               travelers: src.travelers?.map(({ userId: _removed, ...rest }) => ({ ...rest })),
               expenses: [],
@@ -1553,7 +1569,7 @@ export function App() {
           onLeaveTrip={handleLeaveTrip}
           onLoadDemoTrip={() => {
             const demo = createSampleQuanzhouTrip();
-            demo.id = `trip_${Date.now()}`;
+            demo.id = generateTripId(new Set(trips.map((t) => t.id)));
             demo.updatedAt = Date.now();
             setTrips((prev) => [demo, ...prev]);
             setTripRoles((prev) => ({ ...prev, [demo.id]: 'owner' }));
@@ -1822,6 +1838,7 @@ export function App() {
           userId={currentUser?.id || ''}
           trip={activeTrip}
           trips={trips}
+          section={routeSection}
           focusedDayId={focusedDayId}
           selectedPlaceId={selectedPlaceId}
           onBackHome={() => navigate('/')}
@@ -1829,8 +1846,9 @@ export function App() {
             setActiveTripId(tripId);
             setFocusedDayId('all');
             setSelectedPlaceId(null);
-            navigate(`/trip/${encodeURIComponent(tripId)}`);
+            navigate(buildTripPath(tripId, routeSection));
           }}
+          onChangeSection={navigateToSection}
           onChangeFocusedDay={setFocusedDayId}
           onSelectPlace={setSelectedPlaceId}
           onOpenAddExpense={(prefill) =>
@@ -2052,7 +2070,7 @@ export function App() {
                         setSelectedPlaceId(null);
                         setShowAiPlannerModal(false);
                         setAiPlannerMinimized(false);
-                        navigate(`/trip/${encodeURIComponent(t.id)}`);
+                        navigate(buildTripPath(t.id, workspaceTab));
                       }}>
                       <div className="truncate">
                         <div>{t.name}</div>
@@ -2085,7 +2103,7 @@ export function App() {
                                 setTrips(next);
                                 if (activeTrip.id === t.id) {
                                   setActiveTripId(next[0].id);
-                                  navigate(`/trip/${encodeURIComponent(next[0].id)}`);
+                                  navigate(buildTripPath(next[0].id, workspaceTab));
                                 }
                               }}>
                               <Trash2 className="size-4" /> 删除 {t.name}

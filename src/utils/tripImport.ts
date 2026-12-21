@@ -1,6 +1,7 @@
 import type { TripPlan } from '../types/trip';
 import { tripPlanSchema } from '../types/tripSchema.ts';
 import { normalizeAlternatives } from './alternatives.ts';
+import { generateTripId } from './tripId.ts';
 
 // A backup must explicitly contain its itinerary, even when both lists are empty.
 const importedTrip = tripPlanSchema.extend({
@@ -37,7 +38,7 @@ export function parseImportedTripsJson(
       throw new Error(`第 ${index + 1} 条行程格式无效${field ? `，请检查 ${field}` : ''}`);
     }
     const trip = result.data;
-    const id = usedIds.has(trip.id) ? `trip_${crypto.randomUUID()}` : trip.id;
+    const id = usedIds.has(trip.id) ? generateTripId(usedIds) : trip.id;
     usedIds.add(id);
     const travelers = trip.travelers?.map(({ userId: _removed, ...rest }) => rest);
     return normalizeAlternatives({

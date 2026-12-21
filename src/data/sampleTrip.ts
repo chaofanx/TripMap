@@ -1,5 +1,6 @@
 import type { TripPlan } from '../types/trip';
 import { DAY_PALETTE, estimateFallbackSegment } from '../utils/geo';
+import { generateTripId } from '../utils/tripId';
 
 export function createSampleQuanzhouTrip(): TripPlan {
   const places = [
@@ -320,7 +321,7 @@ export function createSampleQuanzhouTrip(): TripPlan {
   ];
 
   return {
-    id: 'trip_quanzhou_demo',
+    id: generateTripId(),
     name: '元旦泉州古城 · 看海簪花 3天2晚（示例可改）',
     city: '泉州',
     centerLng: 118.615,
