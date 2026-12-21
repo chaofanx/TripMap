@@ -21,6 +21,26 @@ export default defineConfig(({ mode }) => {
         '@': path.resolve(import.meta.dirname, './src'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-heroui',
+                test: /node_modules[\\/](@heroui|@react-aria|@react-stately|react-aria|react-aria-components|react-stately|tailwind-variants|@internationalized)[\\/]/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       host: '127.0.0.1',

@@ -54,7 +54,6 @@ import {
   type ExpensePrefill,
 } from './utils/expense';
 import { persistExpense } from './services/expenseService';
-import { createSampleQuanzhouTrip } from './data/sampleTrip';
 import {
   computeRouteSegment,
   reverseGeocode,
@@ -72,7 +71,6 @@ import {
   getTripCities,
 } from './utils/geo';
 import type { DayApplyPayload } from './components/DayPlannerModal';
-import { AccessGateModal } from './components/AccessGateModal';
 import { useViewport } from './hooks/useViewport';
 import { isLlmConfigured } from './services/llmService';
 import {
@@ -80,11 +78,6 @@ import {
   logoutSession,
 } from './services/authService';
 import { leaveSharedTrip } from './services/tripCollabService';
-import { findAirportByIata, findAirportByNameKeyword } from './data/airports';
-import {
-  findTrainStationByName,
-  stripStationSuffix,
-} from './data/trainStations';
 import { downloadAllTripsJson, readTripFile } from './utils/tripFiles';
 import { generateTripId } from './utils/tripId';
 import {
@@ -96,6 +89,11 @@ import {
 import { matchPath, useLocation, useNavigate } from 'react-router';
 
 // Heavy views and modals are split into async chunks so the initial bundle stays small.
+const AccessGateModal = lazy(() =>
+  import('./components/AccessGateModal').then((m) => ({
+    default: m.AccessGateModal,
+  }))
+);
 const ConflictActions = lazy(() => import('./components/ConflictActions'));
 const RoutePreview = lazy(() => import('./components/RoutePreview'));
 const TripMapCanvas = lazy(() =>
@@ -1137,7 +1135,10 @@ export function App() {
     const targetCity = direction === 'outbound' ? flight.arrCity : flight.depCity;
     const targetTerminal =
       direction === 'outbound' ? flight.arrTerminal : flight.depTerminal;
-    const targetCore = stripStationSuffix(targetAirportName);
+    const trainStations = isTrain ? await import('./data/trainStations') : null;
+    const targetCore = trainStations
+      ? trainStations.stripStationSuffix(targetAirportName)
+      : '';
 
     // 1. Check if matching airport or train station already exists in trip.places
     let airportPlace = activeTrip.places.find(
@@ -1145,9 +1146,9 @@ export function App() {
         p.category === 'transport_hub' &&
         (p.name.includes(targetAirportName) ||
           targetAirportName.includes(p.name) ||
-          (isTrain &&
+          (trainStations &&
             targetCore.length >= 2 &&
-            stripStationSuffix(p.name).includes(targetCore)) ||
+            trainStations.stripStationSuffix(p.name).includes(targetCore)) ||
           (targetIata && p.name.includes(targetIata)))
     );
 
@@ -1159,14 +1160,17 @@ export function App() {
       let lat: number | undefined;
       let address = targetCity;
 
-      if (isTrain) {
-        const dbStation = findTrainStationByName(targetAirportName);
+      if (trainStations) {
+        const dbStation = trainStations.findTrainStationByName(targetAirportName);
         if (dbStation) {
           lng = dbStation.lng;
           lat = dbStation.lat;
           address = `${dbStation.city} · ${dbStation.name}`;
         }
       } else {
+        const { findAirportByIata, findAirportByNameKeyword } = await import(
+          './data/airports'
+        );
         const dbAirport =
           (targetIata ? findAirportByIata(targetIata) : undefined) ||
           findAirportByNameKeyword(targetAirportName);
@@ -1408,30 +1412,32 @@ export function App() {
   // Visiting /invite/:code while logged out (or while logged in to accept a trip invite) shows the invite gate
   if (authLocked || routeInviteCode) {
     return (
-      <AccessGateModal
-        misconfigured={authMisconfigured}
-        needsSetup={needsSetup}
-        setupRequiresAccessCode={setupRequiresAccessCode}
-        legacyTripCount={legacyTripCount}
-        oauthProviders={oauthProviders}
-        inviteCode={routeInviteCode}
-        currentUser={currentUser}
-        initialError={authGateError}
-        onUnlocked={(user, redirectTripId) => {
-          unlock(user);
-          setHydrated(false);
-          if (redirectTripId) {
-            setActiveTripId(redirectTripId);
-            navigate(buildTripPath(redirectTripId, 'plan'), { replace: true });
-          } else if (routeInviteCode) {
+      <Suspense fallback={lazyFallback}>
+        <AccessGateModal
+          misconfigured={authMisconfigured}
+          needsSetup={needsSetup}
+          setupRequiresAccessCode={setupRequiresAccessCode}
+          legacyTripCount={legacyTripCount}
+          oauthProviders={oauthProviders}
+          inviteCode={routeInviteCode}
+          currentUser={currentUser}
+          initialError={authGateError}
+          onUnlocked={(user, redirectTripId) => {
+            unlock(user);
+            setHydrated(false);
+            if (redirectTripId) {
+              setActiveTripId(redirectTripId);
+              navigate(buildTripPath(redirectTripId, 'plan'), { replace: true });
+            } else if (routeInviteCode) {
+              navigate('/', { replace: true });
+            }
+            void loadWorkspaceState();
+          }}
+          onExitInvite={() => {
             navigate('/', { replace: true });
-          }
-          void loadWorkspaceState();
-        }}
-        onExitInvite={() => {
-          navigate('/', { replace: true });
-        }}
-      />
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -1596,12 +1602,14 @@ export function App() {
           }}
           onLeaveTrip={handleLeaveTrip}
           onLoadDemoTrip={() => {
-            const demo = createSampleQuanzhouTrip();
-            demo.id = generateTripId(new Set(trips.map((t) => t.id)));
-            demo.updatedAt = Date.now();
-            setTrips((prev) => [demo, ...prev]);
-            setTripRoles((prev) => ({ ...prev, [demo.id]: 'owner' }));
-            setActiveTripId(demo.id);
+            void import('./data/sampleTrip').then(({ createSampleQuanzhouTrip }) => {
+              const demo = createSampleQuanzhouTrip();
+              demo.id = generateTripId(new Set(trips.map((t) => t.id)));
+              demo.updatedAt = Date.now();
+              setTrips((prev) => [demo, ...prev]);
+              setTripRoles((prev) => ({ ...prev, [demo.id]: 'owner' }));
+              setActiveTripId(demo.id);
+            });
           }}
           onOpenKeySettings={() => {
             setKeyModalInitialTab('amap');
