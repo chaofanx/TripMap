@@ -21,7 +21,7 @@ export function CurrencySelect({ label, value, onChange, disabled, compact = fal
         onChange(String(key) as Currency);
       }}
     >
-      <Select.Trigger className={compact ? 'min-w-[4.5rem] ps-2.5 pe-7 text-xs font-semibold' : 'min-w-0'}>
+      <Select.Trigger className={compact ? 'min-w-[4.5rem] ps-2 pe-7 text-xs font-semibold border-0 bg-transparent shadow-none rounded-xl hover:bg-slate-900/[0.04] data-[hovered=true]:bg-slate-900/[0.04] data-[open=true]:bg-slate-900/[0.06] data-[focus-visible=true]:bg-slate-900/[0.04]' : 'min-w-0'}>
         <Select.Value className={compact ? 'whitespace-nowrap' : 'truncate'}>
           {() => (compact ? value : `${value} ${names.of(value)}`)}
         </Select.Value>
