@@ -1368,72 +1368,32 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       {/* Bottom Tab Bar */}
       <div className="fixed inset-x-0 bottom-[calc(0.625rem+env(safe-area-inset-bottom,0px))] px-3 z-[1000] pointer-events-none bg-transparent">
         <Surface
-          className="shadow-surface pointer-events-auto rounded-2xl grid grid-cols-5 p-1"
+          className="shadow-surface pointer-events-auto rounded-2xl grid grid-cols-5 gap-1 p-1"
         >
-          <Button variant="ghost" size="sm"
-            type="button"
-            onPress={() => handleSwitchTab('schedule')}
-            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'schedule'
-                ? 'bg-white/75 text-slate-900 shadow-2xs'
-                : 'text-slate-500'
-            }`}
-          >
-            <CalendarDays className="w-5 h-5" />
-            <span>行程</span>
-          </Button>
-
-          <Button variant="ghost" size="sm"
-            type="button"
-            onPress={() => handleSwitchTab('map')}
-            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'map'
-                ? 'bg-white/75 text-slate-900 shadow-2xs'
-                : 'text-slate-500'
-            }`}
-          >
-            <MapIcon className="w-5 h-5" />
-            <span>地图</span>
-          </Button>
-
-          <Button variant="ghost" size="sm"
-            type="button"
-            onPress={() => handleSwitchTab('pool')}
-            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'pool'
-                ? 'bg-white/75 text-slate-900 shadow-2xs'
-                : 'text-slate-500'
-            }`}
-          >
-            <Bookmark className="w-5 h-5" />
-            <span>候选池</span>
-          </Button>
-
-          <Button variant="ghost" size="sm"
-            type="button"
-            onPress={() => handleSwitchTab('costs')}
-            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'costs'
-                ? 'bg-white/75 text-slate-900 shadow-2xs'
-                : 'text-slate-500'
-            }`}
-          >
-            <Wallet className="w-5 h-5" />
-            <span>费用</span>
-          </Button>
-
-          <Button variant="ghost" size="sm"
-            type="button"
-            onPress={() => handleSwitchTab('more')}
-            className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'more'
-                ? 'bg-white/75 text-slate-900 shadow-2xs'
-                : 'text-slate-500'
-            }`}
-          >
-            <LayoutGrid className="w-5 h-5" />
-            <span>更多</span>
-          </Button>
+          {(
+            [
+              { id: 'schedule', label: '行程', icon: CalendarDays },
+              { id: 'map', label: '地图', icon: MapIcon },
+              { id: 'pool', label: '候选池', icon: Bookmark },
+              { id: 'costs', label: '费用', icon: Wallet },
+              { id: 'more', label: '更多', icon: LayoutGrid },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <Button
+              key={id}
+              variant="ghost"
+              type="button"
+              onPress={() => handleSwitchTab(id)}
+              className={`w-full h-auto min-h-[52px] px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] leading-tight font-semibold transition cursor-pointer ${
+                activeTab === id
+                  ? 'bg-white/75 text-slate-900 shadow-2xs'
+                  : 'text-slate-500'
+              }`}
+            >
+              <Icon className="size-5 m-0" />
+              <span>{label}</span>
+            </Button>
+          ))}
         </Surface>
       </div>
 
