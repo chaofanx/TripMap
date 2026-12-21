@@ -1009,7 +1009,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="px-5 py-3.5 bg-white/35 border-t border-slate-900/[0.08] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-5 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-slate-500">
             共 {draft.length} 位具名成员

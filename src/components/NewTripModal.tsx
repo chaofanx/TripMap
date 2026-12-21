@@ -480,7 +480,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 bg-white/45 border-t border-white/70">
+        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] bg-white/45 border-t border-white/70">
           <span className="text-xs text-slate-600 flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-orange-500" /> 支持跨城搜点、分段高铁/打车与按城切换视野
           </span>

@@ -304,7 +304,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             </div>
           </div>
 
-          <div className="px-6 py-3.5 bg-white/30 border-t border-slate-900/[0.08] flex justify-end gap-2">
+          <div className="px-6 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/30 border-t border-slate-900/[0.08] flex justify-end gap-2">
             <Button variant="secondary" size="sm"
               type="button"
               onPress={onClose}
@@ -752,7 +752,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 bg-white/45 border-t border-white/70">
+        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/45 border-t border-white/70">
           <span className="text-xs text-slate-600">
             密钥仅保存在本站数据库，不会上传任何第三方（由后端转发调用）
           </span>

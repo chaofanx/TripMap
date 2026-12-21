@@ -6,6 +6,7 @@ export function ImagePreview({ src, onDismiss }: { src: string; onDismiss: () =>
   return (
     <Modal
       title="图片预览"
+      placement="center"
       onDismiss={onDismiss}
       closeOnBackdrop
       className="max-w-full"

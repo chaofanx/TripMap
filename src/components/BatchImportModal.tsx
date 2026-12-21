@@ -103,7 +103,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   if (!isLlmConfigured(config)) {
     return (
       <Modal title="AI 智能导入" onDismiss={onClose} className="max-w-sm rounded-3xl">
-        <div className={`${card} space-y-4 p-6`}>
+        <div className={`${card} space-y-4 p-6 max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]`}>
           <h2 className="font-bold text-[#2E4D7B]">AI 智能导入需要配置模型</h2>
           <p>{isAdmin ? '请选择支持图片的 LLM 模型，再导入攻略或订单。' : '请联系管理员配置支持图片的 LLM 模型。'}</p>
           <div className="flex justify-end gap-2">
@@ -695,7 +695,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
         {error && <p role="alert" className="px-5 py-2 text-xs text-rose-700">{error}</p>}
         {busy && <p role="status" className="px-5 py-2 text-xs text-[#2E4D7B]">{busy}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-slate-50 border-t border-slate-200 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-slate-50 border-t border-slate-200 shrink-0">
           {step === 'paste' ? (
             <>
               <span className="text-xs text-slate-500">

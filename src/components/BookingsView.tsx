@@ -230,7 +230,7 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
         </div>
       ))}
       {preview && (
-        <Modal title="预览凭证" onDismiss={() => setPreview('')} className="max-w-full">
+        <Modal title="预览凭证" placement="center" onDismiss={() => setPreview('')} className="max-w-full">
           <Button variant="ghost" size="sm"
             type="button"
             className="block cursor-zoom-out"
@@ -328,9 +328,9 @@ function BookingEditor({
   );
   return (
     <Modal title="预订详情" onDismiss={close} className="max-w-[38rem]">
-      <Surface className="shadow-surface max-h-[90dvh] overflow-y-auto rounded-3xl">
+      <Surface className="shadow-surface max-h-[90dvh] overflow-y-auto rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0">
         <form
-          className="space-y-4 p-5 text-xs text-slate-700"
+          className="space-y-4 p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-xs text-slate-700"
           onPaste={(e) => {
             const files = Array.from(e.clipboardData.files).filter((file) =>
               file.type.startsWith('image/')

@@ -1099,7 +1099,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 bg-white/50 border-t border-white/75 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/50 border-t border-white/75 shrink-0">
           <span className="text-xs text-slate-600">
             往返大交通时刻与票价将自动同步到「开销账本」「AI 排程」与「导出行程单」
           </span>

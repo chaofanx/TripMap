@@ -538,7 +538,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     }} title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="max-w-md">
       <div className="w-full">
         <Surface
-          className="shadow-surface rounded-3xl max-sm:rounded-b-none w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
+          className="shadow-surface rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
         >
           {/* Mobile sheet handle */}
           <div className="sm:hidden pt-2.5 flex justify-center shrink-0">
@@ -613,8 +613,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 >
                   支出金额
                 </label>
-                <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-field shadow-field focus-within:bg-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)]">
-                  <CurrencySelect label="支出币种" value={currency} onChange={code => {
+                <div className="flex items-center gap-2 px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-field shadow-field focus-within:bg-white/80 focus-within:border-[#4A6FA5]/50 focus-within:shadow-[0_0_0_3px_rgba(74,111,165,0.12)]">
+                  <CurrencySelect compact label="支出币种" value={currency} onChange={code => {
                     setCurrency(code);
                     setRateError(false);
                   }} />

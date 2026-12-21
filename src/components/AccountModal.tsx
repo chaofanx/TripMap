@@ -1045,7 +1045,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         />
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-white/30 border-t border-slate-900/[0.08] flex items-center justify-between shrink-0">
+        <div className="px-6 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/30 border-t border-slate-900/[0.08] flex items-center justify-between shrink-0">
           <Button variant="secondary" size="sm"
             type="button"
             onPress={async () => {

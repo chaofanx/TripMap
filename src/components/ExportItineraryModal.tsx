@@ -1582,7 +1582,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
           </div>
 
           {/* Scrollable Preview Area */}
-          <div className="flex-1 overflow-auto p-5 bg-slate-200/70">
+          <div className="flex-1 overflow-auto p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] bg-slate-200/70">
             {viewMode === 'share' ? (
               <TripSharePanel
                 tripId={trip.id}
