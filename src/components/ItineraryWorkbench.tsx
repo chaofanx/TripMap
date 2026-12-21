@@ -251,7 +251,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
             }`}
           >
-            <CalendarDays className="w-3.5 h-3.5" />
+            <CalendarDays className="size-3.5 m-0" />
             每日排程
           </Button>
 
@@ -264,7 +264,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/45'
             }`}
           >
-            <BedDouble className="w-3.5 h-3.5" />
+            <BedDouble className="size-3.5 m-0" />
             住宿选址 ({hotels.length})
           </Button>
         </div>
