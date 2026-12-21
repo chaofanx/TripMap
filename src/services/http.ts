@@ -8,6 +8,8 @@
 /** Fired on `window` when the server reports that the saved session is no longer valid. */
 export const AUTH_REQUIRED_EVENT = 'tripmap-auth-required';
 
+export class OfflineError extends Error {}
+
 export type ApiPayload = Record<string, unknown>;
 
 export interface ApiResult<T = ApiPayload> {

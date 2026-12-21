@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import type { TripPlan } from './trip';
 
-const placeCategorySchema = z.enum(['spot', 'hotel', 'transport_hub', 'food', 'photo']);
+export const placeCategorySchema = z.enum(['spot', 'hotel', 'transport_hub', 'food', 'photo']);
 const transportModeSchema = z.enum(['taxi', 'transit', 'walk', 'train', 'flight']);
-const expenseCategorySchema = z.enum([
+export const expenseCategorySchema = z.enum([
   'food',
   'transport',
   'hotel',
@@ -144,9 +144,15 @@ const settlementSchema = z.looseObject({
   note: z.string().max(500).optional(),
 });
 
+export const transportKindSchema = z.enum(['flight', 'train', 'car', 'bus', 'ferry', 'other']);
+
+export const bookingCategorySchema = z.enum(['hotel', 'ticket', 'restaurant', 'transport', 'activity', 'other']);
+
+export const bookingStatusSchema = z.enum(['pending', 'booked', 'cancelled']);
+
 const extraTransportSchema = z.looseObject({
   id: z.string().min(1).max(200),
-  kind: z.enum(['flight', 'train', 'car', 'bus', 'ferry', 'other']).default('train'),
+  kind: transportKindSchema.default('train'),
   title: z.string().max(300).default(''),
   carrier: z.string().max(200).optional(),
   code: z.string().max(100).optional(),
@@ -168,8 +174,8 @@ const extraTransportSchema = z.looseObject({
 const bookingItemSchema = z.looseObject({
   id: z.string().min(1).max(200),
   title: z.string().max(300).default(''),
-  category: z.enum(['hotel', 'ticket', 'restaurant', 'transport', 'activity', 'other']).default('other'),
-  status: z.enum(['pending', 'booked', 'cancelled']).default('pending'),
+  category: bookingCategorySchema.default('other'),
+  status: bookingStatusSchema.default('pending'),
   remindAt: z.string().max(40).optional(),
   date: z.string().max(100).optional(),
   time: z.string().max(20).optional(),

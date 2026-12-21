@@ -52,14 +52,11 @@ import {
   type TripTraveler,
   type TripWorkspaceTab,
 } from './types/trip';
-import { normalizeAlternatives } from './utils/alternatives';
+import { applyMicroChange, prewarmTripVouchers } from './utils/offlineVault';
 import {
   buildExpenseFromBooking,
   type ExpensePrefill,
 } from './utils/expense';
-import { persistMicroChange } from './services/microChangeService';
-import { mergeSharedFields } from './utils/tripSync';
-import { persistExpense } from './services/expenseService';
 import {
   fetchTripWeather,
   computeRouteSegment,
@@ -79,9 +76,12 @@ import {
 } from './utils/geo';
 import type { DayApplyPayload } from './components/DayPlannerModal';
 import { useViewport } from './hooks/useViewport';
+import { compressImageForLlm } from './utils/imageCompress';
 import { isLlmConfigured } from './services/llmService';
 import {
   fetchAuthStatus,
+  offlineUser,
+  rememberOfflineUser,
   logoutSession,
 } from './services/authService';
 import { leaveSharedTrip } from './services/tripCollabService';
@@ -274,7 +274,8 @@ export function App() {
   const [replanContext, setReplanContext] = useState<DayPlannerReplanContext | null>(null);
   const [aiPlannerDayId, setAiPlannerDayId] = useState<string>('');
   const [showTravelerModal, setShowTravelerModal] = useState(false);
-  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [batchInput, setBatchInput] = useState<{ text?: string; images?: string[] } | null>(null);
+  const showBatchModal = Boolean(batchInput);
   const [showNewTripModal, setShowNewTripModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [editingPlaceState, setEditingPlaceState] = useState<{
@@ -311,10 +312,13 @@ export function App() {
     dbLoadError,
     setDbLoadError,
     dbSaveError,
-    setDbSaveError,
     savingDb,
     resolving,
     syncRef,
+    offlineMode,
+    pendingCount,
+    commitOperation,
+    reconnect,
     loadWorkspaceState,
     flushPersistToDb,
     resolveConflict,
@@ -333,6 +337,7 @@ export function App() {
 
   // Check account session + load saved state on mount
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       const searchParams = new URLSearchParams(window.location.search);
       const errParam = searchParams.get('authError');
@@ -345,29 +350,47 @@ export function App() {
       }
 
       const status = await fetchAuthStatus();
+      if (cancelled) return;
+      if (status.offline) {
+        const user = offlineUser();
+        if (user) {
+          unlock(user);
+          markCheckingDone();
+          await loadWorkspaceState(user.id, true);
+          return;
+        }
+      }
       if (!status.ok) {
         setDbLoadError(status.error || '无法连接后端服务');
         markCheckingDone();
         return;
       }
-      if (!applyStatus(status)) return;
+      if (!applyStatus(status) || !status.user) {
+        rememberOfflineUser(null);
+        return;
+      }
+      rememberOfflineUser(status.user);
       if (linkedParam) {
         openAccountModal('profile');
       }
-      await loadWorkspaceState();
+      await loadWorkspaceState(status.user.id);
     })();
-  }, [applyStatus, loadWorkspaceState, markCheckingDone, openAccountModal, setAuthGateError, setDbLoadError]);
+    return () => { cancelled = true; };
+  }, [unlock, applyStatus, loadWorkspaceState, markCheckingDone, openAccountModal, setAuthGateError, setDbLoadError]);
 
   // Listen for 401 session-expired events from API helpers
   useEffect(() => {
     const onAuthRequired = () => {
+      rememberOfflineUser(null);
+      resetSync();
+      setBatchInput(null);
       setExpenseModalState(null);
       lock();
       setHydrated(false);
     };
     window.addEventListener(AUTH_REQUIRED_EVENT, onAuthRequired);
     return () => window.removeEventListener(AUTH_REQUIRED_EVENT, onAuthRequired);
-  }, [lock, setHydrated]);
+  }, [lock, resetSync, setHydrated]);
 
   // Auto-collapse candidate pool on tablet so map keeps comfortable width
   useEffect(() => {
@@ -426,28 +449,48 @@ export function App() {
     return trips.find((t) => t.id === activeTripId) || trips[0] || null;
   }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
 
-  const [optimisticTrip, applyMicroChange] = useOptimistic(
+  useEffect(() => {
+    if (!hydrated || !currentUser || !activeTrip || viewPage !== 'editor' || routeShareToken ||
+        routeInviteCode || busyEditing || showKeyModal || showAccountModal) return;
+    let cancelled = false;
+    const paste = async (event: ClipboardEvent) => {
+      const data = event.clipboardData;
+      if (!data || event.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]') ||
+          document.activeElement?.closest('input, textarea, select, [contenteditable]')) return;
+      const files = Array.from(data.files).filter(file => file.type.startsWith('image/')).slice(0, 3);
+      const text = data.getData('text/plain').trim();
+      if (!files.length && text.length < 20) return;
+      event.preventDefault();
+      try {
+        const images = await Promise.all(files.map(file => compressImageForLlm(file)));
+        if (!cancelled && !document.querySelector('[role="dialog"]')) setBatchInput({ text, images });
+      } catch {
+        toast.danger('无法读取剪贴板图片，请重新选择。');
+      }
+    };
+    window.addEventListener('paste', paste);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('paste', paste);
+    };
+  }, [hydrated, currentUser, activeTrip, viewPage, routeShareToken, routeInviteCode, busyEditing, showKeyModal, showAccountModal]);
+
+  const [optimisticTrip, showMicroChange] = useOptimistic(
     activeTrip,
-    (trip, change: MicroChange) => {
-      if (!trip || trip.id !== change.tripId || !currentUser) return trip;
-      if (change.kind === 'stop_arrival') {
-        const stopArrivals = { ...trip.stopArrivals };
-        if (change.arrivedAt === null) delete stopArrivals[change.stopId];
-        else stopArrivals[change.stopId] = change.arrivedAt;
-        return { ...trip, stopArrivals };
-      }
-      if (change.kind === 'checklist_toggle') {
-        const checklists = trip.checklists?.map(group => group.id !== change.groupId ? group : {
-          ...group, items: group.items.map(item => item.id === change.itemId ? { ...item, done: change.done } : item),
-        });
-        return { ...trip, checklists };
-      }
-      const voters = new Set(trip.placeVotes?.[change.placeId] ?? []);
-      if (change.wanted) voters.add(currentUser.id);
-      else voters.delete(currentUser.id);
-      return { ...trip, placeVotes: { ...trip.placeVotes, [change.placeId]: [...voters] } };
-    }
+    (trip, change: MicroChange) => trip && currentUser ? applyMicroChange(trip, change, currentUser.id) : trip
   );
+
+  useEffect(() => {
+    if (!activeTrip || viewPage !== 'editor' || !hydrated || offlineMode || !('serviceWorker' in navigator)) return;
+    let cancelled = false;
+    const prewarm = () => { if (!cancelled) void prewarmTripVouchers(activeTrip, today); };
+    if (navigator.serviceWorker.controller) prewarm();
+    else navigator.serviceWorker.addEventListener('controllerchange', prewarm, { once: true });
+    return () => {
+      cancelled = true;
+      navigator.serviceWorker.removeEventListener('controllerchange', prewarm);
+    };
+  }, [activeTrip, viewPage, today, hydrated, offlineMode]);
 
   const tripCities = useMemo(
     () => (activeTrip ? getTripCities(activeTrip) : ['北京']),
@@ -1405,6 +1448,7 @@ export function App() {
   };
 
   const handleSignOut = async () => {
+    rememberOfflineUser(null);
     resetSync();
     await logoutSession();
     setShowAccountModal(false);
@@ -1458,7 +1502,7 @@ export function App() {
             navigate('/');
           }}
           onClonedTrip={async (clonedTripId) => {
-            await loadWorkspaceState();
+            if (currentUser) await loadWorkspaceState(currentUser.id);
             setActiveTripId(clonedTripId);
             navigate(buildTripPath(clonedTripId, 'plan'));
           }}
@@ -1490,6 +1534,7 @@ export function App() {
           currentUser={currentUser}
           initialError={authGateError}
           onUnlocked={(user, redirectTripId) => {
+            rememberOfflineUser(user);
             unlock(user);
             setHydrated(false);
             if (redirectTripId) {
@@ -1498,7 +1543,7 @@ export function App() {
             } else if (routeInviteCode) {
               navigate('/', { replace: true });
             }
-            void loadWorkspaceState();
+            void loadWorkspaceState(user.id);
           }}
           onExitInvite={() => {
             navigate('/', { replace: true });
@@ -1523,12 +1568,12 @@ export function App() {
               {dbLoadError}
             </p>
             <p className="text-xs text-slate-600">
-              当前模式仅从云端数据库读写，不使用本地兜底文件。请检查数据库连接后重试。
+              请检查网络连接或登录状态后重试。
             </p>
           </div>
           <Button variant="ghost" size="sm"
             type="button"
-            onPress={() => void loadWorkspaceState()}
+            onPress={() => window.location.reload()}
             className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 min-w-0"
           >
             <RefreshCw className="w-4 h-4" />
@@ -1564,6 +1609,11 @@ export function App() {
     />
   ) : null;
 
+  const offlineBadge = offlineMode && (
+    <span role="status" className="shrink-0 rounded-full border border-amber-200/70 bg-amber-50/75 px-2 py-1 text-[11px] font-semibold text-amber-900 shadow-2xs backdrop-blur-md">
+      {pendingCount ? `离线 · 待同步 ${pendingCount} 项` : '离线模式'}
+    </span>
+  );
   const saveNotice = dbSaveError && (
     <div role="alert" className="flex flex-wrap items-center gap-2 bg-rose-50 text-rose-900 px-3 py-2 text-xs rounded-xl shadow pointer-events-auto">
       <span className="flex-1 min-w-40">{dbSaveError} {syncRef.current.conflict && '已暂停自动保存。本机修改已保留，请核对后选择要保留的版本。'}</span>
@@ -1580,7 +1630,7 @@ export function App() {
             />
           </Suspense>
         </>
-      ) : <Button variant="ghost" size="sm" type="button" className="font-bold" onPress={() => void flushPersistToDb(trips, activeTripId)}>重试保存</Button>}
+      ) : <Button variant="ghost" size="sm" type="button" className="font-bold" onPress={() => offlineMode ? reconnect() : void flushPersistToDb(trips, activeTripId)}>重试保存</Button>}
     </div>
   );
 
@@ -1628,7 +1678,7 @@ export function App() {
           currentUser={currentUser}
           savingDb={savingDb}
           today={today}
-          saveNotice={saveNotice}
+          saveNotice={offlineMode ? <>{offlineBadge}{saveNotice}</> : saveNotice}
           onOpenTrip={(tripId) => {
             setActiveTripId(tripId);
             setFocusedDayId('all');
@@ -1699,16 +1749,10 @@ export function App() {
     // Persist new places, stops or checklist items before validating their IDs.
     if (sync.changes(trips)) void flushPersistToDb(trips, tripId);
     startTransition(async () => {
-      applyMicroChange(change);
+      showMicroChange(change);
       sync.queue = sync.queue.then(async () => {
         if (sync !== syncRef.current) return;
-        const result = await persistMicroChange(change);
-        if (sync !== syncRef.current) return;
-        if (!sync.acceptMicroChange(normalizeAlternatives(result.trip), result.previousVersion, result.version)) {
-          sync.conflict = true;
-          setDbSaveError('修改已保存，云端行程有更新。');
-        }
-        setTrips(list => list.map(t => t.id === tripId ? mergeSharedFields(t, result.trip) : t));
+        await commitOperation({ kind: 'micro', id: crypto.randomUUID(), createdAt: Date.now(), change });
       }).catch(error => {
         // Ending the transition discards the optimistic change without undoing later clicks.
         if (sync === syncRef.current) toast.danger(error instanceof Error ? error.message : '保存修改失败');
@@ -1740,23 +1784,10 @@ export function App() {
       if (sync !== syncRef.current || !sync.has(activeTrip.id)) {
         throw new Error('请先保存新行程，再重试记账。');
       }
-      const result = await persistExpense(activeTrip.id, previous, saved);
-      if (sync !== syncRef.current) return;
-      if (
-        !sync.acceptExpense(
-          normalizeAlternatives(result.trip),
-          result.previousVersion,
-          result.version
-        )
-      ) {
-        sync.conflict = true;
-        setDbSaveError('账目已保存，云端行程有更新。');
-      }
-      setTrips((list) =>
-        list.map((t) =>
-          t.id === activeTrip.id ? mergeSharedFields(t, result.trip) : t
-        )
-      );
+      await commitOperation({
+        kind: 'expense', id: crypto.randomUUID(), createdAt: Date.now(), tripId: activeTrip.id,
+        previous, expense: saved,
+      });
     });
     sync.queue = commit.catch(() => {});
     await commit;
@@ -1773,6 +1804,7 @@ export function App() {
   const expenseModalNode = expenseModalState ? (
     <Suspense fallback={null}>
       <ExpenseFormModal
+        llmConfigured={isLlmConfigured(config)}
         isOpen
         expense={expenseModalState.expense}
         prefill={expenseModalState.prefill}
@@ -1876,14 +1908,23 @@ export function App() {
         }
       />
 
-      <BatchImportModal
-        isOpen={showBatchModal}
+      {batchInput && <BatchImportModal
+        isOpen
+        isAdmin={isAdmin}
+        initialInput={batchInput}
+        onOpenLlmSettings={() => { setKeyModalInitialTab('llm'); setShowKeyModal(true); }}
+        onImportTransports={legs => updateActiveTrip(prev => ({
+          ...prev, extraTransports: [...(prev.extraTransports ?? []), ...legs],
+        }))}
+        onImportBookings={items => updateActiveTrip(prev => ({
+          ...prev, bookings: [...(prev.bookings ?? []), ...items],
+        }))}
         cities={tripCities}
         config={config}
         days={activeTrip.days}
-        onClose={() => setShowBatchModal(false)}
+        onClose={() => setBatchInput(null)}
         onImportPlaces={editRoute(handleBatchImportPlaces)}
-      />
+      />}
 
       <PlaceDetailModal
         isOpen={Boolean(editingPlaceState)}
@@ -1902,6 +1943,7 @@ export function App() {
       <Suspense fallback={lazyFallback}>
         {routeEdits > 0 && <div className="fixed inset-0 z-[3000] bg-slate-900/20 grid place-items-center"><span className="rounded-full bg-white p-4 text-sm">正在更新路线…</span></div>}
         <MobileTripViewer
+          offlineBadge={offlineBadge}
           today={today}
           saveNotice={saveNotice}
           saving={savingDb}
@@ -1914,7 +1956,7 @@ export function App() {
               : null
           }
           onPick={editRoute(handleMapPickPoint)}
-          onBatch={() => setShowBatchModal(true)}
+          onBatch={() => setBatchInput({})}
           onPlan={id => openAiPlanner(id)}
           onOpenTravelerManager={() => setShowTravelerModal(true)}
           onAddDay={handleAddDay}
@@ -2207,6 +2249,7 @@ export function App() {
               <span>主页</span>
             </Button>
 
+            {offlineBadge}
             {/* Trip Selector Dropdown */}
             <Dropdown>
               <Button variant="secondary" size="sm" className="max-w-[190px] xl:max-w-[230px]">
@@ -2625,7 +2668,7 @@ export function App() {
                     setPreview({ trip: activeTrip, place, day })
                   }
                   onAddPlaceToDay={editRoute(handleQuickAddPlaceToDay)}
-                  onOpenBatchModal={() => setShowBatchModal(true)}
+                  onOpenBatchModal={() => setBatchInput({})}
                 />
               </div>
             ) : (

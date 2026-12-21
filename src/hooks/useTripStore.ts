@@ -4,6 +4,19 @@ import { normalizeAlternatives } from '../utils/alternatives';
 import { mergeSharedFields, TripSync } from '../utils/tripSync';
 import { loadInitialState, persistTripsState } from '../services/mapService';
 import type { AuthUser } from '../services/authService';
+import { OfflineError } from '../services/http';
+import { persistMicroChange } from '../services/microChangeService';
+import { persistExpense } from '../services/expenseService';
+import {
+  applyOfflineOp, enqueueOfflineOp, listOfflineOps, loadWorkspaceSnapshot,
+  type PendingOfflineOp, replayOfflineQueue, saveWorkspaceSnapshot,
+} from '../utils/offlineVault';
+
+function persistOperation(op: PendingOfflineOp) {
+  return op.kind === 'micro'
+    ? persistMicroChange(op.change)
+    : persistExpense(op.tripId, op.previous, op.expense);
+}
 
 const EMPTY_CONFIG: AmapConfig = {
   amapWebServiceKey: '',
@@ -39,64 +52,105 @@ export function useTripStore({
   const [savingDb, setSavingDb] = useState(false);
   const [resolving, setResolving] = useState(false);
 
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const offline = useRef(false);
+  const markOffline = useCallback((value: boolean) => {
+    offline.current = value;
+    setOfflineMode(value);
+  }, []);
   const syncRef = useRef(new TripSync([], {}));
   const latestTrips = useRef(trips);
   const editing = useRef(busyEditing);
   useLayoutEffect(() => { latestTrips.current = trips; }, [trips]);
   useLayoutEffect(() => { editing.current = busyEditing; }, [busyEditing]);
 
-  const loadWorkspaceState = useCallback(async () => {
+  const loadWorkspaceState = useCallback(async (userId: string, disconnected = false) => {
     setHydrated(false);
     setDbLoadError(null);
-    const res = await loadInitialState();
-    if (res.authRequired) {
+    const res = disconnected ? null : await loadInitialState(userId);
+    if (res?.authRequired) {
       onAuthRequired?.();
-      setHydrated(false);
       return;
     }
-    if (!res.ok) {
-      setDbLoadError(res.error || '读取数据库失败，请检查数据库连接配置');
-      setHydrated(false);
+    const snapshot = disconnected || res?.offline
+      ? await loadWorkspaceSnapshot(userId).catch(() => undefined) : undefined;
+    if (!res?.ok && !snapshot) {
+      setDbLoadError(res?.error || '无法连接后端，当前账号还没有离线快照。');
       return;
     }
-    setConfig(res.config);
-    const loadedTrips =
-      res.savedTrips && Array.isArray(res.savedTrips.trips)
-        ? res.savedTrips.trips
-        : [];
-    const initActiveId =
-      res.savedTrips?.activeTripId || loadedTrips[0]?.id || '';
-    const normalized = loadedTrips.map(normalizeAlternatives);
+    const saved = snapshot ?? res?.savedTrips;
+    const normalized = (saved?.trips ?? []).map(normalizeAlternatives);
+    const pending = await listOfflineOps(userId).catch(() => []);
     try {
-      syncRef.current = new TripSync(normalized, res.savedTrips?.versions || {});
+      syncRef.current = new TripSync(normalized, saved?.versions ?? {});
     } catch {
       setDbLoadError('行程版本缺失，请更新服务并重新加载。');
       return;
     }
     onWorkspaceLoaded?.();
-    setTrips(normalized);
-    setTripRoles(res.savedTrips?.roles || {});
-    setSharedTripIds(new Set(res.savedTrips?.sharedTripIds || []));
-    setActiveTripId(initActiveId);
+    setConfig(snapshot?.config ?? res?.config ?? EMPTY_CONFIG);
+    setTrips(normalized.map(trip => pending.reduce((t, op) => applyOfflineOp(t, op, userId), trip)));
+    setTripRoles(saved?.roles ?? {});
+    setSharedTripIds(new Set(saved?.sharedTripIds ?? []));
+    setActiveTripId(saved?.activeTripId || normalized[0]?.id || '');
+    setPendingCount(pending.length);
+    markOffline(Boolean(snapshot || pending.length));
     setDbSaveError(null);
     setHydrated(true);
-  }, [onAuthRequired, onWorkspaceLoaded]);
+  }, [onAuthRequired, onWorkspaceLoaded, markOffline]);
+
+  useEffect(() => {
+    if (!currentUser || !hydrated || savingDb || syncRef.current.conflict || syncRef.current.changes(trips)) return;
+    const { llmApiKey: _llm, airlabsApiKey: _air, aviationstackKey: _aviation, ...settings } = config;
+    void saveWorkspaceSnapshot(currentUser.id, {
+      trips, versions: syncRef.current.versions(), roles: tripRoles, sharedTripIds: [...sharedTripIds],
+      activeTripId, savedAt: Date.now(),
+      config: { ...settings, amapWebServiceKey: '', amapJsKey: '', amapSecurityCode: '' },
+    }).catch(() => {});
+  }, [currentUser, hydrated, savingDb, trips, tripRoles, sharedTripIds, activeTripId, config]);
+
+  // The caller serializes operations with full-plan saves on the same TripSync queue.
+  const commitOperation = async (op: PendingOfflineOp) => {
+    if (!currentUser) throw new Error('请先登录。');
+    const sync = syncRef.current;
+    if (!offline.current && navigator.onLine) {
+      try {
+        const result = await persistOperation(op);
+        if (sync !== syncRef.current) return;
+        if (!sync.acceptMicroChange(normalizeAlternatives(result.trip), result.previousVersion, result.version)) {
+          sync.conflict = true;
+          setDbSaveError('修改已保存，云端行程有更新。');
+        }
+        setTrips(list => list.map(t => t.id === result.trip.id ? mergeSharedFields(t, result.trip) : t));
+        return;
+      } catch (error) {
+        if (!(error instanceof OfflineError)) throw error;
+      }
+    }
+    const queue = await enqueueOfflineOp(currentUser.id, op);
+    if (sync !== syncRef.current) return;
+    markOffline(true);
+    setPendingCount(queue?.length ?? 0);
+    setTrips(list => list.map(t => applyOfflineOp(t, op, currentUser.id)));
+  };
 
   const readCloud = useCallback(async () => {
     if (!currentUser) throw new Error('请先登录。');
     const res = await loadInitialState(currentUser.id);
+    if (res.offline) throw new OfflineError(res.error);
     if (!res.ok) throw new Error(res.error || '读取云端行程失败，请重试。');
     const trips = (res.savedTrips?.trips || []).map(normalizeAlternatives);
     const versions = res.savedTrips?.versions || {};
     const roles = res.savedTrips?.roles || {};
-    return { trips, versions, roles, sync: new TripSync(trips, versions) };
+    return { trips, versions, roles, config: res.config, shared: res.savedTrips?.sharedTripIds ?? [], sync: new TripSync(trips, versions) };
   }, [currentUser]);
 
   const flushPersistToDb = useCallback((list: TripPlan[], activeId: string) => {
     const sync = syncRef.current;
-    if (sync.conflict) return sync.queue;
+    if (sync.conflict || offline.current) return sync.queue;
     sync.queue = sync.queue.then(async () => {
-      if (sync !== syncRef.current || sync.conflict) return;
+      if (sync !== syncRef.current || sync.conflict || offline.current) return;
       try {
         for (let attempt = 0; ; attempt++) {
           const delta = sync.changes(list);
@@ -120,6 +174,7 @@ export function useTripStore({
               continue;
             }
           }
+          if (res.offline) markOffline(true);
           if (!res.ok || !res.versions) {
             sync.conflict = Boolean(res.conflict);
             setDbSaveError(res.error || '保存失败');
@@ -135,13 +190,13 @@ export function useTripStore({
       }
     }).catch(() => setDbSaveError('无法确认行程版本，请重试。'));
     return sync.queue;
-  }, [readCloud]);
+  }, [readCloud, markOffline]);
 
   // Recompute against the last acknowledged versions when the queue drains.
   useEffect(() => {
     if (!hydrated) return;
     const sync = syncRef.current;
-    const timer = setTimeout(() => {
+    const timer = offlineMode ? undefined : setTimeout(() => {
       if (syncRef.current === sync) void flushPersistToDb(trips, activeTripId);
     }, 400);
     const warn = (event: BeforeUnloadEvent) => {
@@ -155,7 +210,7 @@ export function useTripStore({
       clearTimeout(timer);
       window.removeEventListener('beforeunload', warn);
     };
-  }, [trips, activeTripId, hydrated, flushPersistToDb]);
+  }, [trips, activeTripId, hydrated, flushPersistToDb, offlineMode]);
 
   const installCloud = useCallback((sync: TripSync, list: TripPlan[], roles?: Record<string, TripRole>) => {
     syncRef.current = sync;
@@ -166,9 +221,76 @@ export function useTripStore({
     onCloudInstalled?.();
   }, [onCloudInstalled]);
 
+  const reconnect = useCallback(() => {
+    if (!currentUser || !offline.current || !navigator.onLine) return;
+    const sync = syncRef.current;
+    const userId = currentUser.id;
+    const task = sync.queue.then(async () => {
+      if (sync !== syncRef.current || !offline.current) return;
+      // Check the session's workspace before submitting anything from the device.
+      let cloud = await readCloud();
+      if (sync !== syncRef.current) return;
+      const pending = await listOfflineOps(userId);
+      if (pending.length) {
+        const status = await replayOfflineQueue(userId, async op => {
+          if (sync !== syncRef.current) return 'offline';
+          try {
+            await persistOperation(op);
+            return 'ok';
+          } catch (error) {
+            if (error instanceof OfflineError) return 'offline';
+            throw error;
+          }
+        });
+        if (status === 'offline' || sync !== syncRef.current) return;
+        cloud = await readCloud();
+      }
+      if (sync !== syncRef.current) return;
+      setConfig(cloud.config);
+      setSharedTripIds(new Set(cloud.shared));
+      // Never drop local edits or operations queued while the refresh was in flight.
+      if (sync.queue === task && !sync.conflict && !editing.current && !sync.changes(latestTrips.current)) {
+        installCloud(cloud.sync, cloud.trips, cloud.roles);
+      } else {
+        const byId = new Map(cloud.trips.map(trip => [trip.id, trip]));
+        setTrips(list => list.map(trip => {
+          const remote = byId.get(trip.id);
+          return remote ? mergeSharedFields(trip, remote) : trip;
+        }));
+      }
+      markOffline(false);
+      setPendingCount(0);
+    }).catch(error => {
+      if (sync === syncRef.current && !(error instanceof OfflineError)) {
+        setDbSaveError(error instanceof Error ? error.message : '同步失败，待同步项已保留。');
+      }
+    }).finally(async () => {
+      if (offline.current && sync === syncRef.current) {
+        const remaining = await listOfflineOps(userId).catch(() => null);
+        if (remaining && sync === syncRef.current) setPendingCount(remaining.length);
+      }
+    });
+    sync.queue = task;
+  }, [currentUser, readCloud, installCloud, markOffline]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const disconnect = () => markOffline(true);
+    if (!navigator.onLine) disconnect();
+    else if (offlineMode) reconnect();
+    window.addEventListener('offline', disconnect);
+    window.addEventListener('online', reconnect);
+    window.addEventListener('focus', reconnect);
+    return () => {
+      window.removeEventListener('offline', disconnect);
+      window.removeEventListener('online', reconnect);
+      window.removeEventListener('focus', reconnect);
+    };
+  }, [hydrated, offlineMode, reconnect, markOffline]);
+
   // Pull remote changes when the page becomes active and idle.
   useEffect(() => {
-    if (!hydrated || savingDb || resolving || busyEditing) return;
+    if (!hydrated || offlineMode || savingDb || resolving || busyEditing) return;
     const sync = syncRef.current;
     let cancelled = false;
     let fetching = false;
@@ -185,8 +307,8 @@ export function useTripStore({
         if (idle() && queue === sync.queue && !sync.matches(cloud.versions)) {
           installCloud(cloud.sync, cloud.trips, cloud.roles);
         }
-      } catch {
-        // Keep the current screen on transient errors. Writes still compare versions.
+      } catch (error) {
+        if (error instanceof OfflineError && !cancelled) markOffline(true);
       } finally {
         fetching = false;
       }
@@ -198,7 +320,7 @@ export function useTripStore({
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [hydrated, savingDb, resolving, busyEditing, trips, readCloud, installCloud]);
+  }, [hydrated, offlineMode, savingDb, resolving, busyEditing, trips, readCloud, installCloud, markOffline]);
 
   const resolveConflict = async (useLocal: boolean) => {
     const sync = syncRef.current;
@@ -298,9 +420,11 @@ export function useTripStore({
 
   const resetSync = useCallback(() => {
     syncRef.current = new TripSync([], {});
+    markOffline(false);
+    setPendingCount(0);
     setTripRoles({});
     setSharedTripIds(new Set());
-  }, []);
+  }, [markOffline]);
 
   return {
     trips,
@@ -317,11 +441,16 @@ export function useTripStore({
     setHydrated,
     dbLoadError,
     setDbLoadError,
-    dbSaveError,
-    setDbSaveError,
+    dbSaveError: dbSaveError || (offlineMode && syncRef.current.changes(trips)
+      ? '离线时仅记账、投票、打卡和清单勾选可排队同步。其他编辑仅保留在当前页面，请联网保存后再离开。'
+      : null),
     savingDb,
     resolving,
     syncRef,
+    offlineMode,
+    pendingCount,
+    commitOperation,
+    reconnect,
     loadWorkspaceState,
     flushPersistToDb,
     resolveConflict,

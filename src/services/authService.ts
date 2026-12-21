@@ -19,6 +19,7 @@ export interface AuthUser {
 }
 
 export interface AuthStatus {
+  offline?: boolean;
   ok: boolean;
   authenticated: boolean;
   needsSetup: boolean;
@@ -203,6 +204,7 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
   }
   return {
     ok: false,
+    offline: result.offline,
     authenticated: false,
     needsSetup: false,
     setupRequiresAccessCode: false,
@@ -479,4 +481,28 @@ export function getOAuthStartUrl(
 ): string {
   const params = new URLSearchParams({ mode });
   return `/api/auth/oauth/${provider}/start?${params.toString()}`;
+}
+
+const OFFLINE_USER = 'tripmap-offline-user';
+
+export function offlineUser(): AuthUser | null {
+  try {
+    const user = JSON.parse(localStorage.getItem(OFFLINE_USER) ?? 'null');
+    return typeof user?.id === 'string' ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberOfflineUser(user: AuthUser | null) {
+  const previous = offlineUser();
+  if (!user || previous?.id !== user.id) {
+    if ('caches' in window) void caches.delete('tripmap-vouchers').catch(() => {});
+  }
+  try {
+    if (user) localStorage.setItem(OFFLINE_USER, JSON.stringify(user));
+    else localStorage.removeItem(OFFLINE_USER);
+  } catch {
+    // Browser storage can be disabled even when an online session works.
+  }
 }

@@ -130,6 +130,10 @@ export class TripSync {
     return true;
   }
 
+  versions(): Versions {
+    return Object.fromEntries(Array.from(this.saved, ([id, entry]) => [id, entry.version]));
+  }
+
   matches(versions: Versions) {
     return this.saved.size === Object.keys(versions).length &&
       Object.entries(versions).every(([id, version]) => this.saved.get(id)?.version === version);

@@ -12,8 +12,8 @@ import {
   CHINA_HOT_CITIES,
   estimateFallbackSegment,
   inferCategoryFromPoi,
-} from '../utils/geo';
-import { api } from './http';
+} from '../utils/geo.ts';
+import { api } from './http.ts';
 
 declare global {
   interface Window {
@@ -97,6 +97,7 @@ const EMPTY_CONFIG: AmapConfig = {
 export async function loadInitialState(expectedWorkspace?: string): Promise<{
   ok: boolean;
   authRequired?: boolean;
+  offline?: boolean;
   error?: string;
   savedTrips: {
     versions: Record<string, number>;
@@ -121,6 +122,7 @@ export async function loadInitialState(expectedWorkspace?: string): Promise<{
     (expectedWorkspace && data.workspaceId !== expectedWorkspace)) {
     return {
       ok: false,
+      offline: result.offline,
       error: result.offline
         ? '无法连接后端服务：网络异常，请重试'
         : data.error || data.message || '无法确认云端工作区，请检查登录状态后重试。',
@@ -141,7 +143,7 @@ export async function persistTripsState(
     removed: { id: string; version: number }[];
     activeTripId: string;
   }
-): Promise<{ ok: boolean; versions?: Record<string, number>; conflict?: boolean; error?: string; authRequired?: boolean }> {
+): Promise<{ ok: boolean; versions?: Record<string, number>; offline?: boolean; conflict?: boolean; error?: string; authRequired?: boolean }> {
   const result = await api.post<SaveStateResponse>('/api/state', payload);
   if (result.status === 401) {
     return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
@@ -150,6 +152,7 @@ export async function persistTripsState(
   if (!result.ok || !data.ok || !data.versions) {
     return {
       ok: false,
+      offline: result.offline,
       conflict: result.status === 409,
       error: result.offline
         ? '保存失败：网络异常'
@@ -194,7 +197,11 @@ export async function uploadGuideImage(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  const result = await api.post<UploadResponse>('/api/upload', { dataUrl, filename: file.name });
+  return uploadImageDataUrl(dataUrl);
+}
+
+export async function uploadImageDataUrl(dataUrl: string): Promise<string> {
+  const result = await api.post<UploadResponse>('/api/upload', { dataUrl });
   if (result.status === 401) {
     throw new Error('访问会话已过期，请重新验证口令');
   }
@@ -564,137 +571,4 @@ export async function computeRouteSegment(
     autoSummary: fallback.autoSummary,
     isRealRoute: false,
   };
-}
-
-export interface ExtractedCandidateItem {
-  name: string;
-  hintNote: string;
-  suggestedCategory: PlaceCategory;
-  preferredCity?: string;
-}
-
-/**
- * Smart parser for Xiaohongshu guide text or multi-line place lists.
- * Extracts clean place names + optional parenthetical tips + city context!
- */
-export function extractPlaceNamesFromGuideText(
-  rawText: string,
-  tripCities: string[] = []
-): ExtractedCandidateItem[] {
-  if (!rawText.trim()) return [];
-
-  // Remove URLs and Xiaohongshu #话题[话题]# tags
-  const cleaned = rawText
-    .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/#[^#\n]+\[话题\]#/g, ' ')
-    .replace(/#[^\s#]{1,18}/g, ' ');
-
-  const results: ExtractedCandidateItem[] = [];
-  const seen = new Set<string>();
-  let activeCityContext: string | undefined =
-    tripCities.length === 1 ? tripCities[0] : undefined;
-
-  const ignorePatterns = [
-    /^(day\s*\d+|d\d+|第[一二三四五六七八九十\d]+[天站日])$/i,
-    /^(上午|中午|下午|傍晚|晚上|夜里|全天|早上|清晨|次日|返程|出发|抵达)$/,
-    /^(住宿推荐|酒店推荐|必吃美食|美食推荐|景点推荐|出片机位|拍照机位|避坑指南|注意事项|交通攻略|路线安排|行程安排|参考路线|不绕路|特种兵|懒人版|保姆级|攻略|总结|必去|备选)$/,
-    /^(打车|步行|地铁|公交|高铁|飞机|自驾|骑行|电动车|小白车)/,
-    /^\d+(\.\d+)?(km|公里|米|分钟|小时|h|min|元|块|天|晚)$/i,
-  ];
-
-  const lines = cleaned.split(/\r?\n/);
-
-  for (const rawLine of lines) {
-    let line = rawLine.trim();
-    if (!line) continue;
-
-    // Detect if line switches city context e.g. "Day2 汕头：" or "【潮州篇】"
-    for (const c of tripCities) {
-      if (c && line.includes(c)) {
-        activeCityContext = c;
-        break;
-      }
-    }
-
-    // Detect line-level category context
-    let lineCategoryHint: PlaceCategory | null = null;
-    if (/🏨|住宿|酒店|民宿|住：|住:/.test(line)) lineCategoryHint = 'hotel';
-    else if (/🍜|🍲|☕|美食|必吃|餐厅|小吃|咖啡/.test(line)) lineCategoryHint = 'food';
-    else if (/📸|📷|机位|拍照|出片/.test(line)) lineCategoryHint = 'photo';
-    else if (/✈️|🚄|机场|高铁站|火车站/.test(line)) lineCategoryHint = 'transport_hub';
-
-    // Strip common prefixes like "Day1 潮州：", "1.", "📍", "必吃美食："
-    line = line
-      .replace(
-        /^(?:(?:\p{Extended_Pictographic}\uFE0F?|[•·\-*])+|\d+[.、)）]|[①②③④⑤⑥⑦⑧⑨⑩])\s*/gu,
-        ''
-      )
-      .replace(
-        /^(?:Day\s*\d+|D\d+|第[一二三四五六七八九十\d]+天|上午|中午|下午|傍晚|晚上|路线\d*|住宿(?:推荐)?|酒店(?:推荐)?|必吃(?:美食)?|美食(?:推荐)?|拍照(?:机位)?|出片(?:机位)?|景点(?:推荐)?)[^:：]{0,8}[:：]\s*/i,
-        ''
-      )
-      .trim();
-
-    if (!line) continue;
-
-    // Split by arrows,顿号, commas, slashes, "或者", semicolons, numbered bullets inline
-    const segments = line.split(
-      /\s*(?:->|—>|→|➡|➡️|➜|~>|—|、|，|,|；|;|\||\/|\s+或者\s+|\s+或\s+|\s+\d+[.、)）]\s*|\s+[📍🏨🍜📸👉]\s*)\s*/u
-    );
-
-    for (let seg of segments) {
-      seg = seg.trim();
-      if (!seg) continue;
-
-      // Extract parenthetical note e.g. "象峰巷（拍东塔绝美）"
-      let hintNote = '';
-      const parenMatch = seg.match(/^(.+?)[（(]([^）)]{1,40})[)）]$/);
-      if (parenMatch) {
-        seg = parenMatch[1].trim();
-        hintNote = parenMatch[2].trim();
-      }
-
-      // Extract bracketed title if wrapped like 【开元寺】
-      const bracketMatch = seg.match(/^[【「《](.+?)[】」》](.*)$/);
-      if (bracketMatch) {
-        seg = bracketMatch[1].trim();
-        if (bracketMatch[2]?.trim() && !hintNote) {
-          hintNote = bracketMatch[2].trim().replace(/^[:：\-—\s]+/, '');
-        }
-      }
-
-      // Clean leading/trailing emojis or bullets
-      seg = seg
-        .replace(/^(?:\p{Extended_Pictographic}\uFE0F?|[•·\-*\d.、①②③④⑤⑥⑦⑧⑨⑩\s])+/u, '')
-        .replace(/(?:\p{Extended_Pictographic}\uFE0F?|[！!。~～])+$/u, '')
-        .trim();
-
-      if (seg.length < 2 || seg.length > 20) continue;
-      // Skip bare city name itself (e.g., "潮州", "汕头市")
-      if (tripCities.some((c) => seg === c || seg === `${c}市` || seg === `${c}篇`)) {
-        activeCityContext = tripCities.find((c) => seg.startsWith(c)) || activeCityContext;
-        continue;
-      }
-      if (/[因为所以如果但是虽然建议大家一定记得不要千万真的超级非常可以]/.test(seg) && seg.length > 7) {
-        continue;
-      }
-      if (ignorePatterns.some((re) => re.test(seg))) continue;
-
-      const itemCity =
-        tripCities.find((c) => seg.includes(c)) || activeCityContext;
-      const normKey = `${itemCity || ''}_${seg.toLowerCase()}`;
-      if (seen.has(normKey)) continue;
-      seen.add(normKey);
-
-      const cat = lineCategoryHint || inferCategoryFromPoi(seg);
-      results.push({
-        name: seg,
-        hintNote,
-        suggestedCategory: cat,
-        preferredCity: itemCity,
-      });
-    }
-  }
-
-  return results;
 }

@@ -4,6 +4,7 @@ import { Option, TripSelect } from '@/components/ui/Select';
 import type React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+  ScanLine,
   CalendarDays,
   Clock,
   MapPin,
@@ -33,6 +34,8 @@ import {
   type ExpensePrefill,
 } from '@/utils/expense';
 import { splitAmountByShares, splitAmountEqually, toCents } from '@/utils/expenseSplit';
+import { parseExpenseReceipt } from '../services/llmService';
+import { compressImageForLlm } from '../utils/imageCompress';
 
 interface SplitDraft {
   payer?: string;
@@ -231,6 +234,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
 
 
 export interface ExpenseFormModalProps {
+  llmConfigured?: boolean;
   isOpen: boolean;
   expense: TripExpense | null;
   prefill?: ExpensePrefill | null;
@@ -244,6 +248,7 @@ export interface ExpenseFormModalProps {
 
 export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   isOpen,
+  llmConfigured,
   expense,
   prefill,
   days,
@@ -353,8 +358,33 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     }
   };
 
+  const receiptInput = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
+  const readReceipt = async (file: File) => {
+    if (reading || saving) return;
+    setReading(true);
+    setErrorMsg('');
+    try {
+      const imageDataUrl = await compressImageForLlm(file);
+      const fields = await parseExpenseReceipt({ imageDataUrl });
+      if (!Object.values(fields).some(Boolean)) setErrorMsg('未识别到付款信息，请换一张清晰的截图。');
+      if (fields.amount) setAmountText(String(fields.amount));
+      if (fields.category) setCategory(fields.category);
+      if (fields.date) {
+        setDate(fields.date);
+        setDayId(days.find(day => day.date === fields.date)?.id ?? '');
+      }
+      if (fields.time) setTime(fields.time);
+      if (fields.note) setNote(fields.note);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : '识别失败，请重试。');
+    } finally {
+      setReading(false);
+    }
+  };
+
   const commit = async (next: TripExpense | null) => {
-    if (saving) return;
+    if (saving || reading) return;
     setSaving(true);
     setErrorMsg('');
     try {
@@ -408,7 +438,13 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   const activeCatMeta = EXPENSE_CATEGORY_META[category];
 
   return (
-    <Modal title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="max-w-md">
+    <Modal onPaste={event => {
+      if (!llmConfigured) return;
+      const file = Array.from(event.clipboardData.files).find(f => f.type.startsWith('image/'));
+      if (!file) return;
+      event.preventDefault();
+      void readReceipt(file);
+    }} title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="max-w-md">
       <div className="w-full">
         <Surface
           className="shadow-surface rounded-3xl max-sm:rounded-b-none w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
@@ -463,7 +499,21 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             onSubmit={handleSubmit}
             className="flex flex-col flex-1 min-h-0"
           >
-            <div inert={saving} className="p-5 space-y-4 overflow-y-auto flex-1">
+            <div inert={saving || reading} className="p-5 space-y-4 overflow-y-auto flex-1">
+              {llmConfigured && (
+                <div className="flex items-center gap-2 rounded-2xl bg-white/45 border border-white/80 p-2 backdrop-blur-md">
+                  <input hidden type="file" ref={receiptInput} accept="image/*" onChange={event => {
+                    const file = event.target.files?.[0];
+                    if (file) void readReceipt(file);
+                    event.target.value = '';
+                  }} />
+                  <Button type="button" size="sm" variant="secondary" className="text-[#2E4D7B]"
+                    onPress={() => receiptInput.current?.click()}>
+                    <ScanLine size={16} />{reading ? '识别中…' : '识图填单'}
+                  </Button>
+                  <span className="text-xs text-slate-500">选图或粘贴小票交给模型识别，核对后保存</span>
+                </div>
+              )}
               {/* Amount Input */}
               <div className="space-y-1.5">
                 <label
@@ -630,18 +680,20 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
+                  <label htmlFor={`${titleId}-date`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
                     <CalendarDays className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <Input
+                      id={`${titleId}-date`} aria-label="支出日期"
                       type="date"
                       value={date}
                       onChange={(e) => handleDateChange(e.target.value)}
                       className="w-full min-w-0 text-xs font-medium"
                     />
                   </label>
-                  <label className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
+                  <label htmlFor={`${titleId}-time`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-slate-700">
                     <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <Input
+                      id={`${titleId}-time`} aria-label="支出时间"
                       type="time"
                       value={time}
                       onChange={(e) => setTime(e.target.value)}
@@ -778,7 +830,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               </Button>
               <Button variant="primary" size="sm"
                 type="submit"
-                isDisabled={saving || Boolean(allocation.error)}
+                isDisabled={saving || reading || Boolean(allocation.error)}
                 className="flex-[1.6] text-xs"
               >
                 {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}

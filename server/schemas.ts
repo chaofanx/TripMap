@@ -166,6 +166,12 @@ export const llmRespondSchema = z.object({
   model: z.string().max(300).optional(),
   instructions: z.string().max(50_000).optional(),
   input: z.string().max(400_000).optional(),
+  images: z.array(
+    z.string().max(1_500_000).refine(
+      (v) => /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(v),
+      '仅支持 PNG/JPEG/WEBP 图片 DataURL'
+    )
+  ).max(3).optional(),
   jsonMode: z.boolean().optional(),
 });
 

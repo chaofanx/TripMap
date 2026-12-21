@@ -238,7 +238,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             className="text-[11px] flex gap-1"
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>粘贴攻略识点</span>
+            <span>AI 智能导入</span>
           </Button>
           {onTogglePickMode ? (
             <Button
@@ -612,7 +612,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               onPress={onOpenBatchModal}
               className="px-3 py-1.5 bg-white/55 hover:bg-white/85 text-slate-800 text-xs font-semibold inline-flex items-center gap-1 min-w-0"
             >
-              <Sparkles className="w-3.5 h-3.5 text-slate-600" /> 粘贴攻略识点
+              <Sparkles className="w-3.5 h-3.5 text-slate-600" /> AI 智能导入
             </Button>
           </div>
         ) : (

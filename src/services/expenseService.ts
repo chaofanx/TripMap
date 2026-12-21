@@ -1,5 +1,5 @@
 import type { TripExpense, TripPlan } from '../types/trip';
-import { api } from './http';
+import { OfflineError, api } from './http';
 
 interface ExpenseResponse {
   ok?: boolean;
@@ -15,7 +15,7 @@ export async function persistExpense(
 ): Promise<{ trip: TripPlan; previousVersion: number; version: number }> {
   const result = await api.post<ExpenseResponse>('/api/expense', { tripId, previous, expense });
   if (result.offline) {
-    throw new Error('网络异常，无法确认是否已保存，请重试。');
+    throw new OfflineError('网络异常，无法确认是否已保存，请重试。');
   }
   if (result.status === 401) {
     throw new Error('登录已过期，请重新登录。');

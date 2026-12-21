@@ -99,6 +99,7 @@ const ListsView = lazy(() =>
 interface MobileTripViewerProps extends ArrivalActions {
   today: string;
   config: AmapConfig;
+  offlineBadge?: React.ReactNode;
   saving: boolean;
   saveNotice: React.ReactNode;
   hasAmapKey: boolean;
@@ -232,7 +233,7 @@ const BigTransportReadCard: React.FC<{
 };
 
 export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
-  today, config, saving, saveNotice, hasAmapKey, refreshingRoutes, currentUser,
+  today, config, offlineBadge, saving, saveNotice, hasAmapKey, refreshingRoutes, currentUser,
   onPick, onBatch, onPlan, onAddDay, onDate,
   onAdd, onSchedule, onEditPlace, onMove, onTransfer, onRemove, onPatch,
   onUpdateTravelers, onAddSettlement, onRemoveSettlement,
@@ -449,9 +450,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             )}
           </Button>
 
-          <span className="px-2 py-1 rounded-lg bg-white/50 border border-white/65 text-slate-700 text-[10px] font-semibold shrink-0">
+          {offlineBadge || <span className="px-2 py-1 rounded-lg bg-white/50 border border-white/65 text-slate-700 text-[10px] font-semibold shrink-0">
             {phase.label}{saving && ' · 同步中'}
-          </span>
+          </span>}
         </div>
       </header>
 
@@ -1060,7 +1061,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 <Button variant="primary" size="sm" type="submit" isDisabled={searching}>{searching ? '搜索中' : '搜索'}</Button>
               </form>
               <div className="flex gap-2 items-center flex-wrap">
-                <Button variant="secondary" size="sm" type="button" onPress={onBatch}>批量导入攻略</Button>
+                <Button variant="secondary" size="sm" type="button" onPress={onBatch}>AI 智能导入</Button>
                 <Button variant="secondary" size="sm" type="button" onPress={() => handleSwitchTab('map', true)}>地图选点</Button>
                 {target ? <TripSelect aria-label="加入哪一天" className="ml-auto font-bold" value={target.id}
                   onValueChange={(nextValue) => onChangeFocusedDay(nextValue)}>

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { tripMapApiPlugin } from './server/apiPlugin.ts';
@@ -14,7 +15,36 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), tailwindcss(), tripMapApiPlugin()],
+    plugins: [
+      react(), tailwindcss(), tripMapApiPlugin(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        manifest: false,
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
+          runtimeCaching: [
+            {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/uploads/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tripmap-vouchers',
+                expiration: { maxEntries: 150, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/[^/]*\.(?:autonavi|amap)\.com\//i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'tripmap-map-tiles',
+                expiration: { maxEntries: 400, maxAgeSeconds: 14 * 24 * 60 * 60 },
+              },
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

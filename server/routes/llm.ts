@@ -107,9 +107,20 @@ export const llmRoutes: RouteDefinition[] = [
 
       try {
         const client = createClient(baseUrl, apiKey, process.env.VERCEL ? 56_000 : 240_000);
+        const content: Array<
+          | { type: 'input_text'; text: string }
+          | { type: 'input_image'; image_url: string; detail: 'auto' }
+        > = [];
+        if (body.images?.length) {
+          if (body.input?.trim()) content.push({ type: 'input_text', text: body.input });
+          for (const url of body.images) {
+            content.push({ type: 'input_image', image_url: url, detail: 'auto' });
+          }
+        }
         const response = await client.responses.create({
           model,
-          input: body.input ?? '',
+          input: content.length ? [{ role: 'user', content }] : body.input ?? '',
+          store: false,
           instructions: body.instructions,
           text: body.jsonMode ? { format: { type: 'json_object' } } : undefined,
         });
