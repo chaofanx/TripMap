@@ -22,8 +22,8 @@ A web app for travel in mainland China (single-city or multi-city trips) that tu
 
 ## Tech Stack
 
-- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Radix UI + Lucide + Sonner + Zod + Leaflet (AMap tiles / official JS API loader) + `html-to-image`
-- **Backend**: Shared Node HTTP handler layer (mounted both as Vite dev middleware and as the Vercel Serverless Function `api/index.ts`), with Zod request validation, cookie parsing via `cookie`, the OpenAI Node SDK, and built-in IP-based rate limiting
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + HeroUI v3 + Lucide + Zod + Leaflet (AMap tiles / official JS API loader) + `html-to-image`
+- **Backend**: Shared Hono 5 / Node HTTP handler layer (mounted both as Vite dev middleware and as the Vercel Serverless Function `api/index.ts`), with Better Auth, Zod request validation, cookie parsing via `cookie`, the OpenAI Node SDK, and built-in IP-based rate limiting
 - **Database**: PostgreSQL + Prisma 7 (`prisma-client` generator + `@prisma/adapter-pg`), storing trips, system config and uploaded screenshots
 - **Code quality**: TypeScript + Biome (lint, `biome.json`)
 
@@ -31,7 +31,7 @@ A web app for travel in mainland China (single-city or multi-city trips) that tu
 
 ### Requirements
 
-- Node.js `^20.19.0` or `>=22.12.0` (required by Vite 8 / Prisma 7)
+- Node.js `26.x` (aligned with Vercel, `@types/node`, and direct TypeScript test loading)
 - `pnpm` (declared as `pnpm@10.11.1`)
 - A PostgreSQL database (local PostgreSQL, Prisma Postgres, Neon or Supabase)
 

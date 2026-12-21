@@ -22,8 +22,8 @@
 
 ## 技术栈
 
-- **前端**：React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + Zod + Leaflet（高德瓦片 / JS API）+ `html-to-image`
-- **后端**：共享 Node HTTP 处理层（同时挂载于 Vite 开发中间件与 Vercel Serverless Function `api/index.ts`），Zod 校验请求并内置按 IP 速率限制
+- **前端**：React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 8 + HeroUI v3 + Lucide + Zod + Leaflet（高德瓦片 / JS API）+ `html-to-image`
+- **后端**：共享 Hono 5 / Node HTTP 处理层（同时挂载于 Vite 开发中间件与 Vercel Serverless Function `api/index.ts`），集成 Better Auth、Zod 请求校验并内置按 IP 速率限制
 - **数据库**：PostgreSQL + Prisma 7（`prisma-client` 生成器 + `@prisma/adapter-pg`，存储行程、系统配置与上传截图）
 - **代码质量**：TypeScript + Biome（lint，`biome.json`）
 
@@ -31,7 +31,7 @@
 
 ### 环境要求
 
-- Node.js `^20.19.0` 或 `>=22.12.0`（Vite 8 / Prisma 7 的要求）
+- Node.js `26.x`（与 Vercel、`@types/node` 及直接加载 TypeScript 的测试一致）
 - `pnpm`（项目声明为 `pnpm@10.11.1`）
 - 一个 PostgreSQL 数据库（可使用本地 PostgreSQL、Prisma Postgres、Neon 或 Supabase）
 
