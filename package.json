@@ -19,7 +19,7 @@
     "vercel"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "26.x"
   },
   "packageManager": "pnpm@10.11.1",
   "type": "module",
