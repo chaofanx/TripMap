@@ -6,7 +6,7 @@
 
 面向中国大陆旅行（单城游 / 多城联游）的「攻略转地图可视化排程」Web 应用。支持 1～5 个目的地城市联游、高德 GCJ-02 地图标点与路线估算、酒店同屏对比、航班/高铁信息关联、AI 辅助排程以及每日行程长图导出。
 
-> **定位说明**：面向**自部署熟人小圈子**（邀请制多账号体系 + 行程按人隔离 + 地图/AI 密钥管理员统一共享），适合部署在自己的 Vercel + PostgreSQL 上，支持 **Passkey（面容/指纹）**、**GitHub / Google 第三方登录** 与 **一次性邀请/找回链接**。
+> **定位说明**：面向**自部署熟人小圈子**（邀请制多账号协作 + 行程按人隔离 + 脱敏公开只读分享 + 地图/AI 密钥管理员统一共享），适合部署在自己的 Vercel + PostgreSQL 上，支持 **Passkey（面容/指纹）**、**GitHub / Google 第三方登录** 与 **一次性邀请/找回链接**。
 
 ## 核心功能
 
@@ -18,7 +18,7 @@
 - **住宿同屏对比与开销统计**：支持多家备选酒店同屏开启 1km / 3km / 5km 距离参考圈对比位置，记录连住/换酒店与行李寄存备注，一键设为当日出发/返回点，并汇总住宿、交通、门票大致预算。
 - **航班与高铁查询**：支持航班号时刻查询（可选 AirLabs / Aviationstack）与车次查询，关联到行程首尾或跨城节点。
 - **AI 智能排程（可选）**：接入兼容 OpenAI Responses API 的大模型服务，根据偏好自动生成或优化每日路线。
-- **导出与移动端浏览**：支持导出清爽的每日行程单长图（PNG）、Markdown 文本与 JSON 备份/导入；移动端自动切换为只读行程查看视图。
+- **分享、导出与移动端体验**：支持生成脱敏的公开只读分享链接（`/s/:token`），以及导出每日行程单长图（PNG）、Markdown 文本与 JSON 备份/导入；移动端提供独立底栏工作台，支持行程编辑、地图选点、记账分账、交通、预订与清单管理，并与 `/trip/:id/:section` 路径路由同步。
 
 ## 技术栈
 
@@ -82,8 +82,8 @@ pnpm dev
 1. 将本仓库 Fork 或导入到 Vercel。
 2. 在 Vercel 项目中绑定或填入 PostgreSQL 数据库连接变量（`DATABASE_URL` / `DATABASE_URL_POOLED`）。
 3. 设置 `APP_ACCESS_CODE`、`BETTER_AUTH_SECRET` 和 `APP_ORIGIN`。从旧认证版本升级时，先备份数据库，在过渡版本 `6f83390` 完成密码登录并重新绑定第三方账号和通行密钥。确认所有用户均可通过 Better Auth 登录后，再部署当前版本并同步数据库。当前版本会移除旧认证表和旧密码字段。
-4. 构建命令使用默认 `pnpm build`（会自动执行 `prisma generate && tsc -b && vite build`）。
-5. 部署前或在本地指向生产数据库执行一次表结构同步：
+4. `vercel.json` 已将构建命令配置为 `pnpm build:vercel`：在 Vercel 生产构建时会自动先执行 `pnpm db:push`，再运行 `pnpm build`（`prisma generate && tsc -b && vite build`）。
+5. 预览环境或本地开发库可在需要时手动执行表结构同步：
 
    ```bash
    pnpm db:push
@@ -104,7 +104,7 @@ pnpm dev
 - 本项目采用**熟人邀请制账号体系**：首次访问创建管理员账号（自动接管原有 `default` 工作区历史行程），之后由管理员在右上角账号菜单中生成一次性邀请链接发给熟人；成员之间行程数据隔离，高德/航班/AI 密钥由管理员统一配置共享（普通成员不可查看或修改后端密钥）。
 - 支持 **Passkey（面容/指纹）**、**GitHub / Google OAuth** 与 **密码兜底**，并支持管理员为忘记密码的成员一键发送 24 小时一次性快捷登录链接。
 - 生产环境在首次初始化管理员前需设置高强度 `APP_ACCESS_CODE`，切勿将 `.env` / `.env.local` 提交到版本库。
-- 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张限制 4MB。
+- 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张限制 4MB；公开只读分享接口（`/s/:token`）经过严格白名单脱敏，不会直接裸露 `/uploads/*`。
 - 后端对登录、LLM、上传、保存配置及第三方 API 代理等接口实施按 IP 固定窗口限流（见 `server/rateLimit.ts`），并由 `vercel.json` 与 API 响应统一设置 CSP、HSTS、X-Frame-Options、X-Content-Type-Options 等安全响应头。
 
 ## 常用脚本
@@ -113,6 +113,7 @@ pnpm dev
 pnpm dev        # 启动本地开发服务（含 API 中间件）
 pnpm build      # 生成 Prisma Client、类型检查并构建前端产物
 pnpm typecheck  # 仅执行 TypeScript 类型检查
+pnpm test       # 运行回归测试（node --test tests/*.test.mjs，需 Node 26.x）
 pnpm lint       # 使用 Biome 检查代码（biome lint .）
 pnpm lint:fix   # 自动修复可修复的 lint 问题
 pnpm db:push    # 同步 Prisma Schema 到 PostgreSQL

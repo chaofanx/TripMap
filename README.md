@@ -6,7 +6,7 @@
 
 A web app for travel in mainland China (single-city or multi-city trips) that turns travel guides into visual map itineraries. It supports 1–5 destination cities, AMap (GCJ-02) markers with route estimates, side-by-side hotel comparison, flight/high-speed rail info, optional AI-assisted planning, and PNG export of daily itineraries.
 
-> **Scope**: Designed for **self-hosted invite-only circles** (multi-user accounts with per-user isolated trips + shared site-wide map/AI keys managed by admins). Supports **Passkeys (Face ID / Touch ID / Windows Hello)**, **GitHub / Google OAuth**, password fallback, and one-time invite/recovery links.
+> **Scope**: Designed for **self-hosted invite-only circles** (multi-user accounts with isolated trips, invite-based collaboration, and sanitized public read-only sharing + shared site-wide map/AI keys managed by admins). Supports **Passkeys (Face ID / Touch ID / Windows Hello)**, **GitHub / Google OAuth**, password fallback, and one-time invite/recovery links.
 
 ## Features
 
@@ -18,7 +18,7 @@ A web app for travel in mainland China (single-city or multi-city trips) that tu
 - **Hotel comparison and budget**: Compare multiple candidate hotels on the same map with 1km / 3km / 5km distance rings, record multi-night stays, hotel switches and luggage storage notes, set a hotel as the day's start/end point in one click, and estimate accommodation, transport and ticket budgets.
 - **Flight and train lookup**: Look up flight schedules by flight number (optional AirLabs / Aviationstack) and train numbers, and attach them to trip start/end or cross-city stops.
 - **AI-assisted planning (optional)**: Connect an LLM service compatible with the OpenAI Responses API to generate or optimize daily routes based on your preferences.
-- **Export and mobile view**: Export a clean daily itinerary as a long PNG image, Markdown text, or JSON backup/import. On mobile devices the app switches to a read-only itinerary view.
+- **Sharing, export, and mobile view**: Share a sanitized public read-only link (`/s/:token`) or export daily itineraries as a long PNG image, Markdown text, or JSON backup/import. On mobile devices the app provides a dedicated bottom-tab workspace supporting schedule editing, map picking, expense tracking, transports, bookings, and checklists synced with `/trip/:id/:section` URLs.
 
 ## Tech Stack
 
@@ -82,8 +82,8 @@ Open `http://127.0.0.1:5173` in your browser.
 1. Fork or import this repository into Vercel.
 2. Bind or fill in the PostgreSQL connection variables (`DATABASE_URL` / `DATABASE_URL_POOLED`) in the Vercel project.
 3. Set `APP_ACCESS_CODE`, `BETTER_AUTH_SECRET` and `APP_ORIGIN`. When upgrading from legacy authentication, back up the database and use transitional release `6f83390` to sign in with passwords and relink social accounts and passkeys. Confirm all users can sign in through Better Auth before deploying this version and syncing the database. This version removes legacy auth tables and the old password field.
-4. Use the default build command `pnpm build` (runs `prisma generate && tsc -b && vite build`).
-5. Sync the schema once before deployment, or locally against the production database:
+4. `vercel.json` sets the build command to `pnpm build:vercel`: on Vercel production builds it automatically runs `pnpm db:push` before `pnpm build` (`prisma generate && tsc -b && vite build`).
+5. For preview environments or local databases, sync the schema manually with:
 
    ```bash
    pnpm db:push
@@ -104,7 +104,7 @@ Open **"API 数据源"** (API Data Sources) at the top right of the app and conf
 - This project uses an **invite-only account system**: the first visitor initializes the admin account (automatically adopting any legacy `default` workspace trips), and then generates one-time invite links for friends. Trips are isolated per account while AMap/flight/LLM keys are configured once by admins and shared safely (non-admins cannot view or edit backend API keys).
 - Supports **Passkeys (WebAuthn)**, **GitHub / Google OAuth**, password fallback, and admin-issued 24-hour one-time recovery links for forgotten passwords.
 - Always set a strong `APP_ACCESS_CODE` before first production setup, and never commit `.env` / `.env.local` to version control.
-- The image upload endpoint (`/api/upload`) stores images in the `UploadedFile` PostgreSQL table, with a 4MB limit per image.
+- The image upload endpoint (`/api/upload`) stores images in the `UploadedFile` PostgreSQL table, with a 4MB limit per image; public read-only share endpoints (`/s/:token`) apply strict allowlist sanitization and never expose `/uploads/*` directly.
 - The backend applies per-IP fixed-window rate limiting to login, LLM, upload, config save and third-party API proxy endpoints (see `server/rateLimit.ts`), and `vercel.json` plus API responses set CSP, HSTS, X-Frame-Options, X-Content-Type-Options and other security headers.
 
 ## Scripts
@@ -113,6 +113,7 @@ Open **"API 数据源"** (API Data Sources) at the top right of the app and conf
 pnpm dev        # Start local dev server (with API middleware)
 pnpm build      # Generate Prisma Client, type-check and build frontend bundle
 pnpm typecheck  # TypeScript type-check only
+pnpm test       # Run regression tests (node --test tests/*.test.mjs, Node 26.x)
 pnpm lint       # Lint code with Biome (biome lint .)
 pnpm lint:fix   # Auto-fix fixable lint issues
 pnpm db:push    # Sync Prisma schema to PostgreSQL
