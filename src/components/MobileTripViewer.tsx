@@ -1,4 +1,6 @@
-import { assessStopScheduleRisks } from '../utils/scheduleGuard';
+import { WeatherBadge } from './WeatherBadge';
+import type { ListsViewProps } from './ListsView';
+import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
 import { Button, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
@@ -69,7 +71,7 @@ import {
   getTripCities,
 } from '../utils/geo';
 import { TripMapCanvas } from './TripMapCanvas';
-import { NextStopCard } from './NextStopCard';
+import { type ArrivalActions, NextStopCard } from './NextStopCard';
 import { tripPhase } from '../utils/tripPhase';
 import { calcExpenseCategoryStats } from '../utils/expense';
 import { searchPoisAcrossCities } from '../services/mapService';
@@ -94,7 +96,7 @@ const ListsView = lazy(() =>
   import('./ListsView').then((m) => ({ default: m.ListsView }))
 );
 
-interface MobileTripViewerProps {
+interface MobileTripViewerProps extends ArrivalActions {
   today: string;
   config: AmapConfig;
   saving: boolean;
@@ -125,7 +127,8 @@ interface MobileTripViewerProps {
   onQuickRecordBookings?: (bookings: TripBookingItem[]) => Promise<void>;
   onSaveChecklists: (groups: TripChecklistGroup[]) => void;
   onOpenTravelerManager?: () => void;
-  userId: string;
+  weatherByDate: Record<string, DayWeatherSummary>;
+  onToggleChecklistItem: ListsViewProps['onToggleChecklistItem'];
   trip: TripPlan;
   trips: TripPlan[];
   section: TripRouteSection;
@@ -235,7 +238,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   onUpdateTravelers, onAddSettlement, onRemoveSettlement,
   onOpenFlightManager, onSaveExtraTransports, onUpdateSegmentPatch,
   onRefreshAllRealRoutes, onSaveBookings, onQuickRecordBookings, onSaveChecklists, onOpenTravelerManager,
-  userId,
+  weatherByDate, onToggleStopArrival, onResetDayArrivals, onOpenPlanB, onToggleChecklistItem,
   trip,
   trips,
   section,
@@ -589,7 +592,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   <span className="block mt-1 text-sky-800">实际开销 ¥{calcExpenseCategoryStats(trip.expenses || []).total.toFixed(2)} · 查看账本 →</span>
                 </Button>
               )}
-              {(current || preview) && <NextStopCard userId={userId} trip={trip} places={placeById}
+              {(current || preview) && <NextStopCard
+                onToggleStopArrival={onToggleStopArrival} onResetDayArrivals={onResetDayArrivals}
+                onOpenPlanB={onOpenPlanB} trip={trip} places={placeById}
                 focusedDayId={target?.id || focusedDayId} preview={preview || target?.id !== current?.id} navigationUrl={buildAmapNavUrl} />}
               {/* Round-Trip Big Transport Summary Card */}
               {(trip.outboundFlight || trip.returnFlight) && (
@@ -700,8 +705,8 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     className="shadow-surface rounded-2xl overflow-hidden"
                   >
                     {/* Editorial Translucent Day Header */}
-                    <div className="px-3.5 py-2.5 bg-white/30 border-b border-slate-900/[0.06] flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="px-3.5 py-2.5 bg-white/30 border-b border-slate-900/[0.06] flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-1 min-w-40">
                         <span
                           className="w-1 h-4 rounded-full shrink-0"
                           style={{ backgroundColor: day.color }}
@@ -709,6 +714,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         <span className="font-bold text-xs text-slate-900 shrink-0">
                           Day {day.dayNumber}
                         </span>
+                        <WeatherBadge weather={weatherByDate[day.date]} />
                         <span className="text-xs font-medium text-slate-700 truncate">
                           {day.title || '当日行程'}
                         </span>
@@ -807,7 +813,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         day.stops.map((stop, idx) => {
                           const place = placeById[stop.placeId];
                           if (!place) return null;
-                          const risks = assessStopScheduleRisks({ day, stop, place });
+                          const risks = assessStopScheduleRisks({ day, stop, place, weather: weatherByDate[day.date] });
                           const nextStop = day.stops[idx + 1];
                           const segKey = nextStop
                             ? `${stop.id}__${nextStop.id}`
@@ -1220,6 +1226,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 <ListsView
                   trip={trip}
                   currentUserId={currentUser?.id}
+                  onToggleChecklistItem={onToggleChecklistItem}
                   onSaveChecklists={onSaveChecklists}
                 />
               )}

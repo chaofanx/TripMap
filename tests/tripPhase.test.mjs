@@ -21,33 +21,25 @@ test('phase follows Beijing midnight, inclusive daily dates and gaps', () => {
 
 test('planner cannot remove or change arrived and locked stops, even with hostile suggestions', () => {
   const day = { id: 'd', stops: [{ id: 'a' }, { id: 'b', locked: true }, { id: 'c' }] };
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true,
-    value: { getItem: () => JSON.stringify({ arrived: ['a'] }) } });
-  try {
-    const projected = planningDay(day, 'user', 'trip');
-    const timeline = day.stops.map(s => ({ kind: 'existing', ref: s.id,
-      startTime: '10:00', stayMinutes: 30, memo: 'change', modeToNext: 'walk' }));
-    timeline.unshift({ kind: 'search', searchKeyword: 'extra' });
-    const result = normalizeDayPlan({ timeline, removed: [{ ref: 'a' }, { ref: 'b' }] },
-      projected, { stops: [], segments: [], candidatePool: [] });
-    assert.equal(day.stops[0].locked, undefined);
-    assert.equal(result.removed.length, 0);
-    assert.deepEqual(result.items.map(i => i.stopId), ['a', 'b', 'c']);
-    for (const item of result.items.slice(0, 2)) {
-      assert.equal(item.startTime, null);
-      assert.equal(item.stayMinutes, null);
-      assert.equal(item.memo, '');
-      assert.equal(item.modeToNext, null);
-    }
-    assert.equal(result.items[2].stayMinutes, 30);
-  } finally {
-    if (original) Object.defineProperty(globalThis, 'localStorage', original);
-    else delete globalThis.localStorage;
+  const projected = planningDay(day, { a: Date.now() });
+  const timeline = day.stops.map(s => ({ kind: 'existing', ref: s.id,
+    startTime: '10:00', stayMinutes: 30, memo: 'change', modeToNext: 'walk' }));
+  timeline.unshift({ kind: 'search', searchKeyword: 'extra' });
+  const result = normalizeDayPlan({ timeline, removed: [{ ref: 'a' }, { ref: 'b' }] },
+    projected, { stops: [], segments: [], candidatePool: [] });
+  assert.equal(day.stops[0].locked, undefined);
+  assert.equal(result.removed.length, 0);
+  assert.deepEqual(result.items.map(i => i.stopId), ['a', 'b', 'c']);
+  for (const item of result.items.slice(0, 2)) {
+    assert.equal(item.startTime, null);
+    assert.equal(item.stayMinutes, null);
+    assert.equal(item.memo, '');
+    assert.equal(item.modeToNext, null);
   }
+  assert.equal(result.items[2].stayMinutes, 30);
 });
 
-test('a locked evening stop allows additions on both sides, after the last local arrival', () => {
+test('a locked evening stop allows additions on both sides, after the last shared arrival', () => {
   const dinner = { id: 'dinner', locked: true, timeSlot: '18:00', stayMinutes: 90, stopMemo: '预约' };
   const day = { stops: [{ id: 'start' }, { id: 'museum' }, dinner], arrivedStopIds: new Set(['start']) };
   const extra = searchKeyword => ({ kind: 'search', searchKeyword });

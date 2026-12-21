@@ -1,3 +1,4 @@
+import type { DayWeatherSummary } from '../utils/scheduleGuard';
 import type {
   AmapConfig,
   PlaceCategory,
@@ -20,6 +21,14 @@ declare global {
   }
 }
 
+
+export async function fetchTripWeather(cities: string[]): Promise<Record<string, DayWeatherSummary[]>> {
+  const query = new URLSearchParams({ cities: cities.join(',') });
+  const { ok, data } = await api.get<{ ok: boolean; forecastsByCity: Record<string, DayWeatherSummary[]> }>(
+    `/api/amap/weather?${query}`
+  );
+  return ok && data.ok ? data.forecastsByCity ?? {} : {};
+}
 
 interface StateResponse {
   workspaceId?: string;
@@ -256,7 +265,7 @@ export async function searchPois(
     if (result.ok) {
       const data = result.data;
       if (Array.isArray(data.items) && data.items.length > 0) {
-        const mapped: SearchPoiResult[] = data.items.map((raw: Record<string, any>) => ({
+        const mapped: SearchPoiResult[] = data.items.map((raw) => ({
           id: String(raw.id),
           name: String(raw.name),
           address: String(raw.address || ''),
@@ -281,7 +290,7 @@ export async function searchPois(
   // 2. If user filled Web端 JS API Key + Security Code
   if (config.amapJsKey) {
     const AMap = await ensureAmapJsSdk(config.amapJsKey, config.amapSecurityCode);
-    if (AMap && AMap.PlaceSearch) {
+    if (AMap?.PlaceSearch) {
       const jsResults = await new Promise<SearchPoiResult[]>((resolve) => {
         const ps = new AMap.PlaceSearch({
           city: city || '全国',
@@ -290,10 +299,12 @@ export async function searchPois(
           pageIndex: 1,
           extensions: 'all',
         });
-        ps.search(q, (status: string, result: any) => {
+        ps.search(q, (status: string, result: { poiList?: { pois?: Array<Record<string, unknown> & {
+          location?: { lng?: number; lat?: number; getLng?: () => number; getLat?: () => number };
+        }> } }) => {
           if (status === 'complete' && result?.poiList?.pois) {
-            const list: SearchPoiResult[] = result.poiList.pois
-              .map((poi: any) => {
+            const list = result.poiList.pois
+              .map((poi) => {
                 const lng = poi.location?.lng ?? poi.location?.getLng?.();
                 const lat = poi.location?.lat ?? poi.location?.getLat?.();
                 if (typeof lng !== 'number' || typeof lat !== 'number') return null;
@@ -314,7 +325,7 @@ export async function searchPois(
                   source: 'amap_js' as const,
                 };
               })
-              .filter(Boolean);
+              .filter(poi => poi !== null);
             resolve(list);
           } else {
             resolve([]);
@@ -441,10 +452,12 @@ export async function reverseGeocode(
 
   if (config.amapJsKey) {
     const AMap = await ensureAmapJsSdk(config.amapJsKey, config.amapSecurityCode);
-    if (AMap && AMap.Geocoder) {
+    if (AMap?.Geocoder) {
       const res = await new Promise<{ address: string; district: string } | null>((resolve) => {
         const geocoder = new AMap.Geocoder();
-        geocoder.getAddress([lng, lat], (status: string, result: any) => {
+        geocoder.getAddress([lng, lat], (status: string, result: {
+          regeocode?: { formattedAddress?: string; addressComponent?: { district?: string } };
+        }) => {
           if (status === 'complete' && result?.regeocode) {
             resolve({
               address: String(result.regeocode.formattedAddress || ''),

@@ -5,18 +5,25 @@ import { Navigation } from 'lucide-react';
 import type { PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { TRANSPORT_META } from '../constants/ui';
 import { formatDistance, formatDuration } from '../utils/geo';
-import { type DayProgress, nextStopDay, progressKey, readProgress, recommendStop } from '../utils/nextStop';
+import { dayArrivedStopIds, nextStopDay, recommendStop } from '../utils/nextStop';
+import { type PlanBPreset, planBPresets } from '../utils/planning';
 
-interface Props {
+export interface ArrivalActions {
+  onToggleStopArrival: (stopId: string, arrivedAt: number | null) => Promise<void> | void;
+  onResetDayArrivals?: (stopIds: string[]) => Promise<void> | void;
+  onOpenPlanB?: (dayId: string, preset?: PlanBPreset) => void;
+}
+
+interface Props extends ArrivalActions {
   preview?: boolean;
-  userId: string;
   trip: TripPlan;
   focusedDayId: string;
   places: Record<string, PlaceItem>;
   navigationUrl: (place: PlaceItem) => string;
 }
 
-export function NextStopCard({ preview, userId, trip, focusedDayId, places, navigationUrl }: Props) {
+export function NextStopCard(props: Props) {
+  const { trip, focusedDayId } = props;
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
@@ -28,52 +35,32 @@ export function NextStopCard({ preview, userId, trip, focusedDayId, places, navi
       {trip.days.length ? '今天不在行程日期内。请在上方选择行程日，查看下一站。' : '暂无行程安排'}
     </Surface>
   );
-  const storageKey = progressKey(userId, trip.id, day.id);
-  return <DayCard preview={preview} key={storageKey} storageKey={storageKey} day={day}
-    places={places} now={now} navigationUrl={navigationUrl} />;
+  return <DayCard {...props} key={`${trip.id}:${day.id}`} day={day} now={now} />;
 }
 
-function DayCard({ preview, storageKey, day, now, places, navigationUrl }: {
-  preview?: boolean;
-  storageKey: string;
-  day: TripDay;
-  now: number;
-  places: Props['places'];
-  navigationUrl: Props['navigationUrl'];
-}) {
-  const [progress, setProgress] = useState(() => readProgress(storageKey));
-  const [failed, setFailed] = useState(false);
-  const stop = recommendStop(day, progress, now);
+function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopArrival,
+  onResetDayArrivals, onOpenPlanB }: Props & { day: TripDay; now: number }) {
+  const [selected, setSelected] = useState<string>();
+  const arrived = dayArrivedStopIds(day, trip.stopArrivals);
+  const stop = recommendStop(day, arrived, now, selected);
   const index = day.stops.indexOf(stop);
   const place = stop && places[stop.placeId];
   const previous = day.stops[index - 1];
-  const leg = previous && day.segments[previous.id + '__' + stop.id];
-  const done = day.stops.filter(s => progress.arrived.includes(s.id)).length;
-
-  function save(next: DayProgress) {
-    setProgress(next);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }
-
+  const leg = previous && day.segments[`${previous.id}__${stop.id}`];
   return (
     <Surface className="shadow-surface rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
       <div className="flex items-center gap-2">
         <strong className="mr-auto text-[#2E4D7B]">{preview ? '路书预览' : '下一站'} · D{day.dayNumber} {day.date}</strong>
-        <span>本机 {done}/{day.stops.length}</span>
-        {!preview && <Button variant="ghost" size="sm" type="button" className="py-1 font-semibold" onPress={() => save({ arrived: [] })}>重置</Button>}
+        <span>同行 {arrived.size}/{day.stops.length}</span>
+        {!preview && arrived.size > 0 && onResetDayArrivals && <Button variant="ghost" size="sm" type="button" className="py-1 font-semibold" onPress={() => onResetDayArrivals([...arrived])}>重置</Button>}
       </div>
       {stop ? (
         <>
           <TripSelect className="w-full min-w-0 truncate text-sm font-bold"
-            aria-label="手选下一站" value={stop.id} onValueChange={(nextValue) => save({ ...progress, selected: nextValue })}>
+            aria-label="手选下一站" value={stop.id} onValueChange={setSelected}>
             {day.stops.map((s, i) => (
-              <Option key={s.id} value={s.id} disabled={progress.arrived.includes(s.id)}>
-                {i + 1}. {s.timeSlot} {places[s.placeId]?.name || '地点已失效'}{progress.arrived.includes(s.id) && ' · 已到达'}
+              <Option key={s.id} value={s.id} disabled={arrived.has(s.id)}>
+                {i + 1}. {s.timeSlot} {places[s.placeId]?.name || '地点已失效'}{arrived.has(s.id) && ' · 已到达'}
               </Option>
             ))}
           </TripSelect>
@@ -91,11 +78,32 @@ function DayCard({ preview, storageKey, day, now, places, navigationUrl }: {
               <Navigation className="h-3.5 w-3.5" /> 高德导航
             </a>}
             {!preview && <Button variant="primary" size="sm" type="button" className="flex-1"
-              onPress={() => save({ arrived: [...progress.arrived, stop.id] })}>标记已到达</Button>}
+              onPress={() => onToggleStopArrival(stop.id, Date.now())}>标记已到达</Button>}
           </div>
         </>
       ) : <p>{day.stops.length ? '当天行程已完成' : '当天暂无正式安排'}</p>}
-      {failed && <p role="status">浏览器无法保存进度，刷新后可能丢失。</p>}
+      {!preview && arrived.size > 0 && (
+        <details>
+          <summary className="cursor-pointer text-[#2E4D7B]">已到达 · 点击查看或取消</summary>
+          {day.stops.filter(s => arrived.has(s.id)).map(s => (
+            <div key={s.id} className="flex items-center justify-between gap-2">
+              <span className="truncate">{s.timeSlot} {places[s.placeId]?.name}</span>
+              <Button size="sm" variant="ghost" onPress={() => onToggleStopArrival(s.id, null)}>取消到达</Button>
+            </div>
+          ))}
+        </details>
+      )}
+      {!preview && stop && onOpenPlanB && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-white/70 pt-2">
+          <Button size="sm" variant="ghost" className="w-full text-[#2E4D7B] font-semibold"
+            onPress={() => onOpenPlanB(day.id)}>调整剩余行程</Button>
+          {(Object.keys(planBPresets) as PlanBPreset[]).map(preset => (
+            <Button key={preset} size="sm" variant="ghost"
+              className="flex-1 min-w-0 rounded-full border border-white/70 bg-white/45 backdrop-blur-md text-[11px] text-[#2E4D7B]"
+              onPress={() => onOpenPlanB(day.id, preset)}>{planBPresets[preset].label}</Button>
+          ))}
+        </div>
+      )}
     </Surface>
   );
 }

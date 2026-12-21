@@ -1,4 +1,5 @@
-import { type PlanningDay, protectedStopIds } from '../utils/planning.ts';
+import type { DayWeatherSummary } from '../utils/scheduleGuard';
+import { type PlanningDay, protectedStopIds, reorderRemaining } from '../utils/planning.ts';
 import type {
   AmapConfig,
   PlaceCategory,
@@ -188,7 +189,8 @@ export function buildTripBrief(trip: TripPlan) {
 export function buildDayContext(
   trip: TripPlan,
   day: PlanningDay,
-  excludePlaceIds: Set<string> = new Set()
+  excludePlaceIds: Set<string> = new Set(),
+  replanNote?: string
 ) {
   const placeById = new Map(trip.places.map((p) => [p.id, p]));
   const dayIdx = trip.days.findIndex((d) => d.id === day.id);
@@ -249,9 +251,10 @@ export function buildDayContext(
   });
 
   // Candidate pool: places not scheduled anywhere, not hotels / hubs
+  const alternatives = new Set(replanNote ? day.alternativeIds : []);
   const scheduled = new Set(trip.days.flatMap((d) => d.stops.map((s) => s.placeId)));
   for (const d of trip.days) {
-    for (const id of d.alternativeIds || []) scheduled.add(id);
+    for (const id of d.alternativeIds || []) if (!alternatives.has(id)) scheduled.add(id);
   }
   const dayPlaces = day.stops
     .map((s) => placeById.get(s.placeId))
@@ -274,11 +277,12 @@ export function buildDayContext(
       });
       return { p, nearest: nearest as { stopId: string; m: number } | null };
     })
-    .filter((x) => !x.nearest || x.nearest.m <= 30000)
+    .filter((x) => alternatives.has(x.p.id) || !x.nearest || x.nearest.m <= 30000)
     .sort((x, y) => {
+      const backup = Number(alternatives.has(y.p.id)) - Number(alternatives.has(x.p.id));
       const pr = Number(y.p.priority === 'confirmed') - Number(x.p.priority === 'confirmed');
       const votes = (trip.placeVotes?.[y.p.id]?.length ?? 0) - (trip.placeVotes?.[x.p.id]?.length ?? 0);
-      return pr || votes || (x.nearest?.m ?? 0) - (y.nearest?.m ?? 0);
+      return backup || pr || votes || (x.nearest?.m ?? 0) - (y.nearest?.m ?? 0);
     })
     .slice(0, 12)
     .map(({ p, nearest }) => ({
@@ -333,6 +337,7 @@ export function buildDayContext(
     stops,
     segments,
     candidatePool,
+    ...(replanNote ? { replanNote, alternativeIds: [...alternatives] } : {}),
   };
 }
 
@@ -440,18 +445,17 @@ export interface DayPlanResult {
   summary: string;
   assumptions: string[];
   warnings: string[];
-  /** Final order: existing stops keep their original relative order, additions slot in */
   items: PlanItem[];
   removed: { stopId: string; reason: string }[];
   dayNote: string;
 }
 
-const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，只负责给"某一天"的行程补全空白，不是重做行程。
+const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，负责给某一天补全空白或按 Plan B 调整剩余行程。
 
 输入包含：行程概况、这一天的上下文（stops 已有站点、segments 相邻站点之间的交通、candidatePool 候选池、constraints 航班/酒店约束）、用户偏好、用户对提问的回答。
 
 硬规则：
-1. 已有站点的相对顺序不能改，也不能凭空重排。
+1. 常规规划不能改已有站点的相对顺序。若有 replanNote，执行 Plan B：已到达（arrived）站点锁定，只重排未到达且未锁定的站点。仅剩余路线受本次开始时间限制。结合天气优先用 alternativeIds 中的当日备选（kind="pool"），按要求可精简次要站点。
 2. protectedStop 为 true 的站点保留原顺序、时间、停留时长和备注，不得移除。最后一个 arrived 为 true 的站点及之前属于已走过的路段，不在这段加站。其余路段可在锁定站点前后加站。timeSlotLocked 为 true 的站点，时间由用户定好了：它的 startTime/endTime 输出 null，其他站点的时间必须围绕它安排。
 3. 其余每个站点给出 startTime / endTime（24 小时制 HH:mm）和 stayMinutes（合理的停留分钟数，结合景点类型与用户节奏偏好）。
 4. 对 modeLocked 为 false 的相邻站点，在 modeToNext 选择交通方式：taxi / transit / walk / train / flight，依据距离、durationMinutesByMode、用户交通偏好；modeLocked 为 true 的保持 currentMode。noteToNext 只写有把握的短说明（≤20 字），不确定的地铁线路号、车次、航班号不要编造，留空即可。
@@ -463,7 +467,7 @@ const PLAN_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，只�
    - kind="hotel"：把 startHotel / endHotel 作为一天的起点或终点，使用其 placeId；
    - kind="search"：只给 searchKeyword（如"开元寺 附近 闽南小吃"）和 category，由用户确认实际地点。
    新增项必须写 reason（为什么加）。
-9. 允许建议删除已有站点（放进 removed），仅限明显来不及、冲突或重复的，必须写 reason。
+9. 允许建议删除已有站点（放进 removed），仅限 Plan B 要求精简或替换、明显来不及、冲突或重复的，必须写 reason。
 10. 把你用到的默认假设写进 assumptions，让用户能看见。
 
 输出格式：只输出一个 JSON 对象，不要输出任何其他文字。timeline 必须按你建议的先后顺序列出，每个已有站点要么出现在 timeline（kind="existing"，ref=stopId），要么出现在 removed。
@@ -498,13 +502,16 @@ export async function planOneDay(args: {
   prefs: PlanPrefs;
   answers: PlanAnswer[];
   excludePlaceIds?: Set<string>;
+  weather?: DayWeatherSummary;
+  replanNote?: string;
 }): Promise<DayPlanResult> {
   const { trip, day, prefs, answers, excludePlaceIds } = args;
-  const ctx = buildDayContext(trip, day, excludePlaceIds);
+  const ctx = buildDayContext(trip, day, excludePlaceIds, args.replanNote);
   const input = JSON.stringify(
     {
       行程概况: buildTripBrief(trip),
       这一天: ctx,
+      当日天气: args.weather,
       用户偏好: prefsText(prefs),
       用户对提问的回答: answers.filter((a) => a.answer.trim()),
     },
@@ -620,8 +627,7 @@ export function normalizeDayPlan(
     }
   }
 
-  // Rebuild the final order: existing stops keep their original order,
-  // additions are anchored after whichever item preceded them in the model's order
+  // Anchor additions to existing stops before applying the accepted order.
   const byKey = new Map(llmOrder.map((it) => [it.key, it]));
   const anchorOf = new Map<string, string | 'START'>();
   let prevKey: string | 'START' = 'START';
@@ -644,7 +650,7 @@ export function normalizeDayPlan(
 
   const modelExistingOrder = llmOrder.filter((i) => i.kind === 'existing').map((i) => i.key);
   const originalOrder = day.stops.map((s) => s.id).filter((id) => !removedMap.has(id));
-  if (modelExistingOrder.join('|') !== originalOrder.join('|')) {
+  if (!ctx.replanNote && modelExistingOrder.join('|') !== originalOrder.join('|')) {
     warnings.push('模型试图调整已有景点的顺序，已按你原来的顺序还原（只采纳时间、交通等补全内容）');
   }
 
@@ -653,7 +659,8 @@ export function normalizeDayPlan(
   const lastArrival = day.stops.reduce((last, stop, index) =>
     day.arrivedStopIds?.has(stop.id) ? index : last, -1);
   const items: PlanItem[] = lastArrival < 0 ? [...(addsAfter.get('START') || [])] : [];
-  day.stops.forEach((stop, index) => {
+  const ordered = ctx.replanNote ? reorderRemaining(day, modelExistingOrder) : day.stops;
+  ordered.forEach((stop, index) => {
     const item = byKey.get(stop.id);
     if (item && !removedMap.has(stop.id)) items.push(item);
     if (index >= lastArrival) items.push(...(addsAfter.get(stop.id) || []));
@@ -684,6 +691,7 @@ export function normalizeDayPlan(
 /* -------------------------------------------------------------------------- */
 
 export interface PlanChatTurn {
+  id: string;
   role: 'user' | 'assistant';
   text: string;
   updatedPlan?: boolean;
@@ -705,7 +713,7 @@ const REFINE_INSTRUCTIONS = `你是一个严谨的旅行行程规划助手，用
 - 如果用户要求调整、增删站点、改时间、改交通方式或增加某类安排（例如："太赶了去掉一个点"、"中午帮我加一家野生菌火锅"、"改10点出发，全程打车"），请把 "didUpdatePlan" 设为 true，在 "reply" 里简明说明你改了什么，并在 "updatedPlan" 中给出完整更新后的当天方案。
 
 如果输出 updatedPlan，必须严格遵守：
-1. 已有站点（kind="existing"）的相对顺序不能改；protectedStop 为 true 的站点不得修改或移除；只禁止在最后一个 arrived 为 true 的站点之前加站，其余锁定站点前后可加站；timeSlotLocked 为 true 的站点保持 startTime/endTime 为 null；modeLocked 为 true 的相邻段保持原交通方式。
+1. 有 replanNote 时只重排未到达且未锁定的站点，结合天气优先使用 alternativeIds；常规规划不能改变已有站点的相对顺序。protectedStop 为 true 的站点不得修改或移除；只禁止在最后一个 arrived 为 true 的站点之前加站，其余锁定站点前后可加站；timeSlotLocked 为 true 的站点保持 startTime/endTime 为 null；modeLocked 为 true 的相邻段保持原交通方式。
 2. 允许基于 currentPlan 保留未受影响的部分，再按用户新要求增删或重算时间。
 3. 新增站点只能用 kind="pool"（candidatePool 里的 placeId）、kind="hotel"（startHotel/endHotel 的 placeId）或 kind="search"（给 searchKeyword 和 category，不要编造具体店名坐标）。
 4. 相邻站点时间可行：下一站 startTime >= 上一站 endTime + 交通耗时。
@@ -767,6 +775,8 @@ export async function refineDayPlan(args: {
   history: PlanChatTurn[];
   userMessage: string;
   excludePlaceIds?: Set<string>;
+  weather?: DayWeatherSummary;
+  replanNote?: string;
 }): Promise<RefinePlanOutcome> {
   const {
     trip,
@@ -778,11 +788,12 @@ export async function refineDayPlan(args: {
     userMessage,
     excludePlaceIds,
   } = args;
-  const ctx = buildDayContext(trip, day, excludePlaceIds);
+  const ctx = buildDayContext(trip, day, excludePlaceIds, args.replanNote);
   const input = JSON.stringify(
     {
       行程概况: buildTripBrief(trip),
       这一天: ctx,
+      当日天气: args.weather,
       用户偏好: prefsText(prefs),
       前期问答: answers.filter((a) => a.answer.trim()),
       当前规划预览方案: serializeCurrentPlanForLlm(currentPlan, day, trip),

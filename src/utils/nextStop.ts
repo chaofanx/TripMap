@@ -1,11 +1,6 @@
 import type { TripDay } from '../types/trip';
 import { slotStart } from './routePreview.ts';
 
-export interface DayProgress {
-  arrived: string[];
-  selected?: string;
-}
-
 export function beijingTime(now: number) {
   const date = new Date(now + 8 * 3600000);
   return {
@@ -19,29 +14,14 @@ export function nextStopDay(days: TripDay[], focusedDayId: string, now: number) 
   return days.find(day => day.id === focusedDayId) ?? days.find(day => day.date === today);
 }
 
-export function progressKey(userId: string, tripId: string, dayId: string) {
-  return 'tripmap:progress:' + JSON.stringify([userId, tripId, dayId]);
+export function dayArrivedStopIds(day: TripDay, stopArrivals: Record<string, number> = {}) {
+  return new Set(day.stops.filter(stop => Object.hasOwn(stopArrivals, stop.id)).map(stop => stop.id));
 }
 
-export function readProgress(key: string): DayProgress {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) || 'null');
-    if (Array.isArray(saved?.arrived)) {
-      return {
-        arrived: saved.arrived.filter((id: unknown) => typeof id === 'string'),
-        selected: typeof saved.selected === 'string' ? saved.selected : undefined,
-      };
-    }
-  } catch {
-    // Storage may be blocked in private browsing.
-  }
-  return { arrived: [] };
-}
-
-export function recommendStop(day: TripDay, progress: DayProgress, now: number) {
+export function recommendStop(day: TripDay, arrivedIds: ReadonlySet<string>, now: number, selectedStopId?: string) {
   const { today, minutes } = beijingTime(now);
-  const pending = day.stops.filter(s => !progress.arrived.includes(s.id));
-  const chosen = pending.find(s => s.id === progress.selected);
+  const pending = day.stops.filter(s => !arrivedIds.has(s.id));
+  const chosen = pending.find(s => s.id === selectedStopId);
   if (chosen) return chosen;
   if (day.date === today) {
     // A clock can suggest a visit, but only a tap can finish one.

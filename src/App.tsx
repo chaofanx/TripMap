@@ -3,6 +3,10 @@ import { useBeijingDate } from './hooks/useBeijingDate';
 import { useAuth } from './hooks/useAuth';
 import { useTripStore } from './hooks/useTripStore';
 import { AUTH_REQUIRED_EVENT } from './services/http';
+import type { MicroChange } from '../server/schemas';
+import { beijingTime } from './utils/nextStop';
+import type { DayPlannerReplanContext, PlanBPreset } from './utils/planning';
+import type { DayWeatherSummary } from './utils/scheduleGuard';
 import { tripPhase } from './utils/tripPhase';
 import type React from 'react';
 import { lazy, startTransition, Suspense, useOptimistic, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -57,6 +61,7 @@ import { persistMicroChange } from './services/microChangeService';
 import { mergeSharedFields } from './utils/tripSync';
 import { persistExpense } from './services/expenseService';
 import {
+  fetchTripWeather,
   computeRouteSegment,
   reverseGeocode,
   saveAmapConfig,
@@ -266,6 +271,7 @@ export function App() {
   const [showFlightModal, setShowFlightModal] = useState(false);
   const [showAiPlannerModal, setShowAiPlannerModal] = useState(false);
   const [aiPlannerMinimized, setAiPlannerMinimized] = useState(false);
+  const [replanContext, setReplanContext] = useState<DayPlannerReplanContext | null>(null);
   const [aiPlannerDayId, setAiPlannerDayId] = useState<string>('');
   const [showTravelerModal, setShowTravelerModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
@@ -420,14 +426,26 @@ export function App() {
     return trips.find((t) => t.id === activeTripId) || trips[0] || null;
   }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
 
-  const [optimisticVotes, applyVote] = useOptimistic(
-    activeTrip?.placeVotes,
-    (votes, change: { tripId: string; placeId: string; wanted: boolean }) => {
-      if (!currentUser || change.tripId !== activeTrip?.id) return votes;
-      const voters = new Set(votes?.[change.placeId] ?? []);
+  const [optimisticTrip, applyMicroChange] = useOptimistic(
+    activeTrip,
+    (trip, change: MicroChange) => {
+      if (!trip || trip.id !== change.tripId || !currentUser) return trip;
+      if (change.kind === 'stop_arrival') {
+        const stopArrivals = { ...trip.stopArrivals };
+        if (change.arrivedAt === null) delete stopArrivals[change.stopId];
+        else stopArrivals[change.stopId] = change.arrivedAt;
+        return { ...trip, stopArrivals };
+      }
+      if (change.kind === 'checklist_toggle') {
+        const checklists = trip.checklists?.map(group => group.id !== change.groupId ? group : {
+          ...group, items: group.items.map(item => item.id === change.itemId ? { ...item, done: change.done } : item),
+        });
+        return { ...trip, checklists };
+      }
+      const voters = new Set(trip.placeVotes?.[change.placeId] ?? []);
       if (change.wanted) voters.add(currentUser.id);
       else voters.delete(currentUser.id);
-      return { ...votes, [change.placeId]: [...voters] };
+      return { ...trip, placeVotes: { ...trip.placeVotes, [change.placeId]: [...voters] } };
     }
   );
 
@@ -449,6 +467,40 @@ export function App() {
   const hasAmapKey = Boolean(
     config.amapWebServiceConfigured || config.amapWebServiceKey || config.amapJsKey
   );
+
+  const forecastStart = hasAmapKey && activeTrip?.days.some(day => {
+    const offset = (Date.parse(day.date) - Date.parse(today)) / 86400000;
+    return offset >= 0 && offset < 4;
+  }) ? today : null;
+  const weatherCities = tripCities.join(',');
+  const [forecasts, setForecasts] = useState<Record<string, DayWeatherSummary[]>>({});
+  useEffect(() => {
+    setForecasts({});
+    if (!forecastStart) return;
+    let cancelled = false;
+    void fetchTripWeather(weatherCities.split(',')).then(result => {
+      if (!cancelled) setForecasts(result);
+    });
+    return () => { cancelled = true; };
+  }, [weatherCities, forecastStart]);
+
+  const weatherByDate = useMemo(() => {
+    const byDate: Record<string, DayWeatherSummary> = {};
+    if (!activeTrip || !forecastStart) return byDate;
+    const places = new Map(activeTrip.places.map(p => [p.id, p]));
+    for (const day of activeTrip.days) {
+      let city: string | undefined;
+      for (const stop of day.stops) {
+        const place = places.get(stop.placeId);
+        city = tripCities.find(c => place?.district?.includes(c) || place?.address?.includes(c));
+        if (city) break;
+      }
+      const match = (name: string) => forecasts[name]?.find(f => f.date === day.date);
+      const forecast = (city && match(city)) || match(tripCities[0]);
+      if (forecast) byDate[day.date] = forecast;
+    }
+    return byDate;
+  }, [activeTrip, forecasts, tripCities, forecastStart]);
 
   /** Recompute missing segments for a day's stop list */
   const rebuildDaySegments = useCallback(
@@ -1641,30 +1693,42 @@ export function App() {
     );
   }
 
-  const togglePlaceVote = (placeId: string, wanted: boolean) => {
+  const saveMicroChange = (change: MicroChange) => {
     const sync = syncRef.current;
     const tripId = activeTrip.id;
-    // Save newly added places before the server checks their IDs.
+    // Persist new places, stops or checklist items before validating their IDs.
     if (sync.changes(trips)) void flushPersistToDb(trips, tripId);
     startTransition(async () => {
-      const change = { kind: 'place_vote', tripId, placeId, wanted } as const;
-      applyVote(change);
+      applyMicroChange(change);
       sync.queue = sync.queue.then(async () => {
         if (sync !== syncRef.current) return;
         const result = await persistMicroChange(change);
         if (sync !== syncRef.current) return;
         if (!sync.acceptMicroChange(normalizeAlternatives(result.trip), result.previousVersion, result.version)) {
           sync.conflict = true;
-          setDbSaveError('投票已保存，云端行程有更新。');
+          setDbSaveError('修改已保存，云端行程有更新。');
         }
         setTrips(list => list.map(t => t.id === tripId ? mergeSharedFields(t, result.trip) : t));
       }).catch(error => {
-        // Ending the transition discards the optimistic vote without undoing later clicks.
-        if (sync === syncRef.current) toast.danger(error instanceof Error ? error.message : '投票失败');
+        // Ending the transition discards the optimistic change without undoing later clicks.
+        if (sync === syncRef.current) toast.danger(error instanceof Error ? error.message : '保存修改失败');
       });
       await sync.queue;
     });
   };
+
+  const togglePlaceVote = (placeId: string, wanted: boolean) =>
+    saveMicroChange({ kind: 'place_vote', tripId: activeTrip.id, placeId, wanted });
+
+  const handleToggleStopArrival = (stopId: string, arrivedAt: number | null) =>
+    saveMicroChange({ kind: 'stop_arrival', tripId: activeTrip.id, stopId, arrivedAt });
+
+  const handleResetDayArrivals = (stopIds: string[]) => {
+    for (const id of stopIds) handleToggleStopArrival(id, null);
+  };
+
+  const handleToggleChecklistItem = (groupId: string, itemId: string, done: boolean) =>
+    saveMicroChange({ kind: 'checklist_toggle', tripId: activeTrip.id, groupId, itemId, done });
 
   const commitExpenseChange = async (
     previous: TripExpense | null,
@@ -1736,14 +1800,23 @@ export function App() {
       }
     };
 
-  const openAiPlanner = (dayId?: string) => {
-    if (showAiPlannerModal && aiPlannerMinimized) {
+  const openAiPlanner = (dayId?: string, context: DayPlannerReplanContext | null = null) => {
+    if (!context && showAiPlannerModal && aiPlannerMinimized) {
       setAiPlannerMinimized(false);
       return;
     }
+    setReplanContext(context);
     setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
     setAiPlannerMinimized(false);
     setShowAiPlannerModal(true);
+  };
+
+  const openPlanB = (dayId: string, preset?: PlanBPreset) => {
+    const day = activeTrip.days.find(d => d.id === dayId);
+    if (!day) return;
+    const { minutes } = beijingTime(Date.now());
+    const startTime = [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
+    openAiPlanner(dayId, { dayId, preset, startTime, weather: weatherByDate[day.date] });
   };
 
   const planningModals = (
@@ -1751,9 +1824,9 @@ export function App() {
       <DayPlannerModal
         isOpen={showAiPlannerModal}
         minimized={aiPlannerMinimized}
-        trip={activeTrip}
+        trip={optimisticTrip ?? activeTrip}
         config={config}
-        userId={currentUser?.id || ''}
+        replanContext={replanContext}
         initialDayId={aiPlannerDayId}
         onClose={() => {
           setShowAiPlannerModal(false);
@@ -1913,8 +1986,12 @@ export function App() {
             updateActiveTrip((prev) => ({ ...prev, checklists }))
           }
           key={JSON.stringify([currentUser?.id, activeTrip.id])}
-          userId={currentUser?.id || ''}
-          trip={activeTrip}
+          weatherByDate={weatherByDate}
+          onToggleStopArrival={handleToggleStopArrival}
+          onResetDayArrivals={handleResetDayArrivals}
+          onToggleChecklistItem={handleToggleChecklistItem}
+          onOpenPlanB={openPlanB}
+          trip={optimisticTrip ?? activeTrip}
           trips={trips}
           section={routeSection}
           focusedDayId={focusedDayId}
@@ -2369,6 +2446,9 @@ export function App() {
             {showWorkbenchColumn ? (
               <div className="h-full shrink-0 pointer-events-auto">
                 <ItineraryWorkbench
+                  today={today}
+                  weatherByDate={weatherByDate}
+                  onOpenPlanB={openPlanB}
                   trip={activeTrip}
                   focusedDayId={focusedDayId}
                   onChangeFocusedDay={setFocusedDayId}
@@ -2480,7 +2560,7 @@ export function App() {
                 style={isTablet ? { top: `${mapTopInsetPx}px` } : undefined}
               >
                 <PlacePoolPanel
-                  placeVotes={optimisticVotes}
+                  placeVotes={optimisticTrip?.placeVotes}
                   travelers={activeTrip.travelers}
                   currentUserId={currentUser?.id}
                   onTogglePlaceVote={togglePlaceVote}
@@ -2642,7 +2722,8 @@ export function App() {
 
             {workspaceTab === 'lists' && (
               <ListsView
-                trip={activeTrip}
+                onToggleChecklistItem={handleToggleChecklistItem}
+                trip={optimisticTrip ?? activeTrip}
                 currentUserId={currentUser?.id}
                 onSaveChecklists={(checklists: TripChecklistGroup[]) =>
                   updateActiveTrip((prev) => ({ ...prev, checklists }))

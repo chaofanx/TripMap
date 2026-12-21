@@ -12,6 +12,7 @@ import type {
 export interface ListsViewProps {
   trip: TripPlan;
   currentUserId?: string;
+  onToggleChecklistItem: (groupId: string, itemId: string, done: boolean) => void;
   onSaveChecklists: (groups: TripChecklistGroup[]) => void;
 }
 
@@ -96,6 +97,7 @@ function GroupCard({
   hideDone,
   onlyMine,
   update,
+  onToggleChecklistItem,
   onDelete,
 }: {
   group: TripChecklistGroup;
@@ -103,6 +105,7 @@ function GroupCard({
   myTravelerId?: string;
   hideDone: boolean;
   onlyMine: boolean;
+  onToggleChecklistItem: ListsViewProps['onToggleChecklistItem'];
   update: (group: TripChecklistGroup) => void;
   onDelete: () => void;
 }) {
@@ -178,7 +181,7 @@ function GroupCard({
               <Checkbox className="relative grid size-7 shrink-0 cursor-pointer place-items-center"
                 isSelected={item.done}
                 aria-label={item.text}
-                onChange={selected => patch(item.id, { done: selected })}
+                onChange={selected => onToggleChecklistItem(group.id, item.id, selected)}
               >
                 <Checkbox.Content>
                   <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
@@ -290,7 +293,7 @@ function GroupCard({
   );
 }
 
-export const ListsView = ({ trip, currentUserId, onSaveChecklists }: ListsViewProps) => {
+export const ListsView = ({ trip, currentUserId, onSaveChecklists, onToggleChecklistItem }: ListsViewProps) => {
   const [hideDone, setHideDone] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -451,6 +454,7 @@ export const ListsView = ({ trip, currentUserId, onSaveChecklists }: ListsViewPr
               myTravelerId={myTraveler?.id}
               hideDone={hideDone}
               onlyMine={effectiveOnlyMine}
+              onToggleChecklistItem={onToggleChecklistItem}
               update={(next) =>
                 onSaveChecklists(groups.map((g) => (g.id === group.id ? next : g)))
               }

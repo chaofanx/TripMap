@@ -2,14 +2,24 @@ import type { TripPlan } from '../types/trip';
 
 export type Versions = Record<string, number>;
 
-type SharedFields = Pick<TripPlan, 'expenses' | 'placeVotes' | 'stopArrivals'>;
+type SharedFields = Pick<TripPlan, 'expenses' | 'placeVotes' | 'stopArrivals' | 'checklists'>;
 
-function sharedFields({ expenses, placeVotes, stopArrivals }: SharedFields): SharedFields {
-  return { expenses, placeVotes, stopArrivals };
+function sharedFields({ expenses, placeVotes, stopArrivals, checklists }: SharedFields): SharedFields {
+  return { expenses, placeVotes, stopArrivals, checklists };
 }
 
 export function mergeSharedFields(local: TripPlan, remote: SharedFields) {
-  const next = { ...local, ...sharedFields(remote) };
+  const { checklists, ...shared } = sharedFields(remote);
+  const next = { ...local, ...shared };
+  if (local.checklists && checklists) {
+    const groups = new Map(checklists.map(group => [group.id, group]));
+    next.checklists = local.checklists.map(group => {
+      const saved = groups.get(group.id);
+      if (!saved) return group;
+      const done = new Map(saved.items.map(item => [item.id, item.done]));
+      return { ...group, items: group.items.map(item => ({ ...item, done: done.get(item.id) ?? item.done })) };
+    });
+  }
   if (!remote.placeVotes) delete next.placeVotes;
   if (!remote.stopArrivals) delete next.stopArrivals;
   return next;
@@ -18,6 +28,10 @@ export function mergeSharedFields(local: TripPlan, remote: SharedFields) {
 function planSnapshot(trip: TripPlan) {
   // Independent writes also advance updatedAt. PostgreSQL JSONB can reorder object keys.
   const { updatedAt: _updated, expenses: _expenses, placeVotes: _votes, stopArrivals: _arrivals, ...plan } = trip;
+  // Checklist structure and text are plan edits. Check marks are atomic writes.
+  plan.checklists = trip.checklists?.map(group => ({
+    ...group, items: group.items.map(item => ({ ...item, done: false })),
+  }));
   return JSON.stringify(plan, (_, value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
     return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));

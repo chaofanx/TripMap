@@ -1,7 +1,8 @@
 import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
-import { planningDay } from '../utils/planning';
+import { WeatherBadge } from './WeatherBadge';
+import { type DayPlannerReplanContext, planBPresets, planningDay, protectedStopIds, reorderRemaining } from '../utils/planning';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -72,7 +73,7 @@ interface DayPlannerModalProps {
   minimized?: boolean;
   trip: TripPlan;
   config: AmapConfig;
-  userId: string;
+  replanContext?: DayPlannerReplanContext | null;
   initialDayId: string;
   onClose: () => void;
   onMinimizedChange?: (minimized: boolean) => void;
@@ -106,7 +107,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   minimized = false,
   trip,
   config,
-  userId,
+  replanContext,
   initialDayId,
   onClose,
   onMinimizedChange,
@@ -130,7 +131,9 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   const [refineError, setRefineError] = useState('');
   const [fatal, setFatal] = useState('');
   const [applying, setApplying] = useState(false);
-  const wasOpenRef = useRef(false);
+  const opened = useRef<DayPlannerReplanContext | null | undefined>(undefined);
+  const replanNote = replanContext?.preset ? planBPresets[replanContext.preset].note
+    : replanContext ? '根据当前时间、天气和已到站点调整剩余行程。' : undefined;
 
   const placeById = useMemo(
     () => new Map(trip.places.map((p) => [p.id, p])),
@@ -140,18 +143,25 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
   const configured = isLlmConfigured(config);
 
   useEffect(() => {
-    const justOpened = isOpen && !wasOpenRef.current;
-    wasOpenRef.current = isOpen;
-    if (!justOpened) return;
+    if (!isOpen) {
+      opened.current = undefined;
+      return;
+    }
+    if (opened.current === (replanContext ?? null)) return;
+    opened.current = replanContext ?? null;
+    const dayId = replanContext?.dayId ?? initialDayId;
     setStage('setup');
     setSelectedDays(
-      trip.days.some((d) => d.id === initialDayId)
-        ? [initialDayId]
+      trip.days.some((d) => d.id === dayId)
+        ? [dayId]
         : trip.days[0]
         ? [trip.days[0].id]
         : []
     );
-    setPrefs(config.planPrefs || DEFAULT_PLAN_PREFS);
+    const defaults = config.planPrefs || DEFAULT_PLAN_PREFS;
+    const start = replanContext?.startTime;
+    setPrefs(start && start > defaults.dayStart && start < defaults.dayEnd
+      ? { ...defaults, dayStart: start } : defaults);
     setPrefsSaved(false);
     setQuestions([]);
     setAnswers({});
@@ -164,8 +174,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     setRefineError('');
     setFatal('');
     setApplying(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialDayId]);
+  }, [isOpen, initialDayId, replanContext, config.planPrefs, trip.days]);
 
   if (!isOpen) return null;
 
@@ -175,11 +184,12 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
   const startFlow = async () => {
     setFatal('');
+    if (replanContext) return runPlanning([]);
     setStage('asking');
     try {
       const qs = await generatePlanningQuestions({
         trip,
-        days: orderedSelected.map(day => planningDay(day, userId, trip.id)),
+        days: orderedSelected.map(day => planningDay(day, trip.stopArrivals)),
         prefs,
       });
       setQuestions(qs);
@@ -239,7 +249,9 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     try {
       const plan = await planOneDay({
         trip,
-        day: planningDay(day, userId, trip.id),
+        day: planningDay(day, trip.stopArrivals),
+        weather: replanContext?.weather,
+        replanNote,
         prefs,
         answers: answerList,
         excludePlaceIds: exclude,
@@ -298,8 +310,9 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     setRuns((p) => ({ ...p, [day.id]: { status: 'running', resolved: {} } }));
     const r = await runOneDay(day, answerList, exclude);
     setRuns((p) => ({ ...p, [day.id]: r }));
-    if (r.plan) {
-      setSel((p) => ({ ...p, [day.id]: initSelection(day, r.plan!, r.resolved) }));
+    const plan = r.plan;
+    if (plan) {
+      setSel((p) => ({ ...p, [day.id]: initSelection(day, plan, r.resolved) }));
     }
   };
 
@@ -322,15 +335,18 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     setRefineError('');
     if (!customText) setChatInput('');
 
+    const turnId = crypto.randomUUID();
     setChats((p) => ({
       ...p,
-      [day.id]: [...(p[day.id] || []), { role: 'user', text: msg }],
+      [day.id]: [...(p[day.id] || []), { id: turnId, role: 'user', text: msg }],
     }));
 
     try {
       const outcome = await refineDayPlan({
         trip,
-        day: planningDay(day, userId, trip.id),
+        day: planningDay(day, trip.stopArrivals),
+        weather: replanContext?.weather,
+        replanNote,
         prefs,
         answers: collectAnswers(),
         currentPlan: curRun.plan,
@@ -339,15 +355,16 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
         excludePlaceIds: exclude,
       });
 
-      if (outcome.didUpdatePlan && outcome.plan) {
-        const nextResolved = await resolveSearchItems(day.id, outcome.plan);
+      const plan = outcome.plan;
+      if (outcome.didUpdatePlan && plan) {
+        const nextResolved = await resolveSearchItems(day.id, plan);
         setRuns((p) => ({
           ...p,
-          [day.id]: { status: 'done', plan: outcome.plan, resolved: nextResolved },
+          [day.id]: { status: 'done', plan, resolved: nextResolved },
         }));
         setSel((p) => ({
           ...p,
-          [day.id]: initSelection(day, outcome.plan!, nextResolved),
+          [day.id]: initSelection(day, plan, nextResolved),
         }));
       }
 
@@ -356,6 +373,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
         [day.id]: [
           ...(p[day.id] || []),
           {
+            id: `${turnId}:reply`,
             role: 'assistant',
             text: outcome.reply,
             updatedPlan: outcome.didUpdatePlan,
@@ -402,9 +420,13 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     resolvedMap: Record<string, Resolved>
   ): Record<string, boolean> {
     const s: Record<string, boolean> = {};
+    const order = plan.items.filter(it => it.kind === 'existing').map(it => it.key);
+    const retained = day.stops.filter(stop => order.includes(stop.id));
+    if (order.some((id, i) => retained[i]?.id !== id)) s.order = true;
     plan.items.forEach((it, i) => {
       if (it.kind === 'existing' && it.stopId) {
-        const st = day.stops.find((x) => x.id === it.stopId)!;
+        const st = day.stops.find((x) => x.id === it.stopId);
+        if (!st) return;
         const locked = Boolean(st.timeSlot?.trim()) && !st.aiPlanned;
         const hasChange =
           (!locked && Boolean(it.startTime)) ||
@@ -429,7 +451,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     plan.removed.forEach((r) => {
       s[`rm:${r.stopId}`] = false; // destructive: opt-in
     });
-    if (plan.dayNote && !day.dayNote.trim()) s['daynote'] = true;
+    if (plan.dayNote && !day.dayNote.trim()) s.daynote = true;
     return s;
   }
 
@@ -469,9 +491,11 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     if (!plan) return null;
     const s = sel[day.id] || {};
     if (!Object.values(s).some(Boolean)) return null;
-    const removedChecked = new Set(plan.removed.filter((r) => s[`rm:${r.stopId}`]).map((r) => r.stopId));
+    const projected = planningDay(day, trip.stopArrivals);
+    const fixed = protectedStopIds(projected);
+    const removedChecked = new Set(plan.removed.filter(r => !fixed.has(r.stopId) && s[`rm:${r.stopId}`]).map(r => r.stopId));
     const itemByStop = new Map(
-      plan.items.filter((i) => i.kind === 'existing' && i.stopId).map((i) => [i.stopId!, i])
+      plan.items.filter(i => i.kind === 'existing').map(i => [i.key, i])
     );
 
     // Where each addition goes: after the nearest preceding existing item in the plan
@@ -481,8 +505,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
       if (it.kind === 'existing' && it.stopId) {
         last = it.stopId;
       } else if (s[`add:${it.key}`]) {
-        if (!addsAfter.has(last)) addsAfter.set(last, []);
-        addsAfter.get(last)!.push(it);
+        addsAfter.set(last, [...(addsAfter.get(last) ?? []), it]);
       }
     });
 
@@ -537,11 +560,12 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
     };
 
     pushAdds('START');
-    for (const orig of day.stops) {
+    const ordered = s.order ? reorderRemaining(projected, [...itemByStop.keys()]) : day.stops;
+    for (const orig of ordered) {
       if (!removedChecked.has(orig.id)) {
         const it = itemByStop.get(orig.id);
         let stop = orig;
-        if (it && s[`stop:${orig.id}`]) {
+        if (it && !fixed.has(orig.id) && s[`stop:${orig.id}`]) {
           const locked = Boolean(orig.timeSlot?.trim()) && !orig.aiPlanned;
           stop = {
             ...orig,
@@ -578,7 +602,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
       stops: seq.map((x) => x.stop),
       newPlaces,
       segmentHints: hints,
-      dayNote: s['daynote'] && plan.dayNote ? plan.dayNote : undefined,
+      dayNote: s.daynote && plan.dayNote ? plan.dayNote : undefined,
     };
   };
 
@@ -820,7 +844,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               <Bot className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-bold text-slate-900">AI 规划行程</h2>
+              <h2 className="text-base font-bold text-slate-900">{replanContext ? '调整剩余行程' : 'AI 规划行程'}</h2>
               <p className="text-xs text-slate-500">{headerSub}</p>
             </div>
           </div>
@@ -885,56 +909,69 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               )}
 
               <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-extrabold text-slate-800">规划哪几天</h3>
-                  <div className="flex gap-2 text-[11px]">
-                    <Button variant="ghost" size="sm"
-                      type="button"
-                      onPress={() => setSelectedDays(trip.days.map((d) => d.id))}
-                      className="text-violet-700 hover:underline"
-                    >
-                      全部天数
-                    </Button>
-                    <Button variant="ghost" size="sm"
-                      type="button"
-                      onPress={() => setSelectedDays(initialDayId ? [initialDayId] : [])}
-                      className="text-slate-500 hover:underline"
-                    >
-                      只当前这天
-                    </Button>
+                {replanContext ? (
+                  <div className="space-y-2 text-xs text-[#2E4D7B]">
+                    <div className="flex items-center gap-2 font-semibold">
+                      Day {orderedSelected[0]?.dayNumber} · {orderedSelected[0]?.date}
+                      <WeatherBadge weather={replanContext.weather} />
+                    </div>
+                    <p>{replanNote}</p>
+                    <p>从 {prefs.dayStart} 开始，仅重排未到达且未锁定的站点。删除建议需逐项确认。</p>
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {trip.days.map((d) => {
-                    const on = selectedDays.includes(d.id);
-                    return (
-                      <Button variant="ghost" size="sm"
-                        key={d.id}
-                        type="button"
-                        onPress={() =>
-                          setSelectedDays((p) =>
-                            on ? p.filter((x) => x !== d.id) : [...p, d.id]
-                          )
-                        }
-                        className="px-3 py-1.5 text-xs font-bold min-w-0"
-                        style={{
-                          backgroundColor: on ? d.color : '#fff',
-                          color: on ? '#fff' : d.color,
-                          borderColor: d.color,
-                        }}
-                      >
-                        Day {d.dayNumber}
-                        <span className="opacity-80 font-normal"> · {d.stops.length}站</span>
-                      </Button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  只会补全空白：你手动填过的时段和交通方式会保留；景点顺序不会被改动；新增或删除景点需要你逐项确认。
-                  {trip.outboundFlight || trip.returnFlight
-                    ? ' 已填的往返大交通（航班/火车）会用来限定首日和末日的可用时段。'
-                    : ' 提示：填好往返大交通（航班/火车）后，首日和末日的时段会更准。'}
-                </p>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-extrabold text-slate-800">规划哪几天</h3>
+                      <div className="flex gap-2 text-[11px]">
+                        <Button variant="ghost" size="sm"
+                          type="button"
+                          onPress={() => setSelectedDays(trip.days.map((d) => d.id))}
+                          className="text-violet-700 hover:underline"
+                        >
+                          全部天数
+                        </Button>
+                        <Button variant="ghost" size="sm"
+                          type="button"
+                          onPress={() => setSelectedDays(initialDayId ? [initialDayId] : [])}
+                          className="text-slate-500 hover:underline"
+                        >
+                          只当前这天
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {trip.days.map((d) => {
+                        const on = selectedDays.includes(d.id);
+                        return (
+                          <Button variant="ghost" size="sm"
+                            key={d.id}
+                            type="button"
+                            onPress={() =>
+                              setSelectedDays((p) =>
+                                on ? p.filter((x) => x !== d.id) : [...p, d.id]
+                              )
+                            }
+                            className="px-3 py-1.5 text-xs font-bold min-w-0"
+                            style={{
+                              backgroundColor: on ? d.color : '#fff',
+                              color: on ? '#fff' : d.color,
+                              borderColor: d.color,
+                            }}
+                          >
+                            Day {d.dayNumber}
+                            <span className="opacity-80 font-normal"> · {d.stops.length}站</span>
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      只会补全空白：你手动填过的时段和交通方式会保留；景点顺序不会被改动；新增或删除景点需要你逐项确认。
+                      {trip.outboundFlight || trip.returnFlight
+                        ? ' 已填的往返大交通（航班/火车）会用来限定首日和末日的可用时段。'
+                        : ' 提示：填好往返大交通（航班/火车）后，首日和末日的时段会更准。'}
+                    </p>
+                  </>
+                )}
               </section>
 
               <section className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
@@ -1144,7 +1181,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           {stage === 'setup' && (
             <>
               <span className="text-[11px] text-slate-500">
-                锁定站点会保留。到达记录仅存本机，AI 无法识别其他设备的打卡。
+                保留同行已到达和手动锁定的站点。
               </span>
               <Button variant="primary" size="sm"
                 type="button"
@@ -1152,7 +1189,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 onPress={() => void startFlow()}
                 className="text-sm gap-1.5"
               >
-                <Sparkles className="w-4 h-4" /> 开始（先问我几个问题）
+                <Sparkles className="w-4 h-4" /> {replanContext ? '生成剩余行程' : '开始（先问我几个问题）'}
               </Button>
             </>
           )}
@@ -1337,8 +1374,8 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
             <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1">
               <div className="font-bold text-slate-700">AI 用到的假设（不对请调整后重新规划）</div>
               <ul className="list-disc pl-4 text-slate-600 space-y-0.5">
-                {plan.assumptions.map((a, i) => (
-                  <li key={i}>{a}</li>
+                {[...new Set(plan.assumptions)].map(a => (
+                  <li key={a}>{a}</li>
                 ))}
               </ul>
             </div>
@@ -1350,8 +1387,8 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 <AlertTriangle className="w-3.5 h-3.5" /> 需要你留意
               </div>
               <ul className="list-disc pl-4 text-amber-900/90 space-y-0.5">
-                {plan.warnings.map((w, i) => (
-                  <li key={i}>{w}</li>
+                {[...new Set(plan.warnings)].map(w => (
+                  <li key={w}>{w}</li>
                 ))}
               </ul>
             </div>
@@ -1379,6 +1416,14 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
             </span>
           </div>
 
+          {'order' in s && (
+            <Checkbox isSelected={s.order} onChange={() => toggle(day.id, 'order')}>
+              <Checkbox.Content>
+                <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                <span className="text-xs text-[#2E4D7B]">按预览顺序调整剩余站点</span>
+              </Checkbox.Content>
+            </Checkbox>
+          )}
           <div className="space-y-1">
             {plan.items.map((it, i) => {
               const next = plan.items[i + 1];
@@ -1430,7 +1475,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                   next.kind === 'existing' ? day.stops.find((x) => x.id === next.stopId) : undefined;
                 const bStart =
                   next.startTime ||
-                  (nextStop && nextStop.timeSlot?.trim() && !nextStop.aiPlanned
+                  (nextStop?.timeSlot?.trim() && !nextStop.aiPlanned
                     ? firstTimeIn(nextStop.timeSlot)
                     : null);
                 if (a && b && aEnd && bStart) {
@@ -1521,7 +1566,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                                 className="w-full px-2 text-xs"
                               >
                                 {resolved.options.map((o, oi) => (
-                                  <Option key={o.id + oi} value={oi}>
+                                  <Option key={o.id} value={oi}>
                                     📍 {o.name} — {o.address || o.district}
                                   </Option>
                                 ))}
@@ -1627,7 +1672,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
 
           {'daynote' in s && (
             <Checkbox className="flex items-start gap-2 text-xs bg-white border border-slate-200 rounded-xl p-3 cursor-pointer"
-              isSelected={Boolean(s['daynote'])}
+              isSelected={Boolean(s.daynote)}
               onChange={() => toggle(day.id, 'daynote')}
             >
               <Checkbox.Content>
@@ -1646,9 +1691,9 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 💬 追问与微调记录
               </div>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {dayChat.map((turn, idx) => (
+                {dayChat.map((turn) => (
                   <div
-                    key={idx}
+                    key={turn.id}
                     className={`text-xs rounded-xl px-3 py-2 ${
                       turn.role === 'user'
                         ? 'bg-slate-100 text-slate-900 ml-6'

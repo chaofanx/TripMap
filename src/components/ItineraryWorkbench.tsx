@@ -1,4 +1,5 @@
-import { assessStopScheduleRisks } from '../utils/scheduleGuard';
+import { WeatherBadge } from './WeatherBadge';
+import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
 import { Button, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { DayList, DragHandle, StopRow } from './PlanDrag';
@@ -117,6 +118,9 @@ interface ItineraryWorkbenchProps {
   onOpenFlightManager: () => void;
   onInsert: (place: PlaceItem, day: TripDay) => void;
   onOptimize: (day: TripDay) => void;
+  today: string;
+  weatherByDate: Record<string, DayWeatherSummary>;
+  onOpenPlanB: (dayId: string) => void;
   onOpenAiPlanner: (dayId?: string) => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
   onOpenEditExpense?: (expense: TripExpense) => void;
@@ -148,6 +152,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   onOpenFlightManager,
   onInsert,
   onOptimize,
+  today, weatherByDate, onOpenPlanB,
   onOpenAiPlanner,
   onOpenAddExpense,
   onOpenCostsTab,
@@ -451,8 +456,8 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                   className="bg-white/44 rounded-2xl border border-white/65 shadow-2xs overflow-hidden"
                 >
                   {/* Editorial Translucent Day Header (fine color accent bar, no heavy color block) */}
-                  <div className="px-3.5 py-2.5 bg-white/35 border-b border-slate-900/[0.06] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div className="px-3.5 py-2.5 bg-white/35 border-b border-slate-900/[0.06] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-60">
                       <span
                         className="w-1 h-4 rounded-full shrink-0"
                         style={{ backgroundColor: day.color }}
@@ -460,6 +465,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       <span className="font-bold text-xs text-slate-900 shrink-0 tracking-tight">
                         Day {day.dayNumber}
                       </span>
+                      <WeatherBadge weather={weatherByDate[day.date]} />
                       <Input
                         type="text"
                         value={day.title}
@@ -472,6 +478,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      {(day.date === today || day.id === focusedDayId) && day.stops.some(s => !Object.hasOwn(trip.stopArrivals ?? {}, s.id)) && (
+                        <Button variant="ghost" size="sm" className="min-w-0 rounded-full border border-white/70 bg-white/50 px-2 text-[10px] font-semibold text-[#2E4D7B] backdrop-blur-md"
+                          onPress={() => onOpenPlanB(day.id)}>调整剩余</Button>
+                      )}
                       <Button variant="ghost" size="sm" type="button" className="bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-900 min-w-0"
                         onPress={() => onOptimize(day)}>优化路线</Button>
                       <Button variant="ghost" size="sm"
@@ -625,7 +635,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       day.stops.map((stop, idx) => {
                         const place = placeById[stop.placeId];
                         if (!place) return null;
-                        const risks = assessStopScheduleRisks({ day, stop, place });
+                        const risks = assessStopScheduleRisks({ day, stop, place, weather: weatherByDate[day.date] });
                         const nextStop = day.stops[idx + 1];
                         const segKey = nextStop
                           ? `${stop.id}__${nextStop.id}`

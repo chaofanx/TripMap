@@ -175,6 +175,10 @@ export const uploadSchema = z.object({
 
 const latLngPair = /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/;
 
+export const amapWeatherQuerySchema = z.object({
+  cities: z.string().trim().max(300).default(''),
+});
+
 export const amapSearchQuerySchema = z.object({
   keywords: z.string().trim().max(200).default(''),
   city: z.string().trim().max(100).default(''),

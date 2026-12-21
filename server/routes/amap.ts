@@ -1,8 +1,10 @@
+import type { DayWeatherSummary } from '../../src/utils/scheduleGuard.js';
 import { wgs84ToGcj02 } from '../../src/utils/geo.js';
 import {
   amapRouteQuerySchema,
   amapSearchQuerySchema,
   amapTestQuerySchema,
+  amapWeatherQuerySchema,
   regeoQuerySchema,
 } from '../schemas.js';
 import { loadStoredConfig } from '../storage.js';
@@ -40,7 +42,66 @@ async function resolveAmapKey(parsedUrl: URL, isAdmin: boolean): Promise<string>
   return queryKey || storedCfg.amapWebServiceKey;
 }
 
+const adcodeCache = new Map<string, string>();
+const weatherCache = new Map<string, { expiresAt: number; forecasts: DayWeatherSummary[] }>();
+
+async function cityForecast(city: string, key: string) {
+  let adcode = adcodeCache.get(city);
+  if (!adcode) {
+    const query = new URLSearchParams({ keywords: city, subdistrict: '0', key });
+    const response = await fetch(`https://restapi.amap.com/v3/config/district?${query}`, {
+      signal: AbortSignal.timeout(6000),
+    });
+    const data = await response.json() as { status: string; districts?: { adcode: string }[] };
+    adcode = data.districts?.[0]?.adcode;
+    if (!response.ok || data.status !== '1' || !adcode) return [];
+    adcodeCache.set(city, adcode);
+  }
+  const cached = weatherCache.get(adcode);
+  if (cached && cached.expiresAt > Date.now()) return cached.forecasts;
+
+  const query = new URLSearchParams({ city: adcode, extensions: 'all', key });
+  const response = await fetch(`https://restapi.amap.com/v3/weather/weatherInfo?${query}`, {
+    signal: AbortSignal.timeout(6000),
+  });
+  const data = await response.json() as {
+    status: string;
+    forecasts?: { casts?: Record<string, string>[] }[];
+  };
+  const casts = data.forecasts?.[0]?.casts;
+  if (!response.ok || data.status !== '1' || !casts?.length) return [];
+  const forecasts = casts.map(cast => ({
+    date: cast.date,
+    dayWeather: cast.dayweather,
+    nightWeather: cast.nightweather,
+    dayTemp: cast.daytemp,
+    nightTemp: cast.nighttemp,
+  }));
+  weatherCache.set(adcode, { forecasts, expiresAt: Date.now() + 30 * 60_000 });
+  return forecasts;
+}
+
 export const amapRoutes: RouteDefinition[] = [
+  {
+    method: 'GET',
+    path: '/api/amap/weather',
+    handle: async ({ res, parsedUrl, isAdmin }) => {
+      const query = parseOr400(res, amapWeatherQuerySchema, queryObject(parsedUrl));
+      if (!query) return;
+      const key = await resolveAmapKey(parsedUrl, isAdmin);
+      if (!key) {
+        sendJson(res, 200, { ok: true, weatherByDate: {}, forecastsByCity: {} });
+        return;
+      }
+      const cities = [...new Set(query.cities.split(',').map(c => c.trim()).filter(Boolean))].slice(0, 5);
+      const forecastsByCity: Record<string, DayWeatherSummary[]> = Object.create(null);
+      await Promise.all(cities.map(async city => {
+        const forecasts = await cityForecast(city, key).catch(() => []);
+        if (forecasts.length) forecastsByCity[city] = forecasts;
+      }));
+      sendJson(res, 200, { ok: true, forecastsByCity });
+    },
+  },
   {
     // GET /api/amap/test (admin only)
     method: 'GET',
