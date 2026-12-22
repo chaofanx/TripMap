@@ -1,9 +1,11 @@
-import { generateChecklist, isLlmConfigured, type ChecklistSuggestion } from '@/services/llmService';
+import { generateChecklist, isLlmConfigured, type ChecklistPrefs, type ChecklistSuggestion } from '@/services/llmService';
 import { additionItemKey, appendChecklist, checklistAdditions, filterChecklistAdditions } from '@/utils/checklist';
 import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Check, ClipboardList, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { DayWeatherSummary } from '@/utils/scheduleGuard';
+import { tripSeason } from '@/utils/season';
 import type {
   AmapConfig,
   TripChecklistGroup,
@@ -18,6 +20,42 @@ export interface ListsViewProps {
   currentUserId?: string;
   onToggleChecklistItem: (groupId: string, itemId: string, done: boolean) => void;
   onSaveChecklists: (groups: TripChecklistGroup[]) => void;
+  weatherByDate?: Record<string, DayWeatherSummary>;
+}
+
+const PREF_OPTIONS = {
+  companions: ['带老人', '带儿童', '带婴幼儿', '孕期', '带宠物'],
+  activities: ['城市观光', '徒步爬山', '海边玩水', '高原雪山', '冰雪滑雪', '拍照出片', '泡温泉', '露营'],
+  needs: ['怕冷', '怕热', '易晕车晕机', '过敏体质', '慢性病常备药', '戴隐形眼镜', '生理期'],
+} as const;
+const PACKING_OPTIONS = ['轻装出行', '适中', '周全备齐'];
+
+function PrefChips({ legend, options, selected, onChange }: {
+  legend: string;
+  options: readonly string[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="text-xs font-semibold text-[#5f6672]">{legend}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map(option => {
+          const checked = selected.includes(option);
+          return (
+            <Button key={option} size="sm" type="button" variant="secondary" aria-pressed={checked}
+              className={`h-auto min-w-0 gap-1 rounded-full px-2.5 py-1 text-xs ${
+                checked ? 'border-transparent bg-accent/10 text-accent-soft-foreground hover:bg-accent/15' : ''
+              }`}
+              onPress={() => onChange(checked ? selected.filter(s => s !== option) : [...selected, option])}>
+              {checked && <Check size={12} className="shrink-0" />}
+              {option}
+            </Button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
 }
 
 const input = 'min-w-0 text-sm';
@@ -287,7 +325,7 @@ function GroupCard({
   );
 }
 
-function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChecklistItem }: ListsViewProps) {
+function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChecklistItem, weatherByDate }: ListsViewProps) {
   const [hideDone, setHideDone] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -310,6 +348,14 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<ChecklistSuggestion[]>();
+  const [summary, setSummary] = useState<string>();
+  const [prefs, setPrefs] = useState<ChecklistPrefs>(() => ({
+    departureCity: trip.departureCity ?? '', companions: [], activities: [], needs: [], packing: '适中', notes: '',
+  }));
+  const [editingPrefs, setEditingPrefs] = useState(false);
+  const season = tripSeason(trip);
+  const destinations = (trip.cities?.length ? trip.cities : [trip.city]).join('、');
+  const forecasts = Object.values(weatherByDate ?? {});
   const [deselected, setDeselected] = useState<Set<string>>(() => new Set());
   const additions = suggestions ? checklistAdditions(groups, suggestions) : [];
   const totalCount = additions.reduce((sum, g) => sum + g.items.length, 0);
@@ -346,16 +392,28 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
     }
   };
 
-  async function generate() {
+  function openPrefs() {
     setError('');
     if (!isLlmConfigured(config)) {
       setError('AI 功能尚未开启，请联系管理员开启此功能。');
       return;
     }
+    setSuggestions(undefined);
+    setEditingPrefs(true);
+  }
+
+  async function generate() {
+    setError('');
     setGenerating(true);
     try {
-      setSuggestions(await generateChecklist(trip));
+      const result = await generateChecklist(trip, {
+        prefs: { ...prefs, departureCity: prefs.departureCity.trim(), notes: prefs.notes.trim() },
+        weather: weatherByDate,
+      });
+      setSuggestions(result.groups);
+      setSummary(result.summary);
       setDeselected(new Set());
+      setEditingPrefs(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : '清单生成失败，请重试');
     } finally {
@@ -374,11 +432,11 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
           <Button variant="secondary" size="sm"
             type="button"
             className="gap-1 text-xs"
-            isDisabled={generating || Boolean(suggestions)}
-            onPress={generate}
+            isDisabled={editingPrefs || Boolean(suggestions)}
+            onPress={openPrefs}
           >
             <Sparkles size={14} />
-            {generating ? '正在生成…' : 'AI 生成推荐清单'}
+            AI 生成推荐清单
           </Button>
           <Button
             type="button"
@@ -390,6 +448,42 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
           </Button>
         </div>
         {error && <p role="alert" className="text-danger">{error}</p>}
+        {editingPrefs && (
+          <Surface className="shadow-surface space-y-4 rounded-3xl p-5">
+            <div className="space-y-1">
+              <h2 className="font-semibold">先确认出行偏好</h2>
+              <p className="text-xs text-[#5f6672] wrap-anywhere">
+                {prefs.departureCity.trim() || '出发地未填'} → {destinations}
+                {season && ` · ${season.start.slice(5)} 至 ${season.end.slice(5)}`}
+                {season?.current && ` · 节气 ${[season.current, ...season.within].map(t => t.name).join(' → ')}`}
+                {forecasts.length > 0 && ` · 已获取 ${forecasts.length} 天天气预报`}
+              </p>
+              <p className="text-xs text-[#5f6672]">AI 会对比两地时令、节气与气候差异，并按下面的偏好取舍条目。</p>
+            </div>
+            <Input className={`${input} w-full sm:w-64`} aria-label="出发地" placeholder="出发地，用于对比两地气候"
+              maxLength={40} value={prefs.departureCity}
+              onChange={e => setPrefs(p => ({ ...p, departureCity: e.target.value }))} />
+            <PrefChips legend="同行人群" options={PREF_OPTIONS.companions} selected={prefs.companions}
+              onChange={companions => setPrefs(p => ({ ...p, companions }))} />
+            <PrefChips legend="活动类型" options={PREF_OPTIONS.activities} selected={prefs.activities}
+              onChange={activities => setPrefs(p => ({ ...p, activities }))} />
+            <PrefChips legend="身体与特殊需求" options={PREF_OPTIONS.needs} selected={prefs.needs}
+              onChange={needs => setPrefs(p => ({ ...p, needs }))} />
+            <PrefChips legend="行李风格" options={PACKING_OPTIONS} selected={[prefs.packing]}
+              onChange={next => setPrefs(p => ({ ...p, packing: next.at(-1) ?? p.packing }))} />
+            <Input className={`${input} w-full`} aria-label="补充说明" placeholder="补充说明，如：只带登机箱、要穿正装出席婚礼"
+              maxLength={200} value={prefs.notes}
+              onChange={e => setPrefs(p => ({ ...p, notes: e.target.value }))} />
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="secondary" type="button" isDisabled={generating}
+                onPress={() => setEditingPrefs(false)}>取消</Button>
+              <Button size="sm" variant="primary" type="button" isDisabled={generating} onPress={generate}>
+                <Sparkles size={14} />
+                {generating ? '正在生成…' : '生成推荐清单'}
+              </Button>
+            </div>
+          </Surface>
+        )}
         {suggestions && (
           <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -408,6 +502,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                 </Button>
               )}
             </div>
+            {summary && <p className="text-xs text-[#5f6672] wrap-anywhere">🌤️ {summary}</p>}
             {additions.map(group => {
               const groupSelected = group.items.filter(
                 item => !deselected.has(additionItemKey(group.title, item))
@@ -454,6 +549,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                 : '没有可追加的条目，推荐项已存在或分组已满。'}
             </p>
             <div className="flex justify-end gap-2">
+              <Button size="sm" variant="ghost" type="button" className="mr-auto" onPress={openPrefs}>调整偏好重新生成</Button>
               <Button size="sm" variant="secondary" type="button" onPress={() => {
                 setSuggestions(undefined);
                 setDeselected(new Set());
@@ -552,7 +648,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
           </Surface>
         )}
         {full && <p className="text-xs text-[#5f6672]">已达 100 个分组上限</p>}
-        {!groups.length && !creating && !suggestions && (
+        {!groups.length && !creating && !suggestions && !editingPrefs && (
           <div className="rounded-3xl border border-dashed border-slate-400/50 px-4 py-10 text-center">
             <h2 className="font-semibold">从第一份旅行清单开始</h2>
             <p className="mt-2 text-sm text-[#5f6672]">

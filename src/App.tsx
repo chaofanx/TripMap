@@ -2724,6 +2724,7 @@ export function App() {
 
             {workspaceTab === 'lists' && (
               <ListsView config={config}
+                weatherByDate={weatherByDate}
                 onToggleChecklistItem={handleToggleChecklistItem}
                 trip={optimisticTrip ?? activeTrip}
                 currentUserId={currentUser?.id}

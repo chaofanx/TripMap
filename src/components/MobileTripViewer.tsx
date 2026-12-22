@@ -1228,6 +1228,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
               {moreSection === 'lists' && (
                 <ListsView config={config}
+                  weatherByDate={weatherByDate}
                   trip={trip}
                   currentUserId={currentUser?.id}
                   onToggleChecklistItem={onToggleChecklistItem}
