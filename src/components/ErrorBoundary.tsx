@@ -35,8 +35,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <div className="min-h-dvh w-screen flex items-center justify-center p-4 bg-[#f7f8fa] text-[#16181d]">
-        <div className="max-w-lg w-full rounded-3xl border border-[#eceef2] bg-white p-7 text-center space-y-4 shadow-xl">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/12 border border-rose-500/20 text-rose-600 flex items-center justify-center mx-auto">
+        <div className="tripmap-card max-w-lg w-full p-7 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -53,26 +53,26 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </svg>
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-extrabold text-[#16181d]">页面遇到了一点问题</h1>
+            <h1 className="text-lg font-semibold text-[#16181d]">页面遇到了一点问题</h1>
             <p className="text-xs text-[#5f6672]">
               已捕获到未处理的渲染错误，你的行程仍保存在数据库中，刷新页面即可恢复。
             </p>
-            <pre className="text-left text-[11px] leading-relaxed text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">
+            <pre className="text-left text-[11px] leading-relaxed text-rose-700 bg-rose-500/8 rounded-xl px-3 py-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">
               {error.message || String(error)}
             </pre>
           </div>
           <div className="flex gap-2 justify-center">
-            <Button variant="ghost" size="sm"
+            <Button variant="primary" size="sm"
               type="button"
               onPress={this.handleReload}
-              className="px-4 py-2 bg-[#16181d] hover:bg-[#272b34] text-white text-sm font-bold min-w-0"
+              className="px-4 py-2 text-sm font-semibold min-w-0"
             >
               刷新页面
             </Button>
             <Button variant="ghost" size="sm"
               type="button"
               onPress={this.handleBackHome}
-              className="px-4 py-2 hover:bg-[#f1f3f6] text-sm font-bold min-w-0"
+              className="px-4 py-2 hover:bg-[#f1f3f6] text-sm font-semibold min-w-0"
             >
               返回主页
             </Button>

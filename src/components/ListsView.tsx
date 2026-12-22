@@ -2,7 +2,7 @@ import { generateChecklist, isLlmConfigured, type ChecklistSuggestion } from '@/
 import { additionItemKey, appendChecklist, checklistAdditions, filterChecklistAdditions } from '@/utils/checklist';
 import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
-import { Check, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, ClipboardList, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type {
   AmapConfig,
@@ -22,7 +22,7 @@ export interface ListsViewProps {
 
 const input = 'min-w-0 text-sm';
 const remove =
-  'shrink-0 rounded-full p-1.5 text-[#5f6672] hover:bg-rose-50 hover:text-rose-700';
+  'shrink-0 rounded-full p-1.5 text-[#5f6672] hover:bg-danger-soft hover:text-danger';
 
 function newItem(text: string, quantity?: string, assigneeId?: string): TripChecklistItem {
   return {
@@ -52,7 +52,7 @@ function EditableText({
         type="button"
         aria-label={`${label} ${value}`}
         className={
-          'min-w-0 h-auto flex-1 rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-white/50 ' +
+          'min-w-0 h-auto flex-1 rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-surface-secondary ' +
           (done ? 'text-[#5f6672] line-through' : '')
         }
         onPress={() => setEditing(true)}
@@ -120,9 +120,9 @@ function GroupCard({
 
   return (
     <Surface className="shadow-surface min-w-0 space-y-3 rounded-3xl p-4">
-      <div className="flex items-center gap-2 font-bold">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/60 text-lg">
-          {group.icon || '📋'}
+      <div className="flex items-center gap-2 font-semibold">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-secondary text-lg">
+          {group.icon || <ClipboardList size={18} className="text-accent" />}
         </span>
         <EditableText
           value={group.title}
@@ -133,8 +133,8 @@ function GroupCard({
           className={
             'rounded-full px-2 py-1 text-xs tabular-nums ' +
             (done && done === scopedItems.length
-              ? 'bg-emerald-100 text-emerald-800'
-              : 'bg-accent/10 text-[#2C4A76]')
+              ? 'bg-emerald-500/10 text-emerald-700'
+              : 'bg-accent/10 text-accent-soft-foreground')
           }
         >
           {done}/{scopedItems.length}
@@ -149,7 +149,7 @@ function GroupCard({
         </Button>
       </div>
       {confirm && (
-        <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-rose-50/80 p-2 text-xs text-rose-800">
+        <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl bg-danger-soft p-2 text-xs text-danger-soft-foreground">
           <span className="mr-auto">删除分组及全部条目？</span>
           <Button variant="ghost" size="sm"
             type="button"
@@ -158,9 +158,9 @@ function GroupCard({
           >
             取消
           </Button>
-          <Button variant="ghost" size="sm"
+          <Button variant="danger" size="sm"
             type="button"
-            className="bg-rose-700 px-2 py-1 text-white min-w-0"
+            className="px-2 py-1 min-w-0"
             onPress={onDelete}
           >
             确认删除
@@ -190,7 +190,7 @@ function GroupCard({
               {item.quantity && (
                 <span
                   title={item.quantity}
-                  className="max-w-14 truncate rounded-md bg-white/60 px-1 text-xs text-[#5f6672]"
+                  className="max-w-14 truncate rounded-md bg-surface-secondary px-1 text-xs text-[#5f6672]"
                 >
                   ×{item.quantity}
                 </span>
@@ -389,11 +389,11 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
             + 新建分组
           </Button>
         </div>
-        {error && <p role="alert" className="text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-danger">{error}</p>}
         {suggestions && (
           <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold">
+              <h2 className="font-semibold">
                 推荐清单预览
                 {totalCount > 0 && (
                   <span className="ml-2 text-xs font-normal text-[#5f6672] tabular-nums">
@@ -414,7 +414,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
               ).length;
               const allChecked = groupSelected === group.items.length;
               return (
-                <div key={group.title} className="space-y-2 rounded-2xl bg-white/40 p-3 wrap-anywhere">
+                <div key={group.title} className="space-y-2 rounded-xl bg-surface-secondary p-3 wrap-anywhere">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-semibold">
                       {group.icon} {group.title}
@@ -433,10 +433,10 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                       const checked = !deselected.has(additionItemKey(group.title, item));
                       return (
                         <Button key={item} size="sm" type="button"
-                          variant={checked ? 'primary' : 'secondary'}
+                          variant="secondary"
                           aria-pressed={checked}
                           className={`h-auto min-w-0 gap-1 rounded-full px-2.5 py-1 text-xs whitespace-normal text-left ${
-                            checked ? '' : 'opacity-55 line-through'
+                            checked ? 'border-transparent bg-accent/10 text-accent-soft-foreground hover:bg-accent/15' : 'opacity-55 line-through'
                           }`}
                           onPress={() => toggleItem(group.title, item)}>
                           {checked && <Check size={12} className="shrink-0" />}
@@ -469,7 +469,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
         )}
         <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
           <div className="flex flex-wrap items-center gap-3">
-            <strong className="text-xl text-[#2C4A76] tabular-nums">{percent}%</strong>
+            <strong className="text-xl text-[#16181d] tabular-nums">{percent}%</strong>
             <span className="text-xs text-[#5f6672]">
               {effectiveOnlyMine ? '指派给我：' : ''}已完成 {done} / {items.length} 项
             </span>
@@ -553,8 +553,8 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
         )}
         {full && <p className="text-xs text-[#5f6672]">已达 100 个分组上限</p>}
         {!groups.length && !creating && !suggestions && (
-          <div className="rounded-3xl border border-dashed border-accent/40 bg-white/30 px-4 py-10 text-center">
-            <h2 className="font-bold">从第一份旅行清单开始</h2>
+          <div className="rounded-3xl border border-dashed border-slate-400/50 px-4 py-10 text-center">
+            <h2 className="font-semibold">从第一份旅行清单开始</h2>
             <p className="mt-2 text-sm text-[#5f6672]">
               根据行程生成推荐清单，预览后添加，或新建自己的分组。
             </p>

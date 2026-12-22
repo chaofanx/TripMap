@@ -467,14 +467,14 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       className="w-full max-w-2xl rounded-3xl overflow-hidden flex flex-col max-h-[90dvh]"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-5 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-900/[0.08] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-xl bg-accent/12 text-accent flex items-center justify-center shrink-0">
             <Users className="w-4 h-4" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-bold text-[#16181d] leading-tight">
+              <h2 className="text-base font-semibold text-[#16181d] leading-tight">
                 同行人与协作
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent/12 text-accent-soft-foreground">
@@ -494,7 +494,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           type="button"
           onPress={onClose}
           aria-label="关闭同行人与协作"
-          className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
+          className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
         >
           <X className="w-4 h-4" />
         </Button>
@@ -503,7 +503,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
         {noticeMsg && (
-          <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200 px-3.5 py-2 text-xs font-medium text-emerald-900 flex items-center justify-between gap-2">
+          <div className="rounded-2xl bg-emerald-500/8 px-3.5 py-2 text-xs font-medium text-emerald-900 flex items-center justify-between gap-2">
             <span>{noticeMsg}</span>
             <Button variant="ghost" isIconOnly size="sm" type="button" onPress={() => setNoticeMsg('')} className="min-w-0 p-0.5 text-emerald-700">
               <X className="w-3.5 h-3.5" />
@@ -512,17 +512,17 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
         )}
 
         {errorMsg && (
-          <p role="alert" className="rounded-2xl bg-rose-50/90 border border-rose-200 px-3.5 py-2 text-xs font-medium text-rose-700">
+          <p role="alert" className="rounded-2xl bg-rose-500/8 px-3.5 py-2 text-xs font-medium text-rose-700">
             {errorMsg}
           </p>
         )}
 
         {/* Section 1: General Trip Invite (Trip Admin Only) */}
         {isTripAdmin && (
-          <section className="rounded-2xl border border-accent/20 bg-accent/[0.05] p-3.5 space-y-2.5">
+          <section className="rounded-2xl bg-surface-secondary p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-bold text-[#16181d] flex items-center gap-1.5">
+                <h3 className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5 text-accent" />
                   邀请熟人加入本行程
                 </h3>
@@ -554,7 +554,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 {generalInvites.map((inv) => (
                   <div
                     key={inv.id}
-                    className="rounded-xl bg-white/75 border border-white/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                    className="rounded-xl bg-white border border-[#eceef2] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -614,7 +614,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
         {/* Section 2: Travelers List */}
         {draft.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300/80 bg-white/40 p-6 text-center space-y-3">
+          <div className="rounded-2xl border border-dashed border-slate-300/80 bg-surface-secondary p-6 text-center space-y-3">
             <p className="text-xs text-[#5f6672]">
               当前行程尚未配置具名同行人（默认按 {trip.travelersCount} 人计算人均）。
             </p>
@@ -657,7 +657,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                   className={`rounded-2xl border p-3 space-y-2 ${
                     isSelfTraveler
                       ? 'border-accent/35 bg-accent/[0.06]'
-                      : 'border-white/75 bg-white/55'
+                      : 'border-transparent bg-surface-secondary'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -667,7 +667,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                         setColorPickerId(pickingColor ? null : member.id)
                       }
                       aria-label="点击更换头像色标"
-                      className="w-8 h-8 text-xs font-bold text-white shrink-0 flex items-center justify-center hover:scale-105 min-w-0"
+                      className="w-8 h-8 text-xs font-semibold text-white shrink-0 flex items-center justify-center min-w-0"
                       style={{ backgroundColor: member.color }}
                     >
                       {Array.from(member.name.trim())[0] || '?'}
@@ -729,7 +729,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                             className={`w-6 h-6 rounded-full cursor-pointer flex items-center justify-center transition ${
                               active
                                 ? 'ring-2 ring-slate-900 ring-offset-1 scale-110'
-                                : 'hover:scale-105'
+                                : 'hover:ring-2 hover:ring-slate-900/20 hover:ring-offset-1'
                             }`}
                             style={{ backgroundColor: hex }}
                           >
@@ -926,10 +926,10 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
         {/* Section 3: Add New Traveler Form (+ Quick Add Site Member) */}
         <form
           onSubmit={handleAdd}
-          className="rounded-2xl border border-white/75 bg-white/45 p-3.5 space-y-2.5"
+          className="rounded-2xl bg-surface-secondary p-3.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#16181d]">
+            <span className="text-xs font-semibold text-[#16181d]">
               添加新同行人
             </span>
             {currentUser && !draft.some((t) => t.userId === currentUser.id) && (
@@ -1009,7 +1009,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="px-5 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-5 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-[#5f6672]">
             共 {draft.length} 位具名成员
@@ -1019,14 +1019,14 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
             confirmLeave ? (
               <div className="flex items-center gap-1">
                 <Button
-                  variant="danger-soft"
+                  variant="danger"
                   size="sm"
                   type="button"
                   onPress={() => {
                     setConfirmLeave(false);
                     void onLeaveTrip().then(onClose);
                   }}
-                  className="text-[11px] bg-rose-600 text-white hover:bg-rose-700"
+                  className="text-[11px]"
                 >
                   确认退出行程
                 </Button>

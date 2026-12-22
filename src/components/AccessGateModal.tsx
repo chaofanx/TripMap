@@ -460,12 +460,12 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
     <div className="min-h-dvh w-full flex items-center justify-center tripmap-ambient-bg p-4">
       <Surface className="shadow-surface w-full max-w-md rounded-3xl overflow-hidden">
         {/* Shared Brand Header */}
-        <div className="bg-white/35 border-b border-slate-900/[0.08] px-7 py-5">
+        <div className="border-b border-slate-900/[0.08] px-7 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <img src="/tripmap.svg" alt="" className="size-9 shrink-0" />
               <div>
-                <div className="font-bold text-base text-[#16181d] leading-tight">
+                <div className="font-semibold text-base text-[#16181d] leading-tight">
                   TripMap 旅行路书
                 </div>
                 <div className="text-[11px] text-[#5f6672]">
@@ -473,7 +473,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 </div>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/55 border border-white/70 text-[10px] text-[#5f6672] font-medium">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-secondary text-[10px] text-[#5f6672] font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Postgres
             </span>
@@ -487,7 +487,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               <Fingerprint className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-[#16181d]">
+              <h1 className="text-lg font-semibold text-[#16181d]">
                 欢迎加入，{promotedUser.displayName}！
               </h1>
               <p className="text-xs text-[#5f6672] leading-relaxed">
@@ -495,7 +495,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               </p>
             </div>
             {error && (
-              <p className="text-xs font-semibold text-rose-600 bg-rose-50/80 border border-rose-200 rounded-xl px-3 py-2">
+              <p className="text-xs font-semibold text-rose-600 bg-rose-500/8 rounded-xl px-3 py-2">
                 {error}
               </p>
             )}
@@ -525,10 +525,10 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
         ) : misconfigured ? (
           /* 2. Production Misconfigured Guard */
           <div className="p-7 space-y-4">
-            <div className="flex items-start gap-2.5 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3.5 text-xs text-rose-900 leading-relaxed">
+            <div className="flex items-start gap-2.5 rounded-2xl bg-rose-500/8 px-4 py-3.5 text-xs text-rose-900 leading-relaxed">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <div className="space-y-1.5">
-                <div className="font-bold text-rose-950">
+                <div className="font-semibold text-rose-950">
                   请先配置初始部署口令（APP_ACCESS_CODE）
                 </div>
                 <p>
@@ -555,7 +555,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   <AlertTriangle className="w-6 h-6" />
                 </div>
                 <div className="space-y-1">
-                  <h1 className="text-base font-bold text-[#16181d]">邀请链接已失效</h1>
+                  <h1 className="text-base font-semibold text-[#16181d]">邀请链接已失效</h1>
                   <p className="text-xs text-[#5f6672] leading-relaxed">
                     {inviteInfo?.message || '该邀请链接无效、已被使用或已过期，请联系管理员重新发一条。'}
                   </p>
@@ -573,7 +573,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             ) : inviteInfo.kind === 'recovery' ? (
               /* 3a. One-click Recovery Login */
               <div className="space-y-4">
-                <div className="flex items-start gap-2.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 px-3.5 py-3 text-xs text-emerald-950">
+                <div className="flex items-start gap-2.5 rounded-2xl bg-surface-secondary px-3.5 py-3 text-xs text-[#363b45]">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
                     <strong>{inviteInfo.inviterName}</strong> 为你的账号{' '}
@@ -678,7 +678,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 </div>
 
                 {inviteInfo.tripId && inviteInfo.allowSignup !== false && (
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
+                  <div className="grid grid-cols-2 gap-1.5 tripmap-seg-track">
                     <Button variant="ghost"
                       type="button"
                       onPress={() => {
@@ -687,7 +687,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       }}
                       className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         inviteAccountMode === 'register'
-                          ? 'bg-white shadow-xs text-[#16181d]'
+                          ? 'tripmap-seg-active'
                           : 'text-[#5f6672] hover:text-[#16181d]'
                       }`}
                     >
@@ -702,7 +702,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       }}
                       className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         inviteAccountMode === 'login'
-                          ? 'bg-white shadow-xs text-[#16181d]'
+                          ? 'tripmap-seg-active'
                           : 'text-[#5f6672] hover:text-[#16181d]'
                       }`}
                     >
@@ -715,7 +715,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 {inviteInfo.tripId && (inviteInfo.allowSignup === false || inviteAccountMode === 'login') ? (
                   <div className="space-y-3">
                     {inviteInfo.allowSignup === false && (
-                      <p className="text-[11px] text-[#5f6672] bg-white/55 border border-white/75 rounded-xl px-3 py-2">
+                      <p className="text-[11px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-2">
                         此行程邀请链接仅限站内已注册熟人加入，请先登录你的账号。
                       </p>
                     )}
@@ -740,7 +740,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       <div className="space-y-1">
                         <label
                           htmlFor="invite-login-username"
-                          className="block text-xs font-bold text-[#363b45]"
+                          className="block text-xs font-semibold text-[#363b45]"
                         >
                           登录名
                         </label>
@@ -766,7 +766,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       <div className="space-y-1">
                         <label
                           htmlFor="invite-login-password"
-                          className="block text-xs font-bold text-[#363b45]"
+                          className="block text-xs font-semibold text-[#363b45]"
                         >
                           密码
                         </label>
@@ -817,7 +817,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 ) : (
                   <>
                     {caps.platformAuthenticator && caps.conditionalGet && (
-                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/45 border border-white/70">
+                      <div className="grid grid-cols-2 gap-1.5 tripmap-seg-track">
                         <Button variant="ghost"
                           type="button"
                           onPress={() => {
@@ -826,7 +826,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                           }}
                           className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                             inviteJoinMethod === 'passkey'
-                              ? 'bg-white shadow-xs text-[#16181d]'
+                              ? 'tripmap-seg-active'
                               : 'text-[#5f6672] hover:text-[#16181d]'
                           }`}
                         >
@@ -841,7 +841,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                           }}
                           className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                             inviteJoinMethod === 'password'
-                              ? 'bg-white shadow-xs text-[#16181d]'
+                              ? 'tripmap-seg-active'
                               : 'text-[#5f6672] hover:text-[#16181d]'
                           }`}
                         >
@@ -855,7 +855,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       <div className="space-y-1">
                         <label
                           htmlFor="invite-display-name"
-                          className="block text-xs font-bold text-[#363b45]"
+                          className="block text-xs font-semibold text-[#363b45]"
                         >
                           怎么称呼你（昵称）
                         </label>
@@ -879,7 +879,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                       <div className="space-y-1">
                         <label
                           htmlFor="invite-username"
-                          className="block text-xs font-bold text-[#363b45]"
+                          className="block text-xs font-semibold text-[#363b45]"
                         >
                           登录账号（名字拼音、邮箱或常用 ID）
                         </label>
@@ -907,7 +907,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                         <div className="space-y-1">
                           <label
                             htmlFor="invite-password"
-                            className="block text-xs font-bold text-[#363b45]"
+                            className="block text-xs font-semibold text-[#363b45]"
                           >
                             设置密码（至少 6 位，后续也可随时绑定刷脸登录）
                           </label>
@@ -976,7 +976,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
           /* 4. First-time Admin Initialization & Legacy Migration */
           <div className="p-7 space-y-4">
             <div className="space-y-1">
-              <h1 className="text-base font-bold text-[#16181d] flex items-center gap-1.5">
+              <h1 className="text-base font-semibold text-[#16181d] flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-accent" />
                 初始化管理员账号
               </h1>
@@ -986,7 +986,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
             </div>
 
             {legacyTripCount > 0 && (
-              <div className="flex items-start gap-2 rounded-2xl bg-emerald-50/90 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-950">
+              <div className="flex items-start gap-2 rounded-2xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45]">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
                   检测到原有工作区中有 <strong>{legacyTripCount}</strong> 个行程，创建管理员后将自动迁移归属到你的账号下。
@@ -999,7 +999,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 <div className="space-y-1">
                   <label
                     htmlFor="setup-access-code"
-                    className="block text-xs font-bold text-[#363b45]"
+                    className="block text-xs font-semibold text-[#363b45]"
                   >
                     初始部署口令（APP_ACCESS_CODE，仅首次校验用）
                   </label>
@@ -1027,7 +1027,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="setup-display-name"
-                  className="block text-xs font-bold text-[#363b45]"
+                  className="block text-xs font-semibold text-[#363b45]"
                 >
                   管理员昵称
                 </label>
@@ -1051,7 +1051,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="setup-username"
-                  className="block text-xs font-bold text-[#363b45]"
+                  className="block text-xs font-semibold text-[#363b45]"
                 >
                   登录名
                 </label>
@@ -1078,7 +1078,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="setup-password"
-                  className="block text-xs font-bold text-[#363b45]"
+                  className="block text-xs font-semibold text-[#363b45]"
                 >
                   登录密码（至少 6 位，完成后可立即开启刷脸/指纹登录）
                 </label>
@@ -1129,12 +1129,12 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
         ) : (
           /* 5. Returning User Sign-In */
           <div className="p-7 space-y-4">
-            <h1 id="tripmap-signin-heading" className="text-base font-bold text-[#16181d]">
+            <h1 id="tripmap-signin-heading" className="text-base font-semibold text-[#16181d]">
               登录你的 TripMap 账号
             </h1>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-2xl bg-rose-50/90 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+              <div className="flex items-start gap-2 rounded-2xl bg-rose-500/8 px-3.5 py-2.5 text-xs font-medium text-rose-800">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
@@ -1173,7 +1173,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="login-username"
-                  className="block text-xs font-bold text-[#363b45]"
+                  className="block text-xs font-semibold text-[#363b45]"
                 >
                   登录名
                 </label>
@@ -1205,7 +1205,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               <div className="space-y-1">
                 <label
                   htmlFor="login-password"
-                  className="block text-xs font-bold text-[#363b45]"
+                  className="block text-xs font-semibold text-[#363b45]"
                 >
                   密码
                 </label>

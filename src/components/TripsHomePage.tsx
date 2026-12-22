@@ -323,10 +323,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   />
                 ) : (
                   <span
-                    className="w-7 h-7 rounded-full text-white text-xs font-semibold flex items-center justify-center shrink-0"
-                    style={{
-                      background: 'linear-gradient(135deg, #1a6dff, #12b5a6)',
-                    }}
+                    className="w-7 h-7 rounded-full bg-accent text-white text-xs font-semibold flex items-center justify-center shrink-0"
                   >
                     {currentUser.displayName.slice(0, 1).toUpperCase()}
                   </span>
@@ -436,14 +433,14 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   </p>
                   <h1 className="text-3xl sm:text-[44px] font-semibold tracking-tight leading-[1.12] text-[#16181d] mt-1.5">
                     下一站，{heroPrimaryCity}
-                    <span className="text-[#ff5b36] font-semibold">
+                    <span className="text-[#5f6672] font-semibold">
                       {' '}
                       · {heroPhase.label}
                     </span>
                   </h1>
                 </div>
 
-                <div className="bg-white rounded-[28px] overflow-hidden border border-black/[0.05] shadow-[0_1px_2px_rgba(16,24,40,0.04),0_20px_50px_-20px_rgba(16,24,40,0.2)] grid grid-cols-1 lg:grid-cols-[1.45fr_1fr]">
+                <div className="tripmap-card rounded-[28px] overflow-hidden grid grid-cols-1 lg:grid-cols-[1.45fr_1fr]">
                   {/* Scenic CityCover Visual */}
                   <button
                     type="button"
@@ -457,14 +454,14 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                     />
                     <div className="absolute inset-x-6 bottom-6 z-10 text-white">
                       <div className="flex flex-wrap gap-2">
-                        <span className="text-xs font-medium px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30">
+                        <span className="tm-glass-media text-xs font-medium px-3 py-1 rounded-full">
                           {formatDateRange(heroTrip)}
                         </span>
-                        <span className="text-xs font-medium px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30">
+                        <span className="tm-glass-media text-xs font-medium px-3 py-1 rounded-full">
                           {heroTrip.days.length} 天 · {heroTrip.travelersCount || 2} 人
                         </span>
                         {heroTrip.departureCity && (
-                          <span className="text-xs font-medium px-3 py-1 rounded-full bg-white/20 backdrop-blur-md border border-white/30 inline-flex items-center gap-1">
+                          <span className="tm-glass-media text-xs font-medium px-3 py-1 rounded-full inline-flex items-center gap-1">
                             {isTrainTransport(
                               heroTrip.outboundFlight || heroTrip.returnFlight
                             ) ? (
@@ -502,7 +499,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         </div>
                       </div>
                       <div>
-                        <div className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#12b5a6] tabular-nums">
+                        <div className="text-2xl sm:text-[30px] font-semibold tracking-tight text-[#16181d] tabular-nums">
                           {heroPlannedDays}/{heroTrip.days.length}
                         </div>
                         <div className="text-xs sm:text-[13px] text-[#5f6672] mt-0.5">
@@ -663,7 +660,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       <article
                         key={trip.id}
                         className={`tripmap-card tripmap-card-interactive p-2 flex flex-col ${
-                          isActive ? 'ring-2 ring-[#1a6dff]/35' : ''
+                          isActive ? 'ring-1 ring-[#16181d]/70' : ''
                         }`}
                       >
                         {/* Rounded Scenic CityCover */}
@@ -682,23 +679,19 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
                           {/* Frosted Status Badge */}
                           <span
-                            className={`pointer-events-none absolute left-2.5 top-2.5 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-md bg-white/85 shadow-xs ${
-                              phase.kind === 'road' || phase.label.includes('天后')
-                                ? 'text-[#ff5b36]'
-                                : 'text-[#16181d]'
-                            }`}
+                            className="pointer-events-none absolute left-2.5 top-2.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-[#16181d] shadow-xs"
                           >
                             {phase.label}
                           </span>
 
                           {/* City Pill Bottom-Left */}
-                          <span className="pointer-events-none absolute left-2.5 bottom-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/30 backdrop-blur-md text-white text-[11px] font-medium max-w-[75%] truncate">
+                          <span className="tm-glass-media pointer-events-none absolute left-2.5 bottom-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium max-w-[75%] truncate">
                             <MapPin className="w-3 h-3 shrink-0" />
                             {citiesLabel}
                           </span>
 
                           {isShared && (
-                            <span className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1a6dff]/90 text-white text-[10px] font-semibold">
+                            <span className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#16181d] shadow-xs">
                               <Users className="w-2.5 h-2.5" />
                               {role === 'admin' ? '协作管理员' : '协作'}
                             </span>

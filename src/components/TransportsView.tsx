@@ -65,7 +65,7 @@ function BoardingPass({
       <Button variant="ghost" size="sm"
         type="button"
         onPress={open}
-        className="flex min-h-36 items-center justify-center gap-2 bg-white/30 text-accent hover:bg-white/60"
+        className="flex min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-400/50 text-accent hover:bg-white"
       >
         <Plus size={18} /> 添加{direction}航班或火车
       </Button>
@@ -75,7 +75,7 @@ function BoardingPass({
   const date = flight.date || day?.date;
   return (
     <Surface className="shadow-surface flex min-w-0 flex-col overflow-hidden rounded-3xl wrap-anywhere">
-      <div className="flex flex-wrap items-center gap-2 bg-accent/10 px-5 py-3 text-[#2C4A76]">
+      <div className="flex flex-wrap items-center gap-2 bg-surface-secondary px-5 py-3 text-[#16181d] [&>svg]:text-accent">
         <TransportIcon mode={flight.kind ?? 'flight'} className="size-5" />
         <strong>
           {direction} · {label}
@@ -206,7 +206,7 @@ function LegEditor({
             });
           }}
         >
-          <h2 className="text-base font-bold">{leg.id ? '编辑交通段' : '添加城际/补充交通'}</h2>
+          <h2 className="text-base font-semibold">{leg.id ? '编辑交通段' : '添加城际/补充交通'}</h2>
           <div className="grid grid-cols-2 gap-3">
             {field('title', '标题（必填）', 'text', 300)}
             <label className="space-y-1">
@@ -349,12 +349,12 @@ export const TransportsView = ({
           {metrics.map(([label, value]) => (
             <div key={label}>
               <p className="text-xs text-[#5f6672]">{label}</p>
-              <p className="mt-1 text-lg font-bold text-[#2C4A76] tabular-nums">{value}</p>
+              <p className="mt-1 text-lg font-semibold text-[#16181d] tabular-nums">{value}</p>
             </div>
           ))}
         </Surface>
         <section className="space-y-3">
-          <h2 className="text-base font-bold">往返大交通</h2>
+          <h2 className="text-base font-semibold">往返大交通</h2>
           <div className="grid gap-4 md:grid-cols-2">
             <BoardingPass
               direction="去程"
@@ -375,10 +375,10 @@ export const TransportsView = ({
           </div>
         </section>
         <section className="space-y-3">
-          <h2 className="text-base font-bold">城际 / 补充交通段</h2>
+          <h2 className="text-base font-semibold">城际 / 补充交通段</h2>
           {!legs.length && (
             <Button variant="ghost" size="sm"
-              className="w-full p-5 text-accent hover:bg-white/40 min-w-0"
+              className="w-full rounded-2xl border border-dashed border-slate-400/50 p-5 text-accent hover:bg-white min-w-0"
               type="button"
               onPress={add}
             >
@@ -398,7 +398,7 @@ export const TransportsView = ({
               >
                 <div className="min-w-0 flex-auto space-y-1">
                   <p>
-                    <span className="mr-2 rounded-lg bg-accent/10 px-2 py-1 text-xs text-[#2C4A76]">
+                    <span className="mr-2 rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-soft-foreground">
                       {kinds[leg.kind]}
                     </span>
                     <strong>{leg.title}</strong> {leg.code} {leg.carrier}
@@ -425,7 +425,7 @@ export const TransportsView = ({
                   action="删除"
                   onConfirm={() => onSaveExtraTransports(legs.filter((l) => l.id !== leg.id))}
                 >
-                  <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs text-rose-700">删除</Button>
+                  <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs">删除</Button>
                 </ConfirmAction>
                 <Button
                   type="button"
@@ -447,7 +447,7 @@ export const TransportsView = ({
             ))}
         </section>
         <section className="space-y-3">
-          <h2 className="text-base font-bold">每日市内交通汇总</h2>
+          <h2 className="text-base font-semibold">每日市内交通汇总</h2>
           {!days.length && <p className="text-[#5f6672]">请先添加行程日。</p>}
           {days.map(({ day, pairs, distance, minutes, cost }) => (
             <Surface key={day.id} className="shadow-surface divide-y divide-slate-900/5 rounded-2xl px-4">

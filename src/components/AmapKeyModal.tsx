@@ -230,13 +230,13 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         onDismiss={onClose}
         className="rounded-3xl w-full max-w-xl overflow-hidden"
       >
-          <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08]">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-[#363b45]">
+              <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-[#363b45]">
                 <KeyRound className="w-4 h-4" />
               </span>
               <div>
-                <h2 className="text-base font-bold text-[#16181d]">共享数据源与偏好</h2>
+                <h2 className="text-base font-semibold text-[#16181d]">共享数据源与偏好</h2>
                 <p className="text-[11px] text-[#5f6672]">
                   地图、航班与 AI 密钥由管理员统一配置共享
                 </p>
@@ -246,7 +246,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               type="button"
               aria-label="关闭"
               onPress={onClose}
-              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
+              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -254,8 +254,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
           <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#16181d]">
+              <div className="rounded-2xl bg-surface-secondary p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#16181d]">
                   <MapIcon className="w-3.5 h-3.5 text-accent" />
                   高德地图
                 </div>
@@ -268,8 +268,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#16181d]">
+              <div className="rounded-2xl bg-surface-secondary p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#16181d]">
                   <Bot className="w-3.5 h-3.5 text-accent" />
                   AI 排程
                 </div>
@@ -283,8 +283,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white/50 border border-white/75 p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#16181d]">
+              <div className="rounded-2xl bg-surface-secondary p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#16181d]">
                   <Plane className="w-3.5 h-3.5 text-accent" />
                   航班查询
                 </div>
@@ -298,13 +298,13 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/45 border border-white/75 p-4 space-y-2.5">
-              <div className="text-xs font-bold text-[#16181d]">我的 AI 排程默认偏好</div>
+            <div className="rounded-2xl bg-surface-secondary p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-[#16181d]">我的 AI 排程默认偏好</div>
               <PlanPrefsForm value={planPrefs} onChange={setPlanPrefs} />
             </div>
           </div>
 
-          <div className="px-6 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/30 border-t border-slate-900/[0.08] flex justify-end gap-2">
+          <div className="px-6 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] flex justify-end gap-2">
             <Button variant="secondary" size="sm"
               type="button"
               onPress={onClose}
@@ -330,32 +330,32 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       onDismiss={onClose}
       className="rounded-3xl w-full max-w-xl overflow-hidden"
     >
-        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08]">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-[#363b45]">
+            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-[#363b45]">
               <KeyRound className="w-4 h-4" />
             </span>
-            <h2 className="text-base font-bold text-[#16181d]">API 数据源配置</h2>
+            <h2 className="text-base font-semibold text-[#16181d]">API 数据源配置</h2>
           </div>
           <Button variant="ghost" isIconOnly size="sm"
             type="button"
             aria-label="关闭"
             onPress={onClose}
-            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
+            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
           >
             <X className="w-4 h-4" />
           </Button>
         </div>
 
         {/* Segmented Tabs */}
-        <div className="px-6 pt-3.5 pb-3 bg-white/20 border-b border-slate-900/[0.06]">
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/[0.05]">
+        <div className="px-6 pt-3.5 pb-3 border-b border-slate-900/[0.06]">
+          <div className="grid grid-cols-3 gap-1 tripmap-seg-track">
             <Button variant="ghost"
               type="button"
               onPress={() => setTab('amap')}
               className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'amap'
-                  ? 'bg-white/90 text-[#16181d] shadow-2xs'
+                  ? 'tripmap-seg-active'
                   : 'text-[#5f6672] hover:text-[#16181d]'
               }`}
             >
@@ -366,7 +366,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               onPress={() => setTab('flight')}
               className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'flight'
-                  ? 'bg-white/90 text-[#16181d] shadow-2xs'
+                  ? 'tripmap-seg-active'
                   : 'text-[#5f6672] hover:text-[#16181d]'
               }`}
             >
@@ -377,7 +377,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               onPress={() => setTab('llm')}
               className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 tab === 'llm'
-                  ? 'bg-white/90 text-[#16181d] shadow-2xs'
+                  ? 'tripmap-seg-active'
                   : 'text-[#5f6672] hover:text-[#16181d]'
               }`}
             >
@@ -389,19 +389,19 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         <div className="p-6 space-y-5 max-h-[72vh] overflow-y-auto">
           {tab === 'amap' ? (
             <>
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-900 space-y-2">
+              <div className="bg-surface-secondary rounded-xl p-4 text-sm text-[#16181d] space-y-2">
                 <div className="font-semibold flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
                   高德地图免费个人 Key（每天 5000 次调用）
                 </div>
-                <div className="bg-white/80 rounded-lg p-3 border border-amber-200/70 text-xs space-y-1.5 text-[#363b45]">
+                <div className="bg-white rounded-lg p-3 text-xs space-y-1.5 text-[#363b45]">
                   <div>
                     1. 打开{' '}
                     <a
                       href="https://console.amap.com/dev/key/app"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-orange-600 font-medium underline inline-flex items-center gap-0.5"
+                      className="text-accent font-medium underline inline-flex items-center gap-0.5"
                     >
                       高德开放平台控制台 <ExternalLink className="w-3 h-3" />
                     </a>{' '}
@@ -409,7 +409,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   </div>
                   <div>
                     2. 服务平台选择{' '}
-                    <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 font-semibold">
                       Web服务
                     </span>
                     （只需复制 1 个 Key）
@@ -433,7 +433,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                     type="button"
                     onPress={handleTestAmap}
                     isDisabled={testing}
-                    className="px-4 py-2.5 bg-[#272b34] hover:bg-[#16181d] text-white text-sm font-medium flex items-center gap-1.5 shrink-0 min-w-0"
+                    className="px-4 py-2.5 text-sm font-medium flex items-center gap-1.5 shrink-0 min-w-0"
                   >
                     {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                     测试连接
@@ -444,8 +444,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   <div
                     className={`flex items-start gap-2 p-3 rounded-xl text-xs leading-relaxed border ${
                       testResult.ok
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-red-50 border-red-200 text-red-800'
+                        ? 'bg-emerald-500/8 border-transparent text-emerald-800'
+                        : 'bg-red-500/8 border-transparent text-red-800'
                     }`}
                   >
                     {testResult.ok ? (
@@ -501,22 +501,22 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             </>
           ) : tab === 'flight' ? (
             <>
-              <div className="bg-[#1a6dff]/[0.07] border border-[#1a6dff]/18 rounded-xl p-4 text-xs text-sky-950 space-y-2 leading-relaxed">
-                <div className="font-bold text-sm flex items-center gap-1.5">
+              <div className="bg-surface-secondary rounded-xl p-4 text-xs text-[#363b45] space-y-2 leading-relaxed">
+                <div className="font-semibold text-sm text-[#16181d] flex items-center gap-1.5">
                   <Plane className="w-4 h-4 text-sky-600" />
                   仅凭航班号（如 MU5655）自动识别精准起降时间
                 </div>
                 <p>
                   国内航班时刻属于商业航空数据，填入以下任意一个<strong>免费开发者 API Key</strong>（无需绑卡，每月 1000 次免费额度）即可实现输入航班号直出起降时间与航站楼：
                 </p>
-                <div className="bg-white/85 rounded-lg p-3 border border-[#1a6dff]/18 space-y-1">
+                <div className="bg-white rounded-lg p-3 space-y-1">
                   <div>
                     1. 打开{' '}
                     <a
                       href="https://airlabs.co/"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-sky-700 font-bold underline inline-flex items-center gap-0.5"
+                      className="text-accent font-semibold underline inline-flex items-center gap-0.5"
                     >
                       AirLabs 免费开发者后台 <ExternalLink className="w-3 h-3" />
                     </a>{' '}
@@ -530,7 +530,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-[#16181d]">
+                <label className="block text-xs font-semibold text-[#16181d]">
                   AirLabs API Key（推荐 · 每月 1000 次免费）
                 </label>
                 <div className="flex gap-2">
@@ -541,11 +541,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                     placeholder="粘贴 AirLabs API Key"
                     className="flex-1 px-3 text-xs font-mono"
                   />
-                  <Button variant="ghost" size="sm"
+                  <Button variant="primary" size="sm"
                     type="button"
                     isDisabled={testingFlight}
                     onPress={() => void handleTestFlight('airlabs')}
-                    className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0 min-w-0"
+                    className="px-3.5 py-2 text-xs font-semibold shrink-0 min-w-0"
                   >
                     {testingFlight ? '测试中...' : '测试连接'}
                   </Button>
@@ -553,7 +553,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-[#363b45]">
+                <label className="block text-xs font-semibold text-[#363b45]">
                   备用：Aviationstack API Key（选填 · 每月 100 次免费）
                 </label>
                 <div className="flex gap-2">
@@ -564,11 +564,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                     placeholder="选填：aviationstack.com 免费 Access Key"
                     className="flex-1 px-3 text-xs font-mono"
                   />
-                  <Button variant="ghost" size="sm"
+                  <Button variant="secondary" size="sm"
                     type="button"
                     isDisabled={testingFlight}
                     onPress={() => void handleTestFlight('aviationstack')}
-                    className="px-3.5 py-2 bg-slate-700 hover:bg-[#272b34] text-white text-xs font-bold shrink-0 min-w-0"
+                    className="px-3.5 py-2 text-xs font-semibold shrink-0 min-w-0"
                   >
                     测试
                   </Button>
@@ -579,8 +579,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 <div
                   className={`flex items-start gap-2 p-3 rounded-xl text-xs leading-relaxed border ${
                     flightTestResult.ok
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-red-50 border-red-200 text-red-800'
+                      ? 'bg-emerald-500/8 border-transparent text-emerald-800'
+                      : 'bg-red-500/8 border-transparent text-red-800'
                   }`}
                 >
                   {flightTestResult.ok ? (
@@ -594,8 +594,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             </>
           ) : (
             <>
-              <div className="bg-violet-50 border border-violet-200 rounded-xl p-4 text-xs text-violet-950 space-y-1.5 leading-relaxed">
-                <div className="font-bold text-sm flex items-center gap-1.5">
+              <div className="bg-surface-secondary rounded-xl p-4 text-xs text-[#363b45] space-y-1.5 leading-relaxed">
+                <div className="font-semibold text-sm text-[#16181d] flex items-center gap-1.5">
                   <Bot className="w-4 h-4 text-violet-600" />
                   接入 LLM，让 AI 帮你补全每天的行程
                 </div>
@@ -605,7 +605,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#16181d]">
+                <label className="block text-xs font-semibold text-[#16181d]">
                   base_url（通常以 /v1 结尾）
                 </label>
                 <Input
@@ -619,7 +619,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#16181d]">api_key</label>
+                  <label className="block text-xs font-semibold text-[#16181d]">api_key</label>
                   {config.llmApiKeyConfigured && !clearLlmKey && (
                     <Button variant="danger-soft" size="sm"
                       type="button"
@@ -654,12 +654,12 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-bold text-[#16181d]">模型</label>
-                  <Button variant="ghost" size="sm"
+                  <label className="block text-xs font-semibold text-[#16181d]">模型</label>
+                  <Button variant="secondary" size="sm"
                     type="button"
                     onPress={() => void handleLoadModels()}
                     isDisabled={loadingModels}
-                    className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5 min-w-0"
+                    className="px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 min-w-0"
                   >
                     {loadingModels && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     识别模型列表
@@ -695,7 +695,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                             onPress={() => setLlmModel(m)}
                             className={`w-full text-left px-3 py-1.5 text-xs font-mono cursor-pointer ${
                               llmModel === m
-                                ? 'bg-violet-100 text-violet-900 font-bold'
+                                ? 'bg-accent/10 text-accent-soft-foreground font-semibold'
                                 : 'hover:bg-[#f7f8fa] text-[#363b45]'
                             }`}
                           >
@@ -707,11 +707,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 )}
 
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm"
+                  <Button variant="primary" size="sm"
                     type="button"
                     onPress={() => void handleTestLlm()}
                     isDisabled={testingLlm || !llmModel.trim()}
-                    className="px-3 py-1.5 bg-[#272b34] hover:bg-[#16181d] text-white text-xs font-bold flex items-center gap-1.5 min-w-0"
+                    className="px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 min-w-0"
                   >
                     {testingLlm && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     测试模型调用
@@ -725,8 +725,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   <div
                     className={`flex items-start gap-2 p-3 rounded-xl text-xs leading-relaxed border ${
                       llmResult.ok
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-red-50 border-red-200 text-red-800'
+                        ? 'bg-emerald-500/8 border-transparent text-emerald-800'
+                        : 'bg-red-500/8 border-transparent text-red-800'
                     }`}
                   >
                     {llmResult.ok ? (
@@ -740,7 +740,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="border-t border-[#f1f3f6] pt-3 space-y-2">
-                <div className="text-xs font-bold text-[#16181d]">
+                <div className="text-xs font-semibold text-[#16181d]">
                   AI 规划默认偏好
                   <span className="font-normal text-[#5f6672]">
                     （每次规划前仍可临时调整）
@@ -752,7 +752,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/45 border-t border-white/70">
+        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08]">
           <span className="text-xs text-[#5f6672]">
             密钥仅保存在本站数据库，不会上传任何第三方（由后端转发调用）
           </span>
@@ -760,7 +760,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onClose}
-              className="px-4 py-2 text-sm text-[#363b45] hover:bg-white/70 min-w-0"
+              className="px-4 py-2 text-sm text-[#363b45] hover:bg-surface-secondary min-w-0"
             >
               取消
             </Button>

@@ -1571,7 +1571,7 @@ export function App() {
           <Button variant="ghost" size="sm"
             type="button"
             onPress={() => window.location.reload()}
-            className="w-full py-2.5 bg-[#16181d] hover:bg-[#272b34] text-white text-sm font-bold flex items-center justify-center gap-2 min-w-0"
+            className="w-full py-2.5 bg-[#16181d] hover:bg-[#272b34] text-white text-sm font-semibold flex items-center justify-center gap-2 min-w-0"
           >
             <RefreshCw className="w-4 h-4" />
             重试连接数据库
@@ -1607,17 +1607,17 @@ export function App() {
   ) : null;
 
   const offlineBadge = offlineMode && (
-    <span role="status" className="shrink-0 rounded-full border border-amber-200/70 bg-amber-50/75 px-2 py-1 text-[11px] font-semibold text-amber-900 shadow-2xs backdrop-blur-md">
+    <span role="status" className="shrink-0 rounded-full bg-amber-500/12 px-2 py-1 text-[11px] font-semibold text-amber-800">
       {pendingCount ? `离线 · 待同步 ${pendingCount} 项` : '离线模式'}
     </span>
   );
   const saveNotice = dbSaveError && (
-    <div role="alert" className="flex flex-wrap items-center gap-2 bg-rose-50 text-rose-900 px-3 py-2 text-xs rounded-xl shadow pointer-events-auto">
+    <div role="alert" className="tm-glass flex flex-wrap items-center gap-2 text-rose-800 px-3 py-2 text-xs rounded-xl pointer-events-auto">
       <span className="flex-1 min-w-40">{dbSaveError} {syncRef.current.conflict && '已暂停自动保存。本机修改已保留，请核对后选择要保留的版本。'}</span>
       {syncRef.current.conflict ? (
         <>
-          <Button variant="ghost" size="sm" type="button" className="font-bold py-2" onPress={() => downloadAllTripsJson(trips, activeTripId)}>备份本地</Button>
-          <a className="font-bold py-2 underline" target="_blank" rel="noreferrer" href={location.pathname}>查看新版</a>
+          <Button variant="ghost" size="sm" type="button" className="font-semibold py-2" onPress={() => downloadAllTripsJson(trips, activeTripId)}>备份本地</Button>
+          <a className="font-semibold py-2 underline" target="_blank" rel="noreferrer" href={location.pathname}>查看新版</a>
           <Suspense fallback={null}>
             <ConflictActions
               resolving={resolving}
@@ -1627,7 +1627,7 @@ export function App() {
             />
           </Suspense>
         </>
-      ) : <Button variant="ghost" size="sm" type="button" className="font-bold" onPress={() => offlineMode ? reconnect() : void flushPersistToDb(trips, activeTripId)}>重试保存</Button>}
+      ) : <Button variant="ghost" size="sm" type="button" className="font-semibold" onPress={() => offlineMode ? reconnect() : void flushPersistToDb(trips, activeTripId)}>重试保存</Button>}
     </div>
   );
 
@@ -1939,7 +1939,7 @@ export function App() {
   if (isMobile) {
     return (
       <Suspense fallback={lazyFallback}>
-        {routeEdits > 0 && <div className="fixed inset-0 z-[3000] bg-slate-900/20 grid place-items-center"><span className="rounded-full bg-white p-4 text-sm">正在更新路线…</span></div>}
+        {routeEdits > 0 && <div className="fixed inset-0 z-[3000] bg-slate-900/20 grid place-items-center"><span className="tm-glass rounded-full px-5 py-3 text-sm text-[#16181d]">正在更新路线…</span></div>}
         <MobileTripViewer
           offlineBadge={offlineBadge}
           today={today}
@@ -2244,7 +2244,7 @@ export function App() {
                     {' · '}
                     {activeTrip.travelers?.length || activeTrip.travelersCount} 人
                     {' · '}
-                    <span className={savingDb ? 'text-[#f59e0b]' : 'text-[#12a150]'}>
+                    <span className={savingDb ? 'text-amber-700' : 'text-[#5f6672]'}>
                       {savingDb ? '同步中' : '已同步'}
                     </span>
                   </span>
@@ -2260,7 +2260,7 @@ export function App() {
                       key={t.id}
                       id={`trip:${t.id}`}
                       textValue={t.name}
-                      className={t.id === activeTrip.id ? 'font-bold text-accent' : undefined}
+                      className={t.id === activeTrip.id ? 'font-semibold text-accent' : undefined}
                       onAction={() => {
                         setActiveTripId(t.id);
                         setFocusedDayId('all');
@@ -2421,7 +2421,7 @@ export function App() {
               <span className="hidden md:inline">分享</span>
               {activeTrip && sharedTripIds.has(activeTrip.id) && (
                 <span
-                  className="w-2 h-2 rounded-full bg-[#12b5a6] ring-2 ring-[#12b5a6]/35 shrink-0"
+                  className="w-1.5 h-1.5 rounded-full bg-[#12a150] shrink-0"
                   title="当前已开启公开分享"
                 />
               )}
@@ -2445,10 +2445,7 @@ export function App() {
                   />
                 ) : (
                   <span
-                    className="w-[34px] h-[34px] rounded-full text-white text-[13px] font-semibold flex items-center justify-center"
-                    style={{
-                      background: 'linear-gradient(135deg, #1a6dff, #12b5a6)',
-                    }}
+                    className="w-[34px] h-[34px] rounded-full bg-[#16181d] text-white text-[13px] font-semibold flex items-center justify-center"
                   >
                     {currentUser.displayName.slice(0, 1).toUpperCase()}
                   </span>
@@ -2571,7 +2568,7 @@ export function App() {
                 type="button"
                 onPress={() => setShowWorkbenchColumn(true)}
                 aria-label="展开每日排程面板"
-                className="pointer-events-auto px-3 py-2 bg-surface backdrop-blur-xl border border-white/75 shadow-surface text-xs font-semibold text-[#16181d] inline-flex items-center gap-1.5 hover:bg-surface-hover min-w-0"
+                className="tm-glass pointer-events-auto px-3 py-2 text-xs font-semibold text-[#16181d] inline-flex items-center gap-1.5 min-w-0"
               >
                 <PanelLeftOpen className="w-4 h-4 text-accent" />
                 <CalendarDays className="w-3.5 h-3.5 text-accent" />

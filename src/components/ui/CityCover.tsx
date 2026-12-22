@@ -11,54 +11,54 @@ interface CoverTheme {
 }
 
 const COVER_THEMES: CoverTheme[] = [
-  // 0: Warm Sunset (Chengdu / Chongqing / Xi'an / Inland)
+  // 0: Warm Dusk (Chengdu / Chongqing / Xi'an / Inland)
   {
-    sky: ['#ffd7a8', '#ff8d5e', '#9b3d62'],
-    sun: '#fff2d8',
-    mountains: ['#b8546c', '#7a2e55', '#43204a'],
+    sky: ['#f6e7da', '#e7c3a8', '#b98a7a'],
+    sun: '#fff6ec',
+    mountains: ['#a98579', '#7d625d', '#4f4245'],
     sx: 290,
     sy: 70,
   },
-  // 1: Azure Coast (Xiamen / Quanzhou / Qingdao / Sanya)
+  // 1: Mist Coast (Xiamen / Quanzhou / Qingdao / Sanya)
   {
-    sky: ['#dff3ff', '#7cc8f2', '#2f8fd8'],
-    sun: '#fffbe8',
-    mountains: ['#2b86c9', '#16649f', '#0d4675'],
+    sky: ['#eef4f8', '#c5dbe8', '#8fb4cc'],
+    sun: '#ffffff',
+    mountains: ['#7f9fb6', '#5d7f98', '#3f5f78'],
     sx: 110,
     sy: 64,
     sea: true,
   },
-  // 2: Misty Turquoise Lake (Dali / Kunming / Hangzhou / Guilin)
+  // 2: Misty Sage Lake (Dali / Kunming / Hangzhou / Guilin)
   {
-    sky: ['#e6f7f0', '#9ad8cb', '#3f9e9a'],
+    sky: ['#eef3f0', '#cfe0da', '#9dbdb4'],
     sun: '#ffffff',
-    mountains: ['#5c9a92', '#33767a', '#1c5059'],
+    mountains: ['#86a8a0', '#62877f', '#44655f'],
     sx: 310,
     sy: 58,
     sea: true,
   },
-  // 3: Golden Dawn Peaks (Lijiang / Tibet / Xinjiang / Sichuan West)
+  // 3: Sand Dawn Peaks (Lijiang / Tibet / Xinjiang / Sichuan West)
   {
-    sky: ['#fff0c2', '#f7b267', '#d96b43'],
-    sun: '#fff9e6',
-    mountains: ['#c46244', '#8c3d3b', '#4b2333'],
+    sky: ['#f6efe3', '#e8d3b1', '#c9a57f'],
+    sun: '#fffaf0',
+    mountains: ['#a88a6d', '#7d6652', '#4e4237'],
     sx: 132,
     sy: 66,
   },
-  // 4: Twilight Indigo (Shanghai / Beijing / Shenzhen / Harbin)
+  // 4: Twilight Slate (Shanghai / Beijing / Shenzhen / Harbin)
   {
-    sky: ['#e0e7ff', '#818cf8', '#4338ca'],
-    sun: '#f8fafc',
-    mountains: ['#5b5bd6', '#3b379e', '#231f6b'],
+    sky: ['#eceef6', '#c9cde3', '#9399bd'],
+    sun: '#ffffff',
+    mountains: ['#7c82a6', '#5a5f84', '#3d4060'],
     sx: 280,
     sy: 60,
     sea: true,
   },
-  // 5: Blossom Rose Dusk (Wuhan / Nanjing / Suzhou / Japan)
+  // 5: Blossom Mauve Dusk (Wuhan / Nanjing / Suzhou / Japan)
   {
-    sky: ['#ffe4ec', '#f9a8d4', '#be5b94'],
-    sun: '#fff5f8',
-    mountains: ['#c4689c', '#8e3e72', '#522248'],
+    sky: ['#f6ecef', '#e6cad3', '#c19aab'],
+    sun: '#fffafb',
+    mountains: ['#a7848f', '#7d606b', '#52404a'],
     sx: 120,
     sy: 62,
   },
@@ -121,16 +121,16 @@ export const CityCover: React.FC<CityCoverProps> = ({
         {scrim && (
           <linearGradient id={`${uid}-scrim`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="35%" stopColor="#000000" stopOpacity="0" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.58" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.5" />
           </linearGradient>
         )}
       </defs>
       <rect width="400" height="240" fill={`url(#${uid}-sky)`} />
-      <circle cx={theme.sx} cy={theme.sy} r="24" fill={theme.sun} opacity="0.92" />
+      <circle cx={theme.sx} cy={theme.sy} r="20" fill={theme.sun} opacity="0.7" />
       <path
         d="M0 150 L60 112 L110 136 L170 86 L230 130 L290 96 L350 128 L400 104 V240 H0Z"
         fill={theme.mountains[0]}
-        opacity="0.75"
+        opacity="0.55"
       />
       <path
         d="M0 176 L50 150 L120 172 L190 128 L250 166 L320 138 L400 160 V240 H0Z"
@@ -142,7 +142,7 @@ export const CityCover: React.FC<CityCoverProps> = ({
           <path
             d="M20 206h40M110 216h60M230 206h50M320 224h45"
             stroke="#ffffff"
-            strokeOpacity="0.35"
+            strokeOpacity="0.22"
             strokeWidth="2"
             strokeLinecap="round"
           />

@@ -42,9 +42,9 @@ const categories: Record<BookingCategory, string> = {
   other: '其他',
 };
 const statuses = {
-  pending: { label: '待预订', style: 'bg-amber-100/75 text-amber-900', next: 'booked' },
-  booked: { label: '已预订', style: 'bg-emerald-100/75 text-emerald-800', next: 'cancelled' },
-  cancelled: { label: '已取消', style: 'bg-slate-200/75 text-[#5f6672]', next: 'pending' },
+  pending: { label: '待预订', style: 'bg-amber-500/12 text-amber-800', next: 'booked' },
+  booked: { label: '已预订', style: 'bg-emerald-500/10 text-emerald-700', next: 'cancelled' },
+  cancelled: { label: '已取消', style: 'bg-slate-500/10 text-[#5f6672]', next: 'pending' },
 } as const;
 const statusKeys = Object.keys(statuses) as BookingStatus[];
 const input = 'w-full min-w-0 text-sm';
@@ -214,7 +214,7 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
               src={url}
               alt="预订凭证"
               loading="lazy"
-              className="size-16 rounded-xl border border-white/70 object-cover"
+              className="size-16 rounded-xl border border-slate-900/6 object-cover"
             />
           </Button>
           {remove && (
@@ -349,7 +349,7 @@ function BookingEditor({
               );
           }}
         >
-          <h2 className="text-base font-bold">{initial.id ? '编辑预订' : '新建预订'}</h2>
+          <h2 className="text-base font-semibold">{initial.id ? '编辑预订' : '新建预订'}</h2>
           <div className="grid gap-3">
             {field('title', '预订名称（必填）')}
             <div className="grid grid-cols-2 gap-3">
@@ -434,7 +434,7 @@ function BookingEditor({
             {field('remindAt', '抢票提醒（北京时间）', 'datetime-local')}
             {field('url', '预订链接', 'url')}
             {!validLink && (
-              <p role="alert" className="text-rose-700">
+              <p role="alert" className="text-danger">
                 请输入完整的 HTTP 或 HTTPS 链接
               </p>
             )}
@@ -469,7 +469,7 @@ function BookingEditor({
             <span>也可以直接粘贴截图</span>
           </div>
           {error && (
-            <p role="alert" className="text-rose-700">
+            <p role="alert" className="text-danger">
               {error}
             </p>
           )}
@@ -478,7 +478,7 @@ function BookingEditor({
             remove={(url) => update({ images: draft.images?.filter((image) => image !== url) })}
           />
           {canAutoRecord && (
-            <Checkbox className="flex items-center gap-2 rounded-2xl border border-accent/20 bg-accent/[0.06] px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
+            <Checkbox className="flex items-center gap-2 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
               isSelected={syncExpense}
               onChange={selected => setSyncExpense(selected)}
             >
@@ -660,25 +660,25 @@ export const BookingsView = ({
             )}
             <div className="text-xs text-[#5f6672]">
               预订总额（不含已取消）{' '}
-              <strong className="text-lg text-[#2C4A76]">¥{formatMoney(total)}</strong>
+              <strong className="text-lg text-[#16181d]">¥{formatMoney(total)}</strong>
             </div>
           </div>
           {syncMessage && (
-            <p role="status" className="w-full text-xs text-[#2C4A76] font-medium">
+            <p role="status" className="w-full text-xs text-accent-soft-foreground font-medium">
               {syncMessage}
             </p>
           )}
         </Surface>
         {reminders.length > 0 && (
           <Surface className="shadow-surface space-y-3 rounded-3xl p-4">
-            <h2 className="font-bold text-[#2C4A76]">行程待跟进预订 · {reminders.length}</h2>
+            <h2 className="font-semibold text-[#16181d]">行程待跟进预订 · {reminders.length}</h2>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {reminders.map((item) => {
                 const place = item.placeId && places.get(item.placeId);
                 return (
                   <div
                     key={item.id}
-                    className="flex min-w-0 flex-col gap-2 rounded-2xl border border-white/70 bg-white/45 p-3 wrap-anywhere"
+                    className="flex min-w-0 flex-col gap-2 rounded-xl bg-surface-secondary p-3 wrap-anywhere"
                   >
                     <strong>
                       {categories[item.category]} · {item.title}
@@ -739,7 +739,7 @@ export const BookingsView = ({
         )}
         <section className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-base font-bold">正式预订清单 · {visible.length}</h2>
+            <h2 className="mr-auto text-base font-semibold">正式预订清单 · {visible.length}</h2>
             <TripSelect
               aria-label="筛选预订状态"
               className="px-3 text-xs"
@@ -787,10 +787,10 @@ export const BookingsView = ({
                   className="shadow-surface flex min-w-0 flex-col gap-3 rounded-3xl p-5 wrap-anywhere"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-accent/10 px-2 py-1 text-xs text-[#2C4A76]">
+                    <span className="rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-soft-foreground">
                       {categories[item.category]}
                     </span>
-                    <h3 className="font-bold">{item.title}</h3>
+                    <h3 className="font-semibold">{item.title}</h3>
                     <Button variant="ghost" size="sm"
                       type="button"
                       aria-label={`切换为${statuses[current.next].label}`}
@@ -804,7 +804,7 @@ export const BookingsView = ({
                   </div>
                   {countdown && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border border-amber-300/50 bg-amber-100/70 px-2.5 py-1 text-xs font-semibold text-amber-900"
+                      <span className="rounded-full bg-amber-500/12 px-2.5 py-1 text-xs font-semibold text-amber-800"
                         title={`北京时间 ${item.remindAt?.replace('T', ' ')}`}>
                         {countdown}
                       </span>
@@ -851,7 +851,7 @@ export const BookingsView = ({
                       action="删除"
                       onConfirm={() => onSaveBookings(bookings.filter((b) => b.id !== item.id))}
                     >
-                      <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs text-rose-700">删除</Button>
+                      <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs">删除</Button>
                     </ConfirmAction>
                     {recorded.has(item.id) ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">

@@ -157,11 +157,11 @@ export function PublicSharePage({
     return (
       <div className="min-h-dvh w-screen flex items-center justify-center tripmap-ambient-bg p-4">
         <Surface className="shadow-surface max-w-md w-full rounded-3xl p-7 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-accent/12 border border-accent/20 text-accent-soft-foreground flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-accent/10 text-accent-soft-foreground flex items-center justify-center mx-auto">
             <AlertCircle className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-extrabold text-[#16181d]">
+            <h1 className="text-lg font-semibold text-[#16181d]">
               {notFound ? '分享链接不存在或已关闭' : '加载分享行程失败'}
             </h1>
             <p className="text-xs text-[#5f6672]">
@@ -210,7 +210,7 @@ export function PublicSharePage({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span
-                className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold text-white"
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold text-white"
                 style={{ backgroundColor: day.color || '#1977DA' }}
               >
                 Day {day.dayNumber}
@@ -227,7 +227,7 @@ export function PublicSharePage({
               </span>
             </div>
             {day.title && (
-              <h3 className="text-sm font-bold text-[#16181d] mt-1 leading-snug">
+              <h3 className="text-sm font-semibold text-[#16181d] mt-1 leading-snug">
                 {day.title}
               </h3>
             )}
@@ -238,7 +238,7 @@ export function PublicSharePage({
         </div>
 
         {(stayHotel || day.luggageNote) && (
-          <div className="rounded-xl bg-white/60 border border-white/80 px-3 py-2 text-[11.5px] text-[#363b45] space-y-1">
+          <div className="rounded-xl bg-surface-secondary px-3 py-2 text-[11.5px] text-[#363b45] space-y-1">
             {stayHotel && (
               <div className="flex items-center justify-between gap-2">
                 <button
@@ -284,10 +284,10 @@ export function PublicSharePage({
               return (
                 <div key={stop.id} className="space-y-1.5">
                   <div
-                    className={`rounded-2xl p-3 border transition ${
+                    className={`rounded-xl p-3 transition ${
                       isSelected
-                        ? 'bg-white/90 border-accent/60 ring-2 ring-accent/18'
-                        : 'bg-white/60 hover:bg-white/85 border-white/80'
+                        ? 'bg-white ring-[1.5px] ring-accent'
+                        : 'bg-surface-secondary hover:bg-surface-tertiary'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -297,7 +297,7 @@ export function PublicSharePage({
                         className="flex items-start gap-2 min-w-0 flex-1 text-left cursor-pointer"
                       >
                         <span
-                          className="w-5 h-5 rounded-full text-[11px] font-extrabold text-white flex items-center justify-center shrink-0 mt-0.5"
+                          className="w-5 h-5 rounded-full text-[11px] font-semibold text-white flex items-center justify-center shrink-0 mt-0.5"
                           style={{ backgroundColor: day.color || '#1977DA' }}
                         >
                           {idx + 1}
@@ -305,11 +305,11 @@ export function PublicSharePage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {stop.timeSlot && (
-                              <span className="text-[11px] font-bold text-accent-soft-foreground bg-accent/12 px-1.5 py-0.5 rounded-md">
+                              <span className="text-[11px] font-semibold text-accent-soft-foreground bg-accent/10 px-1.5 py-0.5 rounded-md">
                                 {stop.timeSlot}
                               </span>
                             )}
-                            <span className="text-sm font-bold text-[#16181d] break-words">
+                            <span className="text-sm font-semibold text-[#16181d] break-words">
                               {place.name}
                             </span>
                           </div>
@@ -333,7 +333,7 @@ export function PublicSharePage({
                         href={buildAmapNavUrl(place)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 hover:bg-white border border-slate-200/80 text-[11px] font-semibold text-accent-soft-foreground shrink-0 transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white shadow-xs text-[11px] font-semibold text-accent-soft-foreground shrink-0 transition"
                       >
                         <Navigation className="w-3 h-3" />
                         导航
@@ -347,13 +347,13 @@ export function PublicSharePage({
                     )}
 
                     {(place.bookingRequired || place.bookingNote) && (
-                      <p className="mt-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80 px-2.5 py-1.5 text-[11px] text-amber-900">
+                      <p className="mt-1.5 rounded-xl bg-amber-500/8 px-2.5 py-1.5 text-[11px] text-amber-800">
                         预约提醒：{place.bookingNote || '需提前预约'}
                       </p>
                     )}
 
                     {stop.stopMemo && (
-                      <p className="mt-1.5 text-[11.5px] text-[#363b45] bg-slate-100/75 rounded-xl px-2.5 py-1.5">
+                      <p className="mt-1.5 text-[11.5px] text-[#363b45] bg-white rounded-xl px-2.5 py-1.5">
                         {stop.stopMemo}
                       </p>
                     )}
@@ -383,7 +383,7 @@ export function PublicSharePage({
                             key={src}
                             type="button"
                             onClick={() => setPreviewImage(src)}
-                            className="shrink-0 rounded-xl overflow-hidden border border-white/80 cursor-pointer hover:opacity-90 transition"
+                            className="shrink-0 rounded-xl overflow-hidden cursor-pointer hover:opacity-90 transition"
                           >
                             <img
                               src={src}
@@ -418,13 +418,13 @@ export function PublicSharePage({
         )}
 
         {altText && (
-          <p className="text-[11px] text-[#5f6672] bg-slate-50/85 rounded-xl px-3 py-1.5 border border-slate-200/70">
+          <p className="text-[11px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-1.5">
             当天备选：{altText}
           </p>
         )}
 
         {day.dayNote && (
-          <div className="flex items-start gap-1.5 text-[11.5px] text-[#5f6672] bg-slate-50/85 rounded-xl px-3 py-2 border border-slate-200/70">
+          <div className="flex items-start gap-1.5 text-[11.5px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-2">
             <StickyNote className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#9aa1ad]" />
             <span className="whitespace-pre-wrap">{day.dayNote}</span>
           </div>
@@ -438,11 +438,11 @@ export function PublicSharePage({
     return (
       <div className="min-h-dvh w-full tripmap-ambient-bg safe-pb">
         <header className="sticky top-0 z-30 safe-pt px-3 pt-2.5 pb-2">
-          <Surface className="shadow-surface rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="tm-glass rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <img src="/tripmap.svg" alt="TripMap" className="w-5 h-5 rounded-md shrink-0" />
-                <h1 className="text-sm font-extrabold text-[#16181d] truncate">
+                <h1 className="text-sm font-semibold text-[#16181d] truncate">
                   {trip.name}
                 </h1>
               </div>
@@ -469,7 +469,7 @@ export function PublicSharePage({
                 </Button>
               )}
             </div>
-          </Surface>
+          </div>
         </header>
 
         <div className="px-3 space-y-3 pb-8">
@@ -477,10 +477,10 @@ export function PublicSharePage({
             <button
               type="button"
               onClick={() => setFocusedDayId('all')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition border ${
                 focusedDayId === 'all'
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'bg-white/70 text-[#363b45] border border-white/80'
+                  ? 'bg-[#16181d] text-white border-[#16181d]'
+                  : 'bg-white text-[#363b45] border-[#eceef2]'
               }`}
             >
               全部 ({trip.days.length}天)
@@ -490,10 +490,10 @@ export function PublicSharePage({
                 key={d.id}
                 type="button"
                 onClick={() => setFocusedDayId(d.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition flex items-center gap-1.5 border ${
                   focusedDayId === d.id
-                    ? 'bg-[#16181d] text-white shadow-xs'
-                    : 'bg-white/70 text-[#363b45] border border-white/80'
+                    ? 'bg-[#16181d] text-white border-[#16181d]'
+                    : 'bg-white text-[#363b45] border-[#eceef2]'
                 }`}
               >
                 <span
@@ -505,7 +505,7 @@ export function PublicSharePage({
             ))}
           </div>
 
-          <div className="h-[36vh] min-h-[240px] rounded-3xl overflow-hidden border border-white/80 shadow-surface tripmap-readonly-map">
+          <div className="h-[36vh] min-h-[240px] rounded-3xl overflow-hidden border border-[#eceef2] shadow-surface tripmap-readonly-map">
             <TripMapCanvas
               trip={trip}
               focusedDayId={focusedDayId}
@@ -612,14 +612,14 @@ export function PublicSharePage({
 
       {/* Floating left itinerary stream */}
       <aside className="pointer-events-none absolute top-[84px] left-3 bottom-3 w-[380px] z-20 flex flex-col gap-2.5">
-        <Surface className="pointer-events-auto shadow-surface rounded-2xl p-2 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+        <div className="pointer-events-auto tm-glass rounded-2xl p-2 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
           <button
             type="button"
             onClick={() => setFocusedDayId('all')}
-            className={`px-2.5 py-1 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
               focusedDayId === 'all'
-                ? 'bg-accent text-white'
-                : 'text-[#5f6672] hover:bg-white/70'
+                ? 'bg-[#16181d] text-white'
+                : 'text-[#5f6672] hover:bg-[#16181d]/5'
             }`}
           >
             全部
@@ -629,10 +629,10 @@ export function PublicSharePage({
               key={d.id}
               type="button"
               onClick={() => setFocusedDayId(d.id)}
-              className={`px-2.5 py-1 rounded-xl text-xs font-bold shrink-0 transition flex items-center gap-1.5 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-xl text-xs font-semibold shrink-0 transition flex items-center gap-1.5 cursor-pointer ${
                 focusedDayId === d.id
                   ? 'bg-[#16181d] text-white'
-                  : 'text-[#5f6672] hover:bg-white/70'
+                  : 'text-[#5f6672] hover:bg-[#16181d]/5'
               }`}
             >
               <span
@@ -642,7 +642,7 @@ export function PublicSharePage({
               D{d.dayNumber}
             </button>
           ))}
-        </Surface>
+        </div>
 
         <div className="pointer-events-auto flex-1 overflow-y-auto pr-0.5 space-y-3">
           {visibleDays.map(renderDayCard)}

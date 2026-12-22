@@ -66,7 +66,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
   return (
     <Modal title="路线预览" onDismiss={onClose} className="max-w-[960px] max-h-[90dvh] overflow-auto p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-sm">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto font-bold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
+        <h2 className="mr-auto font-semibold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
         <TripSelect aria-label="选择日期" value={dayId}
           disabled={loading} onValueChange={(nextValue) => {
             setDayId(nextValue);
@@ -75,7 +75,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
           }}>
           {trip.days.map(d => <Option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</Option>)}
         </TripSelect>
-        {!selected && <Button variant="ghost" size="sm" type="button" className="bg-accent px-4 py-2 text-white min-w-0"
+        {!selected && <Button variant="ghost" size="sm" type="button" className="bg-accent hover:bg-accent-hover px-4 py-2 text-white min-w-0"
           isDisabled={loading} onPress={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</Button>}
         <Button variant="ghost" size="sm" type="button" className="px-2 py-2 min-w-0" onPress={onClose}>取消</Button>
       </div>
@@ -89,7 +89,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
             {options.map((option, i) => (
               <Button variant="ghost" size="sm" type="button" key={option.label} aria-pressed={index === i}
                 onPress={() => { setIndex(i); setOriginal(false); }}
-                className="block w-full text-left bg-white p-3 aria-pressed:border-blue-500 aria-pressed:bg-blue-50 min-w-0">
+                className="block w-full text-left bg-surface-secondary p-3 aria-pressed:bg-accent/10 aria-pressed:text-accent-soft-foreground min-w-0">
                 <strong>{option.label}</strong>
                 <span className="block mt-1 text-xs leading-5">
                   {place ? <>通勤 {signed(option.delta)} · 停留 {signed(place.visitMinutes)} · 共 {signed(option.delta + place.visitMinutes)}</>
@@ -102,10 +102,10 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
               {scheduleWarnings(selected.day, places).join('\n')}
             </p>
             <Button variant="ghost" size="sm" type="button" onPress={() => onApply(selected.day)}
-              className="bg-accent px-4 py-2 font-semibold text-white min-w-0">{place ? '确认插入' : '应用优化'}</Button>
+              className="bg-accent hover:bg-accent-hover px-4 py-2 font-semibold text-white min-w-0">{place ? '确认插入' : '应用优化'}</Button>
           </div>
           <div>
-            <Button variant="ghost" size="sm" type="button" className="mb-2 text-xs text-blue-800" onPress={() => setOriginal(!original)}>
+            <Button variant="ghost" size="sm" type="button" className="mb-2 text-xs text-accent-soft-foreground" onPress={() => setOriginal(!original)}>
               当前为{original ? '原路线' : '建议路线'} · 切换对比
             </Button>
             <div className="h-[45vh] min-h-72 overflow-hidden rounded-2xl">

@@ -10,6 +10,7 @@ import {
   ExternalLink,
   ImagePlus,
   MapPin,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
@@ -113,19 +114,19 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
       onDismiss={onClose} onPaste={handlePaste}
       className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
     >
-        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 text-accent flex items-center justify-center">
+            <span className="w-8 h-8 rounded-xl bg-surface-secondary text-accent flex items-center justify-center">
               <CategoryIcon category={draft.category} className="w-4 h-4" />
             </span>
-            <h2 className="text-base font-bold text-[#16181d]">
+            <h2 className="text-base font-semibold text-[#16181d]">
               {isNew ? '添加地图标点详情' : '编辑地点攻略卡片'}
             </h2>
           </div>
           <Button variant="ghost" isIconOnly size="sm"
             aria-label="关闭"
             onPress={onClose}
-            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
+            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -168,7 +169,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               >
                 {Object.entries(CATEGORY_META).map(([k, v]) => (
                   <Option key={k} value={k}>
-                    {v.emoji} {v.label}
+                    {v.label}
                   </Option>
                 ))}
               </TripSelect>
@@ -185,8 +186,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 }
                 className="w-full px-2.5 text-sm"
               >
-                <Option value="confirmed">⭐ 必去 / 已定</Option>
-                <Option value="candidate">🤔 备选待定</Option>
+                <Option value="confirmed">必去 / 已定</Option>
+                <Option value="candidate">备选待定</Option>
               </TripSelect>
             </div>
           </div>
@@ -207,9 +208,12 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
 
           {/* Hotel Radius Circles if category === hotel */}
           {draft.category === 'hotel' && (
-            <div className="bg-violet-50 border border-violet-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs text-violet-900">
-                <span className="font-bold">🎯 酒店距离参考圈：</span>
+            <div className="bg-surface-secondary rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-[#363b45]">
+                <span className="font-semibold text-[#16181d] inline-flex items-center gap-1 align-middle">
+                  <Target className="w-3.5 h-3.5 text-violet-600" />
+                  酒店距离参考圈：
+                </span>
                 在地图上以此酒店为中心画同心圆，直观对比离哪片景点最近
               </div>
               <div className="flex gap-1.5">
@@ -220,10 +224,10 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       key={km}
                       type="button"
                       onPress={() => toggleRadius(km)}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
                         active
-                          ? 'bg-violet-600 text-white border-violet-600'
-                          : 'bg-white text-violet-700 border-violet-300 hover:bg-violet-100'
+                          ? 'bg-[#16181d] text-white border-[#16181d]'
+                          : 'bg-white text-[#363b45] border-[#e2e5eb] hover:bg-surface-secondary'
                       }`}
                     >
                       {km} km 圈
@@ -261,9 +265,9 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       key={p.mins}
                       type="button"
                       onPress={() => setDraft({ ...draft, visitMinutes: p.mins })}
-                      className={`px-2 py-1 text-xs rounded-md border transition cursor-pointer ${
+                      className={`px-2 py-1 text-xs rounded-full border transition cursor-pointer ${
                         draft.visitMinutes === p.mins
-                          ? 'bg-orange-100 border-orange-400 text-orange-800 font-semibold'
+                          ? 'bg-[#16181d] border-[#16181d] text-white font-semibold'
                           : 'bg-[#f7f8fa] border-[#eceef2] text-[#5f6672] hover:bg-[#f1f3f6]'
                       }`}
                     >
@@ -308,7 +312,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           </div>
 
           {/* Reservation Reminder */}
-          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2">
+          <div className="bg-amber-500/8 rounded-xl p-3 space-y-2">
             <Checkbox className="flex items-center gap-2 cursor-pointer"
               isSelected={draft.bookingRequired}
               onChange={selected =>
@@ -317,8 +321,8 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             >
               <Checkbox.Content>
                 <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                <span className="text-xs font-bold text-amber-900 flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5 text-orange-600" />
+                <span className="text-xs font-semibold text-amber-900 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
                 需要提前预约抢票 / 预订提醒（会在行程单顶部高亮汇总！）
               </span>
               </Checkbox.Content>
@@ -363,7 +367,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                   href={draft.sourceUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 text-xs bg-rose-50 text-rose-600 rounded-lg border border-rose-200 inline-flex items-center gap-1 hover:bg-rose-100"
+                  className="px-3 py-1.5 text-xs bg-white text-[#363b45] rounded-lg border border-[#e2e5eb] inline-flex items-center gap-1 hover:bg-surface-secondary"
                 >
                   打开原帖 <ExternalLink className="w-3 h-3" />
                 </a>
@@ -426,7 +430,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-[#f7f8fa] border-t border-[#eceef2] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] shrink-0">
           {!isNew && onDelete ? (
             <Button variant="danger-soft" size="sm"
               type="button"
@@ -446,7 +450,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onClose}
-              className="px-4 py-2 text-sm text-[#363b45] hover:bg-white/70 min-w-0"
+              className="px-4 py-2 text-sm text-[#363b45] hover:bg-surface-secondary min-w-0"
             >
               取消
             </Button>

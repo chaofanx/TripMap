@@ -37,7 +37,7 @@ export function PlanDrag({ children, onMove }: {
       }}>
       {children}
       <DragOverlay zIndex={2000} dropAnimation={null}>
-        {label && <div className="w-max rounded-xl border bg-white p-3 text-sm shadow-xl">{label}</div>}
+        {label && <div className="tm-glass w-max rounded-xl p-3 text-sm">{label}</div>}
       </DragOverlay>
     </DndContext>
   );
@@ -79,7 +79,7 @@ export function StopRow({ id, dayId, index, label, children }: Target & { id: st
   } });
   return <div ref={drag.setNodeRef} onPointerDown={e => startMouseDrag(e, drag.listeners)}
     style={{ transform: CSS.Translate.toString(drag.transform), transition: drag.transition }}
-    className={drag.isDragging ? 'opacity-35' : drag.isOver ? 'border-t-2 border-blue-500' : ''}>
+    className={drag.isDragging ? 'opacity-35' : drag.isOver ? 'border-t-2 border-accent' : ''}>
     <Handle.Provider value={grip(label, drag)}>{children}</Handle.Provider>
   </div>;
 }
@@ -89,7 +89,7 @@ export function DayList({ dayId, stops, children }: { dayId: string; stops: { id
   return <SortableContext items={stops.map(stop => stopKey(stop.id))} strategy={verticalListSortingStrategy}>
     <div className="px-3 pt-3 space-y-1 min-h-[84px]">
       {stops.length > 0 && children}
-      <div ref={setNodeRef} className={isOver ? 'min-h-5 rounded-lg bg-blue-100 ring-1 ring-blue-500' : 'min-h-5'}>
+      <div ref={setNodeRef} className={isOver ? 'min-h-5 rounded-lg bg-accent/10 ring-1 ring-accent/40' : 'min-h-5'}>
         {!stops.length && children}
       </div>
     </div>

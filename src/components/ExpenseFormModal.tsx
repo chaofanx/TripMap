@@ -41,6 +41,8 @@ import { splitAmountByShares, splitAmountEqually, toCents } from '@/utils/expens
 import { parseExpenseReceipt } from '../services/llmService';
 import { compressImageForLlm } from '../utils/imageCompress';
 
+const chipActive = 'border-transparent bg-[#16181d] text-white hover:bg-[#16181d]/90';
+
 interface SplitDraft {
   payer?: string;
   mode: ExpenseSplitMode;
@@ -141,17 +143,19 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
     onChange({ shares: { ...draft.shares, [id]: value } });
 
   return (
-    <section className="space-y-2.5 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-[#363b45]">
+    <section className="space-y-2.5 rounded-xl bg-surface-secondary p-3 text-xs text-[#363b45]">
       <h2 className="font-semibold">付款人与分摊</h2>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[#5f6672]">付款人</span>
         {legacy && (
-          <Button type="button" aria-pressed={!paidBy} variant={!paidBy ? 'primary' : 'secondary'} size="sm"
+          <Button type="button" aria-pressed={!paidBy} variant="secondary" size="sm"
+            className={!paidBy ? chipActive : undefined}
             onPress={() => onChange({ payer: '' })}>不指定</Button>
         )}
         {members.map(({ id, name, color, userId }) => (
           <Button key={id} type="button" aria-pressed={paidBy === id}
-            variant={paidBy === id ? 'primary' : 'secondary'} size="sm" onPress={() => onChange({ payer: id })}>
+            variant="secondary" size="sm" className={paidBy === id ? chipActive : undefined}
+            onPress={() => onChange({ payer: id })}>
             <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
             <span className="max-w-28 truncate">{name}</span>
             {currentUserId && userId === currentUserId && (
@@ -164,11 +168,13 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
         <p className="text-[11px] text-[#5f6672]">未指定付款人的账单不计入智能分账。</p>
       ) : (
         <>
-          <fieldset className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1 text-[11px]">
+          <fieldset className="tripmap-seg-track grid grid-cols-2 min-[420px]:grid-cols-4 gap-0.5 text-[11px]">
             <legend className="sr-only">分摊方式</legend>
             {(Object.keys(SPLIT_MODE_LABELS) as ExpenseSplitMode[]).map((value) => (
               <Button type="button" key={value} aria-pressed={mode === value}
-                variant={mode === value ? 'primary' : 'secondary'} size="sm" className="w-full min-w-0 px-2 text-[11px]" onPress={() => onChange({ mode: value })}>
+                variant="ghost" size="sm"
+                className={`h-7 w-full min-w-0 rounded-[9px] px-2 text-[11px] ${mode === value ? 'tripmap-seg-active' : 'font-medium text-[#5f6672] hover:text-[#16181d]'}`}
+                onPress={() => onChange({ mode: value })}>
                 {SPLIT_MODE_LABELS[value]}
               </Button>
             ))}
@@ -179,7 +185,8 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
               {members.map(({ id, name }) => {
                 const selected = mode === 'equal' ? participants.includes(id) : beneficiary === id;
                 return (
-                  <Button type="button" key={id} aria-pressed={selected} variant={selected ? 'primary' : 'secondary'} size="sm"
+                  <Button type="button" key={id} aria-pressed={selected} variant="secondary" size="sm"
+                    className={selected ? chipActive : undefined}
                     onPress={() => onChange(mode === 'personal'
                       ? { beneficiary: id === paidBy ? undefined : id }
                       : { participants: selected ? participants.filter((p) => p !== id) : [...participants, id] })}>
@@ -228,7 +235,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
               })}
             </div>
           )}
-          <p aria-live="polite" className={error ? 'text-rose-600' : 'text-emerald-700'}>
+          <p aria-live="polite" className={error ? 'text-danger' : 'text-emerald-700'}>
             {error || (mode === 'exact' && '金额已分配完毕')}
           </p>
         </>
@@ -546,7 +553,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
           </div>
 
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-900/[0.08] shrink-0">
             <div className="flex items-center gap-2.5">
               <span
                 className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
@@ -564,7 +571,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               <div>
                 <h1
                   id={titleId}
-                  className="text-base font-bold text-[#16181d] leading-tight"
+                  className="text-base font-semibold text-[#16181d] leading-tight"
                 >
                   {isEditing ? '编辑账单' : '记一笔'}
                 </h1>
@@ -579,7 +586,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               onPress={onClose}
               isDisabled={saving}
               aria-label="关闭记账窗口"
-              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
+              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -592,7 +599,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
           >
             <div inert={saving || reading} className="p-5 space-y-4 overflow-y-auto flex-1">
               {llmConfigured && (
-                <div className="flex items-center gap-2 rounded-2xl bg-white/45 border border-white/80 p-2 backdrop-blur-md">
+                <div className="flex items-center gap-2 rounded-xl bg-surface-secondary p-2">
                   <input hidden type="file" ref={receiptInput} accept="image/*" onChange={event => {
                     const file = event.target.files?.[0];
                     if (file) void readReceipt(file);
@@ -613,7 +620,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 >
                   支出金额
                 </label>
-                <div className="flex items-center gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-2xl bg-field border border-[var(--field-border)] shadow-field focus-within:bg-white/80 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgba(25,119,218,0.14)] transition">
+                <div className="flex items-center gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-field border border-[var(--field-border)] shadow-field focus-within:bg-white focus-within:border-accent/50 focus-within:ring-3 focus-within:ring-accent/15 transition">
                   <CurrencySelect compact label="支出币种" value={currency} onChange={code => {
                     setCurrency(code);
                     setRateError(false);
@@ -632,7 +639,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   />
                 </div>
                 {currency !== settlement && (
-                  <div className="space-y-2 rounded-2xl border border-white/70 bg-white/35 p-3 text-xs text-[#5f6672]">
+                  <div className="space-y-2 rounded-xl bg-surface-secondary p-3 text-xs text-[#5f6672]">
                     <div aria-live="polite">
                       {needsRate ? rateError ? (
                         <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
@@ -655,7 +662,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           </Button>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 rounded-xl bg-white/75 px-3 py-1.5 border border-white/80 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_rgba(25,119,218,0.14)] transition">
+                      <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 border border-transparent focus-within:border-accent/50 focus-within:ring-3 focus-within:ring-accent/15 transition">
                         <span className="text-xs font-semibold text-[#5f6672] select-none shrink-0">
                           {unit(settlement).trim()}
                         </span>
@@ -685,7 +692,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                             当前保留原实付锁定 {unit(expense.settled.currency)}{expense.settled.amount.toFixed(2)}；填写将改按 {settlement} 锁定
                           </span>
                           <Button variant="ghost" size="sm" type="button"
-                            className="h-auto px-1.5 py-0.5 text-[11px] text-rose-600"
+                            className="h-auto px-1.5 py-0.5 text-[11px] text-danger"
                             onPress={() => setPreserveForeignLock(false)}>
                             解除锁定
                           </Button>
@@ -715,10 +722,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                             setCustomIcon('');
                           }
                         }}
-                        className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
+                        className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                           selected
-                            ? 'shadow-sm'
-                            : 'bg-white/45 border-white/70 text-[#5f6672] hover:bg-white/70'
+                            ? ''
+                            : 'bg-surface-secondary border-transparent text-[#5f6672] hover:bg-surface-tertiary'
                         }`}
                         style={
                           selected
@@ -735,7 +742,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           style={{
                             backgroundColor: selected
                               ? cat.color
-                              : 'rgba(255,255,255,0.75)',
+                              : '#ffffff',
                             color: selected ? '#ffffff' : cat.color,
                           }}
                         >
@@ -758,7 +765,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
               {/* Custom Emoji Picker for 'other' category */}
               {category === 'other' && (
-                <div className="space-y-1.5 bg-white/35 border border-white/65 rounded-2xl p-3">
+                <div className="space-y-1.5 bg-surface-secondary rounded-xl p-3">
                   <div className="flex items-center justify-between text-[11px] text-[#5f6672] font-medium">
                     <span>可选自定义图标（仅「其他」分类）</span>
                     {customIcon && (
@@ -781,8 +788,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           onPress={() => setCustomIcon(active ? '' : emoji)}
                           className={`w-full min-w-0 h-8 px-0 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
                             active
-                              ? 'bg-accent/16 text-accent scale-105'
-                              : 'bg-white/55 hover:bg-white/85 border border-white/70'
+                              ? 'bg-white shadow-xs ring-1 ring-accent/40'
+                              : 'hover:bg-white'
                           }`}
                         >
                           {emoji}
@@ -812,14 +819,14 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   <Button
                     type="button"
                     onPress={() => handleDateChange(todayStr)}
-                    variant={date === todayStr ? 'primary' : 'secondary'} size="sm" className="text-xs"
+                    variant="secondary" size="sm" className={`text-xs ${date === todayStr ? chipActive : ''}`}
                   >
                     今天
                   </Button>
                   <Button
                     type="button"
                     onPress={() => handleDateChange(yesterdayStr)}
-                    variant={date === yesterdayStr ? 'primary' : 'secondary'} size="sm" className="text-xs"
+                    variant="secondary" size="sm" className={`text-xs ${date === yesterdayStr ? chipActive : ''}`}
                   >
                     昨天
                   </Button>
@@ -829,7 +836,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                       <Button
                         type="button"
                         onPress={() => handleDateChange(firstTripDate)}
-                        variant={date === firstTripDate ? 'primary' : 'secondary'} size="sm" className="text-xs"
+                        variant="secondary" size="sm" className={`text-xs ${date === firstTripDate ? chipActive : ''}`}
                       >
                         出发日 ({firstTripDate.slice(5)})
                       </Button>
@@ -934,7 +941,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               {isEditing && expense && (
                 <div className="pt-2 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
                   <span
-                    className={`text-xs font-medium text-rose-600 transition-opacity ${
+                    className={`text-xs font-medium text-danger transition-opacity ${
                       confirmingDelete ? 'opacity-100' : 'opacity-0 select-none'
                     }`}
                     aria-hidden={!confirmingDelete}
@@ -944,10 +951,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   <div className="flex items-center gap-2 shrink-0">
                     {confirmingDelete ? (
                       <>
-                        <Button variant="ghost" size="sm"
+                        <Button variant="danger" size="sm"
                           type="button"
                           onPress={() => void commit(null)}
-                          className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold min-w-0"
+                          className="px-3 py-1.5 text-xs font-semibold min-w-0"
                         >
                           确认删除
                         </Button>
@@ -963,7 +970,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                       <Button variant="danger-soft" size="sm"
                         type="button"
                         onPress={() => setConfirmingDelete(true)}
-                        className="px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 inline-flex items-center gap-1 min-w-0"
+                        className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 min-w-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         删除此账单
@@ -975,8 +982,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
             </div>
 
             {/* Footer Actions */}
-            {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-rose-600 font-medium">{errorMsg}</p>}
-            <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-white/35 border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0">
+            {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-danger font-medium">{errorMsg}</p>}
+            <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0">
               <Button variant="secondary" size="sm"
                 type="button"
                 isDisabled={saving}

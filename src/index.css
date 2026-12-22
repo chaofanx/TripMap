@@ -25,16 +25,6 @@
     --accent-soft-hover: color-mix(in oklab, var(--accent) 17%, white);
     --focus: var(--accent);
 
-    /* Fusion Travel Accents */
-    --brand-coral: #ff5b36;
-    --brand-coral-soft: rgba(255, 91, 54, 0.11);
-    --brand-teal: #12b5a6;
-    --brand-violet: #9b5cf6;
-    --brand-sun: #f59e0b;
-    --brand-gradient: linear-gradient(135deg, #1a6dff 0%, #3b82f6 52%, #12b5a6 100%);
-    --brand-ai-gradient: linear-gradient(135deg, #1a6dff 0%, #ff5b36 100%);
-    --brand-nav-active: #16181d;
-
     /* Semantic Status Colors */
     --success: #12a150;
     --success-foreground: #ffffff;
@@ -66,9 +56,10 @@
     --surface-tertiary-foreground: var(--foreground);
     --surface-hover: #ffffff;
 
-    --overlay: #ffffff;
+    /* Overlays (modal / popover / select) are frosted glass, see .modal__dialog below */
+    --overlay: rgba(255, 255, 255, 0.84);
     --overlay-foreground: var(--foreground);
-    --backdrop: rgba(16, 24, 40, 0.34);
+    --backdrop: rgba(16, 24, 40, 0.22);
 
     /* Controls & Form Fields */
     --default: #ffffff;
@@ -100,46 +91,71 @@
 
     --glass-rim: rgba(16, 24, 40, 0.06);
     --surface-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.04),
-      0 10px 30px -12px rgba(16, 24, 40, 0.12);
+      0 1px 2px rgba(16, 24, 40, 0.035),
+      0 6px 20px -12px rgba(16, 24, 40, 0.1);
     --overlay-shadow:
       0 1px 2px rgba(16, 24, 40, 0.05),
-      0 20px 50px -16px rgba(16, 24, 40, 0.22);
-    --field-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.03);
+      0 24px 56px -20px rgba(16, 24, 40, 0.26);
+    --field-shadow: none;
+
+    /*
+     * Material system (three layers, nothing else):
+     *   1. Canvas  – flat --background, no color blobs.
+     *   2. Content – solid white cards (.tripmap-card / HeroUI .surface); nested blocks use
+     *                bg-surface-secondary fills, never translucent white + blur.
+     *   3. Glass   – chrome floating above content or the map (.tm-glass) and overlays
+     *                (modal / popover). One blur recipe, two densities.
+     */
+    --glass-filter: blur(24px) saturate(180%);
+    --glass-bg: rgba(255, 255, 255, 0.72);
+    --glass-bg-thick: rgba(255, 255, 255, 0.84);
+    --glass-border: rgba(16, 24, 40, 0.07);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    --glass-shadow:
+      0 1px 2px rgba(16, 24, 40, 0.04),
+      0 12px 32px -16px rgba(16, 24, 40, 0.2);
   }
 }
 
 @layer components {
-  /* Crisp elevated white card surface */
+  /* Layer 2: solid white content card */
   .surface:not(.surface--transparent) {
     border: 1px solid var(--glass-rim);
     box-shadow: var(--surface-shadow);
   }
 
-  /* Fusion Frosted Top Navigation Bar */
-  .tripmap-topbar {
-    background: rgba(255, 255, 255, 0.88);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    backdrop-filter: blur(20px) saturate(160%);
-    border-bottom: 1px solid rgba(16, 24, 40, 0.06);
-  }
-
-  /* Pure white floating map panels with refined Fusion shadow */
-  .tripmap-map-float {
-    --surface: #ffffff;
-    background: #ffffff;
-    border: 1px solid rgba(16, 24, 40, 0.06);
-    box-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.05),
-      0 16px 44px -14px rgba(16, 24, 40, 0.22);
-  }
-
+  /* Layer 3: the single glass recipe for chrome over content or the map */
+  .tm-glass,
+  .tripmap-map-float,
   .tripmap-map-pill {
-    background: rgba(255, 255, 255, 0.92);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--glass-shadow);
+  }
+
+  /* Panels carrying dense content over the map read better slightly thicker */
+  .tripmap-map-float {
+    /* Nested HeroUI surfaces inside a glass panel read as a lighter frosted tier */
+    --surface: rgba(255, 255, 255, 0.62);
+    background: var(--glass-bg-thick);
+  }
+
+  /* Frosted chips sitting on photos / covers */
+  .tm-glass-media {
+    background: rgba(255, 255, 255, 0.16);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     backdrop-filter: blur(16px) saturate(160%);
-    border: 1px solid rgba(16, 24, 40, 0.06);
-    box-shadow: 0 4px 16px -4px rgba(16, 24, 40, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
+
+  .tripmap-topbar {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border-bottom: 1px solid var(--glass-border);
   }
 
   .modal__dialog,
@@ -149,32 +165,35 @@
   .select__popover,
   .combo-box__popover,
   .toast {
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid var(--glass-rim);
-    box-shadow: var(--overlay-shadow);
+    background-color: var(--glass-bg-thick);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-highlight), var(--overlay-shadow);
   }
 
-  /* Fusion Card Elevation & Hover */
+  .modal__backdrop--blur {
+    -webkit-backdrop-filter: blur(8px) saturate(120%);
+    backdrop-filter: blur(8px) saturate(120%);
+  }
+
   .tripmap-card {
     background: #ffffff;
-    border-radius: 22px;
-    border: 1px solid rgba(16, 24, 40, 0.05);
-    box-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.04),
-      0 10px 30px -12px rgba(16, 24, 40, 0.12);
-    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 240ms ease;
+    border-radius: 20px;
+    border: 1px solid rgba(16, 24, 40, 0.06);
+    box-shadow: var(--surface-shadow);
+    transition: box-shadow 200ms ease, border-color 200ms ease;
   }
   .tripmap-card-interactive:hover {
-    transform: translateY(-2px);
+    border-color: rgba(16, 24, 40, 0.1);
     box-shadow:
-      0 2px 4px rgba(16, 24, 40, 0.05),
-      0 18px 40px -14px rgba(16, 24, 40, 0.18);
+      0 1px 2px rgba(16, 24, 40, 0.04),
+      0 12px 28px -14px rgba(16, 24, 40, 0.16);
   }
 
   /* Segmented Control Track & Active Pill */
   .tripmap-seg-track {
-    background: #f1f3f6;
+    background: rgba(16, 24, 40, 0.05);
     border-radius: 12px;
     padding: 3px;
   }
@@ -182,53 +201,47 @@
     background: #ffffff !important;
     color: #16181d !important;
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 0 0 0.5px rgba(16, 24, 40, 0.04);
   }
 
-  /* Unified TripMap Buttons */
+  /* Buttons are flat: color carries emphasis, never a colored glow */
   .button--primary {
-    box-shadow: 0 4px 14px -4px rgba(26, 109, 255, 0.42);
+    box-shadow: none;
   }
 
-  /* Signature Apple/Fusion Dark Pill CTA */
+  /* Dark pill: the one high-emphasis CTA per bar */
   .tripmap-dark-pill {
     background: #16181d !important;
     color: #ffffff !important;
     border: none !important;
     border-radius: 9999px !important;
-    box-shadow: 0 4px 14px -4px rgba(22, 24, 29, 0.35);
+    box-shadow: none;
   }
   .tripmap-dark-pill:hover {
     background: #272b34 !important;
   }
 
-  /* Signature Fusion Gradient-Bordered AI Pill */
+  /* AI entry: neutral pill, the sparkle icon carries the accent */
   .tripmap-ai-pill {
     color: #16181d !important;
-    border: 1.5px solid transparent !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e5eb !important;
     border-radius: 9999px !important;
-    background:
-      linear-gradient(#ffffff, #ffffff) padding-box,
-      linear-gradient(135deg, #1a6dff, #ff5b36) border-box !important;
-    box-shadow: 0 2px 10px -4px rgba(26, 109, 255, 0.24);
+    box-shadow: none;
   }
   .tripmap-ai-pill:hover {
-    background:
-      linear-gradient(#f9fbff, #fff9f7) padding-box,
-      linear-gradient(135deg, #1a6dff, #ff5b36) border-box !important;
-    box-shadow: 0 4px 14px -4px rgba(255, 91, 54, 0.32);
+    background: #f7f8fa !important;
   }
 
-  /* Solid Gradient AI CTA (for modals / prominent actions) */
+  /* AI action inside panels: soft accent tint instead of a gradient block */
   .tripmap-ai-btn {
-    background: var(--brand-ai-gradient) !important;
-    color: #ffffff !important;
+    background: var(--accent-soft) !important;
+    color: var(--accent-soft-foreground) !important;
     border: none !important;
-    box-shadow: 0 4px 16px -4px rgba(255, 91, 54, 0.4);
+    box-shadow: none;
   }
   .tripmap-ai-btn:hover {
-    filter: brightness(0.96);
-    box-shadow: 0 6px 20px -4px rgba(255, 91, 54, 0.48);
+    background: var(--accent-soft-hover) !important;
   }
 
   .tripmap-nav-pill-active {
@@ -308,11 +321,13 @@ body {
   border: 1px solid rgba(16, 24, 40, 0.06) !important;
   border-radius: 14px !important;
   overflow: hidden;
-  box-shadow: 0 4px 16px -4px rgba(16, 24, 40, 0.18) !important;
-  background: #ffffff !important;
+  box-shadow: var(--glass-highlight), var(--glass-shadow) !important;
+  background: var(--glass-bg) !important;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .leaflet-control-zoom a {
-  background: #ffffff !important;
+  background: transparent !important;
   color: #16181d !important;
   border-bottom-color: #eceef2 !important;
   width: 38px !important;
@@ -322,26 +337,13 @@ body {
   transition: background-color 180ms ease, color 180ms ease;
 }
 .leaflet-control-zoom a:hover {
-  background: #f7f8fa !important;
+  background: rgba(16, 24, 40, 0.04) !important;
   color: #1a6dff !important;
 }
 
-/* Clean luminous Fusion backdrop */
+/* Layer 1 canvas: flat neutral, no color blobs */
 .tripmap-ambient-bg {
   background-color: #f7f8fa;
-  background-image:
-    radial-gradient(50% 42% at 6% 0%, rgba(26, 109, 255, 0.045) 0%, rgba(26, 109, 255, 0) 70%),
-    radial-gradient(45% 38% at 96% 4%, rgba(255, 91, 54, 0.04) 0%, rgba(255, 91, 54, 0) 68%),
-    linear-gradient(180deg, #fafbfd 0%, #f7f8fa 50%, #f5f7fa 100%);
-  background-attachment: fixed;
-}
-@media (max-width: 767px) {
-  .tripmap-ambient-bg {
-    background-attachment: scroll;
-    background-image:
-      radial-gradient(75% 28% at 15% 0%, rgba(26, 109, 255, 0.04) 0%, rgba(26, 109, 255, 0) 70%),
-      linear-gradient(180deg, #fafbfd 0%, #f7f8fa 100%);
-  }
 }
 
 /* Custom thin scrollbars */

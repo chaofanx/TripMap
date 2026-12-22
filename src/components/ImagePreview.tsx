@@ -14,7 +14,7 @@ export function ImagePreview({ src, onDismiss }: { src: string; onDismiss: () =>
       <Button variant="ghost" isIconOnly size="sm"
         type="button"
         onPress={onDismiss}
-        className="absolute top-[calc(1rem+env(safe-area-inset-top,0px))] right-4 size-10 bg-white/15 text-white flex items-center justify-center min-w-0"
+        className="absolute top-[calc(1rem+env(safe-area-inset-top,0px))] right-4 size-10 tm-glass-media rounded-full flex items-center justify-center min-w-0"
         aria-label="关闭大图"
       >
         <X className="size-5" />

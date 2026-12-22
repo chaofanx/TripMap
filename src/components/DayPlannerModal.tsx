@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, Surface } from '@heroui/react';
+import { Button, Checkbox, Input } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { WeatherBadge } from './WeatherBadge';
@@ -12,9 +12,11 @@ import {
   CheckCircle2,
   Clock,
   KeyRound,
+  Lightbulb,
   Loader2,
   Lock,
   Maximize2,
+  MessageCircle,
   MessageCircleQuestion,
   Minimize2,
   Plus,
@@ -36,6 +38,7 @@ import type {
 } from '../types/trip';
 import { DEFAULT_PLAN_PREFS, getStopMinutes } from '../types/trip';
 import { CATEGORY_META, TRANSPORT_META } from '../constants/ui';
+import { CategoryIcon, TransportIcon } from '@/components/icons/TripIcons';
 import {
   calcStraightDistanceMeters,
   estimateFallbackSegment,
@@ -708,15 +711,13 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
     return (
       <div className="fixed z-[1400] bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[336px] pointer-events-none">
-        <Surface
-          className={`pointer-events-auto rounded-2xl p-3 shadow-[0_12px_32px_rgba(15,23,42,0.16)] border transition-all ${
+        <div
+          className={`tm-glass pointer-events-auto rounded-2xl p-3 transition-all ${
             badgeAccent === 'ready'
-              ? 'border-emerald-500/45 ring-2 ring-emerald-500/20'
+              ? 'ring-1 ring-emerald-500/30'
               : badgeAccent === 'action'
-              ? 'border-amber-500/50 ring-2 ring-amber-500/22'
-              : badgeAccent === 'thinking'
-              ? 'border-accent/40'
-              : 'border-white/80'
+              ? 'ring-1 ring-amber-500/35'
+              : ''
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -771,7 +772,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               </span>
 
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold text-[#16181d] truncate group-hover:text-accent-soft-foreground transition">
+                <div className="text-xs font-semibold text-[#16181d] truncate group-hover:text-accent-soft-foreground transition">
                   {badgeTitle}
                 </div>
                 <div className="text-[11px] text-[#5f6672] truncate mt-0.5">
@@ -781,11 +782,9 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
               <span
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 inline-flex items-center gap-1 ${
-                  badgeAccent === 'ready'
-                    ? 'bg-emerald-600 text-white'
-                    : badgeAccent === 'action'
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-default hover:bg-default-hover border border-white/75 text-[#363b45]'
+                  badgeAccent === 'ready' || badgeAccent === 'action'
+                    ? 'bg-accent text-white'
+                    : 'bg-white border border-[#e2e5eb] text-[#363b45]'
                 }`}
               >
                 <Maximize2 className="w-3 h-3" />
@@ -804,7 +803,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 type="button"
                 onPress={onClose}
                 aria-label="关闭 AI 规划窗口"
-                className="p-1.5 text-[#9aa1ad] hover:text-[#363b45] hover:bg-white/60 shrink-0 min-w-0"
+                className="p-1.5 text-[#9aa1ad] hover:text-[#363b45] hover:bg-surface-secondary shrink-0 min-w-0"
               >
                 <X className="w-3.5 h-3.5" />
               </Button>
@@ -819,7 +818,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               />
             </div>
           )}
-        </Surface>
+        </div>
       </div>
     );
   }
@@ -838,13 +837,13 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
       onDismiss={handleBackdropClick} closeOnBackdrop
       className="sm:rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col h-dvh sm:h-auto sm:max-h-[92vh]"
     >
-        <div className="flex items-center justify-between px-6 py-4 bg-white/35 border-b border-slate-900/[0.08] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-white/65 border border-white/80 flex items-center justify-center text-[#363b45]">
+            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-[#363b45]">
               <Bot className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-bold text-[#16181d]">{replanContext ? '调整剩余行程' : 'AI 规划行程'}</h2>
+              <h2 className="text-base font-semibold text-[#16181d]">{replanContext ? '调整剩余行程' : 'AI 规划行程'}</h2>
               <p className="text-xs text-[#5f6672]">{headerSub}</p>
             </div>
           </div>
@@ -864,7 +863,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               type="button"
               onPress={onClose}
               aria-label="关闭 AI 规划"
-              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-white/60 min-w-0"
+              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -875,14 +874,14 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           {stage === 'setup' && (
             <>
               {!configured && (
-                <div className="flex items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900">
+                <div className="flex items-center justify-between gap-3 bg-amber-500/8 rounded-xl p-3.5 text-xs text-amber-900">
                   <span>
                     还没有配置 LLM。请先填写 OpenAI Responses 兼容的 base_url / api_key，并识别、选择模型。
                   </span>
-                  <Button variant="ghost" size="sm"
+                  <Button variant="primary" size="sm"
                     type="button"
                     onPress={onOpenLlmSettings}
-                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 inline-flex items-center gap-1 min-w-0"
+                    className="px-3 py-1.5 font-semibold shrink-0 inline-flex items-center gap-1 min-w-0"
                   >
                     <KeyRound className="w-3.5 h-3.5" /> 去配置
                   </Button>
@@ -890,11 +889,11 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               )}
               {configured && (
                 <div className="text-[11px] text-[#5f6672]">
-                  当前模型：<span className="font-mono font-bold text-[#363b45]">{config.llmModel}</span>
+                  当前模型：<span className="font-mono font-semibold text-[#363b45]">{config.llmModel}</span>
                   <Button variant="ghost" size="sm"
                     type="button"
                     onPress={onOpenLlmSettings}
-                    className="ml-2 text-violet-700 hover:underline"
+                    className="ml-2 text-accent hover:underline"
                   >
                     更换
                   </Button>
@@ -902,7 +901,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               )}
 
               {fatal && (
-                <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800">
+                <div className="flex items-start gap-2 bg-red-500/8 rounded-xl p-3 text-xs text-red-800">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{fatal}</span>
                 </div>
@@ -921,12 +920,12 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
-                      <h3 className="text-xs font-extrabold text-[#16181d]">规划哪几天</h3>
+                      <h3 className="text-xs font-semibold text-[#16181d]">规划哪几天</h3>
                       <div className="flex gap-2 text-[11px]">
                         <Button variant="ghost" size="sm"
                           type="button"
                           onPress={() => setSelectedDays(trip.days.map((d) => d.id))}
-                          className="text-violet-700 hover:underline"
+                          className="text-accent hover:underline"
                         >
                           全部天数
                         </Button>
@@ -951,7 +950,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                                 on ? p.filter((x) => x !== d.id) : [...p, d.id]
                               )
                             }
-                            className="px-3 py-1.5 text-xs font-bold min-w-0"
+                            className="px-3 py-1.5 text-xs font-semibold min-w-0"
                             style={{
                               backgroundColor: on ? d.color : '#fff',
                               color: on ? '#fff' : d.color,
@@ -976,7 +975,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
               <section className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-extrabold text-[#16181d]">本次规划偏好</h3>
+                  <h3 className="text-xs font-semibold text-[#16181d]">本次规划偏好</h3>
                   <Button variant="ghost" size="sm"
                     type="button"
                     onPress={async () => {
@@ -984,7 +983,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                       setPrefsSaved(true);
                       setTimeout(() => setPrefsSaved(false), 2000);
                     }}
-                    className="text-[11px] text-violet-700 hover:underline"
+                    className="text-[11px] text-accent hover:underline"
                   >
                     {prefsSaved ? '已存为默认 ✓' : '存为默认偏好'}
                   </Button>
@@ -996,23 +995,23 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
           {stage === 'asking' && (
             <div className="py-16 text-center space-y-3 text-[#5f6672]">
-              <Loader2 className="w-8 h-8 animate-spin text-violet-600 mx-auto" />
+              <Loader2 className="w-8 h-8 animate-spin text-accent mx-auto" />
               <p className="text-sm font-semibold">正在分析行程，看看还有哪些信息需要向你确认…</p>
             </div>
           )}
 
           {stage === 'questions' && (
             <>
-              <div className="flex items-start gap-2 bg-violet-50 border border-violet-200 rounded-xl p-3 text-xs text-violet-900">
-                <MessageCircleQuestion className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 bg-surface-secondary rounded-xl p-3 text-xs text-[#363b45]">
+                <MessageCircleQuestion className="w-4 h-4 shrink-0 mt-0.5 text-accent" />
                 <span>
                   这些问题会影响时段和交通安排。不想回答的可以留空，AI 会按默认假设处理并在结果里写明。
                 </span>
               </div>
               {questions.map((q, idx) => (
                 <div key={q.id} className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
-                  <div className="text-sm font-bold text-[#16181d]">
-                    <span className="text-violet-600 mr-1.5">Q{idx + 1}</span>
+                  <div className="text-sm font-semibold text-[#16181d]">
+                    <span className="text-accent mr-1.5">Q{idx + 1}</span>
                     {q.question}
                   </div>
                   {q.options.length > 0 && (
@@ -1026,10 +1025,10 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                             onPress={() =>
                               setAnswers((p) => ({ ...p, [q.id]: on ? '' : o }))
                             }
-                            className={`px-3 py-1.5 rounded-lg text-xs border transition cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-full text-xs border transition cursor-pointer ${
                               on
-                                ? 'bg-violet-600 text-white border-violet-600 font-bold'
-                                : 'bg-[#f7f8fa] hover:bg-violet-50 text-[#363b45] border-[#eceef2]'
+                                ? 'bg-[#16181d] text-white border-[#16181d] font-semibold'
+                                : 'bg-[#f7f8fa] hover:bg-[#f1f3f6] text-[#363b45] border-[#eceef2]'
                             }`}
                           >
                             {o}
@@ -1062,7 +1061,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     className="flex items-center gap-3 bg-white rounded-xl border border-[#eceef2] px-4 py-3 text-sm"
                   >
                     <span
-                      className="w-14 text-center text-xs font-extrabold text-white rounded-md py-0.5"
+                      className="w-14 text-center text-xs font-semibold text-white rounded-md py-0.5"
                       style={{ backgroundColor: d.color }}
                     >
                       Day {d.dayNumber}
@@ -1072,7 +1071,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                       <span className="text-xs text-[#9aa1ad]">等待中</span>
                     )}
                     {r?.status === 'running' && (
-                      <span className="text-xs text-violet-700 inline-flex items-center gap-1">
+                      <span className="text-xs text-accent inline-flex items-center gap-1">
                         <Loader2 className="w-3.5 h-3.5 animate-spin" /> 规划中
                       </span>
                     )}
@@ -1115,9 +1114,9 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
         {/* Sticky Follow-up Q&A / Refinement Bar in Preview Stage */}
         {stage === 'preview' && runs[previewDay]?.plan && (
-          <div className="px-5 py-3 bg-violet-50/80 border-t border-violet-200/80 space-y-2 shrink-0">
+          <div className="px-5 py-3 bg-surface-secondary border-t border-slate-900/[0.06] space-y-2 shrink-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-violet-900">继续微调或提问：</span>
+              <span className="text-[11px] font-semibold text-[#363b45]">继续微调或提问：</span>
               {(followUps[previewDay]?.length
                 ? followUps[previewDay]
                 : [
@@ -1131,7 +1130,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                   type="button"
                   isDisabled={refining}
                   onPress={() => void handleSendFollowUp(chip)}
-                  className="px-2 py-0.5 bg-white hover:bg-violet-100 text-[11px] text-violet-800 min-w-0"
+                  className="px-2 py-0.5 rounded-full bg-white border border-[#e2e5eb] hover:bg-[#f1f3f6] text-[11px] text-[#363b45] min-w-0"
                 >
                   {chip}
                 </Button>
@@ -1139,8 +1138,8 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
             </div>
 
             {refineError && (
-              <div className="text-[11px] text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg">
-                ⚠️ {refineError}
+              <div className="text-[11px] text-red-700 bg-red-500/8 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3 shrink-0" /> {refineError}
               </div>
             )}
 
@@ -1164,7 +1163,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               <Button variant="primary" size="sm"
                 type="submit"
                 isDisabled={refining || !chatInput.trim()}
-                className="px-3.5 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 min-w-0"
+                className="px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 shrink-0 min-w-0"
               >
                 {refining ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1177,7 +1176,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 p-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white/50 border-t border-white/75 shrink-0">
+        <div className="flex items-center justify-between gap-2 p-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] shrink-0">
           {stage === 'setup' && (
             <>
               <span className="text-[11px] text-[#5f6672]">
@@ -1210,10 +1209,10 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 >
                   跳过，直接规划
                 </Button>
-                <Button variant="ghost" size="sm"
+                <Button variant="primary" size="sm"
                   type="button"
                   onPress={() => void runPlanning(collectAnswers())}
-                  className="px-5 py-2 text-sm font-bold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5 min-w-0"
+                  className="px-5 py-2 text-sm font-semibold inline-flex items-center gap-1.5 min-w-0"
                 >
                   <Sparkles className="w-4 h-4" /> 提交并规划
                 </Button>
@@ -1246,11 +1245,11 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" /> 调整后重新规划
               </Button>
-              <Button variant="ghost" size="sm"
+              <Button variant="primary" size="sm"
                 type="button"
                 isDisabled={applying || checkedCount === 0}
                 onPress={() => void handleApply()}
-                className="px-5 py-2 text-sm font-bold bg-violet-600 hover:bg-violet-700 text-white inline-flex items-center gap-1.5 min-w-0"
+                className="px-5 py-2 text-sm font-semibold inline-flex items-center gap-1.5 min-w-0"
               >
                 {applying ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1324,7 +1323,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 key={d.id}
                 type="button"
                 onPress={() => setPreviewDay(d.id)}
-                className="px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1 min-w-0"
+                className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 min-w-0"
                 style={{
                   backgroundColor: on ? d.color : '#fff',
                   color: on ? '#fff' : d.color,
@@ -1340,15 +1339,15 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
       )}
 
       {run?.status === 'error' && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-xs text-red-800 space-y-2">
+        <div className="bg-red-500/8 rounded-xl p-4 text-xs text-red-800 space-y-2">
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>这一天规划失败：{run.error}</span>
           </div>
-          <Button variant="ghost" size="sm"
+          <Button variant="danger" size="sm"
             type="button"
             onPress={() => void retryDay(day)}
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold inline-flex items-center gap-1 min-w-0"
+            className="px-3 py-1.5 font-semibold inline-flex items-center gap-1 min-w-0"
           >
             <RefreshCw className="w-3.5 h-3.5" /> 重试这一天
           </Button>
@@ -1357,7 +1356,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
 
       {run?.status === 'running' && (
         <div className="py-10 text-center text-sm text-[#5f6672]">
-          <Loader2 className="w-6 h-6 animate-spin text-violet-600 mx-auto mb-2" />
+          <Loader2 className="w-6 h-6 animate-spin text-accent mx-auto mb-2" />
           重新规划中…
         </div>
       )}
@@ -1365,14 +1364,14 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
       {plan && (
         <>
           {plan.summary && (
-            <div className="bg-violet-50 border border-violet-200 rounded-xl p-3 text-xs text-violet-950 font-medium">
-              🤖 {plan.summary}
+            <div className="bg-surface-secondary rounded-xl p-3 text-xs text-[#16181d] font-medium flex items-start gap-1.5">
+              <Bot className="w-3.5 h-3.5 text-accent shrink-0 mt-px" /> {plan.summary}
             </div>
           )}
 
           {plan.assumptions.length > 0 && (
             <div className="bg-white border border-[#eceef2] rounded-xl p-3 text-xs space-y-1">
-              <div className="font-bold text-[#363b45]">AI 用到的假设（不对请调整后重新规划）</div>
+              <div className="font-semibold text-[#363b45]">AI 用到的假设（不对请调整后重新规划）</div>
               <ul className="list-disc pl-4 text-[#5f6672] space-y-0.5">
                 {[...new Set(plan.assumptions)].map(a => (
                   <li key={a}>{a}</li>
@@ -1382,8 +1381,8 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
           )}
 
           {plan.warnings.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs space-y-1">
-              <div className="font-bold text-amber-900 flex items-center gap-1">
+            <div className="bg-amber-500/8 rounded-xl p-3 text-xs space-y-1">
+              <div className="font-semibold text-amber-900 flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" /> 需要你留意
               </div>
               <ul className="list-disc pl-4 text-amber-900/90 space-y-0.5">
@@ -1402,7 +1401,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
               <Button variant="ghost" size="sm"
                 type="button"
                 onPress={() => bulk(day.id, true)}
-                className="text-violet-700 hover:underline"
+                className="text-accent hover:underline"
               >
                 全选
               </Button>
@@ -1438,7 +1437,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
               const locked = Boolean(stop?.timeSlot?.trim()) && !stop?.aiPlanned;
               const resolved = run.resolved[it.key];
               const poi = resolved?.options[resolved.choice];
-              const meta = CATEGORY_META[(place?.category || poi?.category || it.category || 'spot')];
+              const category = place?.category || poi?.category || it.category || 'spot';
               const name = place?.name || poi?.name || it.name || it.searchKeyword || '';
               const stopKey = it.kind === 'existing' ? `stop:${it.stopId}` : `add:${it.key}`;
               const hasCheck = stopKey in s;
@@ -1492,7 +1491,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                 <React.Fragment key={it.key}>
                   <div
                     className={`rounded-xl border p-3 ${
-                      isAdd ? 'bg-emerald-50/60 border-emerald-300' : 'bg-white border-[#eceef2]'
+                      isAdd ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-white border-[#eceef2]'
                     } ${hasCheck && !s[stopKey] ? 'opacity-60' : ''}`}
                   >
                     <div className="flex items-start gap-2.5">
@@ -1513,12 +1512,12 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                       <div className="flex-1 min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {isAdd && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold inline-flex items-center gap-0.5">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 text-[10px] font-semibold inline-flex items-center gap-0.5">
                               <Plus className="w-3 h-3" /> 新增
                             </span>
                           )}
-                          <span className="text-sm font-bold text-[#16181d]">
-                            {meta.emoji} {name}
+                          <span className="text-sm font-semibold text-[#16181d] inline-flex items-center gap-1">
+                            <CategoryIcon category={category} className="w-3.5 h-3.5 text-[#5f6672] shrink-0" /> {name}
                           </span>
                           {locked && (
                             <span className="px-1.5 py-0.5 rounded bg-[#f1f3f6] text-[#5f6672] text-[10px] font-semibold inline-flex items-center gap-0.5">
@@ -1531,7 +1530,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                             {newSlot && (
                               <span className="inline-flex items-center gap-1 text-[#16181d]">
-                                <Clock className="w-3.5 h-3.5 text-violet-600" />
+                                <Clock className="w-3.5 h-3.5 text-accent" />
                                 {stop?.timeSlot && !locked && (
                                   <span className="text-[#9aa1ad] line-through">{stop.timeSlot}</span>
                                 )}
@@ -1552,7 +1551,11 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                           </div>
                         )}
 
-                        {it.memo && <div className="text-xs text-[#5f6672]">💡 {it.memo}</div>}
+                        {it.memo && (
+                          <div className="text-xs text-[#5f6672] flex items-start gap-1">
+                            <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-px text-amber-600" /> {it.memo}
+                          </div>
+                        )}
                         {isAdd && it.reason && (
                           <div className="text-xs text-emerald-900">为什么加：{it.reason}</div>
                         )}
@@ -1567,7 +1570,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                               >
                                 {resolved.options.map((o, oi) => (
                                   <Option key={o.id} value={oi}>
-                                    📍 {o.name} — {o.address || o.district}
+                                    {o.name} — {o.address || o.district}
                                   </Option>
                                 ))}
                               </TripSelect>
@@ -1608,13 +1611,13 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                           <span className="inline-flex items-center gap-1 text-[#363b45]">
                             <ArrowRight className="w-3 h-3 text-[#9aa1ad]" />
                             {segOld && segOld !== it.modeToNext && (
-                              <span className="text-[#9aa1ad] line-through">
-                                {TRANSPORT_META[segOld].emoji}
+                              <span className="text-[#9aa1ad] line-through inline-flex items-center gap-0.5">
+                                <TransportIcon mode={segOld} className="w-3 h-3" />
                                 {TRANSPORT_META[segOld].short}
                               </span>
                             )}
-                            <b>
-                              {TRANSPORT_META[it.modeToNext].emoji}
+                            <b className="inline-flex items-center gap-0.5">
+                              <TransportIcon mode={it.modeToNext} className="w-3 h-3" />
                               {TRANSPORT_META[it.modeToNext].short}
                             </b>
                             {it.noteToNext && <span className="text-[#5f6672]">· {it.noteToNext}</span>}
@@ -1633,7 +1636,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         </span>
                       )}
                       {tight && (
-                        <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">
+                        <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 font-semibold">
                           <AlertTriangle className="w-3 h-3" /> {tight}
                         </span>
                       )}
@@ -1645,8 +1648,8 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
           </div>
 
           {plan.removed.length > 0 && (
-            <div className="bg-red-50/70 border border-red-200 rounded-xl p-3 space-y-2">
-              <div className="text-xs font-bold text-red-900 flex items-center gap-1">
+            <div className="bg-red-500/8 rounded-xl p-3 space-y-2">
+              <div className="text-xs font-semibold text-red-900 flex items-center gap-1">
                 <Trash2 className="w-3.5 h-3.5" /> AI 建议移除（默认不勾选，只会从当天移除，候选池仍保留）
               </div>
               {plan.removed.map((r) => {
@@ -1686,9 +1689,9 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
           )}
 
           {dayChat.length > 0 && (
-            <div className="bg-white border border-violet-200 rounded-xl p-3 space-y-2">
-              <div className="text-[11px] font-bold text-violet-900">
-                💬 追问与微调记录
+            <div className="bg-white border border-[#eceef2] rounded-xl p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-[#16181d] flex items-center gap-1">
+                <MessageCircle className="w-3.5 h-3.5 text-[#5f6672]" /> 追问与微调记录
               </div>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {dayChat.map((turn) => (
@@ -1697,15 +1700,15 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                     className={`text-xs rounded-xl px-3 py-2 ${
                       turn.role === 'user'
                         ? 'bg-[#f1f3f6] text-[#16181d] ml-6'
-                        : 'bg-violet-50 text-violet-950 mr-6 border border-violet-100'
+                        : 'bg-accent/8 text-[#16181d] mr-6'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-bold opacity-70">
+                      <span className="text-[10px] font-semibold opacity-70">
                         {turn.role === 'user' ? '你' : 'AI 规划师'}
                       </span>
                       {turn.updatedPlan && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-bold">
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 font-semibold">
                           已更新上方预览方案
                         </span>
                       )}

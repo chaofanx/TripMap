@@ -121,7 +121,7 @@ const ExpenseRingChart: React.FC<ExpenseRingChartProps> = ({
         <span className="text-[10px] font-medium text-[#5f6672] truncate max-w-full">
           {activeStat ? activeStat.label : '总支出'}
         </span>
-        <span className="text-sm font-bold text-[#16181d] tabular-nums leading-tight mt-0.5">
+        <span className="text-sm font-semibold text-[#16181d] tabular-nums leading-tight mt-0.5">
           ¥{formatMoney(activeStat ? activeStat.amount : total)}
         </span>
         <span className="text-[10px] text-[#9aa1ad] tabular-nums mt-0.5">
@@ -195,7 +195,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
   return (
     <div className="space-y-3">
       {/* Hero Summary Card */}
-      <div className="bg-gradient-to-br from-accent/12 via-white/90 to-cyan-400/12 border border-white/75 shadow-[0_8px_24px_rgba(30,41,59,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] text-[#16181d] rounded-2xl p-4 space-y-3">
+      <div className="bg-surface-secondary text-[#16181d] rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-[#5f6672] font-semibold inline-flex items-center gap-1.5">
             <Wallet className="w-3.5 h-3.5 text-accent" />
@@ -203,7 +203,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           </span>
 
           {editableTravelers && onUpdateTravelersCount ? (
-            <div className="flex items-center gap-1.5 bg-white/55 border border-white/75 px-2.5 py-1 rounded-full text-xs text-[#363b45]">
+            <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-full text-xs text-[#363b45]">
               <Users className="w-3.5 h-3.5 text-accent" />
               <span>同行</span>
               <Input
@@ -222,7 +222,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               <span>人</span>
             </div>
           ) : (
-            <span className="inline-flex items-center gap-1 bg-white/55 border border-white/75 px-2.5 py-0.5 rounded-full text-xs font-semibold text-[#363b45]">
+            <span className="inline-flex items-center gap-1 bg-white px-2.5 py-0.5 rounded-full text-xs font-semibold text-[#363b45]">
               <Users className="w-3 h-3 text-accent" /> {travelersCount}{' '}
               人同行
             </span>
@@ -293,7 +293,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               </span>
               <span
                 className={`font-semibold tabular-nums ${
-                  isOverBudget ? 'text-rose-600' : 'text-accent-soft-foreground'
+                  isOverBudget ? 'text-danger' : 'text-accent-soft-foreground'
                 }`}
               >
                 {isOverBudget
@@ -301,12 +301,12 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                   : `${usagePercent}%`}
               </span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-white/70 overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${Math.min(100, usagePercent)}%`,
-                  backgroundColor: isOverBudget ? '#E05D5D' : '#1977DA',
+                  backgroundColor: isOverBudget ? 'var(--danger)' : 'var(--accent)',
                 }}
               />
             </div>
@@ -315,20 +315,20 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
       </div>
 
       {/* Sub-tab Segmented Control: Actual Ledger vs Trip Estimate */}
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/38 border border-white/65 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="tripmap-seg-track grid grid-cols-2 gap-0.5">
         <Button variant="ghost"
           type="button"
           onPress={() => setSubTab('ledger')}
-          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-[9px] text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'ledger'
-              ? 'bg-accent/16 text-accent'
-              : 'text-[#5f6672] hover:text-[#16181d] hover:bg-white/45'
+              ? 'tripmap-seg-active'
+              : 'font-medium text-[#5f6672] hover:text-[#16181d]'
           }`}
         >
           <ReceiptText className="size-3.5 m-0" />
           <span>记账流水</span>
           {expenses.length > 0 && (
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/70 text-accent-soft-foreground tabular-nums">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground tabular-nums">
               {expenses.length}
             </span>
           )}
@@ -337,10 +337,10 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
         <Button variant="ghost"
           type="button"
           onPress={() => setSubTab('estimate')}
-          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-[9px] text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'estimate'
-              ? 'bg-accent/16 text-accent'
-              : 'text-[#5f6672] hover:text-[#16181d] hover:bg-white/45'
+              ? 'tripmap-seg-active'
+              : 'font-medium text-[#5f6672] hover:text-[#16181d]'
           }`}
         >
           <Wallet className="size-3.5 m-0" />
@@ -357,7 +357,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
       {subTab === 'ledger' && (
         <div className="space-y-3">
           {expenses.length === 0 ? (
-            <div className="bg-white/42 rounded-2xl border border-white/68 p-6 text-center space-y-3">
+            <div className="bg-surface-secondary rounded-2xl p-6 text-center space-y-3">
               <div className="w-11 h-11 rounded-2xl bg-accent/12 text-accent flex items-center justify-center mx-auto">
                 <ReceiptText className="w-5 h-5" />
               </div>
@@ -392,7 +392,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           ) : (
             <>
               {/* Category Ring Chart + Ranking Card */}
-              <div className="bg-white/44 rounded-2xl border border-white/70 p-3.5 space-y-3">
+              <div className="bg-surface-secondary rounded-2xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
                   <span>支出分类统计</span>
                   {activeFilter !== 'all' && (
@@ -426,8 +426,8 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                           }
                           className={`w-full text-left rounded-xl px-2 py-1 transition cursor-pointer ${
                             active
-                              ? 'bg-white/80 shadow-2xs ring-1 ring-accent/30'
-                              : 'hover:bg-white/55'
+                              ? 'bg-white shadow-xs'
+                              : 'hover:bg-white'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -467,7 +467,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                   <Button
                     type="button"
                     onPress={() => setFilterCategory('all')}
-                    variant={activeFilter === 'all' ? 'primary' : 'secondary'} size="sm" className="text-[11px] shrink-0"
+                    variant="secondary" size="sm" className={`text-[11px] shrink-0 ${activeFilter === 'all' ? 'border-transparent bg-[#16181d] text-white hover:bg-[#16181d]/90' : ''}`}
                   >
                     全部 ({expenses.length})
                   </Button>
@@ -480,7 +480,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                         onPress={() =>
                           setFilterCategory(active ? 'all' : st.category)
                         }
-                        variant={active ? 'primary' : 'secondary'} size="sm" className="text-[11px] shrink-0 gap-1"
+                        variant="secondary" size="sm" className={`text-[11px] shrink-0 gap-1 ${active ? 'border-transparent bg-[#16181d] text-white hover:bg-[#16181d]/90' : ''}`}
                       >
                         <span
                           className="w-1.5 h-1.5 rounded-full"
@@ -498,10 +498,10 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                 {groupedExpenses.map((group) => (
                   <div
                     key={group.groupKey}
-                    className="bg-white/44 rounded-2xl border border-white/70 overflow-hidden"
+                    className="bg-surface-secondary rounded-2xl overflow-hidden"
                   >
                     {/* Date Header */}
-                    <div className="px-3.5 py-2 bg-white/35 border-b border-slate-900/[0.06] flex items-center justify-between gap-2">
+                    <div className="px-3.5 py-2 bg-surface-tertiary flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="text-xs font-semibold text-[#16181d] truncate">
                           {group.displayLabel}
@@ -530,7 +530,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                         return (
                           <div
                             key={item.id}
-                            className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-white/55 transition"
+                            className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-white transition"
                           >
                             <Button variant="ghost" size="sm"
                               type="button"
@@ -604,7 +604,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                               <Button variant="ghost" size="sm"
                                 type="button"
                                 onPress={() => onOpenEditExpense(item)}
-                                className="text-sm font-bold text-[#16181d] tabular-nums"
+                                className="text-sm font-semibold text-[#16181d] tabular-nums"
                               >
                                 ¥{formatMoney(item.amount)}
                               </Button>
@@ -625,7 +625,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
       {subTab === 'estimate' && (
         <div className="space-y-3">
           {/* Hotel Estimate */}
-          <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
+          <div className="bg-surface-secondary rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
               <span className="inline-flex items-center gap-1.5">
                 <HotelIcon className="w-3.5 h-3.5 text-accent" />
@@ -668,7 +668,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           </div>
 
           {/* Transport Estimate */}
-          <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
+          <div className="bg-surface-secondary rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
               <span className="inline-flex items-center gap-1.5">
                 <TaxiIcon className="w-3.5 h-3.5 text-accent" />
@@ -711,7 +711,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
           </div>
 
           {/* Ticket & Food Estimate */}
-          <div className="bg-white/42 rounded-2xl border border-white/68 p-3.5 space-y-2">
+          <div className="bg-surface-secondary rounded-2xl p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold text-[#16181d]">
               <span className="inline-flex items-center gap-1.5">
                 <Ticket className="w-3.5 h-3.5 text-accent" />

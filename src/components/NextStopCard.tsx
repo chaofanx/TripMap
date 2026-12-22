@@ -56,7 +56,7 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
       </div>
       {stop ? (
         <>
-          <TripSelect className="w-full min-w-0 truncate text-sm font-bold"
+          <TripSelect className="w-full min-w-0 truncate text-sm font-semibold"
             aria-label="手选下一站" value={stop.id} onValueChange={setSelected}>
             {day.stops.map((s, i) => (
               <Option key={s.id} value={s.id} disabled={arrived.has(s.id)}>
@@ -70,10 +70,10 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
               : '暂无路程信息'}</p>
           ) : <p>当天首站</p>}
           {(place?.bookingRequired || place?.bookingNote) && (
-            <p className="rounded-lg bg-amber-50 p-2 text-amber-900">预约提醒 · {place.bookingNote || '需提前预约'}</p>
+            <p className="rounded-xl bg-amber-500/8 p-2 text-amber-900">预约提醒 · {place.bookingNote || '需提前预约'}</p>
           )}
           <div className="flex gap-2">
-            {place && <a className="bg-default hover:bg-default-hover border border-white/75 text-[#16181d] flex flex-1 items-center justify-center gap-1 rounded-full py-2.5 transition"
+            {place && <a className="bg-default hover:bg-default-hover text-[#16181d] flex flex-1 items-center justify-center gap-1 rounded-full py-2.5 transition"
               href={navigationUrl(place)} target="_blank" rel="noreferrer">
               <Navigation className="h-3.5 w-3.5" /> 高德导航
             </a>}
@@ -94,12 +94,12 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
         </details>
       )}
       {!preview && stop && onOpenPlanB && (
-        <div className="flex flex-wrap items-center gap-1 border-t border-white/70 pt-2">
+        <div className="flex flex-wrap items-center gap-1 border-t border-[#eceef2] pt-2">
           <Button size="sm" variant="ghost" className="w-full text-accent-soft-foreground font-semibold"
             onPress={() => onOpenPlanB(day.id)}>调整剩余行程</Button>
           {(Object.keys(planBPresets) as PlanBPreset[]).map(preset => (
             <Button key={preset} size="sm" variant="ghost"
-              className="flex-1 min-w-0 rounded-full border border-white/70 bg-white/45 backdrop-blur-md text-[11px] text-accent-soft-foreground"
+              className="flex-1 min-w-0 rounded-full bg-surface-secondary hover:bg-surface-tertiary text-[11px] text-accent-soft-foreground"
               onPress={() => onOpenPlanB(day.id, preset)}>{planBPresets[preset].label}</Button>
           ))}
         </div>
