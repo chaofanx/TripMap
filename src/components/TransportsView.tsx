@@ -65,7 +65,7 @@ function BoardingPass({
       <Button variant="ghost" size="sm"
         type="button"
         onPress={open}
-        className="flex min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-400/50 text-accent hover:bg-white"
+        className="flex w-full min-w-0 h-auto min-h-16 md:min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-400/50 text-accent hover:bg-white"
       >
         <Plus size={18} /> 添加{direction}航班或火车
       </Button>

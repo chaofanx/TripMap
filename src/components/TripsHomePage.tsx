@@ -28,6 +28,7 @@ import {
   type TripRole,
 } from '../types/trip';
 import type { AuthUser } from '../services/authService';
+import { formatTripDateRange } from '../utils/dayFormat';
 import { formatTripCitiesLabel, getTripCities } from '../utils/geo';
 import {
   downloadAllTripsJson,
@@ -69,19 +70,6 @@ function formatUpdatedAt(ts?: number): string {
   } catch {
     return '';
   }
-}
-
-function formatDateRange(trip: TripPlan): string {
-  const first = trip.days[0]?.date;
-  const last = trip.days[trip.days.length - 1]?.date;
-  if (!first) return '日期待定';
-  const fmt = (d: string) => {
-    const parts = d.split('-');
-    if (parts.length !== 3) return d;
-    return `${Number(parts[1])}月${Number(parts[2])}日`;
-  };
-  if (!last || last === first) return fmt(first);
-  return `${fmt(first)} – ${fmt(last)}`;
 }
 
 function getGreeting(): string {
@@ -425,7 +413,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                     <div className="absolute inset-x-6 bottom-6 z-10 text-white">
                       <div className="flex flex-wrap gap-2">
                         <span className="tm-glass-media text-xs font-medium px-3 py-1 rounded-full">
-                          {formatDateRange(heroTrip)}
+                          {formatTripDateRange(heroTrip.days)}
                         </span>
                         <span className="tm-glass-media text-xs font-medium px-3 py-1 rounded-full">
                           {heroTrip.days.length} 天 · {heroTrip.travelersCount || 2} 人
@@ -735,7 +723,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           )}
 
                           <p className="text-[13px] text-[#5f6672] flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
-                            <span>{formatDateRange(trip)}</span>
+                            <span>{formatTripDateRange(trip.days)}</span>
                             <span className="text-[#9aa1ad]">·</span>
                             <span>{trip.days.length} 天</span>
                             <span className="text-[#9aa1ad]">·</span>

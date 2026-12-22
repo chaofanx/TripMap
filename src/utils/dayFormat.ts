@@ -21,6 +21,20 @@ export function formatDateWithWeekday(dateStr?: string): string {
   return `${Number(m[2])}月${Number(m[3])}日${wd ? ` ${wd}` : ''}`;
 }
 
+/** "1月1日 – 1月3日" for a trip's first and last day; "日期待定" without dates. */
+export function formatTripDateRange(days: Pick<TripDay, 'date'>[]): string {
+  const first = days[0]?.date;
+  const last = days[days.length - 1]?.date;
+  if (!first) return '日期待定';
+  const fmt = (d: string) => {
+    const parts = d.split('-');
+    if (parts.length !== 3) return d;
+    return `${Number(parts[1])}月${Number(parts[2])}日`;
+  };
+  if (!last || last === first) return fmt(first);
+  return `${fmt(first)} – ${fmt(last)}`;
+}
+
 export function formatCompactDuration(minutes: number): string {
   if (!minutes || minutes <= 0) return '';
   if (minutes < 60) return `${Math.round(minutes)}m`;

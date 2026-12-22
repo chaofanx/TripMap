@@ -1,7 +1,7 @@
 import { WeatherBadge } from './WeatherBadge';
 import type { ListsViewProps } from './ListsView';
 import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
-import { Button, Dropdown, Input, Label, Separator, Surface } from '@heroui/react';
+import { Button, Dropdown, Input, Label, Separator } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { ImagePreview } from '@/components/ImagePreview';
@@ -17,6 +17,7 @@ import {
   Bookmark,
   CalendarCheck2,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -24,6 +25,7 @@ import {
   ExternalLink,
   Home,
   Image as ImageIcon,
+  Info,
   LayoutGrid,
   Lightbulb,
   ListChecks,
@@ -33,10 +35,12 @@ import {
   Luggage,
   Map as MapIcon,
   MapPin,
+  MapPinPlus,
   Navigation,
   Pencil,
   PlaneTakeoff,
   Plus,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Star,
@@ -79,6 +83,7 @@ import {
   getTripCities,
 } from '../utils/geo';
 import { TripMapCanvas } from './TripMapCanvas';
+import { CityCover } from './ui/CityCover';
 import { type ArrivalActions, NextStopCard } from './NextStopCard';
 import { tripPhase } from '../utils/tripPhase';
 import {
@@ -86,6 +91,7 @@ import {
   formatDateWithWeekday,
   formatHoursDecimal,
   formatShortMD,
+  formatTripDateRange,
   summarizeDay,
   TIME_SLOT_RANGE,
 } from '../utils/dayFormat';
@@ -435,40 +441,53 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         activeTab === 'map' ? 'h-dvh overflow-hidden' : 'min-h-svh'
       }`}
     >
-      {/* Compact Mobile Frosted Header */}
-      <header className="sticky top-0 z-[1000] tripmap-topbar safe-pt rounded-none border-x-0 border-t-0">
-        <div className="px-3 h-14 flex items-center justify-between gap-2">
-          <Button variant="ghost" isIconOnly size="sm"
+      {/* Frosted Header: same trip switcher block as the desktop top bar */}
+      <header className="sticky top-0 z-[1000] tripmap-topbar safe-pt">
+        <div className="px-2.5 h-14 flex items-center gap-1.5">
+          <button
             type="button"
-            onPress={onBackHome}
+            onClick={onBackHome}
             aria-label="返回行程主页"
-            className="w-9 h-9 bg-[#f7f8fa] active:bg-[#eef0f3] text-[#16181d] rounded-full flex items-center justify-center shrink-0 min-w-0"
+            className="w-9 h-9 rounded-full text-[#5f6672] active:bg-black/[0.05] flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <Home className="w-4 h-4 text-[#16181d]" />
-          </Button>
+            <Home className="w-[18px] h-[18px]" />
+          </button>
 
-          {/* Trip Switcher Button */}
-          <Button variant="ghost" size="sm"
+          <button
             type="button"
-            onPress={() => setShowTripMenu((v) => !v)}
-            className="flex-1 min-w-0 px-2.5 py-1.5 bg-[#f7f8fa] active:bg-[#eef0f3] rounded-xl flex items-center justify-between gap-1.5 text-left"
+            onClick={() => setShowTripMenu((v) => !v)}
+            aria-label={`切换行程，当前 ${trip.name}`}
+            className="flex-1 min-w-0 h-11 pl-1 pr-2 rounded-xl active:bg-black/[0.04] flex items-center gap-2.5 text-left cursor-pointer"
           >
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#16181d] truncate leading-tight">
-                {trip.name}
-              </div>
-              <div className="text-[10px] text-[#5f6672] truncate leading-tight mt-0.5">
-                {citiesLabel} · {trip.days.length}天
-              </div>
-            </div>
-            {trips.length > 1 && (
-              <ChevronDown className="w-4 h-4 text-[#5f6672] shrink-0" />
-            )}
-          </Button>
+            <span className="w-9 h-9 rounded-[10px] overflow-hidden shrink-0 shadow-2xs">
+              <CityCover seed={tripCities[0] || trip.id} />
+            </span>
+            <span className="min-w-0 flex flex-col leading-tight">
+              <span className="flex items-center gap-1 text-[15px] font-semibold text-[#16181d]">
+                <span className="truncate">{trip.name}</span>
+                <ChevronDown className="size-3.5 text-[#9aa1ad] shrink-0" />
+              </span>
+              <span className="flex items-center gap-1.5 text-xs text-[#5f6672] mt-0.5 tabular-nums min-w-0">
+                <span
+                  role="img"
+                  aria-label={saving ? '同步中' : '已同步'}
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${saving ? 'bg-[#f59e0b] animate-pulse' : 'bg-[#12a150]'}`}
+                />
+                <span className="truncate">
+                  {formatTripDateRange(trip.days)} · {travelersCount} 人
+                </span>
+              </span>
+            </span>
+          </button>
 
-          {offlineBadge || <span className="px-2.5 py-1 rounded-full bg-accent/10 text-accent-soft-foreground text-[10px] font-semibold shrink-0">
-            {phase.label}{saving && ' · 同步中'}
-          </span>}
+          {offlineBadge || (
+            <span
+              title={phase.label}
+              className="px-2.5 py-1 rounded-full bg-[#f1f3f6] text-[#363b45] text-[11px] font-semibold shrink-0 whitespace-nowrap"
+            >
+              {phase.label.split(' · ').pop()}
+            </span>
+          )}
         </div>
       </header>
 
@@ -479,41 +498,50 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           onDismiss={() => setShowTripMenu(false)} closeOnBackdrop
           placement="top" className="w-full rounded-2xl p-2 z-[1200] max-h-[60dvh] overflow-y-auto overscroll-contain space-y-1"
         >
-            <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold text-[#5f6672]">
-              <span>切换行程 ({trips.length})</span>
+            <div className="flex items-center justify-between px-2.5 py-1.5">
+              <span className="text-[13px] font-semibold text-[#16181d]">
+                切换行程 <span className="text-[#9aa1ad] tabular-nums">{trips.length}</span>
+              </span>
               <Button variant="ghost" size="sm"
                 type="button"
                 onPress={() => {
                   setShowTripMenu(false);
                   onBackHome();
                 }}
-                className="text-accent"
+                className="text-xs font-semibold text-accent rounded-full"
               >
-                全部主页 →
+                全部行程 →
               </Button>
             </div>
-            {trips.map((t) => (
-              <Button variant="ghost" size="sm"
-                key={t.id}
-                type="button"
-                onPress={() => {
-                  onSwitchTrip(t.id);
-                  setShowTripMenu(false);
-                }}
-                className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition cursor-pointer ${
-                  t.id === trip.id
-                    ? 'bg-accent/10 text-accent-soft-foreground font-semibold'
-                    : 'active:bg-surface-secondary text-[#363b45]'
-                }`}
-              >
-                <div className="truncate">{t.name}</div>
-                <div className="text-[10px] text-[#5f6672] font-normal mt-0.5 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 shrink-0" />
-                  {formatTripCitiesLabel(getTripCities(t))} · {t.days.length}天 ·{' '}
-                  {t.places.length}处收藏
-                </div>
-              </Button>
-            ))}
+            {trips.map((t) => {
+              const cities = getTripCities(t);
+              const isCurrent = t.id === trip.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    onSwitchTrip(t.id);
+                    setShowTripMenu(false);
+                  }}
+                  aria-current={isCurrent || undefined}
+                  className={`w-full flex items-center gap-2.5 text-left p-2 rounded-xl transition cursor-pointer ${
+                    isCurrent ? 'bg-[#16181d]/[0.05]' : 'active:bg-black/[0.04]'
+                  }`}
+                >
+                  <span className="w-10 h-10 rounded-[10px] overflow-hidden shrink-0">
+                    <CityCover seed={cities[0] || t.id} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-[#16181d] truncate">{t.name}</span>
+                    <span className="block text-xs text-[#5f6672] truncate mt-0.5 tabular-nums">
+                      {formatTripCitiesLabel(cities)} · {formatTripDateRange(t.days)} · {t.places.length} 地点
+                    </span>
+                  </span>
+                  {isCurrent && <Check className="w-4 h-4 text-accent shrink-0" />}
+                </button>
+              );
+            })}
         </Modal>
       )}
 
@@ -544,9 +572,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             onViewPlaceDetail={(p) => setDetailPlace(p)}
           />
           {activeTab === 'map' && !selectedPlaceId && (
-            <Button variant="primary" size="sm" type="button" className="absolute right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[500] bg-[#16181d] text-white px-4 py-2.5 text-xs font-semibold min-w-0"
+            <Button size="sm" type="button"
+              className="tripmap-dark-pill absolute right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] z-[500] h-10 px-4 text-[13px] font-medium gap-1.5"
               onPress={() => { onSelectPlace(null); setPicking(!picking); }}>
-              {picking ? '轻点地图选址 · 取消' : '＋ 地图选点'}
+              {picking ? <X className="w-4 h-4" /> : <MapPinPlus className="w-4 h-4" />}
+              {picking ? '轻点地图选址 · 取消' : '地图选点'}
             </Button>
           )}
         </div>
@@ -1229,9 +1259,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         )}
 
         {activeTab === 'pool' && (
-          <div className="p-3 space-y-3 text-xs pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-            <Surface className="shadow-surface rounded-2xl p-3 space-y-3">
-              <form className="flex gap-2" onSubmit={async e => {
+          <div className="p-3 space-y-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+            <div className="tripmap-card p-3 space-y-3">
+              <form className="flex items-center gap-2" onSubmit={async e => {
                 e.preventDefault();
                 if (!query.trim() || searching) return;
                 setSearching(true);
@@ -1247,51 +1277,135 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   setSearching(false);
                 }
               }}>
-                <Input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="搜索地点"
-                  placeholder={`搜索地点 · ${citiesLabel}`} className="min-w-0 flex-1 text-sm" />
-                <Button variant="primary" size="sm" type="submit" isDisabled={searching}>{searching ? '搜索中' : '搜索'}</Button>
-              </form>
-              <div className="flex gap-2 items-center flex-wrap">
-                <Button variant="secondary" size="sm" type="button" onPress={onBatch}>AI 智能导入</Button>
-                <Button variant="secondary" size="sm" type="button" onPress={() => handleSwitchTab('map', true)}>地图选点</Button>
-                {target ? <TripSelect aria-label="加入哪一天" className="ml-auto font-semibold" value={target.id}
-                  onValueChange={(nextValue) => onChangeFocusedDay(nextValue)}>
-                  {trip.days.map(d => <Option key={d.id} value={d.id}>D{d.dayNumber} {d.date?.slice(5)}</Option>)}
-                </TripSelect> : <Button variant="ghost" size="sm" type="button" onPress={onAddDay}>增加一天</Button>}
-              </div>
-              {notice && <p role="status">{notice}</p>}
-              {results.map(poi => (
-                <div key={poi.id} className="flex gap-2 items-center border-t border-[#eceef2] pt-3">
-                  <div className="flex-1 min-w-0"><b>{poi.name}</b><p className="truncate text-[#5f6672]">{poi.address}</p></div>
-                  <Button variant="secondary" size="sm" type="button" onPress={async () => {
-                    await onAdd(poi, null);
-                    setResults(items => items.filter(x => x !== poi));
-                    setNotice(`已收藏 ${poi.name}`);
-                  }}>收藏</Button>
-                  {target && <Button variant="primary" size="sm" type="button" onPress={async () => {
-                    await onAdd(poi, target.id);
-                    onChangeFocusedDay(target.id);
-                    handleSwitchTab('schedule');
-                  }}>加入 D{target.dayNumber}</Button>}
+                <div className="flex-1 min-w-0 flex items-center bg-[#f7f8fa] focus-within:bg-white focus-within:ring-2 focus-within:ring-accent/20 rounded-xl pl-3 transition">
+                  <Search className="w-4 h-4 text-[#9aa1ad] shrink-0" />
+                  <Input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="搜索地点"
+                    placeholder={`搜索${citiesLabel}的地点`}
+                    className="min-w-0 flex-1 text-sm bg-transparent border-0 shadow-none" />
                 </div>
-              ))}
-            </Surface>
-            <h2 className="font-semibold text-[#363b45] px-1">候选池 · {unscheduledPlaces.length} 处未安排</h2>
-            {unscheduledPlaces.length === 0 && <p className="p-4 text-center text-[#5f6672]">搜索收藏地点，或从行程中移回候选。</p>}
-            {unscheduledPlaces.map(place => (
-              <Surface className="shadow-surface rounded-xl p-3 flex items-center gap-2" key={place.id}>
-                <Button variant="ghost" size="sm" type="button" className="flex-1 min-w-0 text-left" onPress={() => setDetailPlace(place)}>
-                  <b className="inline-flex items-center gap-1"><CategoryIcon category={place.category} className="w-3.5 h-3.5 text-accent shrink-0" />{place.name}</b>
-                  <p className="truncate text-[#5f6672]">{place.address || place.notes}</p>
+                <Button size="sm" type="submit" isDisabled={searching || !query.trim()}
+                  className="tripmap-dark-pill h-10 px-4 text-[13px] font-medium shrink-0">
+                  {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : '搜索'}
                 </Button>
-                <Button variant="ghost" size="sm" type="button" className="py-2 px-1 min-w-0" onPress={() => handleLocateOnMap(place.id, 'all')}>定位</Button>
-                {target && <Button variant="primary" size="sm" type="button" onPress={async () => {
-                  await onSchedule(place.id, target.id);
-                  onChangeFocusedDay(target.id);
-                  handleSwitchTab('schedule');
-                }}>加入 D{target.dayNumber}</Button>}
-              </Surface>
-            ))}
+              </form>
+              <div className="flex gap-2 items-center">
+                <Button size="sm" type="button" onPress={onBatch}
+                  className="tripmap-ai-btn h-[34px] px-3 text-[13px] font-medium rounded-full gap-1.5 shrink-0">
+                  <Sparkles className="w-3.5 h-3.5" /> AI 智能导入
+                </Button>
+                <Button variant="secondary" size="sm" type="button" onPress={() => handleSwitchTab('map', true)}
+                  className="h-[34px] px-3 text-[13px] font-medium rounded-full gap-1.5 shrink-0">
+                  <MapPinPlus className="w-3.5 h-3.5 text-[#5f6672]" /> 地图选点
+                </Button>
+                {target ? (
+                  <TripSelect aria-label="加入哪一天" className="ml-auto min-w-0 text-[13px] font-semibold" value={target.id}
+                    onValueChange={(nextValue) => onChangeFocusedDay(nextValue)}>
+                    {trip.days.map(d => <Option key={d.id} value={d.id}>加入 D{d.dayNumber} {formatShortMD(d.date)}</Option>)}
+                  </TripSelect>
+                ) : (
+                  <Button variant="ghost" size="sm" type="button" className="ml-auto rounded-full" onPress={onAddDay}>增加一天</Button>
+                )}
+              </div>
+              {notice && (
+                <p role="status" className="text-xs text-[#5f6672] bg-[#f7f8fa] rounded-xl px-3 py-2">{notice}</p>
+              )}
+              {results.length > 0 && (
+                <div className="divide-y divide-[#eceef2] -mx-1">
+                  {results.map(poi => {
+                    const meta = CATEGORY_META[poi.category];
+                    return (
+                      <div key={poi.id} className="flex items-center gap-3 px-1 py-2.5">
+                        <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: `${meta.color}16`, color: meta.color }}>
+                          <CategoryIcon category={poi.category} className="w-[17px] h-[17px]" />
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-semibold text-[#16181d] truncate">{poi.name}</div>
+                          <p className="text-xs text-[#5f6672] truncate mt-0.5">
+                            {[poi.district, poi.address].filter(Boolean).join(' ') || meta.label}
+                          </p>
+                        </div>
+                        <Button variant="secondary" size="sm" type="button" className="h-8 px-3 rounded-full text-xs shrink-0"
+                          onPress={async () => {
+                            await onAdd(poi, null);
+                            setResults(items => items.filter(x => x !== poi));
+                            setNotice(`已收藏 ${poi.name}`);
+                          }}>收藏</Button>
+                        {target && (
+                          <Button size="sm" type="button" className="tripmap-dark-pill h-8 px-3 text-xs gap-1 shrink-0"
+                            onPress={async () => {
+                              await onAdd(poi, target.id);
+                              onChangeFocusedDay(target.id);
+                              handleSwitchTab('schedule');
+                            }}>
+                            <Plus className="w-3 h-3" />D{target.dayNumber}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-baseline gap-2 px-1 pt-2">
+              <h2 className="text-xl font-semibold tracking-tight text-[#16181d]">候选地点</h2>
+              <span className="text-[13px] text-[#5f6672] tabular-nums">{unscheduledPlaces.length} 处待排</span>
+            </div>
+            {unscheduledPlaces.length === 0 ? (
+              <div className="tripmap-card p-8 text-center text-[13px] text-[#9aa1ad]">
+                搜索收藏地点，或从行程中移回候选。
+              </div>
+            ) : (
+              <div className="tripmap-card overflow-hidden divide-y divide-[#eceef2]">
+                {unscheduledPlaces.map(place => {
+                  const meta = CATEGORY_META[place.category];
+                  const detail = [
+                    place.visitMinutes > 0 ? formatDuration(place.visitMinutes) : '',
+                    place.address || place.notes || meta.label,
+                  ].filter(Boolean).join(' · ');
+                  return (
+                    <div key={place.id} className="relative flex items-center gap-3 px-2.5 py-3">
+                      <button type="button" aria-label={`查看${place.name}详情`}
+                        className="absolute inset-0 cursor-pointer active:bg-[#f7f8fa]"
+                        onClick={() => setDetailPlace(place)} />
+                      <span className="relative pointer-events-none w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: `${meta.color}16`, color: meta.color }}>
+                        <CategoryIcon category={place.category} className="w-[17px] h-[17px]" />
+                      </span>
+                      <div className="relative pointer-events-none flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[15px] font-semibold text-[#16181d] truncate">{place.name}</span>
+                          {place.priority === 'confirmed' && (
+                            <span className="text-[10px] leading-4 px-1.5 rounded-full bg-warning-soft text-warning-soft-foreground font-semibold shrink-0">必去</span>
+                          )}
+                          {place.bookingRequired && (
+                            <span className="text-[10px] leading-4 px-1.5 rounded-full bg-rose-500/10 text-rose-700 font-semibold shrink-0">需预约</span>
+                          )}
+                        </div>
+                        <p className="text-[12.5px] text-[#5f6672] truncate mt-0.5">{detail}</p>
+                      </div>
+                      <button type="button" aria-label={`在地图定位${place.name}`}
+                        onClick={() => handleLocateOnMap(place.id, 'all')}
+                        className="relative w-8 h-8 rounded-full text-[#9aa1ad] active:bg-[#f1f3f6] flex items-center justify-center shrink-0 cursor-pointer">
+                        <MapPin className="w-4 h-4" />
+                      </button>
+                      {target && (
+                        <Button size="sm" type="button" className="relative h-8 px-2.5 rounded-full text-xs font-semibold gap-1 shrink-0 bg-[#f7f8fa] text-[#16181d]"
+                          onPress={async () => {
+                            await onSchedule(place.id, target.id);
+                            onChangeFocusedDay(target.id);
+                            handleSwitchTab('schedule');
+                          }}>
+                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: target.color }} />
+                          <Plus className="w-3 h-3" />D{target.dayNumber}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -1364,13 +1478,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         if (activeTab === 'more' && moreSection === item.id) return;
                         onChangeSection(item.id);
                       }}
-                      className={`w-full min-w-0 h-auto min-h-9 px-2 py-2 rounded-[9px] text-xs leading-tight font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      className={`w-full min-w-0 h-auto min-h-9 px-2 py-2 rounded-[9px] text-[13px] leading-tight flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         active
                           ? 'tripmap-seg-active'
-                          : 'text-[#5f6672] hover:text-[#16181d]'
+                          : 'text-[#5f6672] font-medium hover:text-[#16181d]'
                       }`}
                     >
-                      {item.icon}
+                      <span className={active ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}>{item.icon}</span>
                       <span>{item.label}</span>
                     </Button>
                   );
@@ -1426,115 +1540,104 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               )}
 
               {moreSection === 'hotels' && (
-                <div className="p-3">
-                  <Surface className="shadow-surface rounded-2xl p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
-                        <HotelIcon className="w-4 h-4 text-accent" />
-                        住宿安排与候选酒店 ({hotels.length})
-                      </h2>
+                <div className="p-3 space-y-3">
+                  <div className="flex items-baseline gap-2 px-1 pt-1">
+                    <h2 className="text-xl font-semibold tracking-tight text-[#16181d]">住宿选址</h2>
+                    <span className="text-[13px] text-[#5f6672] tabular-nums">{hotels.length} 家</span>
+                  </div>
+                  <div className="bg-[#f7f8fa] rounded-2xl p-3 text-[12px] text-[#5f6672] leading-relaxed flex items-start gap-2">
+                    <HotelIcon className="w-4 h-4 text-[#8b5cf6] shrink-0 mt-0.5" />
+                    <span>按到必去景点的平均直线距离对比每家酒店，已入住的晚数显示在标签上。</span>
+                  </div>
+
+                  {hotels.length === 0 ? (
+                    <div className="tripmap-card p-8 text-center text-[13px] text-[#9aa1ad]">
+                      还没有候选酒店，去「候选池」搜索并收藏酒店。
                     </div>
-
-                    {hotels.length === 0 ? (
-                      <p className="text-xs text-[#9aa1ad]">暂无保存的酒店信息</p>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {hotels.map((h) => {
-                          const m = hotelMetrics[h.id];
-                          const assignedDays = trip.days.filter(
-                            (d) => d.stayHotelId === h.id
-                          );
-                          return (
-                            <div
-                              key={h.id}
-                              className="rounded-xl bg-surface-secondary p-3 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-1">
-                                    <span
-                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                                        assignedDays.length > 0
-                                          ? 'bg-accent/16 text-accent'
-                                          : 'bg-white text-[#5f6672]'
-                                      }`}
-                                    >
-                                      {assignedDays.length > 0
-                                        ? `已定 ${assignedDays
-                                            .map((d) => `D${d.dayNumber}`)
-                                            .join('/')}`
-                                        : '备选酒店'}
-                                    </span>
-                                    {m?.isBest && (
-                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground inline-flex items-center gap-1">
-                                        <Award className="w-3 h-3" /> 距景点最近
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-sm font-semibold text-[#16181d] mt-1">
-                                    {h.name}
-                                  </div>
-                                  {h.address && (
-                                    <div className="text-[11px] text-[#5f6672] mt-0.5">
-                                      {h.address}
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="text-right shrink-0">
-                                  <div className="text-sm font-semibold text-accent-soft-foreground tabular-nums">
-                                    {h.cost ? `¥${h.cost}` : '待定'}
-                                  </div>
-                                  <div className="text-[10px] text-[#9aa1ad]">每晚</div>
-                                </div>
+                  ) : (
+                    hotels.map((h) => {
+                      const m = hotelMetrics[h.id];
+                      const assignedDays = trip.days.filter((d) => d.stayHotelId === h.id);
+                      return (
+                        <div key={h.id} className="tripmap-card p-3.5 space-y-3">
+                          <div className="flex items-start gap-3">
+                            <span className="w-9 h-9 rounded-xl bg-[#8b5cf6]/10 text-[#8b5cf6] flex items-center justify-center shrink-0">
+                              <BedDouble className="w-[17px] h-[17px]" />
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                    assignedDays.length > 0
+                                      ? 'bg-[#1a6dff]/12 text-[#1a6dff]'
+                                      : 'bg-[#f7f8fa] text-[#5f6672]'
+                                  }`}
+                                >
+                                  {assignedDays.length > 0
+                                    ? `已定 ${assignedDays.map((d) => `D${d.dayNumber}`).join('/')} 晚`
+                                    : '备选对比'}
+                                </span>
+                                {m?.isBest && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 inline-flex items-center gap-1">
+                                    <Award className="w-3 h-3" /> 距景点最近
+                                  </span>
+                                )}
                               </div>
-
-                              {coreSpots.length > 0 && m && (
-                                <div className="flex items-center justify-between text-[11px] text-[#5f6672] bg-white rounded-lg px-2.5 py-1.5">
-                                  <span>
-                                    距必去点平均{' '}
-                                    <strong className="text-[#16181d] tabular-nums">
-                                      {formatDistance(m.avgMeters)}
-                                    </strong>
-                                  </span>
-                                  <span>
-                                    3km 内{' '}
-                                    <strong className="text-accent-soft-foreground tabular-nums">
-                                      {m.within3km}/{coreSpots.length}
-                                    </strong>
-                                  </span>
-                                </div>
+                              <h3 className="text-[15px] font-semibold text-[#16181d] mt-1.5 leading-snug">{h.name}</h3>
+                              {h.address && (
+                                <p className="text-xs text-[#5f6672] mt-0.5">{h.address}</p>
                               )}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-[15px] font-semibold text-[#16181d] tabular-nums">
+                                {h.cost ? `¥${h.cost}` : '待填价'}
+                              </div>
+                              <div className="text-[10px] text-[#9aa1ad]">每晚</div>
+                            </div>
+                          </div>
 
-                              <div className="flex items-center gap-2 pt-1">
-                                <Button variant="secondary" size="sm"
-                                  type="button"
-                                  onPress={() => setDetailPlace(h)}
-                                  className="flex-1 text-xs"
-                                >
-                                  详情
-                                </Button>
-                                <Button variant="secondary" size="sm"
-                                  type="button"
-                                  onPress={() => handleLocateOnMap(h.id, 'all')}
-                                  className="flex-1 text-xs"
-                                >
-                                  看位置
-                                </Button>
-                                <a
-                                  href={buildAmapNavUrl(h)}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="flex-1 py-1.5 rounded-full bg-accent/16 text-accent text-xs font-semibold text-center"
-                                >
-                                  高德导航
-                                </a>
+                          {coreSpots.length > 0 && m && (
+                            <div className="grid grid-cols-2 gap-2 bg-[#f7f8fa] rounded-xl px-3 py-2 text-xs">
+                              <div>
+                                <span className="text-[#5f6672]">距必去平均 </span>
+                                <span className="font-semibold text-[#16181d] tabular-nums">{formatDistance(m.avgMeters)}</span>
+                              </div>
+                              <div>
+                                <span className="text-[#5f6672]">3km 内必去 </span>
+                                <span className="font-semibold text-[#1a6dff] tabular-nums">{m.within3km}/{coreSpots.length} 处</span>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </Surface>
+                          )}
+
+                          {h.notes && (
+                            <p className="text-xs text-[#5f6672] bg-[#f7f8fa] px-3 py-2 rounded-xl flex items-start gap-1.5">
+                              <Lightbulb className="w-3.5 h-3.5 text-[#f59e0b] shrink-0 mt-0.5" />
+                              <span className="line-clamp-3">{h.notes}</span>
+                            </p>
+                          )}
+
+                          <div className="flex items-center gap-2">
+                            <Button variant="secondary" size="sm" type="button" onPress={() => setDetailPlace(h)}
+                              className="flex-1 h-9 rounded-full text-xs gap-1">
+                              <Info className="w-3.5 h-3.5 text-[#5f6672]" /> 详情
+                            </Button>
+                            <Button variant="secondary" size="sm" type="button" onPress={() => handleLocateOnMap(h.id, 'all')}
+                              className="flex-1 h-9 rounded-full text-xs gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-[#5f6672]" /> 看位置
+                            </Button>
+                            <a
+                              href={buildAmapNavUrl(h)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="tripmap-dark-pill flex-1 h-9 text-xs font-medium inline-flex items-center justify-center gap-1"
+                            >
+                              <Navigation className="w-3.5 h-3.5" /> 导航
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               )}
             </Suspense>
@@ -1573,13 +1676,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               variant="ghost"
               type="button"
               onPress={() => handleSwitchTab(id)}
-              className={`w-full h-auto min-h-[52px] px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] leading-tight font-semibold transition cursor-pointer ${
+              className={`w-full h-auto min-h-[52px] px-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] leading-tight transition cursor-pointer ${
                 activeTab === id
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-[#5f6672] hover:text-[#16181d]'
+                  ? 'tripmap-seg-active'
+                  : 'text-[#5f6672] font-medium hover:text-[#16181d]'
               }`}
             >
-              <Icon className="size-5 m-0" />
+              <Icon className={`size-5 m-0 ${activeTab === id ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}`} />
               <span>{label}</span>
             </Button>
           ))}
@@ -1593,28 +1696,31 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           onDismiss={() => setDetailPlace(null)} closeOnBackdrop
           className="w-full max-w-lg rounded-t-3xl rounded-b-none flex flex-col max-h-[86dvh] overflow-hidden"
         >
-            <Button variant="ghost" size="sm" type="button" className="pt-3 text-xs text-accent font-semibold" onPress={() => {
-              onEditPlace(detailPlace);
-              setDetailPlace(null);
-            }}>编辑地点</Button>
             {/* Grabber & Sheet Header */}
-            <div className="pt-2.5 pb-3 px-4 border-b border-[#f1f3f6] shrink-0">
-              <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2.5" />
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md inline-flex items-center gap-1 ${
-                        CATEGORY_META[detailPlace.category].bgLight
-                      } ${CATEGORY_META[detailPlace.category].textDark}`}
-                    >
-                      <CategoryIcon category={detailPlace.category} className="w-3 h-3 shrink-0" />
+            <div className="pt-2.5 pb-3.5 px-4 border-b border-[#eceef2] shrink-0">
+              <div className="w-10 h-1 rounded-full bg-[#d7dbe2] mx-auto mb-3" />
+              <div className="flex items-start gap-3">
+                <span
+                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: `${CATEGORY_META[detailPlace.category].color}16`,
+                    color: CATEGORY_META[detailPlace.category].color,
+                  }}
+                >
+                  <CategoryIcon category={detailPlace.category} className="w-5 h-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-semibold tracking-tight text-[#16181d] leading-snug">
+                    {detailPlace.name}
+                  </h2>
+                  <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#f1f3f6] text-[#5f6672]">
                       {CATEGORY_META[detailPlace.category].label}
                     </span>
                     <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-md inline-flex items-center gap-1 ${
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
                         detailPlace.priority === 'confirmed'
-                          ? 'bg-amber-500/12 text-amber-800'
+                          ? 'bg-warning-soft text-warning-soft-foreground'
                           : 'bg-[#f1f3f6] text-[#5f6672]'
                       }`}
                     >
@@ -1622,30 +1728,40 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       {detailPlace.priority === 'confirmed' ? '必去/已定' : '备选'}
                     </span>
                     {detailPlace.bookingRequired && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 inline-flex items-center gap-1">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 inline-flex items-center gap-1">
                         <AlertCircle className="w-3 h-3 shrink-0" /> 需预约
                       </span>
                     )}
                   </div>
-                  <h2 className="text-lg font-semibold text-[#16181d] mt-1.5 leading-snug">
-                    {detailPlace.name}
-                  </h2>
                   {detailPlace.address && (
-                    <p className="text-xs text-[#5f6672] mt-0.5 flex items-start gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-0.5" />
+                    <p className="text-xs text-[#5f6672] mt-1.5 flex items-start gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-px" />
                       <span>{detailPlace.address}</span>
                     </p>
                   )}
                 </div>
 
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => setDetailPlace(null)}
-                  className="p-2 bg-[#f1f3f6] text-[#5f6672] shrink-0 min-w-0"
-                  aria-label="关闭详情"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onEditPlace(detailPlace);
+                      setDetailPlace(null);
+                    }}
+                    aria-label="编辑地点"
+                    className="w-8 h-8 rounded-full bg-[#f1f3f6] text-[#5f6672] flex items-center justify-center cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailPlace(null)}
+                    aria-label="关闭详情"
+                    className="w-8 h-8 rounded-full bg-[#f1f3f6] text-[#5f6672] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1766,18 +1882,18 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
             {/* Sticky Bottom Actions */}
             <div className="px-3.5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-[#eceef2] flex items-center gap-2.5 shrink-0">
-              <Button variant="ghost" size="sm"
+              <Button variant="secondary"
                 type="button"
                 onPress={() => handleLocateOnMap(detailPlace.id)}
-                className="flex-1 py-3 bg-surface-secondary active:bg-surface-tertiary text-[#16181d] text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="flex-1 h-11 rounded-full text-[13px] font-medium gap-1.5"
               >
-                <MapPin className="w-4 h-4" /> 在地图定位
+                <MapPin className="w-4 h-4 text-[#5f6672]" /> 在地图定位
               </Button>
               <a
                 href={buildAmapNavUrl(detailPlace)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 py-3 rounded-xl bg-accent hover:bg-accent-hover active:bg-accent-hover text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="tripmap-dark-pill flex-1 h-11 text-[13px] font-medium flex items-center justify-center gap-1.5"
               >
                 <Navigation className="w-4 h-4" /> 高德地图导航
               </a>
