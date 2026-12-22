@@ -55,7 +55,8 @@ function buildAuth(origin: string) {
       accountLinking: { enabled: true, disableImplicitLinking: true, allowDifferentEmails: true },
       encryptOAuthTokens: true,
     },
-    session: { expiresIn: 30 * 86400, disableSessionRefresh: true },
+    // Passkey registration otherwise rejects sessions older than one day; ours last 30 days without refresh.
+    session: { expiresIn: 30 * 86400, disableSessionRefresh: true, freshAge: 0 },
     databaseHooks: {
       session: { create: { before: async session => {
         const user = await db.user.findUnique({ where: { id: session.userId }, select: { disabled: true } });

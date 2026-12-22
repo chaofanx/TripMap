@@ -75,6 +75,8 @@ test('Hono and Better Auth enforce invite-only login and workspace access', asyn
   const options = await request('/api/account/passkeys/register/options', 200, {});
   assert.ok(options.options.challenge);
   assert.equal(options.options.user.id, user.passkeyUserId);
+  await prisma.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 2 * 86400_000) } });
+  await request('/api/account/passkeys/register/options', 200, {});
   const redirect = await fetch(origin + '/api/auth/oauth/github/start?mode=link', {
     redirect: 'manual', headers: { cookie, origin },
   });
