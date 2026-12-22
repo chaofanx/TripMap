@@ -47,7 +47,6 @@ export interface PlacePoolSearchProps {
   onChangeShowSearchDropdown: (show: boolean) => void;
   cityLimitOnly: boolean;
   onChangeCityLimitOnly: (v: boolean) => void;
-  hasAmapKey: boolean;
   onRunSearch: (e?: React.FormEvent) => void;
   onAddSearchResult: (poi: SearchPoiResult, targetDayId: string | null) => void;
 }
@@ -459,7 +458,6 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             <div className="flex items-center justify-between text-[10px] text-[#5f6672] px-1">
               <span>
                 搜索结果 ({search.searchResults.length})
-                {!search.hasAmapKey && ' · 基础模式'}
               </span>
               <div className="flex items-center gap-2">
                 <Checkbox className="flex items-center gap-1 cursor-pointer"

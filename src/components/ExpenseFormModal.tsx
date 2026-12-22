@@ -609,7 +609,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                     onPress={() => receiptInput.current?.click()}>
                     <ScanLine size={16} />{reading ? '识别中…' : '识图填单'}
                   </Button>
-                  <span className="text-xs text-[#5f6672]">选图或粘贴小票交给模型识别，核对后保存</span>
+                  <span className="text-xs text-[#5f6672]">选图或粘贴小票交给 AI 识别，核对后保存</span>
                 </div>
               )}
               {/* Amount Input */}

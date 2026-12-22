@@ -271,10 +271,7 @@ export async function finishInvitePasskeyRegistration(
     if (err instanceof TripCollabError) {
       return { ok: false, status: err.status, message: err.message };
     }
-    return {
-      ok: false,
-      status: 400,
-      message: err instanceof Error ? `通行密钥加入失败：${err.message}` : '通行密钥加入失败',
-    };
+    console.error('[passkey] join failed', err);
+    return { ok: false, status: 400, message: '通行密钥加入失败，请稍后重试' };
   }
 }

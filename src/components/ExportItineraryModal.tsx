@@ -1240,7 +1240,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       onImportTripJson(imported);
       onClose();
     } catch (err) {
-      toast.danger(err instanceof Error ? err.message : 'JSON 文件格式不正确');
+      toast.danger(err instanceof Error ? err.message : '行程文件格式不正确');
     }
   };
 
@@ -1338,12 +1338,12 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 className="px-2.5 py-2 text-xs font-medium hover:bg-surface-secondary text-slate-700 flex items-center gap-1 min-w-0"
                 aria-label="备份工程文件"
               >
-                <Download className="w-3.5 h-3.5" /> JSON
+                <Download className="w-3.5 h-3.5" /> 备份
               </Button>
 
               <label
                 className="px-2.5 py-2 rounded-xl text-xs font-medium hover:bg-surface-secondary text-slate-700 flex items-center gap-1 cursor-pointer transition"
-                title="导入他人分享的 JSON 行程"
+                title="导入他人分享的行程文件"
               >
                 <Upload className="w-3.5 h-3.5" /> 导入
                 <input

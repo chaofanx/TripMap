@@ -435,7 +435,7 @@ function BookingEditor({
             {field('url', '预订链接', 'url')}
             {!validLink && (
               <p role="alert" className="text-danger">
-                请输入完整的 HTTP 或 HTTPS 链接
+                请输入完整的网页链接（以 http:// 或 https:// 开头）
               </p>
             )}
             <label htmlFor="booking-note" className="space-y-1">

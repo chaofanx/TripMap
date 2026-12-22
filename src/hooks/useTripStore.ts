@@ -76,7 +76,7 @@ export function useTripStore({
     const snapshot = disconnected || res?.offline
       ? await loadWorkspaceSnapshot(userId).catch(() => undefined) : undefined;
     if (!res?.ok && !snapshot) {
-      setDbLoadError(res?.error || '无法连接后端，当前账号还没有离线快照。');
+      setDbLoadError(res?.error || '无法连接云端，当前账号也没有可用的离线备份，请检查网络后重试。');
       return;
     }
     const saved = snapshot ?? res?.savedTrips;

@@ -214,8 +214,8 @@ export async function fetchAuthStatus(): Promise<AuthStatus> {
     rpId: '',
     user: null,
     error: result.offline
-      ? '无法连接后端服务：网络异常，请重试'
-      : apiError(result, `认证状态检查失败 (HTTP ${result.status})`),
+      ? '网络异常，请检查网络后重试'
+      : apiError(result, '登录状态检查失败，请稍后重试'),
   };
 }
 

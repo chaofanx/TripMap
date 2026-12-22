@@ -17,7 +17,6 @@ import {
   ChevronDown,
   Compass,
   FolderPlus,
-  KeyRound,
   ListChecks,
   Loader2,
   PanelLeftOpen,
@@ -358,7 +357,7 @@ export function App() {
         }
       }
       if (!status.ok) {
-        setDbLoadError(status.error || '无法连接后端服务');
+        setDbLoadError(status.error || '无法连接云端，请检查网络后重试');
         markCheckingDone();
         return;
       }
@@ -1435,7 +1434,7 @@ export function App() {
       const imported = await readTripFile(file, new Set(trips.map((t) => t.id)));
       handleImportTripsList(imported, true);
     } catch (err) {
-      toast.danger(err instanceof Error ? err.message : '导入 JSON 失败');
+      toast.danger(err instanceof Error ? err.message : '导入行程文件失败');
     }
   };
 
@@ -1559,7 +1558,7 @@ export function App() {
           </div>
           <div className="space-y-1.5">
             <h1 className="text-lg font-extrabold text-[#16181d]">
-              读取 Prisma Postgres 数据库失败
+              行程加载失败
             </h1>
             <p className="text-xs text-rose-700 bg-rose-50/80 border border-rose-200 rounded-xl px-3 py-2 break-words">
               {dbLoadError}
@@ -1574,7 +1573,7 @@ export function App() {
             className="w-full py-2.5 bg-[#16181d] hover:bg-[#272b34] text-white text-sm font-semibold flex items-center justify-center gap-2 min-w-0"
           >
             <RefreshCw className="w-4 h-4" />
-            重试连接数据库
+            重新加载
           </Button>
         </Surface>
       </div>
@@ -1586,7 +1585,7 @@ export function App() {
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#363b45]">
         <Surface className="shadow-surface px-5 py-3 rounded-2xl flex items-center gap-2.5">
           <Loader2 className="w-5 h-5 animate-spin text-accent" />
-          <span className="text-sm font-semibold">正在从数据库加载 TripMap 行程...</span>
+          <span className="text-sm font-semibold">正在加载 TripMap 行程...</span>
         </Surface>
       </div>
     );
@@ -1603,6 +1602,11 @@ export function App() {
       onUserUpdated={(nextUser) => setCurrentUser(nextUser)}
       hasUnsavedChanges={hasUnsavedChanges}
       onLogout={handleSignOut}
+      onOpenServiceConfig={isAdmin ? () => {
+        setShowAccountModal(false);
+        setKeyModalInitialTab('amap');
+        setShowKeyModal(true);
+      } : undefined}
     />
   ) : null;
 
@@ -1637,7 +1641,6 @@ export function App() {
         isOpen={showKeyModal}
         initialTab={keyModalInitialTab}
         config={config}
-        readOnly={!isAdmin}
         onClose={() => setShowKeyModal(false)}
         onSave={async (nextCfg) => {
           const saved = await saveAmapConfig(nextCfg);
@@ -1671,7 +1674,6 @@ export function App() {
           trips={trips}
           tripRoles={tripRoles}
           activeTripId={activeTripId}
-          config={config}
           currentUser={currentUser}
           savingDb={savingDb}
           today={today}
@@ -1726,10 +1728,6 @@ export function App() {
               setTripRoles((prev) => ({ ...prev, [demo.id]: 'owner' }));
               setActiveTripId(demo.id);
             });
-          }}
-          onOpenKeySettings={() => {
-            setKeyModalInitialTab('amap');
-            setShowKeyModal(true);
           }}
           onOpenAccountSettings={(tab = 'profile') => {
             openAccountModal(tab);
@@ -1863,12 +1861,12 @@ export function App() {
           setAiPlannerMinimized(false);
         }}
         onMinimizedChange={setAiPlannerMinimized}
-        onOpenLlmSettings={() => {
+        onOpenLlmSettings={isAdmin ? () => {
           setShowAiPlannerModal(false);
           setAiPlannerMinimized(false);
           setKeyModalInitialTab('llm');
           setShowKeyModal(true);
-        }}
+        } : undefined}
         onSaveDefaultPrefs={async (planPrefs) => {
           const saved = await saveAmapConfig({ ...config, planPrefs });
           setConfig(saved);
@@ -1908,9 +1906,8 @@ export function App() {
 
       {batchInput && <BatchImportModal
         isOpen
-        isAdmin={isAdmin}
         initialInput={batchInput}
-        onOpenLlmSettings={() => { setKeyModalInitialTab('llm'); setShowKeyModal(true); }}
+        onOpenLlmSettings={isAdmin ? () => { setKeyModalInitialTab('llm'); setShowKeyModal(true); } : undefined}
         onImportTransports={legs => updateActiveTrip(prev => ({
           ...prev, extraTransports: [...(prev.extraTransports ?? []), ...legs],
         }))}
@@ -2068,10 +2065,7 @@ export function App() {
             }));
           }}
           onSyncAirportToItinerary={editRoute(handleSyncAirportToItinerary)}
-          onOpenApiKeySettings={(tab) => {
-            setKeyModalInitialTab(tab);
-            setShowKeyModal(true);
-          }}
+          onOpenServiceConfig={isAdmin ? () => { setKeyModalInitialTab('flight'); setShowKeyModal(true); } : undefined}
         />
       </Suspense>
     );
@@ -2285,22 +2279,11 @@ export function App() {
                   >
                     <Users className="size-4 text-[#1a6dff]" /> 同行人管理 ({activeTrip.travelers?.length || activeTrip.travelersCount} 人)
                   </Dropdown.Item>
-                  <Dropdown.Item
-                    id="api-config"
-                    textValue="API 配置"
-                    onAction={() => {
-                      setKeyModalInitialTab('amap');
-                      setShowKeyModal(true);
-                    }}
-                  >
-                    <KeyRound className="size-4 text-[#5f6672]" />{' '}
-                    {hasAmapKey ? (isAdmin ? '高德已连接 · API 配置' : '共享服务 · API 配置') : 'API 服务配置'}
-                  </Dropdown.Item>
                   <Dropdown.Item id="new" textValue="新建行程" onAction={() => setShowNewTripModal(true)}>
                     <FolderPlus className="size-4" /> 新建行程
                   </Dropdown.Item>
-                  <Dropdown.Item id="import" textValue="导入 JSON" onAction={() => headerImportInputRef.current?.click()}>
-                    <Upload className="size-4" /> 导入 JSON
+                  <Dropdown.Item id="import" textValue="导入行程文件" onAction={() => headerImportInputRef.current?.click()}>
+                    <Upload className="size-4" /> 导入行程文件
                   </Dropdown.Item>
                   {trips.length > 1 && trips.some((t) => (tripRoles[t.id] ?? 'owner') === 'owner') && (
                     <Dropdown.SubmenuTrigger>
@@ -2394,8 +2377,6 @@ export function App() {
               aria-label={
                 showAiPlannerModal && aiPlannerMinimized
                   ? '恢复已收起的 AI 规划窗口'
-                  : isLlmConfigured(config)
-                  ? `当前模型：${config.llmModel}，点击用 AI 规划行程`
                   : '使用 AI 规划当日空白时段与交通方式'
               }
             >
@@ -2623,7 +2604,6 @@ export function App() {
                     onChangeShowSearchDropdown: setShowSearchDropdown,
                     cityLimitOnly,
                     onChangeCityLimitOnly: setCityLimitOnly,
-                    hasAmapKey,
                     onRunSearch: handleRunSearch,
                     onAddSearchResult: (poi, targetDayId) => {
                       if (targetDayId) {
@@ -2821,10 +2801,7 @@ export function App() {
           }));
         }}
         onSyncAirportToItinerary={editRoute(handleSyncAirportToItinerary)}
-        onOpenApiKeySettings={(tab) => {
-          setKeyModalInitialTab(tab);
-          setShowKeyModal(true);
-        }}
+        onOpenServiceConfig={isAdmin ? () => { setKeyModalInitialTab('flight'); setShowKeyModal(true); } : undefined}
       />
 
       {planningModals}

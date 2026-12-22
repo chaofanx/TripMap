@@ -5,7 +5,7 @@ import {
   findAirportsByCity,
   getAirlineNameByFlightNo,
 } from '../data/airports';
-import { calcStraightDistanceMeters } from '../utils/geo';
+import { calcStraightDistanceMeters, formatDuration } from '../utils/geo';
 import { api } from './http';
 
 /** Compute duration in minutes between two HH:mm strings (supports +1/+2 overnight) */
@@ -200,7 +200,7 @@ export async function lookupFlightSchedule(
   if (parsed) {
     return {
       flight: parsed,
-      statusMessage: `已从机票文案精准提取：${parsed.flightNo || parsed.airline} ${parsed.depTime} → ${parsed.arrTime}`,
+      statusMessage: `已从订单信息识别 ${parsed.flightNo || parsed.airline}，请核对下方时刻`,
       isLiveExact: true,
       needsFlightApiKey: false,
     };
@@ -259,7 +259,7 @@ export async function lookupFlightSchedule(
         };
         return {
           flight: resolved,
-          statusMessage: `已通过实时航班时刻接口识别 ${resolved.flightNo}（${resolved.depTime || '--:--'} → ${resolved.arrTime || '--:--'}）`,
+          statusMessage: `已识别 ${resolved.flightNo} 的计划时刻`,
           isLiveExact: true,
           needsFlightApiKey: false,
         };
@@ -294,11 +294,7 @@ export async function lookupFlightSchedule(
       const needsKey = data.reason === 'no_flight_key';
       return {
         flight: draft,
-        statusMessage: needsKey
-          ? `已识别为【${draft.airline} · ${flightNo}】并匹配${draft.depAirport} → ${draft.arrAirport}（参考飞时约 ${Math.floor(
-              estMins / 60
-            )}h${estMins % 60}m）。如需仅凭航班号联网直出精准起降时间，请配置免费 AirLabs 航班 Key，或直接粘贴机票短信一键解析！`
-          : `实时接口暂未查到 ${flightNo} 的当日计划时刻（可能为远期元旦换季航班），已为您填好航司与参考机场/飞行时长，填写起飞时间将自动推算到达时间。`,
+        statusMessage: `没查到 ${flightNo} 当天的时刻，已按常规航线填写机场和参考飞行时长（约 ${formatDuration(estMins)}）。填写起飞时间后会自动推算到达时间，也可以直接粘贴机票短信识别。`,
         isLiveExact: false,
         needsFlightApiKey: needsKey,
       };

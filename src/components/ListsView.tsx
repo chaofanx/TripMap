@@ -349,7 +349,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
   async function generate() {
     setError('');
     if (!isLlmConfigured(config)) {
-      setError('请先在设置中配置 AI 模型。');
+      setError('AI 功能尚未开启，请联系管理员开启此功能。');
       return;
     }
     setGenerating(true);

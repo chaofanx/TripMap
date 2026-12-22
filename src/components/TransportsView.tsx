@@ -332,7 +332,7 @@ export const TransportsView = ({
             variant="secondary" size="sm"
             type="button"
             isDisabled={!hasAmapKey || refreshingRoutes}
-            aria-label={hasAmapKey ? undefined : '请先配置高德 Web 服务 Key'}
+            aria-label={hasAmapKey ? undefined : '实时路线暂不可用'}
             onPress={onRefreshAllRealRoutes}
           >
             <RefreshCw

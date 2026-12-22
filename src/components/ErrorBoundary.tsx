@@ -55,7 +55,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="space-y-1.5">
             <h1 className="text-lg font-semibold text-[#16181d]">页面遇到了一点问题</h1>
             <p className="text-xs text-[#5f6672]">
-              已捕获到未处理的渲染错误，你的行程仍保存在数据库中，刷新页面即可恢复。
+              已捕获到未处理的渲染错误，你的行程已安全保存，刷新页面即可恢复。
             </p>
             <pre className="text-left text-[11px] leading-relaxed text-rose-700 bg-rose-500/8 rounded-xl px-3 py-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">
               {error.message || String(error)}

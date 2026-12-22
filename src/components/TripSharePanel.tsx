@@ -162,7 +162,7 @@ export function TripSharePanel({
             自动物理剥离的隐私数据（白名单脱敏）
           </div>
           <p className="text-[11.5px] text-[#5f6672] leading-relaxed">
-            对外接口永不输出：<strong>账单与分账结算、酒店/门票预订确认号与凭证截图、航班/火车车次与座位、出发城市、同行人账号信息、行前清单</strong>。
+            公开页面永不展示：<strong>账单与分账结算、酒店/门票预订确认号与凭证截图、航班/火车车次与座位、出发城市、同行人账号信息、行前清单</strong>。
           </p>
           {share && (
             <p className="text-[11px] text-amber-800 bg-amber-500/8 rounded-xl px-2.5 py-1.5">

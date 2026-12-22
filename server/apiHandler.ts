@@ -78,7 +78,7 @@ app.get('/api/health', async c => {
 app.all('/api/auth/*', async c => {
   const { req, res, parsedUrl } = c.env;
   if (!await handlePublicAuthRoutes(req, res, parsedUrl.pathname, parsedUrl, helpers)) {
-    sendJson(res, 404, { ok: false, message: '未知认证接口' });
+    sendJson(res, 404, { ok: false, message: '页面不存在' });
   }
   return done();
 });
@@ -144,7 +144,7 @@ app.onError((err, c) => {
   const { res } = c.env;
   if (res.headersSent) res.end();
   else if (err instanceof PayloadTooLargeError) sendJson(res, 413, { ok: false, error: '请求体积过大' });
-  else if (err instanceof SyntaxError) sendJson(res, 400, { ok: false, error: '请求 JSON 格式不正确' });
+  else if (err instanceof SyntaxError) sendJson(res, 400, { ok: false, error: '请求内容格式不正确' });
   else sendJson(res, 500, { ok: false, error: '服务器内部错误' });
   return done();
 });

@@ -11,7 +11,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  KeyRound,
+  Settings2,
   Lightbulb,
   Loader2,
   Lock,
@@ -80,7 +80,7 @@ interface DayPlannerModalProps {
   initialDayId: string;
   onClose: () => void;
   onMinimizedChange?: (minimized: boolean) => void;
-  onOpenLlmSettings: () => void;
+  onOpenLlmSettings?: () => void;
   onSaveDefaultPrefs: (prefs: PlanPrefs) => Promise<void>;
   onApply: (payloads: DayApplyPayload[]) => Promise<void>;
 }
@@ -876,27 +876,17 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
               {!configured && (
                 <div className="flex items-center justify-between gap-3 bg-amber-500/8 rounded-xl p-3.5 text-xs text-amber-900">
                   <span>
-                    还没有配置 LLM。请先填写 OpenAI Responses 兼容的 base_url / api_key，并识别、选择模型。
+                    {onOpenLlmSettings ? 'AI 功能尚未开启。' : 'AI 功能尚未开启，请联系管理员开启此功能。'}
                   </span>
-                  <Button variant="primary" size="sm"
-                    type="button"
-                    onPress={onOpenLlmSettings}
-                    className="px-3 py-1.5 font-semibold shrink-0 inline-flex items-center gap-1 min-w-0"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" /> 去配置
-                  </Button>
-                </div>
-              )}
-              {configured && (
-                <div className="text-[11px] text-[#5f6672]">
-                  当前模型：<span className="font-mono font-semibold text-[#363b45]">{config.llmModel}</span>
-                  <Button variant="ghost" size="sm"
-                    type="button"
-                    onPress={onOpenLlmSettings}
-                    className="ml-2 text-accent hover:underline"
-                  >
-                    更换
-                  </Button>
+                  {onOpenLlmSettings && (
+                    <Button variant="primary" size="sm"
+                      type="button"
+                      onPress={onOpenLlmSettings}
+                      className="px-3 py-1.5 font-semibold shrink-0 inline-flex items-center gap-1 min-w-0"
+                    >
+                      <Settings2 className="w-3.5 h-3.5" /> 前往服务配置
+                    </Button>
+                  )}
                 </div>
               )}
 
@@ -1576,7 +1566,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                               </TripSelect>
                             ) : (
                               <div className="text-xs text-amber-700">
-                                没搜到「{it.searchKeyword}」的结果，无法加入（可配置高德 Key 后重试）
+                                没搜到「{it.searchKeyword}」的结果，无法加入，可换个名称重试
                               </div>
                             )}
                           </div>

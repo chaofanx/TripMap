@@ -248,7 +248,7 @@ export const amapRoutes: RouteDefinition[] = [
         ok: true,
         source: 'none',
         items: [],
-        notice: '未配置高德 Key 且开源搜索暂不可达，建议右上角配置免费高德 Key 或使用地图直接点击打点',
+        notice: '没搜到，可换个名称重试，或直接在地图上点选',
       });
     },
   },

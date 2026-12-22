@@ -57,11 +57,11 @@ async function callLlm(
     ...overrides,
   });
   if (result.offline) {
-    throw new Error('无法连接本地服务');
+    throw new Error('网络异常，请检查网络后重试');
   }
   const data = result.data;
   if (!data.ok || !data.text) {
-    throw new Error(data.message || '模型没有返回内容');
+    throw new Error(data.message || 'AI 没有给出回复，请稍后重试');
   }
   return data.text;
 }
@@ -99,7 +99,7 @@ export function parseJsonLoose(text: string): Record<string, unknown> {
     if (s >= 0 && e > s) {
       return JSON.parse(cleaned.slice(s, e + 1));
     }
-    throw new Error('模型返回的内容不是合法 JSON，请重试或换一个模型');
+    throw new Error('AI 回复的内容无法识别，请重试');
   }
 }
 
@@ -606,7 +606,7 @@ export function normalizeDayPlan(
         category: CATEGORIES.includes(t.category) ? (t.category as PlaceCategory) : 'food',
       });
     } else if (t.kind === 'pool' || t.kind === 'hotel') {
-      warnings.push(`模型建议了一个无效的地点（${t.name || t.placeId || '未知'}），已忽略`);
+      warnings.push(`AI 建议了一个无效的地点（${t.name || t.placeId || '未知'}），已忽略`);
     }
   }
 
@@ -658,7 +658,7 @@ export function normalizeDayPlan(
   const modelExistingOrder = llmOrder.filter((i) => i.kind === 'existing').map((i) => i.key);
   const originalOrder = day.stops.map((s) => s.id).filter((id) => !removedMap.has(id));
   if (!ctx.replanNote && modelExistingOrder.join('|') !== originalOrder.join('|')) {
-    warnings.push('模型试图调整已有景点的顺序，已按你原来的顺序还原（只采纳时间、交通等补全内容）');
+    warnings.push('AI 试图调整已有景点的顺序，已按你原来的顺序还原（只采纳时间、交通等补全内容）');
   }
 
   // A future lock fixes a stop, not the gaps around it. Only the travelled
@@ -944,6 +944,6 @@ export async function generateChecklist(trip: TripPlan) {
     existing: trip.checklists?.map(group => ({ title: group.title, items: group.items.map(item => item.text) })),
   });
   const result = checklistResponse.safeParse(parseJsonLoose(await callLlm(instructions, input)));
-  if (!result.success) throw new Error('模型返回的清单格式有误，请重新生成');
+  if (!result.success) throw new Error('AI 生成的清单格式有误，请重新生成');
   return result.data.groups;
 }

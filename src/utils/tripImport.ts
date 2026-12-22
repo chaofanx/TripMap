@@ -18,17 +18,17 @@ export function parseImportedTripsJson(
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    throw new Error('JSON 解析失败：文件不是合法的 JSON 格式');
+    throw new Error('无法读取该文件，请确认选择的是 TripMap 行程文件');
   }
 
   let candidates: unknown[];
   if (parsed && typeof parsed === 'object' && 'trips' in parsed) {
-    if (!Array.isArray(parsed.trips)) throw new Error('备份中的 trips 必须是数组');
+    if (!Array.isArray(parsed.trips)) throw new Error('备份文件格式不正确');
     candidates = parsed.trips;
   } else {
     candidates = Array.isArray(parsed) ? parsed : [parsed];
   }
-  if (!candidates.length) throw new Error('JSON 文件中没有包含任何行程');
+  if (!candidates.length) throw new Error('文件中没有包含任何行程');
 
   const usedIds = new Set(existingIds);
   return candidates.map((candidate, index) => {

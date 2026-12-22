@@ -124,7 +124,7 @@ export async function loadInitialState(expectedWorkspace?: string): Promise<{
       ok: false,
       offline: result.offline,
       error: result.offline
-        ? '无法连接后端服务：网络异常，请重试'
+        ? '网络异常，请检查网络后重试'
         : data.error || data.message || '无法确认云端工作区，请检查登录状态后重试。',
       savedTrips: null,
       config: { ...EMPTY_CONFIG },
@@ -156,7 +156,7 @@ export async function persistTripsState(
       conflict: result.status === 409,
       error: result.offline
         ? '保存失败：网络异常'
-        : data.error || data.message || `保存行程到数据库失败 (HTTP ${result.status})`,
+        : data.error || data.message || '保存行程失败，请稍后重试',
     };
   }
   return { ok: true, versions: data.versions };
@@ -172,7 +172,7 @@ export async function saveAmapConfig(config: AmapConfig): Promise<AmapConfig> {
     throw new Error(
       result.offline
         ? '保存配置失败：网络异常'
-        : data.error || data.message || `保存配置到数据库失败 (HTTP ${result.status})`
+        : data.error || data.message || '保存设置失败，请稍后重试'
     );
   }
   return data.config;
@@ -210,7 +210,7 @@ export async function uploadImageDataUrl(dataUrl: string): Promise<string> {
     throw new Error(
       result.offline
         ? '上传图片失败：网络异常'
-        : data.error || data.message || `上传图片到数据库失败 (HTTP ${result.status})`
+        : data.error || data.message || '上传图片失败，请稍后重试'
     );
   }
   return data.url;
@@ -365,7 +365,7 @@ export async function searchPois(
     source: 'fallback',
     notice:
       cityMatches.length === 0
-        ? '未搜到匹配结果。建议点击右上角「高德 Key」填入免费密钥以精准搜索小红书小众店，或直接在地图上点击落点！'
+        ? '没搜到，可换个名称重试，或直接在地图上点选'
         : undefined,
   };
 }

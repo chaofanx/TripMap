@@ -18,6 +18,8 @@ function createClient(baseURL: string, apiKey: string, timeout: number) {
   });
 }
 
+const USER_UNAVAILABLE = 'AI 功能暂不可用，请稍后重试';
+
 function requestError(error: unknown, endpoint: 'models' | 'responses'): string {
   if (error instanceof OpenAI.APIConnectionTimeoutError) return '模型服务请求超时，请稍后重试';
   if (!(error instanceof OpenAI.APIError)) return '模型服务响应异常，请检查接口配置';
@@ -96,12 +98,14 @@ export const llmRoutes: RouteDefinition[] = [
       if (!baseUrl || !apiKey || !model) {
         sendJson(res, 200, {
           ok: false,
-          message: '尚未配置 LLM：请先在「API 数据源 → LLM 模型」里填写 base_url、api_key 并选择模型',
+          message: isAdmin
+            ? '尚未配置 LLM：请先在「服务配置 → LLM 模型」里填写 base_url、api_key 并选择模型'
+            : 'AI 功能尚未开启，请联系管理员开启此功能',
         });
         return;
       }
       if (!isHttpUrl(baseUrl)) {
-        sendJson(res, 200, { ok: false, message: 'base_url 格式不正确' });
+        sendJson(res, 200, { ok: false, message: isAdmin ? 'base_url 格式不正确' : USER_UNAVAILABLE });
         return;
       }
 
@@ -125,21 +129,22 @@ export const llmRoutes: RouteDefinition[] = [
           text: body.jsonMode ? { format: { type: 'json_object' } } : undefined,
         });
         if (response.status === 'failed' || response.error) {
-          sendJson(res, 200, { ok: false, message: '模型调用失败，请检查模型服务配置' });
+          sendJson(res, 200, { ok: false, message: isAdmin ? '模型调用失败，请检查模型服务配置' : USER_UNAVAILABLE });
           return;
         }
         if (response.status === 'incomplete' || !response.output_text) {
           sendJson(res, 200, {
             ok: false,
             message: response.status === 'incomplete'
-              ? '模型输出被截断，请换用输出上限更大的模型或减少规划天数'
-              : '模型没有返回文本内容',
+              ? (isAdmin ? '模型输出被截断，请换用输出上限更大的模型或减少规划天数' : 'AI 回复不完整，请减少规划天数后重试')
+              : (isAdmin ? '模型没有返回文本内容' : 'AI 没有给出回复，请稍后重试'),
           });
           return;
         }
         sendJson(res, 200, { ok: true, text: response.output_text, model: response.model || model });
       } catch (error) {
-        sendJson(res, 200, { ok: false, message: requestError(error, 'responses') });
+        if (!isAdmin) console.error('[llm] responses failed', requestError(error, 'responses'));
+        sendJson(res, 200, { ok: false, message: isAdmin ? requestError(error, 'responses') : USER_UNAVAILABLE });
       }
     },
   },

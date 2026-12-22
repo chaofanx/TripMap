@@ -9,7 +9,6 @@ import {
   Copy,
   Crown,
   Download,
-  KeyRound,
   LogOut,
   MapPin,
   Pencil,
@@ -25,7 +24,6 @@ import {
 } from 'lucide-react';
 import {
   isTrainTransport,
-  type AmapConfig,
   type TripPlan,
   type TripRole,
 } from '../types/trip';
@@ -36,14 +34,12 @@ import {
   downloadTripJson,
   readTripFile,
 } from '../utils/tripFiles';
-import { isLlmConfigured } from '../services/llmService';
 import { CityCover } from './ui/CityCover';
 
 interface TripsHomePageProps {
   trips: TripPlan[];
   tripRoles?: Record<string, TripRole>;
   activeTripId: string;
-  config: AmapConfig;
   currentUser: AuthUser | null;
   savingDb: boolean;
   saveNotice: React.ReactNode;
@@ -56,7 +52,6 @@ interface TripsHomePageProps {
   onDeleteTrip: (tripId: string) => void;
   onLeaveTrip?: (tripId: string) => Promise<void>;
   onLoadDemoTrip: () => void;
-  onOpenKeySettings: () => void;
   onOpenAccountSettings: (tab?: 'profile' | 'admin') => void;
 }
 
@@ -102,7 +97,6 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   trips,
   tripRoles = {},
   activeTripId,
-  config,
   currentUser,
   savingDb,
   saveNotice,
@@ -115,7 +109,6 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   onDeleteTrip,
   onLeaveTrip,
   onLoadDemoTrip,
-  onOpenKeySettings,
   onOpenAccountSettings,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -129,10 +122,6 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const hasAmapKey = Boolean(
-    config.amapWebServiceConfigured || config.amapWebServiceKey || config.amapJsKey
-  );
-  const hasLlm = isLlmConfigured(config);
   const isAdmin = currentUser?.role === 'admin';
 
   // Pick featured trip for the Hero section (active trip, or first active/upcoming trip)
@@ -182,13 +171,13 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
         ok: true,
         text:
           imported.length === 1
-            ? `已成功导入行程「${imported[0].name}」并同步到数据库`
-            : `已成功导入 ${imported.length} 个行程并同步到数据库`,
+            ? `已成功导入行程「${imported[0].name}」并同步到云端`
+            : `已成功导入 ${imported.length} 个行程并同步到云端`,
       });
     } catch (err) {
       setImportNotice({
         ok: false,
-        text: err instanceof Error ? err.message : '导入 JSON 文件失败',
+        text: err instanceof Error ? err.message : '导入行程文件失败',
       });
     }
   };
@@ -240,7 +229,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
               variant="ghost"
               size="sm"
               type="button"
-              aria-label="导入 JSON"
+              aria-label="导入行程文件"
               onPress={() => fileInputRef.current?.click()}
               className="text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
             >
@@ -255,31 +244,12 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 type="button"
                 onPress={() => downloadAllTripsJson(trips, activeTripId)}
                 className="hidden md:inline-flex text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
-                aria-label="将当前全部行程打包下载为一份 JSON 备份"
+                aria-label="将当前全部行程打包下载为一份备份文件"
               >
                 <Download className="w-3.5 h-3.5" />
                 备份
               </Button>
             )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              aria-label="API 配置"
-              onPress={onOpenKeySettings}
-              className="text-xs text-[#5f6672] hover:text-[#16181d] gap-1.5 rounded-full"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  hasAmapKey ? 'bg-[#12a150]' : 'bg-[#f59e0b]'
-                }`}
-              />
-              <KeyRound className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">
-                {hasAmapKey ? (isAdmin ? '高德已连接' : '共享服务') : 'API 配置'}
-              </span>
-            </Button>
 
             {isAdmin && (
               <Button
@@ -381,7 +351,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 规划下一段旅程
               </h1>
               <p className="text-sm sm:text-base text-[#5f6672] max-w-md mx-auto leading-relaxed">
-                当前还没有行程。新建一份旅行规划、导入 JSON 备份，或加载示例快速体验。
+                当前还没有行程。新建一份旅行规划、导入备份文件，或加载示例快速体验。
               </p>
             </div>
 
@@ -403,7 +373,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 className="rounded-full px-5 h-11 text-sm font-medium gap-1.5"
               >
                 <Upload className="w-4 h-4 text-[#5f6672]" />
-                导入 JSON 行程
+                导入行程文件
               </Button>
 
               <Button
@@ -521,7 +491,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       <div className="flex items-center justify-between text-xs text-[#5f6672] mb-2">
                         <span>每日进度</span>
                         <span className="text-[#9aa1ad]">
-                          {hasLlm ? `AI · ${config.llmModel}` : `更新于 ${formatUpdatedAt(heroTrip.updatedAt)}`}
+                          {`更新于 ${formatUpdatedAt(heroTrip.updatedAt)}`}
                         </span>
                       </div>
                       <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
@@ -572,7 +542,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         className="rounded-full h-11 px-4 text-sm font-medium gap-1.5"
                       >
                         <Download className="w-4 h-4 text-[#5f6672]" />
-                        备份 JSON
+                        备份文件
                       </Button>
                     </div>
                   </div>
@@ -827,7 +797,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               size="sm"
                               type="button"
                               onPress={() => downloadTripJson(trip)}
-                              aria-label="导出此行程的 JSON 文件"
+                              aria-label="导出此行程的备份文件"
                               className="text-[#5f6672] hover:text-[#16181d] rounded-full min-w-0"
                             >
                               <Download className="w-3.5 h-3.5" />

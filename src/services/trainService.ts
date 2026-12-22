@@ -8,7 +8,7 @@ import {
   getTrainTypeLabel,
   stripStationSuffix,
 } from '../data/trainStations';
-import { calcStraightDistanceMeters } from '../utils/geo';
+import { calcStraightDistanceMeters, formatDuration } from '../utils/geo';
 import {
   calcFlightDurationMinutes,
   type FlightLookupOutcome,
@@ -495,9 +495,7 @@ export async function lookupTrainSchedule(
   if (parsed) {
     return {
       flight: parsed,
-      statusMessage: `已从火车票文案精准提取：${parsed.flightNo || parsed.airline} ${parsed.depTime} ${parsed.depAirport} → ${parsed.arrTime}${
-        parsed.arriveDayDiff ? ` (+${parsed.arriveDayDiff}天)` : ''
-      } ${parsed.arrAirport}`,
+      statusMessage: `已从订单信息识别 ${parsed.flightNo || parsed.airline}，请核对下方时刻`,
       isLiveExact: true,
       needsFlightApiKey: false,
     };
@@ -516,7 +514,7 @@ export async function lookupTrainSchedule(
     if (llmParsed) {
       return {
         flight: llmParsed,
-        statusMessage: `已通过 AI 提取火车票信息：${llmParsed.flightNo || llmParsed.airline} ${llmParsed.depTime} ${llmParsed.depAirport} → ${llmParsed.arrTime} ${llmParsed.arrAirport}`,
+        statusMessage: `已从订单信息识别 ${llmParsed.flightNo || llmParsed.airline}，请核对下方时刻`,
         isLiveExact: true,
         needsFlightApiKey: false,
       };
@@ -604,17 +602,15 @@ export async function lookupTrainSchedule(
           };
 
           const refHint = data.isReferenceSchedule
-            ? '（远期车次按近期图定参考，请提前15天留意12306放票）'
+            ? '。远期车次按近期时刻参考，开售后请再核对'
             : '';
           const stopHint = matchedBoth
             ? ''
-            : '，可在下方经停站下拉框调整实际上下车站';
+            : '。可在下方切换实际上下车站';
 
           return {
             flight: resolved,
-            statusMessage: `已通过 12306 识别 ${resolved.flightNo}：${resolved.depTime} ${resolved.depAirport} → ${resolved.arrTime}${
-              arriveDayDiff ? `(+${arriveDayDiff}天)` : ''
-            } ${resolved.arrAirport}${refHint}${stopHint}`,
+            statusMessage: `已识别 ${resolved.flightNo} 的时刻${refHint}${stopHint}`,
             isLiveExact: true,
             needsFlightApiKey: false,
           };
@@ -661,7 +657,7 @@ export async function lookupTrainSchedule(
           };
           return {
             flight: resolved,
-            statusMessage: `已通过高德跨城铁路数据识别 ${resolved.flightNo}（${resolved.depTime || '--:--'} ${resolved.depAirport} → ${resolved.arrTime || '--:--'} ${resolved.arrAirport}）`,
+            statusMessage: `已识别 ${resolved.flightNo} 的时刻`,
             isLiveExact: true,
             needsFlightApiKey: false,
           };
@@ -716,12 +712,9 @@ export async function lookupTrainSchedule(
     source: 'estimated',
   };
 
-  const durStr = `${Math.floor(estMins / 60)}h${estMins % 60}m`;
-  const statusMessage = unreachable12306
-    ? `当前部署节点直连 12306 受限或超时，已为您匹配 ${depStationName} → ${arrStationName}（${
-        amapHint ? '高德铁路参考耗时' : '按车型估算耗时'
-      }约 ${durStr}）。直接粘贴 12306 / 携程购票短信即可一键精准提取时刻与席位，或填写发车时间自动推算到站时间。`
-    : `暂未查到车次 ${trainNo} 的实时经停表，已填好参考车站与耗时（约 ${durStr}）。可直接粘贴 12306 / 携程购票短信一键解析，或手动填写发车时间自动推算到站时间。`;
+  const statusMessage = `${
+    unreachable12306 ? '暂时无法查询' : '没查到'
+  } ${trainNo} 的时刻，已按参考耗时（约 ${formatDuration(estMins)}）填写 ${depStationName} → ${arrStationName}。填写发车时间后会自动推算到站时间，也可以直接粘贴购票短信识别。`;
 
   return {
     flight: draft,

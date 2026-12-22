@@ -36,7 +36,6 @@ import { lookupFlightSchedule } from '../services/flightService';
 import { compressImageForLlm } from '../utils/imageCompress';
 
 interface BatchImportModalProps {
-  isAdmin?: boolean;
   onOpenLlmSettings?: () => void;
   initialInput?: { text?: string; images?: string[] } | null;
   onImportTransports?: (legs: TripTransportLeg[]) => void;
@@ -81,7 +80,7 @@ function Tick({ checked, onChange, children }: {
 
 export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   isOpen, cities, config, days, onClose, onImportPlaces,
-  isAdmin, onOpenLlmSettings, initialInput, onImportBookings, onImportTransports,
+  onOpenLlmSettings, initialInput, onImportBookings, onImportTransports,
 }) => {
   const [step, setStep] = useState<'paste' | 'match'>('paste');
   const [rawText, setRawText] = useState(initialInput?.text ?? '');
@@ -104,11 +103,11 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     return (
       <Modal title="AI 智能导入" onDismiss={onClose} className="max-w-sm rounded-3xl">
         <div className="space-y-4 p-6 text-sm text-[#363b45] max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
-          <h2 className="font-semibold text-[#16181d]">AI 智能导入需要配置模型</h2>
-          <p>{isAdmin ? '请选择支持图片的 LLM 模型，再导入攻略或订单。' : '请联系管理员配置支持图片的 LLM 模型。'}</p>
+          <h2 className="font-semibold text-[#16181d]">AI 智能导入尚未开启</h2>
+          <p>{onOpenLlmSettings ? '开启 AI 功能后，即可导入攻略或订单。' : 'AI 功能尚未开启，请联系管理员开启此功能。'}</p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onPress={onClose}>关闭</Button>
-            {isAdmin && <Button onPress={() => { onClose(); onOpenLlmSettings?.(); }}>去配置 LLM 模型</Button>}
+            {onOpenLlmSettings && <Button onPress={() => { onClose(); onOpenLlmSettings(); }}>前往服务配置</Button>}
           </div>
         </div>
       </Modal>
@@ -656,7 +655,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                           </TripSelect>
                         ) : row.searched ? (
                           <span className="text-xs text-amber-600 flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5" /> 未搜到精确点（可改名重搜或配置高德Key）
+                            <MapPin className="w-3.5 h-3.5" /> 未搜到精确点（可换个名称重搜，或在地图上点选）
                           </span>
                         ) : null}
                       </div>
@@ -699,7 +698,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           {step === 'paste' ? (
             <>
               <span className="text-xs text-[#5f6672]">
-                内容将交给配置的模型识别，仅勾选附件时保存截图。
+                内容将交给 AI 识别，仅勾选附件时保存截图。
               </span>
               <div className="flex gap-2.5">
                 <Button variant="ghost" size="sm"

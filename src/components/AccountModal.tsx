@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   UserCheck,
   UserPlus,
@@ -61,6 +62,7 @@ interface AccountModalProps {
   onUserUpdated: (user: AuthUser) => void;
   hasUnsavedChanges: () => Promise<boolean>;
   onLogout: () => Promise<void>;
+  onOpenServiceConfig?: () => void;
 }
 
 function formatDateTime(ts: number | string | null | undefined): string {
@@ -86,6 +88,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onUserUpdated,
   hasUnsavedChanges,
   onLogout,
+  onOpenServiceConfig,
 }) => {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const isAdmin = user.role === 'admin';
@@ -428,6 +431,16 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <Users className="w-3.5 h-3.5" />
               邀请熟人与成员管理 ({adminUsers.length || '…'})
             </Button>
+            {onOpenServiceConfig && (
+              <Button
+                type="button"
+                onPress={onOpenServiceConfig}
+                variant="secondary" size="sm" className="text-xs flex gap-1.5"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                服务配置
+              </Button>
+            )}
           </div>
         )}
 
@@ -772,7 +785,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     邀请熟人加入
                   </h3>
                   <p className="text-[11px] text-[#5f6672] mt-0.5">
-                    生成一次性专属链接发给微信好友，对方点开可直接刷脸/指纹、第三方或密码加入，各自拥有独立行程空间并共享你配置的高德与 AI 密钥。
+                    生成一次性专属链接发给微信好友，对方点开可直接刷脸/指纹、第三方或密码加入，各自拥有独立行程空间并共享你配置的地图与 AI 服务。
                   </p>
                 </div>
 

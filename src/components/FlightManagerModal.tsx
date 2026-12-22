@@ -4,17 +4,16 @@ import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
   ExternalLink,
-  KeyRound,
   Loader2,
   MapPin,
   PlaneLanding,
   PlaneTakeoff,
   Search,
-  Sparkles,
   TrainFront,
   Trash2,
   X,
@@ -64,7 +63,8 @@ interface FlightManagerModalProps {
     direction: 'outbound' | 'return',
     flight: FlightInfo
   ) => void;
-  onOpenApiKeySettings: (initialTab: 'amap' | 'flight') => void;
+  /** Admin only: opens the service configuration page */
+  onOpenServiceConfig?: () => void;
 }
 
 interface SingleFlightEditorProps {
@@ -76,8 +76,10 @@ interface SingleFlightEditorProps {
   config: AmapConfig;
   onChange: (next: FlightInfo | null) => void;
   onSyncAirport: (flight: FlightInfo) => void;
-  onOpenFlightKeyModal: () => void;
+  onOpenServiceConfig?: () => void;
 }
+
+const FIELD_LABEL = 'mb-1 block text-[11px] font-medium text-[#9aa1ad]';
 
 function calc12306SaleDate(travelIsoDate: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(travelIsoDate)) return null;
@@ -125,7 +127,7 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
   config,
   onChange,
   onSyncAirport,
-  onOpenFlightKeyModal,
+  onOpenServiceConfig,
 }) => {
   const [mode, setMode] = useState<BigTransportKind>(() =>
     isTrainTransport(flight) ? 'train' : 'flight'
@@ -335,98 +337,213 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
       ? calc12306SaleDate(flight?.date || defaultDate)
       : null;
 
-  const titleLabel =
-    direction === 'outbound'
-      ? isTrain
-        ? '去程火车/高铁'
-        : '去程航班'
-      : isTrain
-      ? '返程火车/高铁'
-      : '返程航班';
+  const legLabel = direction === 'outbound' ? '去程' : '返程';
+  const hubNoun = isTrain ? '车站' : '机场';
+  const LegIcon = isTrain
+    ? TrainFront
+    : direction === 'outbound'
+    ? PlaneTakeoff
+    : PlaneLanding;
+
+  const depHubPicker = hasTrainStops ? (
+    <TripSelect
+      aria-label="出发站"
+      value={stripStationSuffix(flight!.depAirport)}
+      onValueChange={(nextValue) =>
+        onChange(applyTrainStopSelection(flight!, nextValue, flight!.arrAirport))
+      }
+      className="w-full text-xs"
+    >
+      {flight!.stops!.slice(0, -1).map((s, idx) => (
+        <Option
+          key={`${s.stationName}_${idx}`}
+          value={stripStationSuffix(s.stationName)}
+        >
+          {ensureStationSuffix(s.stationName)} (
+          {s.startTime !== '----' ? `${s.startTime}开` : s.arriveTime})
+        </Option>
+      ))}
+    </TripSelect>
+  ) : isTrain ? (
+    <StationComboBox
+      label="出发站"
+      options={depStationChoices.map((station) => station.name)}
+      value={flight?.depAirport || ''}
+      onValueChange={(val) => {
+        const picked = depStationChoices.find((s) => s.name === val);
+        updateField({
+          depAirport: val,
+          depCity: picked?.city || flight?.depCity,
+        });
+      }}
+      placeholder="如 上海虹桥站"
+      className="w-full text-xs"
+    />
+  ) : depAirportChoices.length > 1 ? (
+    <TripSelect
+      aria-label="出发机场"
+      value={flight?.depAirport || ''}
+      onValueChange={(nextValue) => {
+        const picked = depAirportChoices.find((a) => a.name === nextValue);
+        updateField({
+          depAirport: nextValue,
+          depIata: picked?.iata || flight?.depIata,
+          depCity: picked?.city || flight?.depCity,
+        });
+      }}
+      className="w-full text-xs"
+    >
+      {depAirportChoices.map((a) => (
+        <Option key={a.iata} value={a.name}>
+          {a.name} ({a.iata})
+        </Option>
+      ))}
+    </TripSelect>
+  ) : (
+    <Input
+      aria-label="出发机场"
+      variant="secondary"
+      type="text"
+      value={flight?.depAirport || ''}
+      onChange={(e) => updateField({ depAirport: e.target.value })}
+      className="w-full text-xs"
+    />
+  );
+
+  const arrHubPicker = hasTrainStops ? (
+    <TripSelect
+      aria-label="到达站"
+      value={stripStationSuffix(flight!.arrAirport)}
+      onValueChange={(nextValue) =>
+        onChange(applyTrainStopSelection(flight!, flight!.depAirport, nextValue))
+      }
+      className="w-full text-xs"
+    >
+      {flight!.stops!
+        .slice(Math.max(1, currentDepStopIdx + 1))
+        .map((s, idx) => (
+          <Option
+            key={`${s.stationName}_${idx}`}
+            value={stripStationSuffix(s.stationName)}
+          >
+            {ensureStationSuffix(s.stationName)} (
+            {s.arriveTime !== '----' ? `${s.arriveTime}到` : s.startTime}
+            {s.arriveDayDiff > 0 ? ` +${s.arriveDayDiff}天` : ''})
+          </Option>
+        ))}
+    </TripSelect>
+  ) : isTrain ? (
+    <StationComboBox
+      label="到达站"
+      options={arrStationChoices.map((station) => station.name)}
+      value={flight?.arrAirport || ''}
+      onValueChange={(val) => {
+        const picked = arrStationChoices.find((s) => s.name === val);
+        updateField({
+          arrAirport: val,
+          arrCity: picked?.city || flight?.arrCity,
+        });
+      }}
+      placeholder="如 泉州站"
+      className="w-full text-xs"
+    />
+  ) : arrAirportChoices.length > 1 ? (
+    <TripSelect
+      aria-label="到达机场"
+      value={flight?.arrAirport || ''}
+      onValueChange={(nextValue) => {
+        const picked = arrAirportChoices.find((a) => a.name === nextValue);
+        updateField({
+          arrAirport: nextValue,
+          arrIata: picked?.iata || flight?.arrIata,
+          arrCity: picked?.city || flight?.arrCity,
+        });
+      }}
+      className="w-full text-xs"
+    >
+      {arrAirportChoices.map((a) => (
+        <Option key={a.iata} value={a.name}>
+          {a.name} ({a.iata})
+        </Option>
+      ))}
+    </TripSelect>
+  ) : (
+    <Input
+      aria-label="到达机场"
+      variant="secondary"
+      type="text"
+      value={flight?.arrAirport || ''}
+      onChange={(e) => updateField({ arrAirport: e.target.value })}
+      className="w-full text-xs"
+    />
+  );
+
+  const externalLinkClass =
+    'inline-flex items-center gap-1 text-[#363b45] hover:text-[#16181d] hover:underline';
 
   return (
-    <div className="bg-white rounded-2xl border border-[#eceef2] overflow-hidden">
-      {/* Header */}
-      <div
-        className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-surface-secondary border-b border-[#eceef2]"
-      >
-        <div className="flex items-center gap-2">
-          {isTrain ? (
-            <TrainFront className="w-4 h-4 text-violet-600" />
-          ) : direction === 'outbound' ? (
-            <PlaneTakeoff className="w-4 h-4 text-sky-600" />
-          ) : (
-            <PlaneLanding className="w-4 h-4 text-indigo-600" />
-          )}
-          <span className="text-sm font-semibold text-[#16181d]">
-            {titleLabel}
+    <section className="tripmap-card p-4 sm:p-5">
+      {/* Leg header: direction + route on the left, mode switch on the right */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h3 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-[#16181d]">
+          <LegIcon className="size-4 shrink-0 text-[#5f6672]" />
+          {legLabel}
+          <span className="truncate text-[13px] font-normal text-[#5f6672]">
+            {defaultDepCity} → {defaultArrCity}
           </span>
-          <span className="text-xs text-[#5f6672] font-medium">
-            ({defaultDepCity} → {defaultArrCity})
-          </span>
-        </div>
+        </h3>
 
-        <div className="flex items-center gap-2">
-          {/* Per-leg Flight / Train Mode Switcher */}
-          <div className="inline-flex tripmap-seg-track text-[11px] font-semibold">
-            <Button variant="ghost" size="sm"
-              type="button"
-              onPress={() => handleSwitchMode('flight')}
-              className={`px-2 py-0.5 rounded-md transition inline-flex items-center gap-1 cursor-pointer ${
-                !isTrain
-                  ? 'tripmap-seg-active'
-                  : 'text-[#5f6672] hover:text-[#16181d]'
-              }`}
-            >
-              <TransportIcon mode="flight" className="w-3 h-3" /> 飞机
-            </Button>
-            <Button variant="ghost" size="sm"
-              type="button"
-              onPress={() => handleSwitchMode('train')}
-              className={`px-2 py-0.5 rounded-md transition inline-flex items-center gap-1 cursor-pointer ${
-                isTrain
-                  ? 'tripmap-seg-active'
-                  : 'text-[#5f6672] hover:text-[#16181d]'
-              }`}
-            >
-              <TransportIcon mode="train" className="w-3 h-3" /> 火车/高铁
-            </Button>
-          </div>
-
-          <Button variant="ghost" size="sm"
-            type="button"
-            onPress={() => {
-              setQueryInput(samplePaste);
-            }}
-            className={`text-[11px] hover:underline cursor-pointer ${
-              isTrain ? 'text-violet-700' : 'text-sky-700'
-            }`}
+        <div className="flex items-center gap-1">
+          <div
+            role="group"
+            aria-label={`${legLabel}交通方式`}
+            className="tripmap-seg-track inline-flex text-xs"
           >
-            {isTrain ? '试试粘贴12306文案' : '试试粘贴机票文案'}
-          </Button>
-
+            {(['flight', 'train'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={mode === kind}
+                onClick={() => handleSwitchMode(kind)}
+                className={`inline-flex h-7 items-center gap-1 rounded-[9px] px-2.5 transition cursor-pointer ${
+                  mode === kind
+                    ? 'tripmap-seg-active'
+                    : 'text-[#5f6672] hover:text-[#16181d]'
+                }`}
+              >
+                <TransportIcon mode={kind} className="size-3.5" />
+                {kind === 'flight' ? '飞机' : '火车/高铁'}
+              </button>
+            ))}
+          </div>
           {flight && (
-            <Button variant="danger-soft" isIconOnly size="sm"
+            <Button
+              variant="ghost"
+              isIconOnly
+              size="sm"
               type="button"
+              aria-label={`清空${legLabel}`}
               onPress={() => {
                 onChange(null);
                 setQueryInput('');
                 setFeedback(null);
               }}
-              className="p-1 text-[#9aa1ad] hover:text-red-500 min-w-0"
-              aria-label="清空此程大交通"
+              className="text-[#9aa1ad] hover:text-[#e11d48]"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="size-4" />
             </Button>
           )}
         </div>
       </div>
 
-      <div className="p-4 space-y-3.5">
-        {/* Code or Pasted Booking Text Search Bar */}
-        <div className="flex gap-2">
+      {/* Lookup: number or pasted booking text */}
+      <div className="mt-4 flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[#9aa1ad]" />
           <Input
             type="text"
+            variant="secondary"
+            aria-label={isTrain ? `${legLabel}车次或购票短信` : `${legLabel}航班号或机票短信`}
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
             onKeyDown={(e) => {
@@ -437,483 +554,302 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             }}
             placeholder={
               isTrain
-                ? '输入车次号（如 G1654 / D3135）或直接粘贴 12306 / 携程火车票短信...'
-                : '输入航班号（如 MU5655 / HO1111）或直接粘贴携程/航旅纵横机票短信...'
+                ? '车次号，如 G1654；或粘贴购票短信'
+                : '航班号，如 MU5655；或粘贴机票短信'
             }
-            className={`flex-1 px-3 py-2 text-xs border border-[#dde1e8] rounded-xl focus:outline-none focus:ring-2 ${
-              isTrain ? 'focus:ring-violet-500' : 'focus:ring-sky-500'
-            }`}
+            className="w-full pl-9 text-sm"
           />
-          <Button variant="ghost" size="sm"
-            type="button"
-            isDisabled={lookingUp || !queryInput.trim()}
-            onPress={() => void handleLookup()}
-            className="px-4 py-2 bg-[#16181d] hover:bg-[#272b34] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 min-w-0"
-          >
-            {lookingUp ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Search className="w-3.5 h-3.5" />
-            )}
-            识别时刻
-          </Button>
-          {!flight && (
-            <Button variant="ghost" size="sm"
-              type="button"
-              onPress={() => updateField({})}
-              className="px-3 py-2 bg-white hover:bg-[#f7f8fa] text-[#363b45] text-xs font-semibold shrink-0 min-w-0"
-            >
-              手动填写
-            </Button>
-          )}
         </div>
-
-        {/* Status Feedback */}
-        {feedback && (
-          <div
-            className={`p-2.5 rounded-xl text-xs leading-relaxed flex flex-col gap-2 ${
-              feedback.isExact
-                ? 'bg-emerald-500/8 text-emerald-900'
-                : 'bg-amber-500/8 text-amber-900'
-            }`}
+        <Button
+          variant="secondary"
+          type="button"
+          isDisabled={lookingUp || !queryInput.trim()}
+          onPress={() => void handleLookup()}
+          className="shrink-0"
+        >
+          {lookingUp && <Loader2 className="size-4 animate-spin" />}
+          识别
+        </Button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5f6672]">
+        {!flight && (
+          <button
+            type="button"
+            onClick={() => updateField({})}
+            className="hover:text-[#16181d] hover:underline cursor-pointer"
           >
-            <div className="flex items-start gap-1.5">
-              {feedback.isExact ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              ) : (
-                <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              )}
-              <span>{feedback.text}</span>
-            </div>
+            手动填写
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setQueryInput(samplePaste)}
+          className="hover:text-[#16181d] hover:underline cursor-pointer"
+        >
+          填入示例短信
+        </button>
+      </div>
 
-            {!isTrain && feedback.needsKey && (
-              <div className="flex flex-wrap items-center gap-2 pl-5">
-                <Button variant="primary" size="sm"
+      {/* Lookup result: quiet on success, highlighted only when something needs attention */}
+      {feedback &&
+        (feedback.isExact ? (
+          <p className="mt-3 flex items-start gap-1.5 text-xs text-[#5f6672]">
+            <CheckCircle2 className="mt-px size-3.5 shrink-0 text-[#12a150]" />
+            {feedback.text}
+          </p>
+        ) : (
+          <div
+            role="status"
+            className="mt-3 space-y-1.5 rounded-xl bg-amber-500/8 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
+          >
+            <p className="flex items-start gap-1.5">
+              <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+              {feedback.text}
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pl-5 font-medium">
+              {!isTrain && feedback.needsKey && onOpenServiceConfig && (
+                <button
                   type="button"
-                  onPress={onOpenFlightKeyModal}
-                  className="px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1 min-w-0"
+                  onClick={onOpenServiceConfig}
+                  className="text-[#1a6dff] hover:underline cursor-pointer"
                 >
-                  <KeyRound className="w-3 h-3" /> 配置免费航班 API Key (1000次/月)
-                </Button>
-                {flight?.flightNo && (
-                  <a
-                    href={`https://www.baidu.com/s?wd=${encodeURIComponent(
-                      `${flight.flightNo} 航班时刻表`
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#e2e5eb] text-[#363b45] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-surface-secondary"
-                  >
-                    百度查看 {flight.flightNo} 时刻{' '}
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-            )}
-
-            {isTrain && !feedback.isExact && flight?.flightNo && (
-              <div className="flex flex-wrap items-center gap-2 pl-5">
+                  前往服务配置
+                </button>
+              )}
+              {flight?.flightNo && (
                 <a
                   href={`https://www.baidu.com/s?wd=${encodeURIComponent(
-                    `${flight.flightNo} 列车时刻表`
+                    `${flight.flightNo} ${isTrain ? '列车' : '航班'}时刻表`
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-2.5 py-1 rounded-lg bg-white border border-[#e2e5eb] text-[#363b45] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-surface-secondary"
+                  className={externalLinkClass}
                 >
-                  百度查 {flight.flightNo} 时刻表{' '}
-                  <ExternalLink className="w-3 h-3" />
+                  在百度查 {flight.flightNo} 时刻
+                  <ExternalLink className="size-3" />
                 </a>
+              )}
+              {isTrain && (
                 <a
                   href="https://kyfw.12306.cn/otn/queryTrainInfo/init"
                   target="_blank"
                   rel="noreferrer"
-                  className="px-2.5 py-1 rounded-lg bg-white border border-[#e2e5eb] text-[#363b45] text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-surface-secondary"
+                  className={externalLinkClass}
                 >
-                  12306 官网查询 <ExternalLink className="w-3 h-3" />
+                  12306 官网查询
+                  <ExternalLink className="size-3" />
                 </a>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* 12306 15-day pre-sale reminder for future train trips */}
-        {isTrain && saleDateHint && flight && (
-          <div className="flex items-center gap-1.5 text-[11px] text-[#363b45] bg-surface-secondary rounded-xl px-3 py-1.5">
-            <CalendarClock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-            <span>
-              铁路 12306 提前 15 天放票，本程预计开售日：
-              <strong>{saleDateHint}</strong>（具体放票时间以车站起售点为准）
-            </span>
-          </div>
-        )}
-
-        {/* Boarding-Pass / Train-Ticket Editable Details */}
-        {flight && (
-          <div className="bg-[#f7f8fa] rounded-xl border border-[#eceef2] p-3.5 space-y-3">
-            {/* Top Meta Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div>
-                <label className="block text-[10px] text-[#5f6672] mb-0.5">
-                  {isTrain ? '车次号' : '航班号'}
-                </label>
-                <Input
-                  type="text"
-                  value={flight.flightNo}
-                  onChange={(e) => {
-                    const nextNo = e.target.value.toUpperCase();
-                    updateField({
-                      flightNo: nextNo,
-                      ...(isTrain && !flight.airline
-                        ? { airline: getTrainTypeLabel(nextNo) }
-                        : {}),
-                    });
-                  }}
-                  placeholder={isTrain ? '如 G1654' : '如 MU5655'}
-                  className="w-full px-2 font-mono font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-[#5f6672] mb-0.5">
-                  {isTrain ? '列车类型' : '航空公司'}
-                </label>
-                <Input
-                  type="text"
-                  value={flight.airline}
-                  onChange={(e) => updateField({ airline: e.target.value })}
-                  placeholder={isTrain ? '高铁 / 动车 / 直达' : '航空公司'}
-                  className="w-full px-2"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-[#5f6672] mb-0.5">
-                  {isTrain ? '乘车日期' : '飞行日期'}
-                </label>
-                <Input
-                  type="date"
-                  value={flight.date}
-                  onChange={(e) => updateField({ date: e.target.value })}
-                  className="w-full px-2"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] text-[#5f6672] mb-0.5">
-                  {isTrain ? '单人车票 (¥/人)' : '单人机票 (¥/人)'}
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={flight.cost || ''}
-                  placeholder="计入开销"
-                  onChange={(e) =>
-                    updateField({
-                      cost: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full px-2 font-semibold text-emerald-700"
-                />
-              </div>
+              )}
             </div>
+          </div>
+        ))}
 
-            {/* Departure -> Duration -> Arrival Visual Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center bg-white p-3 rounded-xl border border-[#eceef2]">
-              {/* Departure */}
-              <div className="sm:col-span-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-semibold text-[#9aa1ad]">
-                    {isTrain ? '发车时间' : '起飞时间'}
-                  </span>
-                  <Input
-                    type="text"
-                    value={flight.depTerminal || ''}
-                    onChange={(e) =>
-                      updateField({
-                        depTerminal: isTrain
-                          ? e.target.value
-                          : e.target.value.toUpperCase(),
-                      })
-                    }
-                    placeholder={isTrain ? '检票口 B12' : '航站楼 T2'}
-                    className="w-20 text-right text-[10px] px-1.5"
-                  />
-                </div>
-                <Input
-                  type="time"
-                  value={flight.depTime}
-                  onChange={(e) => updateField({ depTime: e.target.value })}
-                  className="w-full text-lg font-semibold px-2"
-                />
-                {hasTrainStops ? (
-                  <TripSelect aria-label={isTrain ? '出发站' : '出发机场'}
-                    value={stripStationSuffix(flight.depAirport)}
-                    onValueChange={(nextValue) => {
-                      const next = applyTrainStopSelection(
-                        flight,
-                        nextValue,
-                        flight.arrAirport
-                      );
-                      onChange(next);
-                    }}
-                    className="w-full text-xs font-semibold px-2"
-                  >
-                    {flight.stops!.slice(0, -1).map((s, idx) => (
-                      <Option
-                        key={`${s.stationName}_${idx}`}
-                        value={stripStationSuffix(s.stationName)}
-                      >
-                        {ensureStationSuffix(s.stationName)} (
-                        {s.startTime !== '----' ? `${s.startTime}开` : s.arriveTime}
-                        )
-                      </Option>
-                    ))}
-                  </TripSelect>
-                ) : isTrain ? (
-                  <StationComboBox
-                    label="出发站"
-                    options={depStationChoices.map((station) => station.name)}
-                    value={flight.depAirport}
-                    onValueChange={(val) => {
-                      const picked = depStationChoices.find(
-                        (s) => s.name === val
-                      );
-                      updateField({
-                        depAirport: val,
-                        depCity: picked?.city || flight.depCity,
-                      });
-                    }}
-                    placeholder="如 上海虹桥站"
-                    className="w-full text-xs font-semibold px-2"
-                  />
-                ) : depAirportChoices.length > 1 ? (
-                  <TripSelect aria-label={isTrain ? '出发站' : '出发机场'}
-                    value={flight.depAirport}
-                    onValueChange={(nextValue) => {
-                      const picked = depAirportChoices.find(
-                        (a) => a.name === nextValue
-                      );
-                      updateField({
-                        depAirport: nextValue,
-                        depIata: picked?.iata || flight.depIata,
-                        depCity: picked?.city || flight.depCity,
-                      });
-                    }}
-                    className="w-full text-xs font-semibold px-2"
-                  >
-                    {depAirportChoices.map((a) => (
-                      <Option key={a.iata} value={a.name}>
-                        {a.name} ({a.iata})
-                      </Option>
-                    ))}
-                  </TripSelect>
-                ) : (
-                  <Input
-                    type="text"
-                    value={flight.depAirport}
-                    onChange={(e) => updateField({ depAirport: e.target.value })}
-                    className="w-full text-xs font-semibold px-2"
-                  />
-                )}
-              </div>
+      {isTrain && saleDateHint && flight && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-[#5f6672]">
+          <CalendarClock className="size-3.5 shrink-0" />
+          12306 提前 15 天开售，本程预计 {saleDateHint} 开售
+        </p>
+      )}
 
-              {/* Middle Duration Arrow */}
-              <div className="sm:col-span-3 flex flex-col items-center justify-center text-center py-1">
-                <span
-                  className={`text-[11px] font-semibold ${
-                    isTrain ? 'text-violet-700' : 'text-sky-700'
-                  }`}
-                >
-                  {flight.durationMinutes > 0
-                    ? formatDuration(flight.durationMinutes)
-                    : isTrain
-                    ? '约 3h'
-                    : '约 2h'}
-                </span>
-                <div className="flex items-center gap-1 w-full justify-center my-0.5 text-[#c4c9d4]">
-                  <div className="h-[1px] flex-1 bg-slate-300" />
-                  <ArrowRight
-                    className={`w-4 h-4 shrink-0 ${
-                      isTrain ? 'text-violet-500' : 'text-sky-500'
-                    }`}
-                  />
-                  <div className="h-[1px] flex-1 bg-slate-300" />
-                </div>
-                <span className="text-[10px] text-[#9aa1ad]">
-                  {isTrain
-                    ? intermediateStopCount > 0
-                      ? `共 ${intermediateStopCount} 区间`
-                      : flight.airline || '直达'
-                    : flight.depIata && flight.arrIata
-                    ? `${flight.depIata} → ${flight.arrIata}`
-                    : '直飞'}
-                </span>
-              </div>
-
-              {/* Arrival */}
-              <div className="sm:col-span-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-semibold text-[#9aa1ad]">
-                    {isTrain ? '到站时间' : '到达时间'}
-                  </span>
-                  {isTrain ? (
-                    <TripSelect
-                      value={flight.arriveDayDiff || 0}
-                      onValueChange={(nextValue) =>
-                        updateField({ arriveDayDiff: Number(nextValue) || 0 })
-                      }
-                      className="text-[10px] font-semibold px-1.5"
-                      aria-label="跨夜/跨天到达"
-                    >
-                      <Option value={0}>当日到达</Option>
-                      <Option value={1}>次日 (+1天)</Option>
-                      <Option value={2}>第三日 (+2天)</Option>
-                    </TripSelect>
-                  ) : (
-                    <Input
-                      type="text"
-                      value={flight.arrTerminal || ''}
-                      onChange={(e) =>
-                        updateField({
-                          arrTerminal: e.target.value.toUpperCase(),
-                        })
-                      }
-                      placeholder="航站楼 T2"
-                      className="w-16 text-right text-[10px] px-1.5"
-                    />
-                  )}
-                </div>
-                <Input
-                  type="time"
-                  value={flight.arrTime}
-                  onChange={(e) => updateField({ arrTime: e.target.value })}
-                  className="w-full text-lg font-semibold px-2"
-                />
-                {hasTrainStops ? (
-                  <TripSelect aria-label={isTrain ? '到达站' : '到达机场'}
-                    value={stripStationSuffix(flight.arrAirport)}
-                    onValueChange={(nextValue) => {
-                      const next = applyTrainStopSelection(
-                        flight,
-                        flight.depAirport,
-                        nextValue
-                      );
-                      onChange(next);
-                    }}
-                    className="w-full text-xs font-semibold px-2"
-                  >
-                    {flight.stops!
-                      .slice(Math.max(1, currentDepStopIdx + 1))
-                      .map((s, idx) => (
-                        <Option
-                          key={`${s.stationName}_${idx}`}
-                          value={stripStationSuffix(s.stationName)}
-                        >
-                          {ensureStationSuffix(s.stationName)} (
-                          {s.arriveTime !== '----'
-                            ? `${s.arriveTime}到`
-                            : s.startTime}
-                          {s.arriveDayDiff > 0 ? ` +${s.arriveDayDiff}天` : ''})
-                        </Option>
-                      ))}
-                  </TripSelect>
-                ) : isTrain ? (
-                  <StationComboBox
-                    label="到达站"
-                    options={arrStationChoices.map((station) => station.name)}
-                    value={flight.arrAirport}
-                    onValueChange={(val) => {
-                      const picked = arrStationChoices.find(
-                        (s) => s.name === val
-                      );
-                      updateField({
-                        arrAirport: val,
-                        arrCity: picked?.city || flight.arrCity,
-                      });
-                    }}
-                    placeholder="如 泉州站"
-                    className="w-full text-xs font-semibold px-2"
-                  />
-                ) : arrAirportChoices.length > 1 ? (
-                  <TripSelect aria-label={isTrain ? '到达站' : '到达机场'}
-                    value={flight.arrAirport}
-                    onValueChange={(nextValue) => {
-                      const picked = arrAirportChoices.find(
-                        (a) => a.name === nextValue
-                      );
-                      updateField({
-                        arrAirport: nextValue,
-                        arrIata: picked?.iata || flight.arrIata,
-                        arrCity: picked?.city || flight.arrCity,
-                      });
-                    }}
-                    className="w-full text-xs font-semibold px-2"
-                  >
-                    {arrAirportChoices.map((a) => (
-                      <Option key={a.iata} value={a.name}>
-                        {a.name} ({a.iata})
-                      </Option>
-                    ))}
-                  </TripSelect>
-                ) : (
-                  <Input
-                    type="text"
-                    value={flight.arrAirport}
-                    onChange={(e) => updateField({ arrAirport: e.target.value })}
-                    className="w-full text-xs font-semibold px-2"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Optional Seat / Coach info for Train */}
-            {isTrain && (
-              <div className="flex items-center gap-2 text-xs">
-                <label className="text-[11px] font-semibold text-[#5f6672] shrink-0">
-                  车厢席位 / 备注
-                </label>
-                <Input
-                  type="text"
-                  value={flight.seatInfo || ''}
-                  onChange={(e) => updateField({ seatInfo: e.target.value })}
-                  placeholder="选填，如：05车12F 二等座 / 靠窗"
-                  className="flex-1 px-2.5 text-xs"
-                />
-              </div>
-            )}
-
-            {/* One-Click Sync Hub to Map & Day Schedule */}
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-[#5f6672]">
-                {direction === 'outbound'
-                  ? isTrain
-                    ? '一键将到达火车/高铁站加到地图并排为 Day 1 第一站（自动填到站时刻）'
-                    : '一键将落地机场加到地图并排为 Day 1 第一站（自动填到达时刻）'
-                  : isTrain
-                  ? '一键将返程火车/高铁站加到地图并排为最后一天终点（自动填发车时刻）'
-                  : '一键将返程机场加到地图并排为最后一天终点（自动填起飞时刻）'}
-              </span>
-              <Button variant="primary" size="sm"
-                type="button"
-                onPress={() => {
-                  onSyncAirport(flight);
-                  setSyncedTip(true);
-                  setTimeout(() => setSyncedTip(false), 2000);
+      {flight && (
+        <div className="mt-4 space-y-4 border-t border-[#eceef2] pt-4">
+          {/* Ticket meta */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <label className="block min-w-0">
+              <span className={FIELD_LABEL}>{isTrain ? '车次' : '航班号'}</span>
+              <Input
+                type="text"
+                variant="secondary"
+                value={flight.flightNo}
+                onChange={(e) => {
+                  const nextNo = e.target.value.toUpperCase();
+                  updateField({
+                    flightNo: nextNo,
+                    ...(isTrain && !flight.airline
+                      ? { airline: getTrainTypeLabel(nextNo) }
+                      : {}),
+                  });
                 }}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 inline-flex items-center gap-1 cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                {syncedTip
-                  ? '已同步到行程！'
-                  : direction === 'outbound'
-                  ? isTrain
-                    ? '同步为 Day 1 到站首站'
-                    : '同步为 Day 1 落地首站'
-                  : '同步为返程日终点'}
-              </Button>
+                placeholder={isTrain ? '如 G1654' : '如 MU5655'}
+                className="w-full font-mono font-semibold"
+              />
+            </label>
+            <label className="block min-w-0">
+              <span className={FIELD_LABEL}>{isTrain ? '列车类型' : '航空公司'}</span>
+              <Input
+                type="text"
+                variant="secondary"
+                value={flight.airline}
+                onChange={(e) => updateField({ airline: e.target.value })}
+                placeholder={isTrain ? '高铁 / 动车' : '航空公司'}
+                className="w-full"
+              />
+            </label>
+            <label className="block min-w-0">
+              <span className={FIELD_LABEL}>{isTrain ? '乘车日期' : '飞行日期'}</span>
+              <Input
+                type="date"
+                variant="secondary"
+                value={flight.date}
+                onChange={(e) => updateField({ date: e.target.value })}
+                className="w-full"
+              />
+            </label>
+            <label className="block min-w-0">
+              <span className={FIELD_LABEL}>票价（每人）</span>
+              <Input
+                type="number"
+                variant="secondary"
+                min={0}
+                value={flight.cost || ''}
+                placeholder="¥ 计入开销"
+                onChange={(e) =>
+                  updateField({
+                    cost: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full tabular-nums"
+              />
+            </label>
+          </div>
+
+          {/* Departure → duration → arrival */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] sm:gap-4">
+            <div className="min-w-0 space-y-2">
+              <span className={FIELD_LABEL}>{isTrain ? '发车' : '起飞'}</span>
+              <Input
+                type="time"
+                variant="secondary"
+                aria-label={isTrain ? '发车时间' : '起飞时间'}
+                value={flight.depTime}
+                onChange={(e) => updateField({ depTime: e.target.value })}
+                className="w-full text-xl font-semibold tabular-nums"
+              />
+              {depHubPicker}
+              <Input
+                type="text"
+                variant="secondary"
+                aria-label={isTrain ? '检票口' : '出发航站楼'}
+                value={flight.depTerminal || ''}
+                onChange={(e) =>
+                  updateField({
+                    depTerminal: isTrain
+                      ? e.target.value
+                      : e.target.value.toUpperCase(),
+                  })
+                }
+                placeholder={isTrain ? '检票口，如 B12' : '航站楼，如 T2'}
+                className="w-full text-xs"
+              />
+            </div>
+
+            <div className="flex flex-col items-center justify-center text-center sm:pt-6 sm:justify-start sm:mt-3">
+              <span className="text-xs font-semibold text-[#16181d] tabular-nums">
+                {flight.durationMinutes > 0
+                  ? formatDuration(flight.durationMinutes)
+                  : isTrain
+                  ? '约 3h'
+                  : '约 2h'}
+              </span>
+              <div className="my-1 flex w-full max-w-40 items-center gap-1 text-[#c4c9d4]">
+                <span className="h-px flex-1 bg-[#e2e5eb]" />
+                <ArrowRight className="size-3.5 shrink-0 max-sm:rotate-90" />
+                <span className="h-px flex-1 bg-[#e2e5eb]" />
+              </div>
+              <span className="text-[11px] text-[#9aa1ad]">
+                {isTrain
+                  ? intermediateStopCount > 0
+                    ? `共 ${intermediateStopCount} 区间`
+                    : flight.airline || '直达'
+                  : flight.depIata && flight.arrIata
+                  ? `${flight.depIata} → ${flight.arrIata}`
+                  : '直飞'}
+              </span>
+            </div>
+
+            <div className="min-w-0 space-y-2">
+              <span className={FIELD_LABEL}>{isTrain ? '到站' : '到达'}</span>
+              <Input
+                type="time"
+                variant="secondary"
+                aria-label={isTrain ? '到站时间' : '到达时间'}
+                value={flight.arrTime}
+                onChange={(e) => updateField({ arrTime: e.target.value })}
+                className="w-full text-xl font-semibold tabular-nums"
+              />
+              {arrHubPicker}
+              {isTrain ? (
+                <TripSelect
+                  aria-label="到达日期"
+                  value={flight.arriveDayDiff || 0}
+                  onValueChange={(nextValue) =>
+                    updateField({ arriveDayDiff: Number(nextValue) || 0 })
+                  }
+                  className="w-full text-xs"
+                >
+                  <Option value={0}>当日到达</Option>
+                  <Option value={1}>次日到达（+1 天）</Option>
+                  <Option value={2}>第三日到达（+2 天）</Option>
+                </TripSelect>
+              ) : (
+                <Input
+                  type="text"
+                  variant="secondary"
+                  aria-label="到达航站楼"
+                  value={flight.arrTerminal || ''}
+                  onChange={(e) =>
+                    updateField({ arrTerminal: e.target.value.toUpperCase() })
+                  }
+                  placeholder="航站楼，如 T2"
+                  className="w-full text-xs"
+                />
+              )}
             </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          {isTrain && (
+            <label className="block">
+              <span className={FIELD_LABEL}>车厢座位</span>
+              <Input
+                type="text"
+                variant="secondary"
+                value={flight.seatInfo || ''}
+                onChange={(e) => updateField({ seatInfo: e.target.value })}
+                placeholder="选填，如 05车12F 二等座"
+                className="w-full text-xs"
+              />
+            </label>
+          )}
+
+          {/* Put the arrival / departure hub into the day schedule */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eceef2] pt-3">
+            <p className="min-w-0 text-xs text-[#5f6672]">
+              {direction === 'outbound'
+                ? `把${flight.arrAirport || `到达${hubNoun}`}设为 Day 1 第一站，并带上到达时间`
+                : `把${flight.depAirport || `出发${hubNoun}`}设为最后一天终点，并带上出发时间`}
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              type="button"
+              onPress={() => {
+                onSyncAirport(flight);
+                setSyncedTip(true);
+                setTimeout(() => setSyncedTip(false), 2000);
+              }}
+              className="shrink-0"
+            >
+              {syncedTip ? (
+                <CheckCircle2 className="size-3.5 text-[#12a150]" />
+              ) : (
+                <MapPin className="size-3.5" />
+              )}
+              {syncedTip ? '已加入行程' : '加入行程'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 };
 
@@ -924,7 +860,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
   onClose,
   onSaveTripFlightData,
   onSyncAirportToItinerary,
-  onOpenApiKeySettings,
+  onOpenServiceConfig,
 }) => {
   const tripCities = getTripCities(trip);
   const firstDest = tripCities[0] || trip.city;
@@ -959,156 +895,124 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
     onClose();
   };
 
-  const hasFlightApiKey = Boolean(
-    config.flightApiConfigured || config.airlabsApiKey || config.aviationstackKey
-  );
-
   return (
     <Modal
-      title="大交通安排"
+      title="往返大交通"
       onDismiss={onClose}
       className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]"
     >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-[#363b45]">
-              <PlaneTakeoff className="w-4 h-4" />
-            </span>
-            <div>
-              <h2 className="text-base font-semibold text-[#16181d]">
-                出发城市与往返大交通
-              </h2>
-              <p className="text-xs text-[#5f6672]">
-                {depCity || '出发地'} ⇄ {tripCities.join(' · ')} · 支持飞机 / 高铁车次查询与短信识别
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#16181d]/[0.06] px-6 pb-4 pt-5">
+        <div className="min-w-0">
+          <h2 className="text-[17px] font-semibold tracking-tight text-[#16181d]">
+            往返大交通
+          </h2>
+          <p className="mt-0.5 truncate text-xs text-[#5f6672]">
+            {depCity || '出发地'} ⇄ {tripCities.join(' · ')}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          isIconOnly
+          size="sm"
+          type="button"
+          aria-label="关闭"
+          onPress={onClose}
+          className="text-[#5f6672]"
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+        <section className="tripmap-card p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-semibold text-[#16181d]">出发城市</h3>
+              <p className="mt-0.5 text-xs text-[#5f6672]">
+                去程从这里出发，返程回到这里
               </p>
             </div>
+            <Input
+              type="text"
+              variant="secondary"
+              aria-label="出发城市"
+              value={depCity}
+              onChange={(e) => setDepCity(e.target.value)}
+              placeholder="输入城市"
+              className="w-40 text-sm font-semibold"
+            />
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm"
-              type="button"
-              onPress={() => onOpenApiKeySettings('flight')}
-              className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-[#363b45] min-w-0"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  hasFlightApiKey ? 'bg-emerald-500' : 'bg-amber-500'
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {POPULAR_DEPARTURE_CITIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={depCity === c}
+                onClick={() => setDepCity(c)}
+                className={`h-7 rounded-full px-3 text-xs transition cursor-pointer ${
+                  depCity === c
+                    ? 'bg-[#16181d] font-semibold text-white'
+                    : 'bg-[#f1f3f6] text-[#363b45] hover:bg-[#e8ebf0]'
                 }`}
-              />
-              <KeyRound className="w-3.5 h-3.5 text-[#5f6672]" />
-              {hasFlightApiKey ? '航班API已连' : '配航班Key'}
-            </Button>
-            <Button variant="ghost" isIconOnly size="sm"
-              type="button"
-              aria-label="关闭"
-              onPress={onClose}
-              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
-            >
-              <X className="w-4 h-4" />
-            </Button>
+              >
+                {c}
+              </button>
+            ))}
           </div>
+        </section>
+
+        <SingleFlightEditor
+          direction="outbound"
+          defaultDepCity={depCity || '上海'}
+          defaultArrCity={firstDest}
+          defaultDate={trip.startDate || trip.days[0]?.date || '2027-01-01'}
+          flight={outbound}
+          config={config}
+          onChange={setOutbound}
+          onSyncAirport={(f) => {
+            onSaveTripFlightData({
+              departureCity: depCity.trim() || '上海',
+              outboundFlight: f,
+              returnFlight: retFlight,
+            });
+            onSyncAirportToItinerary('outbound', f);
+          }}
+          onOpenServiceConfig={onOpenServiceConfig}
+        />
+
+        <SingleFlightEditor
+          direction="return"
+          defaultDepCity={lastDest}
+          defaultArrCity={depCity || '上海'}
+          defaultDate={lastDayDate || '2027-01-03'}
+          flight={retFlight}
+          config={config}
+          onChange={setRetFlight}
+          onSyncAirport={(f) => {
+            onSaveTripFlightData({
+              departureCity: depCity.trim() || '上海',
+              outboundFlight: outbound,
+              returnFlight: f,
+            });
+            onSyncAirportToItinerary('return', f);
+          }}
+          onOpenServiceConfig={onOpenServiceConfig}
+        />
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#16181d]/[0.06] px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+        <p className="hidden text-xs text-[#9aa1ad] sm:block">
+          保存后，时刻和票价会同步到账本、AI 排程和行程单
+        </p>
+        <div className="ml-auto flex gap-2">
+          <Button variant="ghost" type="button" onPress={onClose}>
+            取消
+          </Button>
+          <Button variant="primary" type="button" onPress={handleSaveAndClose}>
+            保存
+          </Button>
         </div>
-
-        {/* Scrollable Body */}
-        <div className="p-5 space-y-4 overflow-y-auto flex-1">
-          {/* Departure City Selector */}
-          <div className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-sky-600" />
-                行程出发城市
-              </label>
-              <Input
-                type="text"
-                value={depCity}
-                onChange={(e) => setDepCity(e.target.value)}
-                placeholder="输入任意出发城市，如：上海"
-                className="w-44 px-3 text-xs font-semibold"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {POPULAR_DEPARTURE_CITIES.map((c) => (
-                <Button variant="ghost" size="sm"
-                  key={c}
-                  type="button"
-                  onPress={() => setDepCity(c)}
-                  className={`px-2.5 py-1 rounded-full text-xs border transition cursor-pointer ${
-                    depCity === c
-                      ? 'bg-[#16181d] text-white border-[#16181d] font-semibold'
-                      : 'bg-[#f7f8fa] hover:bg-[#f1f3f6] text-[#363b45] border-[#eceef2]'
-                  }`}
-                >
-                  {c}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {/* Outbound Big Transport Card */}
-          <SingleFlightEditor
-            direction="outbound"
-            defaultDepCity={depCity || '上海'}
-            defaultArrCity={firstDest}
-            defaultDate={trip.startDate || trip.days[0]?.date || '2027-01-01'}
-            flight={outbound}
-            config={config}
-            onChange={setOutbound}
-            onSyncAirport={(f) => {
-              onSaveTripFlightData({
-                departureCity: depCity.trim() || '上海',
-                outboundFlight: f,
-                returnFlight: retFlight,
-              });
-              onSyncAirportToItinerary('outbound', f);
-            }}
-            onOpenFlightKeyModal={() => onOpenApiKeySettings('flight')}
-          />
-
-          {/* Return Big Transport Card */}
-          <SingleFlightEditor
-            direction="return"
-            defaultDepCity={lastDest}
-            defaultArrCity={depCity || '上海'}
-            defaultDate={lastDayDate || '2027-01-03'}
-            flight={retFlight}
-            config={config}
-            onChange={setRetFlight}
-            onSyncAirport={(f) => {
-              onSaveTripFlightData({
-                departureCity: depCity.trim() || '上海',
-                outboundFlight: outbound,
-                returnFlight: f,
-              });
-              onSyncAirportToItinerary('return', f);
-            }}
-            onOpenFlightKeyModal={() => onOpenApiKeySettings('flight')}
-          />
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] shrink-0">
-          <span className="text-xs text-[#5f6672]">
-            往返大交通时刻与票价将自动同步到「开销账本」「AI 排程」与「导出行程单」
-          </span>
-          <div className="flex gap-2">
-            <Button variant="ghost" size="sm"
-              type="button"
-              onPress={onClose}
-              className="px-4 py-2 text-sm text-[#363b45] hover:bg-surface-secondary min-w-0"
-            >
-              取消
-            </Button>
-            <Button variant="primary" size="sm"
-              type="button"
-              onPress={handleSaveAndClose}
-              className="text-sm"
-            >
-              保存大交通安排
-            </Button>
-          </div>
-        </div>
+      </div>
     </Modal>
   );
 };
