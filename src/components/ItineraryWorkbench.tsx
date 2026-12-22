@@ -1,4 +1,11 @@
-import { Button, Input, Surface } from '@heroui/react';
+import {
+  Button,
+  Dropdown,
+  Input,
+  Label,
+  Separator,
+  Surface,
+} from '@heroui/react';
 import {
   AlertCircle,
   ArrowDown,
@@ -8,6 +15,7 @@ import {
   BedDouble,
   Check,
   Compass,
+  Ellipsis,
   Lightbulb,
   Lock,
   LockOpen,
@@ -71,7 +79,7 @@ import {
   assessStopScheduleRisks,
   type DayWeatherSummary,
 } from '../utils/scheduleGuard';
-import { DayList, DragHandle, StopRow } from './PlanDrag';
+import { DayList, StopRow } from './PlanDrag';
 import { WeatherBadge } from './WeatherBadge';
 
 interface ItineraryWorkbenchProps {
@@ -508,14 +516,19 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     {!toolsOpen && (day.title || tonightHotel) && (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#5f6672]">
                         {day.title && (
-                          <span className="truncate max-w-[220px]">
+                          <span title={day.title} className="truncate max-w-full">
                             {day.title}
                           </span>
                         )}
                         {tonightHotel && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#8b5cf6]/10 text-[#6d28d9] text-[11px] font-medium max-w-[200px] truncate">
+                          <span
+                            title={`住 ${tonightHotel.name}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#8b5cf6]/10 text-[#6d28d9] text-[11px] font-medium max-w-full min-w-0"
+                          >
                             <BedDouble className="w-3 h-3 shrink-0" />
-                            住 {tonightHotel.name}
+                            <span className="truncate">
+                              住 {tonightHotel.name}
+                            </span>
                           </span>
                         )}
                       </div>
@@ -937,24 +950,20 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                               index={idx}
                               label={place.name}
                             >
-                              {/* Stop Row: Two-column [84px time | dot + card] */}
-                              <div className="grid grid-cols-[84px_minmax(0,1fr)] items-stretch">
+                              {/* Stop Row: Two-column [52px time | dot + card] */}
+                              <div className="grid grid-cols-[52px_minmax(0,1fr)] items-stretch">
                                 {/* Left Time Column */}
                                 <div className="pt-3 pr-1.5 text-left">
-                                  <input
-                                    type="text"
+                                  <TimeSlotField
                                     value={stop.timeSlot || ''}
-                                    onChange={(e) =>
+                                    label={`${place.name}游玩时段`}
+                                    onChange={(value) =>
                                       onUpdateStopTimeSlot(
                                         day.id,
                                         stop.id,
-                                        e.target.value
+                                        value
                                       )
                                     }
-                                    placeholder="--:--"
-                                    aria-label={`${place.name}游玩时段`}
-                                    title={stop.timeSlot || undefined}
-                                    className="w-full min-w-0 text-ellipsis bg-transparent text-[13px] font-semibold text-[#16181d] placeholder:text-[#c4c9d4] tabular-nums leading-tight rounded px-0.5 focus:outline-none focus:bg-[#f7f8fa]"
                                   />
                                   {durText && (
                                     <div className="text-[11px] text-[#9aa1ad] mt-0.5 px-0.5 tabular-nums">
@@ -1033,128 +1042,141 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
                                     {/* Title + Subtitle + Risks */}
                                     <div className="flex-1 min-w-0">
-                                      <div className="flex items-center gap-1.5 min-w-0">
-                                        <span className="text-[15px] font-semibold text-[#16181d] truncate leading-snug">
+                                      <div className="flex items-start gap-1.5 min-w-0">
+                                        <span
+                                          title={place.name}
+                                          className="text-[15px] font-semibold text-[#16181d] break-words leading-snug min-w-0"
+                                        >
                                           {place.name}
                                         </span>
                                         {stop.aiPlanned && (
                                           <span
                                             title="由 AI 规划补全"
-                                            className="text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground font-semibold shrink-0"
+                                            className="mt-[3px] text-[10px] leading-4 px-1.5 rounded-full bg-accent/10 text-accent-soft-foreground font-semibold shrink-0"
                                           >
                                             AI
                                           </span>
                                         )}
                                         {stop.locked && (
-                                          <Lock className="w-3 h-3 text-[#1a6dff] shrink-0" />
+                                          <Lock className="mt-[5px] w-3 h-3 text-[#1a6dff] shrink-0" />
                                         )}
                                       </div>
-                                      <p className="text-[12.5px] text-[#5f6672] truncate mt-0.5 leading-snug">
-                                        {subtitle}
+                                      <p
+                                        title={subtitle}
+                                        className="flex items-baseline gap-1.5 min-w-0 text-[12.5px] text-[#5f6672] mt-0.5 leading-snug"
+                                      >
+                                        <span
+                                          className={`shrink-0 font-semibold tabular-nums ${
+                                            place.cost > 0
+                                              ? 'text-[#16181d]'
+                                              : 'text-[#9aa1ad]'
+                                          }`}
+                                        >
+                                          {place.cost > 0
+                                            ? `¥${place.cost}`
+                                            : '免费'}
+                                        </span>
+                                        <span className="text-[#c4c9d4]">·</span>
+                                        <span className="truncate">{subtitle}</span>
                                       </p>
                                       {risks.map((risk) => (
                                         <div
                                           key={risk.kind}
                                           title={risk.message}
-                                          className="mt-1 inline-flex items-center gap-1 rounded-lg bg-amber-100/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 max-w-full"
+                                          className="mt-1 inline-flex items-start gap-1 rounded-lg bg-amber-100/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 max-w-full"
                                         >
-                                          <AlertCircle className="size-3 shrink-0" />
-                                          <span className="truncate">
+                                          <AlertCircle className="size-3 shrink-0 mt-[2px]" />
+                                          <span className="line-clamp-2 break-words">
                                             {risk.message}
                                           </span>
                                         </div>
                                       ))}
                                     </div>
 
-                                    {/* Right: Cost by default, Hover reveals actions */}
-                                    <div className="relative z-10 shrink-0 flex items-center">
-                                      <span
-                                        className={`text-xs font-semibold tabular-nums group-hover:hidden ${
-                                          place.cost > 0
-                                            ? 'text-[#16181d]'
-                                            : 'text-[#9aa1ad]'
-                                        }`}
-                                      >
-                                        {place.cost > 0
-                                          ? `¥${place.cost}`
-                                          : '免费'}
-                                      </span>
-
-                                      <div className="hidden group-hover:flex items-center gap-0.5 bg-white rounded-lg px-0.5 py-0.5 shadow-xs border border-[#eceef2]">
-                                        <DragHandle />
-                                        <button
-                                          type="button"
-                                          disabled={idx === 0}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onMoveStopOrder(day.id, idx, -1);
-                                          }}
-                                          aria-label="上移"
-                                          className="h-6 w-6 rounded-md flex items-center justify-center text-[#5f6672] hover:bg-[#f1f3f6] disabled:opacity-30 cursor-pointer"
+                                    {/* Right: actions live in a fixed-width menu so hover never reflows or covers content */}
+                                    <div className="relative z-10 shrink-0 self-start">
+                                      <Dropdown>
+                                        <Button
+                                          isIconOnly
+                                          size="sm"
+                                          variant="ghost"
+                                          aria-label={`${place.name}更多操作`}
+                                          className="-mr-1 size-6 min-w-6 text-[#5f6672] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
                                         >
-                                          <ArrowUp className="w-3 h-3" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={isLast}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onMoveStopOrder(day.id, idx, 1);
-                                          }}
-                                          aria-label="下移"
-                                          className="h-6 w-6 rounded-md flex items-center justify-center text-[#5f6672] hover:bg-[#f1f3f6] disabled:opacity-30 cursor-pointer"
+                                          <Ellipsis className="size-4" />
+                                        </Button>
+                                        <Dropdown.Popover
+                                          placement="bottom end"
+                                          className="z-[2400] min-w-44"
                                         >
-                                          <ArrowDown className="w-3 h-3" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          aria-pressed={Boolean(stop.locked)}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onUpdateDayMeta(day.id, {
-                                              stops: day.stops.map((s) =>
-                                                s === stop
-                                                  ? { ...s, locked: !stop.locked }
-                                                  : s
-                                              ),
-                                            });
-                                          }}
-                                          aria-label="锁定这次到访的顺序，仅用于路线优化"
-                                          className={`h-6 w-6 rounded-md flex items-center justify-center hover:bg-[#f1f3f6] cursor-pointer ${
-                                            stop.locked
-                                              ? 'text-[#1a6dff]'
-                                              : 'text-[#5f6672]'
-                                          }`}
-                                        >
-                                          {stop.locked ? (
-                                            <Lock className="w-3 h-3" />
-                                          ) : (
-                                            <LockOpen className="w-3 h-3" />
-                                          )}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onEditPlace(place);
-                                          }}
-                                          aria-label="编辑攻略卡片"
-                                          className="h-6 w-6 rounded-md flex items-center justify-center text-[#5f6672] hover:bg-[#f1f3f6] cursor-pointer"
-                                        >
-                                          <Pencil className="w-3 h-3" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            onRemoveStop(day.id, stop.id);
-                                          }}
-                                          aria-label="从当天移除（保留在候选池）"
-                                          className="h-6 w-6 rounded-md flex items-center justify-center text-[#9aa1ad] hover:text-[#e11d48] hover:bg-[#e11d48]/10 cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3 h-3" />
-                                        </button>
-                                      </div>
+                                          <Dropdown.Menu
+                                            aria-label={`${place.name}操作`}
+                                            disabledKeys={[
+                                              ...(idx === 0 ? ['up'] : []),
+                                              ...(isLast ? ['down'] : []),
+                                            ]}
+                                            onAction={(key) => {
+                                              if (key === 'up')
+                                                onMoveStopOrder(day.id, idx, -1);
+                                              else if (key === 'down')
+                                                onMoveStopOrder(day.id, idx, 1);
+                                              else if (key === 'lock')
+                                                onUpdateDayMeta(day.id, {
+                                                  stops: day.stops.map((s) =>
+                                                    s === stop
+                                                      ? { ...s, locked: !stop.locked }
+                                                      : s
+                                                  ),
+                                                });
+                                              else if (key === 'edit')
+                                                onEditPlace(place);
+                                              else if (key === 'remove')
+                                                onRemoveStop(day.id, stop.id);
+                                            }}
+                                          >
+                                            <Dropdown.Item id="up" textValue="上移">
+                                              <ArrowUp className="size-4 shrink-0 text-muted" />
+                                              <Label>上移</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="down" textValue="下移">
+                                              <ArrowDown className="size-4 shrink-0 text-muted" />
+                                              <Label>下移</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item
+                                              id="lock"
+                                              textValue={
+                                                stop.locked
+                                                  ? '取消锁定顺序'
+                                                  : '锁定顺序'
+                                              }
+                                            >
+                                              {stop.locked ? (
+                                                <LockOpen className="size-4 shrink-0 text-muted" />
+                                              ) : (
+                                                <Lock className="size-4 shrink-0 text-muted" />
+                                              )}
+                                              <Label>
+                                                {stop.locked
+                                                  ? '取消锁定顺序'
+                                                  : '锁定顺序（路线优化时保持）'}
+                                              </Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="edit" textValue="编辑攻略卡片">
+                                              <Pencil className="size-4 shrink-0 text-muted" />
+                                              <Label>编辑攻略卡片</Label>
+                                            </Dropdown.Item>
+                                            <Separator />
+                                            <Dropdown.Item
+                                              id="remove"
+                                              textValue="从当天移除"
+                                              variant="danger"
+                                            >
+                                              <Trash2 className="size-4 shrink-0 text-danger" />
+                                              <Label>从当天移除（保留在候选池）</Label>
+                                            </Dropdown.Item>
+                                          </Dropdown.Menu>
+                                        </Dropdown.Popover>
+                                      </Dropdown>
                                     </div>
                                   </div>
                                 </div>
@@ -1162,7 +1184,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
                               {/* Transit Segment Connector Pill */}
                               {nextStop && seg && (
-                                <div className="grid grid-cols-[56px_1fr]">
+                                <div className="grid grid-cols-[52px_minmax(0,1fr)]">
                                   <div />
                                   <div
                                     className="border-l-2 border-dashed ml-1.5 py-1.5 pl-5 space-y-2"
@@ -1686,3 +1708,66 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
     </Surface>
   );
 };
+
+const SLOT_RANGE = /^\s*(\d{1,2}:\d{2})\s*[-~至–—]\s*(\d{1,2}:\d{2})\s*$/;
+
+/** Shows "start / end" stacked so ranges fit the narrow column; click to edit the raw text. */
+function TimeSlotField({
+  value,
+  label,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  onChange: (value: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
+    return (
+      <input
+        type="text"
+        // biome-ignore lint/a11y/noAutofocus: opened by an explicit click on the time label
+        autoFocus
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') setEditing(false);
+        }}
+        placeholder="09:00-10:30"
+        aria-label={label}
+        className="w-full min-w-0 bg-[#f7f8fa] text-[13px] font-semibold text-[#16181d] placeholder:text-[#c4c9d4] tabular-nums leading-tight rounded px-0.5 focus:outline-none"
+      />
+    );
+  }
+
+  const range = value.match(SLOT_RANGE);
+  return (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      aria-label={`${label}：${value || '未设置'}，点击编辑`}
+      className="block w-full rounded px-0.5 text-left tabular-nums leading-tight hover:bg-[#f7f8fa] cursor-text"
+    >
+      {range ? (
+        <>
+          <span className="block text-[13px] font-semibold text-[#16181d]">
+            {range[1]}
+          </span>
+          <span className="block text-[12px] text-[#5f6672]">
+            {range[2]}
+          </span>
+        </>
+      ) : (
+        <span
+          className={`block text-[13px] font-semibold break-words line-clamp-2 ${
+            value ? 'text-[#16181d]' : 'text-[#c4c9d4]'
+          }`}
+        >
+          {value || '--:--'}
+        </span>
+      )}
+    </button>
+  );
+}
