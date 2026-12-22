@@ -73,6 +73,14 @@ import {
   formatDistance,
   formatDuration,
 } from '../utils/geo';
+import {
+  formatCompactDuration,
+  formatDateWithWeekday,
+  formatHoursDecimal,
+  formatShortMD,
+  summarizeDay,
+  TIME_SLOT_RANGE,
+} from '../utils/dayFormat';
 import { ledgerTotal } from '../utils/ledger';
 import { promotionIndex } from '../utils/routePreview';
 import {
@@ -155,37 +163,6 @@ interface ItineraryWorkbenchProps {
   onOpenEditExpense?: (expense: TripExpense) => void;
   onOpenCostsTab?: () => void;
   onCollapse?: () => void;
-}
-
-const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-
-function formatShortMD(dateStr?: string): string {
-  if (!dateStr) return '';
-  const m = dateStr.match(/^\d{4}-(\d{2})-(\d{2})$/);
-  if (!m) return '';
-  return `${Number(m[1])}/${Number(m[2])}`;
-}
-
-function formatDateWithWeekday(dateStr?: string): string {
-  if (!dateStr) return '日期待定';
-  const m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return dateStr;
-  const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const wd = Number.isFinite(dt.getTime()) ? WEEKDAYS_ZH[dt.getDay()] : '';
-  return `${Number(m[2])}月${Number(m[3])}日${wd ? ` ${wd}` : ''}`;
-}
-
-function formatCompactDuration(minutes: number): string {
-  if (!minutes || minutes <= 0) return '';
-  if (minutes < 60) return `${Math.round(minutes)}m`;
-  const h = minutes / 60;
-  return Number.isInteger(h) ? `${h}h` : `${Math.round(h * 10) / 10}h`;
-}
-
-function formatHoursDecimal(minutes: number): string {
-  if (!minutes || minutes <= 0) return '0';
-  const h = Math.round((minutes / 60) * 10) / 10;
-  return String(h);
 }
 
 export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
@@ -402,33 +379,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
               const firstStopPlaceId = day.stops[0]?.placeId;
               const lastStopPlaceId = day.stops[day.stops.length - 1]?.placeId;
 
-              let visitMins = 0;
-              let stopCostPerPerson = 0;
-              day.stops.forEach((st) => {
-                const p = placeById[st.placeId];
-                visitMins += getStopMinutes(st, p);
-                if (p && p.category !== 'hotel' && p.cost > 0) {
-                  stopCostPerPerson += p.cost;
-                }
-              });
-              let transitMins = 0;
-              let transitCostPerPerson = 0;
-              for (let i = 0; i < day.stops.length - 1; i++) {
-                const seg =
-                  day.segments[`${day.stops[i].id}__${day.stops[i + 1].id}`];
-                if (seg) {
-                  transitMins += seg.durationMinutes || 0;
-                  if (seg.cost > 0) {
-                    transitCostPerPerson +=
-                      seg.mode === 'taxi'
-                        ? seg.cost / travelersCount
-                        : seg.cost;
-                  }
-                }
-              }
-
-              const dayCostPerPerson = Math.round(
-                stopCostPerPerson + transitCostPerPerson
+              const { visitMins, transitMins, dayCostPerPerson } = summarizeDay(
+                day,
+                placeById,
+                travelersCount
               );
               const totalHours = formatHoursDecimal(visitMins + transitMins);
               const workload = assessDayWorkload(
@@ -1709,8 +1663,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   );
 };
 
-const SLOT_RANGE = /^\s*(\d{1,2}:\d{2})\s*[-~至–—]\s*(\d{1,2}:\d{2})\s*$/;
-
 /** Shows "start / end" stacked so ranges fit the narrow column; click to edit the raw text. */
 function TimeSlotField({
   value,
@@ -1742,7 +1694,7 @@ function TimeSlotField({
     );
   }
 
-  const range = value.match(SLOT_RANGE);
+  const range = value.match(TIME_SLOT_RANGE);
   return (
     <button
       type="button"

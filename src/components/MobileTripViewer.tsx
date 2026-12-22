@@ -1,7 +1,7 @@
 import { WeatherBadge } from './WeatherBadge';
 import type { ListsViewProps } from './ListsView';
 import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
-import { Button, Input, Surface } from '@heroui/react';
+import { Button, Dropdown, Input, Label, Separator, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { ImagePreview } from '@/components/ImagePreview';
@@ -9,9 +9,10 @@ import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, use
 import {
   AlertCircle,
   Armchair,
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Award,
-  Banknote,
   BedDouble,
   Bookmark,
   CalendarCheck2,
@@ -19,23 +20,29 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Ellipsis,
   ExternalLink,
-  FileText,
   Home,
   Image as ImageIcon,
   LayoutGrid,
   Lightbulb,
   ListChecks,
   Loader2,
+  Lock,
+  LockOpen,
   Luggage,
   Map as MapIcon,
   MapPin,
   Navigation,
+  Pencil,
   PlaneTakeoff,
+  Plus,
+  SlidersHorizontal,
   Sparkles,
   Star,
   StickyNote,
   TrainFront,
+  Trash2,
   Wallet,
   X,
 } from 'lucide-react';
@@ -74,6 +81,14 @@ import {
 import { TripMapCanvas } from './TripMapCanvas';
 import { type ArrivalActions, NextStopCard } from './NextStopCard';
 import { tripPhase } from '../utils/tripPhase';
+import {
+  formatCompactDuration,
+  formatDateWithWeekday,
+  formatHoursDecimal,
+  formatShortMD,
+  summarizeDay,
+  TIME_SLOT_RANGE,
+} from '../utils/dayFormat';
 import { ledgerTotal } from '../utils/ledger';
 import { unit, type Exchange } from '../types/currency';
 import { searchPoisAcrossCities } from '../services/mapService';
@@ -291,6 +306,9 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   const [showBigTransport, setShowBigTransport] = useState(false);
   const [detailPlace, setDetailPlace] = useState<PlaceItem | null>(null);
   const [previewImg, setPreviewImg] = useState<string | null>(null);
+  const [toolsDayId, setToolsDayId] = useState<string | null>(null);
+  const [expandedSegKey, setExpandedSegKey] = useState<string | null>(null);
+  const travelersCount = Math.max(1, trip.travelers?.length || trip.travelersCount || 1);
 
   const tripCities = useMemo(() => getTripCities(trip), [trip]);
   const citiesLabel = useMemo(
@@ -539,60 +557,133 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
         {/* Daily schedule */}
         {activeTab === 'schedule' && (
           <div className="flex-1 flex flex-col">
-            {/* Sticky Day Filter Bar */}
-            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-20 px-3 py-2 tm-glass rounded-none border-x-0 border-t-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <Button
-                type="button"
-                onPress={() => handleSelectScheduleDay('all')}
-                variant="secondary" size="sm"
-                className={`text-xs shrink-0 ${focusedDayId === 'all' ? 'tripmap-dark-pill' : ''}`}
-              >
-                全部 ({trip.days.length}天)
-              </Button>
-
-              {trip.days.map((d) => {
-                const active = focusedDayId === d.id;
-                return (
-                  <Button
-                    key={d.id}
+            {/* Sticky Day Strip (same pills as the desktop planner) */}
+            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-20 tripmap-topbar px-3 py-2 flex items-center gap-1.5">
+              <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {trip.days.length > 1 && (
+                  <button
                     type="button"
-                    onPress={() => handleSelectScheduleDay(d.id)}
-                    variant="secondary" size="sm"
-                    className={`text-xs shrink-0 gap-1.5 ${active ? 'tripmap-dark-pill' : ''}`}
+                    onClick={() => handleSelectScheduleDay('all')}
+                    className={`h-[34px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
+                      focusedDayId === 'all'
+                        ? 'bg-[#16181d] text-white shadow-xs'
+                        : 'bg-[#f7f8fa] text-[#5f6672] active:bg-[#eef0f3]'
+                    }`}
                   >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: d.color }}
-                    />
-                    D{d.dayNumber} {current?.id === d.id ? '今天' : d.date?.slice(5)}
-                  </Button>
-                );
-              })}
+                    全部
+                  </button>
+                )}
+                {trip.days.map((d) => {
+                  const active = focusedDayId === d.id;
+                  const dateLabel = current?.id === d.id ? '今天' : formatShortMD(d.date);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => handleSelectScheduleDay(d.id)}
+                      className={`h-[34px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center gap-1.5 shrink-0 tabular-nums transition cursor-pointer ${
+                        active
+                          ? 'bg-[#16181d] text-white shadow-xs'
+                          : 'bg-[#f7f8fa] text-[#16181d] active:bg-[#eef0f3]'
+                      }`}
+                    >
+                      <span
+                        className="w-[7px] h-[7px] rounded-full shrink-0"
+                        style={{ backgroundColor: d.color }}
+                      />
+                      <span>D{d.dayNumber}</span>
+                      {dateLabel && (
+                        <span className={`text-xs font-medium ${active ? 'text-white/80' : 'text-[#9aa1ad]'}`}>
+                          {dateLabel}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={onAddDay}
+                aria-label="增加一天"
+                className="h-[34px] w-[34px] rounded-xl bg-[#f7f8fa] active:bg-[#eef0f3] text-[#5f6672] flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold overflow-x-auto shrink-0 whitespace-nowrap">
-              {current && (focusedDayId !== current.id || preview) && (
-                <Button variant="primary" size="sm" type="button" onPress={() => {
-                  handleSelectScheduleDay(current.id);
-                  setPreview(false);
-                }}>回到今天</Button>
-              )}
-              <Button variant="primary" size="sm" type="button" onPress={() => handleSwitchTab('pool')}>
-                ＋ {current && current.id === focusedDayId ? '临时加站' : '添加地点'}
+            {/* Day Actions */}
+            <div className="flex items-center gap-2 px-3 pt-3 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
+              <Button
+                size="sm"
+                type="button"
+                onPress={() => handleSwitchTab('pool')}
+                className="tripmap-dark-pill h-[34px] px-3.5 text-[13px] font-medium gap-1.5 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {current && current.id === focusedDayId ? '临时加站' : '添加地点'}
               </Button>
-              {target && <Button variant="secondary" size="sm" type="button" onPress={() => onPlan(target.id)}>AI 排程</Button>}
-              {!current && target && <Button variant="secondary" size="sm" type="button" onPress={() => {
-                if (!preview) onChangeFocusedDay(target.id);
-                setPreview(!preview);
-              }}>{preview ? '返回安排' : '预览路书'}</Button>}
-              <Button variant="secondary" size="sm" type="button" onPress={onAddDay}>增加一天</Button>
-            </div>
-            <div key={focusedDayId} className="p-3 space-y-3.5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-              {phase.kind === 'review' && !preview && (
-                <Button variant="ghost" size="sm" type="button" onPress={() => handleSwitchTab('costs')} className="w-full h-auto bg-surface-secondary hover:bg-surface-tertiary p-4 text-left text-sm font-semibold min-w-0">
-                  路线回顾 · {trip.days.length} 天 {trip.days.reduce((n, d) => n + d.stops.length, 0)} 站
-                  <span className="block mt-1 text-accent-soft-foreground">实际开销 {unit(trip.exchange?.currency)}{ledgerTotal(trip).toFixed(2)} · 查看账本 →</span>
+              {target && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onPress={() => onPlan(target.id)}
+                  className="tripmap-ai-pill h-[34px] px-3.5 text-[13px] font-medium gap-1.5 shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-accent" />
+                  AI 排程
                 </Button>
+              )}
+              {current && (focusedDayId !== current.id || preview) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onPress={() => {
+                    handleSelectScheduleDay(current.id);
+                    setPreview(false);
+                  }}
+                  className="h-[34px] px-3.5 text-[13px] font-medium rounded-full gap-1.5 shrink-0"
+                >
+                  <CalendarCheck2 className="w-3.5 h-3.5 text-[#5f6672]" />
+                  回到今天
+                </Button>
+              )}
+              {!current && target && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onPress={() => {
+                    if (!preview) onChangeFocusedDay(target.id);
+                    setPreview(!preview);
+                  }}
+                  className="h-[34px] px-3.5 text-[13px] font-medium rounded-full gap-1.5 shrink-0"
+                >
+                  <Navigation className="w-3.5 h-3.5 text-[#5f6672]" />
+                  {preview ? '返回安排' : '预览路书'}
+                </Button>
+              )}
+            </div>
+
+            <div key={focusedDayId} className="p-3 space-y-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+              {phase.kind === 'review' && !preview && (
+                <button
+                  type="button"
+                  onClick={() => handleSwitchTab('costs')}
+                  className="tripmap-card w-full p-4 text-left cursor-pointer"
+                >
+                  <div className="text-[15px] font-semibold text-[#16181d]">
+                    路线回顾 · {trip.days.length} 天 {trip.days.reduce((n, d) => n + d.stops.length, 0)} 站
+                  </div>
+                  <div className="mt-1 text-[13px] text-[#5f6672] tabular-nums">
+                    实际开销{' '}
+                    <strong className="text-[#16181d] font-semibold">
+                      {unit(trip.exchange?.currency)}{ledgerTotal(trip).toFixed(2)}
+                    </strong>
+                    <span className="text-accent font-medium"> · 查看账本 →</span>
+                  </div>
+                </button>
               )}
               {(current || preview) && <NextStopCard
                 onToggleStopArrival={onToggleStopArrival} onResetDayArrivals={onResetDayArrivals}
@@ -600,74 +691,55 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 focusedDayId={target?.id || focusedDayId} preview={preview || target?.id !== current?.id} navigationUrl={buildAmapNavUrl} />}
               {/* Round-Trip Big Transport Summary Card */}
               {(trip.outboundFlight || trip.returnFlight) && (
-                <Surface className="shadow-surface rounded-2xl overflow-hidden">
-                  <Button variant="ghost" size="sm"
+                <div className="tripmap-card overflow-hidden">
+                  <button
                     type="button"
-                    onPress={() => setShowBigTransport((v) => !v)}
-                    className="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0"
+                    onClick={() => setShowBigTransport((v) => !v)}
+                    aria-expanded={showBigTransport}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3 cursor-pointer"
                   >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
-                        {isTrainTransport(
-                          trip.outboundFlight || trip.returnFlight
-                        ) ? (
-                          <TrainFront className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                        ) : (
-                          <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                        )}
-                        <span className="truncate">
-                          {trip.departureCity || '出发地'}往返大交通
-                        </span>
+                    <span className="w-9 h-9 rounded-xl bg-[#1a6dff]/10 text-[#1a6dff] flex items-center justify-center shrink-0">
+                      {isTrainTransport(trip.outboundFlight || trip.returnFlight) ? (
+                        <TrainFront className="w-[17px] h-[17px]" />
+                      ) : (
+                        <PlaneTakeoff className="w-[17px] h-[17px]" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-semibold text-[#16181d] truncate">
+                        {trip.departureCity || '出发地'}往返大交通
                       </div>
-                      <div className="text-[11px] text-[#5f6672] truncate">
+                      <div className="text-[12.5px] text-[#5f6672] truncate tabular-nums mt-0.5">
                         {trip.outboundFlight
-                          ? `去 ${
-                              trip.outboundFlight.flightNo ||
-                              getTransportTypeLabel(trip.outboundFlight)
-                            } ${trip.outboundFlight.depTime || '--:--'}→${
-                              trip.outboundFlight.arrTime || '--:--'
-                            }`
+                          ? `去 ${trip.outboundFlight.flightNo || getTransportTypeLabel(trip.outboundFlight)} ${trip.outboundFlight.depTime || '--:--'}→${trip.outboundFlight.arrTime || '--:--'}`
                           : '去程待填'}
-                        {' ｜ '}
+                        <span className="text-[#c4c9d4]"> · </span>
                         {trip.returnFlight
-                          ? `返 ${
-                              trip.returnFlight.flightNo ||
-                              getTransportTypeLabel(trip.returnFlight)
-                            } ${trip.returnFlight.depTime || '--:--'}→${
-                              trip.returnFlight.arrTime || '--:--'
-                            }`
+                          ? `返 ${trip.returnFlight.flightNo || getTransportTypeLabel(trip.returnFlight)} ${trip.returnFlight.depTime || '--:--'}→${trip.returnFlight.arrTime || '--:--'}`
                           : '返程待填'}
                       </div>
                     </div>
-                    <span className="text-[#5f6672] shrink-0">
-                      {showBigTransport ? (
-                        <ChevronUp className="w-4 h-4" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4" />
-                      )}
-                    </span>
-                  </Button>
+                    {showBigTransport ? (
+                      <ChevronUp className="w-4 h-4 text-[#9aa1ad] shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#9aa1ad] shrink-0" />
+                    )}
+                  </button>
 
                   {showBigTransport && (
-                    <div className="p-3 space-y-2 border-t border-[#eceef2]">
+                    <div className="px-3 pb-3 space-y-2">
                       {trip.outboundFlight && (
-                        <BigTransportReadCard
-                          label="去程"
-                          info={trip.outboundFlight}
-                        />
+                        <BigTransportReadCard label="去程" info={trip.outboundFlight} />
                       )}
                       {trip.returnFlight && (
-                        <BigTransportReadCard
-                          label="返程"
-                          info={trip.returnFlight}
-                        />
+                        <BigTransportReadCard label="返程" info={trip.returnFlight} />
                       )}
                     </div>
                   )}
-                </Surface>
+                </div>
               )}
 
-              {/* Day Cards */}
+              {/* Day Sections: editorial header + two-column journey timeline */}
               {visibleDays.map((day) => {
                 const dayIdx = trip.days.findIndex((x) => x.id === day.id);
                 const prevDay = dayIdx > 0 ? trip.days[dayIdx - 1] : null;
@@ -677,139 +749,165 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 const tonightHotel = day.stayHotelId
                   ? placeById[day.stayHotelId]
                   : null;
-
                 const isSwitchingHotel =
                   Boolean(prevHotel && tonightHotel && prevHotel.id !== tonightHotel.id);
                 const isSameMultiNight =
                   Boolean(prevHotel && tonightHotel && prevHotel.id === tonightHotel.id);
 
-                let visitMins = 0;
-                day.stops.forEach((st) => {
-                  const p = placeById[st.placeId];
-                  visitMins += getStopMinutes(st, p);
-                });
-                let transitMins = 0;
-                for (let i = 0; i < day.stops.length - 1; i++) {
-                  const seg =
-                    day.segments[`${day.stops[i].id}__${day.stops[i + 1].id}`];
-                  if (seg) transitMins += seg.durationMinutes || 0;
-                }
-
+                const { visitMins, transitMins, dayCostPerPerson } = summarizeDay(
+                  day,
+                  placeById,
+                  travelersCount
+                );
                 const workload = assessDayWorkload(
                   visitMins,
                   transitMins,
                   day.stops.length
                 );
+                const toolsOpen = toolsDayId === day.id;
 
                 return (
-                  <Surface
-                    key={day.id}
-                    className="shadow-surface rounded-2xl overflow-hidden"
-                  >
-                    {/* Editorial Translucent Day Header */}
-                    <div className="px-3.5 py-2.5 border-b border-slate-900/[0.06] flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-1 min-w-40">
-                        <span
-                          className="w-1 h-4 rounded-full shrink-0"
-                          style={{ backgroundColor: day.color }}
-                        />
-                        <span className="font-semibold text-xs text-[#16181d] shrink-0">
-                          Day {day.dayNumber}
-                        </span>
-                        <WeatherBadge weather={weatherByDate[day.date]} />
-                        <span className="text-xs font-medium text-[#363b45] truncate">
-                          {day.title || '当日行程'}
-                        </span>
+                  <section key={day.id} className="tripmap-card overflow-hidden">
+                    {/* Editorial Day Header */}
+                    <div className="px-4 pt-4 pb-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <h2 className="text-[21px] font-semibold tracking-tight text-[#16181d] shrink-0 flex items-center gap-2">
+                            {visibleDays.length > 1 && (
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: day.color }}
+                              />
+                            )}
+                            第 {day.dayNumber} 天
+                          </h2>
+                          <span className="text-sm font-medium text-[#5f6672] truncate">
+                            {formatDateWithWeekday(day.date)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <WeatherBadge weather={weatherByDate[day.date]} />
+                          <button
+                            type="button"
+                            onClick={() => setToolsDayId(toolsOpen ? null : day.id)}
+                            aria-expanded={toolsOpen}
+                            aria-label="展开当日日期与强度"
+                            className={`w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer ${
+                              toolsOpen
+                                ? 'bg-[#16181d] text-white'
+                                : 'text-[#9aa1ad] active:bg-[#f1f3f6]'
+                            }`}
+                          >
+                            <SlidersHorizontal className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <Input type="date" aria-label={`第${day.dayNumber}天日期`} value={day.date || ''}
-                        className="text-xs px-2 w-32"
-                        onChange={e => onDate(day.id, e.target.value)} />
+
+                      <p className="text-[13px] text-[#5f6672] mt-1 tabular-nums flex flex-wrap items-center gap-x-1.5">
+                        <span>{day.stops.length} 个地点</span>
+                        <span className="text-[#c4c9d4]">·</span>
+                        <span>约 {formatHoursDecimal(visitMins + transitMins)} 小时</span>
+                        {transitMins > 0 && (
+                          <>
+                            <span className="text-[#c4c9d4]">·</span>
+                            <span>交通 {transitMins} 分钟</span>
+                          </>
+                        )}
+                        {dayCostPerPerson > 0 && (
+                          <>
+                            <span className="text-[#c4c9d4]">·</span>
+                            <span>
+                              <strong className="text-[#16181d] font-semibold">¥{dayCostPerPerson}</strong>/人
+                            </span>
+                          </>
+                        )}
+                      </p>
+
+                      {(day.title || tonightHotel) && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#5f6672]">
+                          {day.title && <span className="max-w-full">{day.title}</span>}
+                          {tonightHotel && (
+                            <button
+                              type="button"
+                              onClick={() => setDetailPlace(tonightHotel)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#8b5cf6]/10 text-[#6d28d9] text-[11px] font-medium max-w-full min-w-0 cursor-pointer"
+                            >
+                              <BedDouble className="w-3 h-3 shrink-0" />
+                              <span className="truncate">住 {tonightHotel.name}</span>
+                            </button>
+                          )}
+                          {isSwitchingHotel && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-800 text-[11px] font-medium">
+                              <ArrowLeftRight className="w-3 h-3 shrink-0" /> 今日换酒店
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {day.luggageNote && (
+                        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[#5f6672]">
+                          <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-px" />
+                          <span>{day.luggageNote}</span>
+                        </p>
+                      )}
                     </div>
 
-                    {/* Quiet Workload Meter */}
-                    {day.stops.length > 0 && (
-                      <div className="px-3.5 py-2 border-b border-slate-900/[0.06] text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-[11px] text-[#363b45] flex items-center gap-1.5">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: workload.barColor }}
-                            />
-                            {workload.badge}
-                          </span>
-                          <span className="text-[11px] text-[#5f6672] font-medium">
-                            玩 {formatDuration(visitMins)} + 路途{' '}
-                            {formatDuration(transitMins)}
-                          </span>
-                        </div>
-                        <div className="w-full h-1 bg-slate-900/[0.07] rounded-full overflow-hidden mt-1.5">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${workload.percent}%`,
-                              backgroundColor: workload.barColor,
-                            }}
+                    {/* Collapsible Day Settings: date + workload */}
+                    {toolsOpen && (
+                      <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-[#f7f8fa] border border-[#eceef2] space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2 font-semibold text-[#5f6672]">
+                          <label htmlFor={`day-date-${day.id}`} className="inline-flex items-center gap-1.5">
+                            <CalendarDays className="w-3.5 h-3.5 text-[#9aa1ad]" /> 日期
+                          </label>
+                          <Input
+                            id={`day-date-${day.id}`}
+                            type="date"
+                            value={day.date || ''}
+                            onChange={(e) => onDate(day.id, e.target.value)}
+                            className="w-36 text-xs px-2 bg-white"
                           />
                         </div>
-                      </div>
-                    )}
-
-                    {/* Tonight Hotel & Luggage Memo (shown only if set) */}
-                    {(tonightHotel || day.luggageNote) && (
-                      <div className="px-3.5 py-2.5 border-b border-slate-900/[0.06] space-y-1.5">
-                        {tonightHotel && (
-                          <div className="flex items-center justify-between gap-2">
-                            <Button variant="ghost" size="sm"
-                              type="button"
-                              onPress={() => setDetailPlace(tonightHotel)}
-                              className="flex items-center gap-1.5 min-w-0 text-left"
-                            >
-                              <BedDouble className="w-3.5 h-3.5 text-[#5f6672] shrink-0" />
-                              <span className="text-xs font-semibold text-[#16181d] truncate">
-                                当晚住：{tonightHotel.name}
+                        {day.stops.length > 0 && (
+                          <div className="bg-white rounded-xl p-2.5 border border-[#eceef2]">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-[#16181d] flex items-center gap-1.5">
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: workload.barColor }}
+                                />
+                                {workload.badge}
                               </span>
-                            </Button>
-                            <a
-                              href={buildAmapNavUrl(tonightHotel)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2 py-1 rounded-lg bg-surface-secondary text-[#363b45] text-[10px] font-semibold shrink-0 inline-flex items-center gap-0.5"
-                            >
-                              <Navigation className="w-3 h-3" /> 导航
-                            </a>
+                              <span className="text-[#5f6672] tabular-nums">
+                                玩 {formatDuration(visitMins)} + 路途 {formatDuration(transitMins)}
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 bg-[#f1f3f6] rounded-full overflow-hidden my-1.5">
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${workload.percent}%`, backgroundColor: workload.barColor }}
+                              />
+                            </div>
+                            <p className="text-[11px] text-[#5f6672]">{workload.advice}</p>
                           </div>
                         )}
-
-                        {(isSameMultiNight || isSwitchingHotel) && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {isSameMultiNight && (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 inline-flex items-center gap-1">
-                                <BedDouble className="w-3 h-3 shrink-0" /> 与前一晚连住（免搬行李）
-                              </span>
-                            )}
-                            {isSwitchingHotel && (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/12 text-amber-800 inline-flex items-center gap-1">
-                                <ArrowLeftRight className="w-3 h-3 shrink-0" /> 今日换酒店：{prevHotel?.name.slice(0, 8)} →{' '}
-                                {tonightHotel?.name.slice(0, 8)}
-                              </span>
-                            )}
-                          </div>
+                        {isSameMultiNight && tonightHotel && (
+                          <p className="text-[11px] text-[#5f6672]">
+                            连住 {tonightHotel.name}（免收拾行李）
+                          </p>
                         )}
-
-                        {day.luggageNote && (
-                          <div className="flex items-start gap-1.5 text-[11px] text-[#5f6672]">
-                            <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-0.5" />
-                            <span>{day.luggageNote}</span>
-                          </div>
+                        {isSwitchingHotel && prevHotel && tonightHotel && (
+                          <p className="text-[11px] font-medium px-2 py-1 rounded-lg bg-amber-500/12 text-amber-800">
+                            换酒店日：{prevHotel.name} → {tonightHotel.name}
+                          </p>
                         )}
                       </div>
                     )}
 
-                    {/* Stops List */}
-                    <div className="p-3 space-y-1">
+                    {/* Two-Column Vertical Journey Timeline */}
+                    <div className="px-3 pb-2">
                       {day.stops.length === 0 ? (
-                        <div className="py-6 text-center text-xs text-[#9aa1ad]">
-                          当天暂未安排站点
+                        <div className="border-2 border-dashed border-[#eceef2] rounded-2xl p-6 mb-1 text-center text-[13px] text-[#9aa1ad]">
+                          点击上方「添加地点」加入第 {day.dayNumber} 天
                         </div>
                       ) : (
                         day.stops.map((stop, idx) => {
@@ -817,193 +915,277 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           if (!place) return null;
                           const risks = assessStopScheduleRisks({ day, stop, place, weather: weatherByDate[day.date] });
                           const nextStop = day.stops[idx + 1];
-                          const segKey = nextStop
-                            ? `${stop.id}__${nextStop.id}`
-                            : '';
+                          const segKey = nextStop ? `${stop.id}__${nextStop.id}` : '';
                           const seg = segKey ? day.segments[segKey] : undefined;
+                          const segOpenKey = `${day.id}_${segKey}`;
+                          const isSegExpanded = expandedSegKey === segOpenKey;
+                          const isFirst = idx === 0;
+                          const isLast = idx === day.stops.length - 1;
                           const mins = getStopMinutes(stop, place);
+                          const durText = formatCompactDuration(mins);
+                          const catMeta = CATEGORY_META[place.category];
+                          const subtitle =
+                            place.notes ||
+                            stop.stopMemo ||
+                            place.bookingNote ||
+                            place.address ||
+                            catMeta.label;
+                          const slot = stop.timeSlot || '';
+                          const slotRange = slot.match(TIME_SLOT_RANGE);
 
                           return (
                             <React.Fragment key={stop.id}>
-                              {/* Stop Card */}
-                              <div className="rounded-xl bg-surface-secondary p-3 space-y-2">
-                                <div className="relative flex items-start gap-2.5">
-                                  <button type="button" aria-label={`查看${place.name}详情`}
-                                    className="absolute inset-0 cursor-pointer rounded-lg"
-                                    onClick={() => setDetailPlace(place)} />
-                                  <span
-                                    className="w-6 h-6 rounded-full text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5"
-                                    style={{ backgroundColor: day.color }}
-                                  >
-                                    {idx + 1}
-                                  </span>
-
-                                  <div className="flex-1 min-w-0 space-y-1">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                      {stop.timeSlot && (
-                                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white text-[#5f6672] shrink-0">
-                                          {stop.timeSlot}
-                                        </span>
-                                      )}
-                                      <h3 className="text-sm font-semibold text-[#16181d] leading-snug inline-flex items-center gap-1.5">
-                                        <CategoryIcon category={place.category} className="w-3.5 h-3.5 text-accent shrink-0" />
-                                        <span>{place.name}{stop.locked && ' · 已锁定'}</span>
-                                      </h3>
-                                    </div>
-
-                                    {place.address && (
-                                      <p className="text-[11px] text-[#5f6672] line-clamp-1">
-                                        {place.address}
-                                      </p>
-                                    )}
-
-                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#5f6672]">
-                                      {mins > 0 && (
-                                        <span className="inline-flex items-center gap-1">
-                                          <Clock className="w-3 h-3 text-[#9aa1ad]" /> 玩 {formatDuration(mins)}
-                                        </span>
-                                      )}
-                                      {place.cost > 0 && (
-                                        <span className="inline-flex items-center gap-0.5 tabular-nums">
-                                          <Banknote className="w-3 h-3 text-[#9aa1ad]" /> ¥{place.cost}
-                                          {place.category === 'hotel' ? '/晚' : ''}
-                                        </span>
-                                      )}
-                                      {place.openingHours && (
-                                        <span className="inline-flex items-center gap-1">
-                                          <Clock className="w-3 h-3 text-[#9aa1ad]" /> {place.openingHours}
-                                        </span>
-                                      )}
-                                      {place.images.length > 0 && (
-                                        <span className="text-accent font-medium inline-flex items-center gap-0.5">
-                                          <ImageIcon className="w-3 h-3" />
-                                          {place.images.length}张攻略图
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {place.bookingRequired && (
-                                      <div className="text-[11px] text-rose-700 bg-rose-500/8 px-2 py-1 rounded-lg font-medium flex items-center gap-1">
-                                        <AlertCircle className="w-3 h-3 shrink-0" />
-                                        <span>{place.bookingNote || '需提前预约'}</span>
-                                      </div>
-                                    )}
-
-                                    {risks.map(risk => (
-                                      <div key={risk.kind} title={risk.message}
-                                        className="mt-1 flex items-center gap-1 rounded-lg bg-amber-500/8 px-2 py-1 text-[11px] font-medium text-amber-800">
-                                        <AlertCircle className="size-3 shrink-0" />
-                                        <span className="truncate">{risk.message}</span>
-                                      </div>
-                                    ))}
-
-                                    {stop.stopMemo && (
-                                      <p className="text-[11px] text-[#363b45] bg-white px-2 py-1 rounded-lg flex items-start gap-1.5">
-                                        <Sparkles className="w-3 h-3 text-accent shrink-0 mt-0.5" />
-                                        <span>{stop.stopMemo}</span>
-                                      </p>
-                                    )}
-
-                                    {place.notes && (
-                                      <p className="text-[11px] text-[#5f6672] line-clamp-2 leading-relaxed flex items-start gap-1.5">
-                                        <Lightbulb className="w-3 h-3 text-amber-500 shrink-0 mt-0.5" />
-                                        <span>{place.notes}</span>
-                                      </p>
-                                    )}
-                                  </div>
+                              <div className="grid grid-cols-[48px_minmax(0,1fr)] items-stretch">
+                                {/* Left Time Column */}
+                                <div className="pt-3 pr-1 tabular-nums leading-tight">
+                                  {slotRange ? (
+                                    <>
+                                      <span className="block text-[13px] font-semibold text-[#16181d]">{slotRange[1]}</span>
+                                      <span className="block text-xs text-[#5f6672]">{slotRange[2]}</span>
+                                    </>
+                                  ) : (
+                                    <span className={`block text-[13px] font-semibold break-words line-clamp-2 ${slot ? 'text-[#16181d]' : 'text-[#c4c9d4]'}`}>
+                                      {slot || '--:--'}
+                                    </span>
+                                  )}
+                                  {durText && (
+                                    <span className="block text-[11px] text-[#9aa1ad] mt-0.5">{durText}</span>
+                                  )}
                                 </div>
 
-                                {editId === stop.id && (
-                                  <div data-trip-draft className="rounded-xl bg-white p-3 space-y-3 text-xs">
-                                    <div className="flex gap-2">
-                                      <Button variant="secondary" size="sm" type="button" className="flex-1" isDisabled={!idx}
-                                        onPress={() => void onMove(day.id, idx, -1)}>↑ 上移</Button>
-                                      <Button variant="secondary" size="sm" type="button" className="flex-1" isDisabled={!nextStop}
-                                        onPress={() => void onMove(day.id, idx, 1)}>↓ 下移</Button>
-                                      <Button variant="secondary" size="sm" type="button" className="flex-1" onPress={() => onPatch(day.id, stop.id, { locked: !stop.locked })}>
-                                        {stop.locked ? '取消锁定' : '锁定站点'}
-                                      </Button>
+                                {/* Right Timeline Rail + Stop Card */}
+                                <div className="relative ml-1 pl-3.5 py-1">
+                                  {!isFirst && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-0 top-0 h-[24px] w-[2px]"
+                                      style={{ backgroundColor: `${day.color}55` }}
+                                    />
+                                  )}
+                                  {!isLast && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute left-0 top-[24px] bottom-0 w-[2px]"
+                                      style={{ backgroundColor: `${day.color}55` }}
+                                    />
+                                  )}
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -left-[5px] top-[19px] w-3 h-3 rounded-full border-[2.5px] border-white z-10"
+                                    style={{ backgroundColor: day.color, boxShadow: `0 0 0 1px ${day.color}66` }}
+                                  />
+
+                                  <div className="relative flex items-center gap-3 p-2.5 rounded-2xl transition active:bg-[#f7f8fa]">
+                                    <button
+                                      type="button"
+                                      aria-label={`查看${place.name}详情`}
+                                      className="absolute inset-0 cursor-pointer rounded-[inherit]"
+                                      onClick={() => setDetailPlace(place)}
+                                    />
+                                    <span
+                                      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 self-start"
+                                      style={{ backgroundColor: `${catMeta.color}16`, color: catMeta.color }}
+                                    >
+                                      <CategoryIcon category={place.category} className="w-[17px] h-[17px]" />
+                                    </span>
+
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-start gap-1.5 min-w-0">
+                                        <span className="text-[15px] font-semibold text-[#16181d] break-words leading-snug min-w-0">
+                                          {place.name}
+                                        </span>
+                                        {stop.aiPlanned && (
+                                          <span className="mt-[3px] text-[10px] leading-4 px-1.5 rounded-full bg-accent/10 text-accent-soft-foreground font-semibold shrink-0">
+                                            AI
+                                          </span>
+                                        )}
+                                        {stop.locked && (
+                                          <Lock aria-label="已锁定顺序" className="mt-[5px] w-3 h-3 text-[#1a6dff] shrink-0" />
+                                        )}
+                                      </div>
+                                      <p className="flex items-baseline gap-1.5 min-w-0 text-[12.5px] text-[#5f6672] mt-0.5 leading-snug">
+                                        <span className={`shrink-0 font-semibold tabular-nums ${place.cost > 0 ? 'text-[#16181d]' : 'text-[#9aa1ad]'}`}>
+                                          {place.cost > 0
+                                            ? `¥${place.cost}${place.category === 'hotel' ? '/晚' : ''}`
+                                            : '免费'}
+                                        </span>
+                                        <span className="text-[#c4c9d4]">·</span>
+                                        <span className="truncate">{subtitle}</span>
+                                      </p>
+                                      {place.bookingRequired && (
+                                        <div className="mt-1 inline-flex items-start gap-1 rounded-lg bg-rose-500/8 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 max-w-full">
+                                          <AlertCircle className="size-3 shrink-0 mt-[2px]" />
+                                          <span className="line-clamp-2 break-words">{place.bookingNote || '需提前预约'}</span>
+                                        </div>
+                                      )}
+                                      {risks.map((risk) => (
+                                        <div
+                                          key={risk.kind}
+                                          className="mt-1 inline-flex items-start gap-1 rounded-lg bg-amber-100/70 px-1.5 py-0.5 text-[11px] font-medium text-amber-900 max-w-full"
+                                        >
+                                          <AlertCircle className="size-3 shrink-0 mt-[2px]" />
+                                          <span className="line-clamp-2 break-words">{risk.message}</span>
+                                        </div>
+                                      ))}
                                     </div>
-                                    <form className="flex gap-2 items-center" onSubmit={e => {
-                                      e.preventDefault();
-                                      onPatch(day.id, stop.id, { stayMinutes: Number(new FormData(e.currentTarget).get('minutes')) });
-                                      setEditId('');
-                                    }}>
-                                      <label htmlFor={`minutes-${stop.id}`}>停留 <Input id={`minutes-${stop.id}`} name="minutes" type="number" required min={0} max={1440} defaultValue={mins}
-                                        className="w-20" /> 分钟</label>
-                                      <Button variant="primary" size="sm" type="submit" className="ml-auto">保存</Button>
-                                    </form>
-                                    <div className="flex gap-2 items-center justify-between">
-                                      <TripSelect aria-label="移到另一天" value="" onValueChange={(nextValue) => {
-                                        const dest = trip.days.find(d => d.id === nextValue);
-                                        if (dest) void onTransfer(day.id, stop.id, dest);
-                                        setEditId('');
-                                      }}>
-                                        <Option value="" disabled>移到另一天</Option>
-                                        {trip.days.filter(d => d !== day).map(d => <Option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</Option>)}
-                                      </TripSelect>
-                                      <Button variant="danger-soft" size="sm" type="button" className="py-2 text-rose-700" onPress={() => void onRemove(day.id, stop.id)}>移回候选</Button>
+
+                                    <div className="relative z-10 shrink-0 self-start">
+                                      <Dropdown>
+                                        <Button
+                                          isIconOnly
+                                          size="sm"
+                                          variant="ghost"
+                                          aria-label={`${place.name}更多操作`}
+                                          className="-mr-1 size-7 min-w-7 text-[#5f6672]"
+                                        >
+                                          <Ellipsis className="size-4" />
+                                        </Button>
+                                        <Dropdown.Popover placement="bottom end" className="z-[2400] min-w-44">
+                                          <Dropdown.Menu
+                                            aria-label={`${place.name}操作`}
+                                            disabledKeys={[
+                                              ...(isFirst ? ['up'] : []),
+                                              ...(isLast ? ['down'] : []),
+                                            ]}
+                                            onAction={(key) => {
+                                              if (key === 'nav') window.open(buildAmapNavUrl(place), '_blank', 'noopener,noreferrer');
+                                              else if (key === 'locate') handleLocateOnMap(place.id, day.id);
+                                              else if (key === 'up') void onMove(day.id, idx, -1);
+                                              else if (key === 'down') void onMove(day.id, idx, 1);
+                                              else if (key === 'lock') onPatch(day.id, stop.id, { locked: !stop.locked });
+                                              else if (key === 'adjust') setEditId(stop.id);
+                                              else if (key === 'edit') onEditPlace(place);
+                                              else if (key === 'remove') void onRemove(day.id, stop.id);
+                                            }}
+                                          >
+                                            <Dropdown.Item id="nav" textValue="高德导航">
+                                              <Navigation className="size-4 shrink-0 text-muted" />
+                                              <Label>高德导航</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="locate" textValue="在地图定位">
+                                              <MapPin className="size-4 shrink-0 text-muted" />
+                                              <Label>在地图定位</Label>
+                                            </Dropdown.Item>
+                                            <Separator />
+                                            <Dropdown.Item id="up" textValue="上移">
+                                              <ArrowUp className="size-4 shrink-0 text-muted" />
+                                              <Label>上移</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="down" textValue="下移">
+                                              <ArrowDown className="size-4 shrink-0 text-muted" />
+                                              <Label>下移</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="lock" textValue={stop.locked ? '取消锁定顺序' : '锁定顺序'}>
+                                              {stop.locked ? (
+                                                <LockOpen className="size-4 shrink-0 text-muted" />
+                                              ) : (
+                                                <Lock className="size-4 shrink-0 text-muted" />
+                                              )}
+                                              <Label>{stop.locked ? '取消锁定顺序' : '锁定顺序'}</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="adjust" textValue="停留时长 / 换到其他天">
+                                              <Clock className="size-4 shrink-0 text-muted" />
+                                              <Label>停留时长 / 换到其他天</Label>
+                                            </Dropdown.Item>
+                                            <Dropdown.Item id="edit" textValue="编辑攻略卡片">
+                                              <Pencil className="size-4 shrink-0 text-muted" />
+                                              <Label>编辑攻略卡片</Label>
+                                            </Dropdown.Item>
+                                            <Separator />
+                                            <Dropdown.Item id="remove" textValue="移回候选池" variant="danger">
+                                              <Trash2 className="size-4 shrink-0 text-danger" />
+                                              <Label>移回候选池</Label>
+                                            </Dropdown.Item>
+                                          </Dropdown.Menu>
+                                        </Dropdown.Popover>
+                                      </Dropdown>
                                     </div>
                                   </div>
-                                )}
-                                {/* Thumb-friendly Action Strip */}
-                                <div className="flex items-center gap-1 pt-2 border-t border-slate-900/[0.06] whitespace-nowrap">
-                                  <Button variant="ghost" size="sm" type="button" className="text-xs font-semibold text-[#16181d] p-2 min-w-0" onPress={() => setEditId(editId === stop.id ? '' : stop.id)}>
-                                    {editId === stop.id ? '收起' : '调整'}
-                                  </Button>
-                                  <Button variant="secondary" size="sm"
-                                    type="button"
-                                    onPress={() => setDetailPlace(place)}
-                                    className="flex-1 text-xs gap-1"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 text-[#5f6672]" /> 详情
-                                  </Button>
 
-                                  <Button variant="secondary" size="sm"
-                                    type="button"
-                                    onPress={() => handleLocateOnMap(place.id, day.id)}
-                                    className="flex-1 text-xs gap-1"
-                                  >
-                                    <MapPin className="w-3.5 h-3.5 text-[#5f6672]" /> 定位
-                                  </Button>
-
-                                  <a
-                                    href={buildAmapNavUrl(place)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex-1 py-2 px-2.5 rounded-full bg-accent/16 text-accent text-xs font-semibold inline-flex items-center justify-center gap-1"
-                                  >
-                                    <Navigation className="w-3.5 h-3.5" /> 导航
-                                  </a>
+                                  {editId === stop.id && (
+                                    <div data-trip-draft className="mt-1 mb-1.5 rounded-2xl bg-[#f7f8fa] border border-[#eceef2] p-3 space-y-2.5 text-xs">
+                                      <form
+                                        className="flex items-center gap-2"
+                                        onSubmit={(e) => {
+                                          e.preventDefault();
+                                          onPatch(day.id, stop.id, { stayMinutes: Number(new FormData(e.currentTarget).get('minutes')) });
+                                          setEditId('');
+                                        }}
+                                      >
+                                        <label htmlFor={`minutes-${stop.id}`} className="font-semibold text-[#5f6672] shrink-0">停留</label>
+                                        <Input
+                                          id={`minutes-${stop.id}`}
+                                          name="minutes"
+                                          type="number"
+                                          required
+                                          min={0}
+                                          max={1440}
+                                          defaultValue={mins}
+                                          className="w-20 bg-white"
+                                        />
+                                        <span className="text-[#5f6672]">分钟</span>
+                                        <Button variant="primary" size="sm" type="submit" className="ml-auto rounded-full">保存</Button>
+                                      </form>
+                                      {trip.days.length > 1 && (
+                                        <TripSelect
+                                          aria-label="换到其他天"
+                                          value=""
+                                          className="w-full"
+                                          onValueChange={(nextValue) => {
+                                            const dest = trip.days.find((d) => d.id === nextValue);
+                                            if (dest) void onTransfer(day.id, stop.id, dest);
+                                            setEditId('');
+                                          }}
+                                        >
+                                          <Option value="" disabled>换到其他天…</Option>
+                                          {trip.days.filter((d) => d !== day).map((d) => (
+                                            <Option key={d.id} value={d.id}>D{d.dayNumber} {d.date}</Option>
+                                          ))}
+                                        </TripSelect>
+                                      )}
+                                      <Button variant="ghost" size="sm" type="button" className="w-full text-[#5f6672]" onPress={() => setEditId('')}>
+                                        收起
+                                      </Button>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
 
-                              {/* Connected Transport Segment Bar (Read-Only) */}
+                              {/* Transit Segment Connector Pill */}
                               {nextStop && seg && (
-                                <div className="pl-5 py-1">
+                                <div className="grid grid-cols-[48px_minmax(0,1fr)]">
+                                  <div />
                                   <div
-                                    className="border-l border-dashed pl-3 py-1 space-y-0.5"
-                                    style={{ borderColor: `${day.color}70` }}
+                                    className="border-l-2 border-dashed ml-1 py-1.5 pl-4 space-y-1.5"
+                                    style={{ borderColor: `${day.color}55` }}
                                   >
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                      <span className="px-2 py-0.5 rounded-full bg-accent/16 text-accent font-semibold inline-flex items-center gap-1 text-[10px]">
-                                        <TransportIcon mode={seg.mode} className="w-3 h-3" />
-                                        {TRANSPORT_META[seg.mode].short}
-                                      </span>
-                                      <span className="font-medium text-[#5f6672] tabular-nums">
-                                        {formatDistance(seg.distanceMeters)} ·{' '}
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpandedSegKey(isSegExpanded ? null : segOpenKey)}
+                                      aria-expanded={isSegExpanded}
+                                      className="inline-flex items-center gap-1.5 text-xs text-[#5f6672] bg-[#f7f8fa] active:bg-[#eef0f3] px-2.5 py-1 rounded-full max-w-full cursor-pointer"
+                                    >
+                                      <TransportIcon mode={seg.mode} className="w-3.5 h-3.5 shrink-0" />
+                                      <span className="truncate">{seg.transportNote || TRANSPORT_META[seg.mode].short}</span>
+                                      <span className="text-[#c4c9d4]">·</span>
+                                      <span className="font-semibold text-[#16181d] tabular-nums shrink-0">
                                         {formatDuration(seg.durationMinutes)}
                                       </span>
                                       {seg.cost > 0 && (
-                                        <span className="text-accent-soft-foreground font-semibold tabular-nums">
-                                          · ¥{seg.cost}
-                                        </span>
+                                        <span className="text-[#1a6dff] font-semibold tabular-nums shrink-0">¥{seg.cost}</span>
                                       )}
-                                    </div>
-                                    {(seg.transportNote || seg.autoSummary) && (
-                                      <div className="text-[11px] text-[#5f6672] leading-snug flex items-center gap-1">
-                                        <StickyNote className="w-3 h-3 text-[#9aa1ad] shrink-0" />
-                                        <span>{seg.transportNote || seg.autoSummary}</span>
+                                    </button>
+                                    {isSegExpanded && (
+                                      <div className="bg-[#f7f8fa] rounded-2xl border border-[#eceef2] p-2.5 mr-1 space-y-1 text-[11px] text-[#5f6672] leading-snug">
+                                        <div className="tabular-nums">
+                                          <span className="font-semibold text-[#16181d]">{TRANSPORT_META[seg.mode].label}</span>
+                                          {' · '}{formatDistance(seg.distanceMeters)} · {formatDuration(seg.durationMinutes)}
+                                          {seg.cost > 0 && ` · ¥${seg.cost}${seg.mode === 'taxi' ? '（整车）' : '/人'}`}
+                                        </div>
+                                        {seg.transportNote && <p className="break-words">{seg.transportNote}</p>}
+                                        {seg.autoSummary && seg.autoSummary !== seg.transportNote && (
+                                          <p className="break-words text-[#9aa1ad]">{seg.autoSummary}</p>
+                                        )}
                                       </div>
                                     )}
                                   </div>
@@ -1017,21 +1199,28 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
                     {!!day.alternativeIds?.length && (
                       <details className="border-t border-[#eceef2] px-4 py-3 text-xs text-[#363b45]">
-                        <summary className="font-semibold">当天备选 · {day.alternativeIds.length}</summary>
-                        {day.alternativeIds.map(id => (
-                          <Button variant="ghost" size="sm" type="button" key={id} className="block w-full pt-3 text-left text-[#16181d] min-w-0"
-                            onPress={() => setDetailPlace(placeById[id])}>{placeById[id]?.name}</Button>
-                        ))}
+                        <summary className="font-semibold text-[#5f6672] cursor-pointer">当天备选 · {day.alternativeIds.length}</summary>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {day.alternativeIds.map((id) => placeById[id] && (
+                            <button
+                              type="button"
+                              key={id}
+                              className="px-2.5 py-1 rounded-full bg-[#f7f8fa] active:bg-[#eef0f3] text-[#16181d] font-medium cursor-pointer"
+                              onClick={() => setDetailPlace(placeById[id])}
+                            >
+                              {placeById[id].name}
+                            </button>
+                          ))}
+                        </div>
                       </details>
                     )}
-                    {/* Day Note Footer */}
                     {day.dayNote && (
-                      <div className="px-3.5 py-2.5 bg-surface-secondary text-xs text-[#363b45] flex items-start gap-1.5">
-                        <StickyNote className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-px" />
+                      <div className="border-t border-[#eceef2] px-4 py-3 text-xs text-[#363b45] flex items-start gap-1.5">
+                        <StickyNote className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-px" />
                         <span>{day.dayNote}</span>
                       </div>
                     )}
-                  </Surface>
+                  </section>
                 );
               })}
 
