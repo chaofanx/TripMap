@@ -853,27 +853,27 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     <div className="pt-2.5 border-t border-[#eceef2] grid grid-cols-2 gap-1.5">
                       <ToggleButton variant="ghost" isSelected={satelliteMode}
                         onChange={setSatelliteMode}
-                        className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                           satelliteMode
                             ? 'bg-[#16181d] text-white'
                             : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                         }`}
                       >
-                        <Layers className="w-3.5 h-3.5" />
+                        <Layers className="w-3.5 h-3.5 m-0 shrink-0" />
                         {satelliteMode ? '街道图' : '卫星图'}
                       </ToggleButton>
                       <ToggleButton variant="ghost" isSelected={hideCandidates}
                         onChange={setHideCandidates}
-                        className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                           hideCandidates
                             ? 'bg-[#16181d] text-white'
                             : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                         }`}
                       >
                         {hideCandidates ? (
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5 m-0 shrink-0" />
                         ) : (
-                          <EyeOff className="w-3.5 h-3.5" />
+                          <EyeOff className="w-3.5 h-3.5 m-0 shrink-0" />
                         )}
                         {hideCandidates ? '显示备选' : '隐藏备选'}
                       </ToggleButton>
@@ -884,13 +884,13 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                             onTogglePickMode();
                             setShowFilterMenu(false);
                           }}
-                          className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                             pickMode
                               ? 'bg-accent/10 text-accent-soft-foreground'
                               : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                           }`}
                         >
-                          <MapPinPlus className="w-3.5 h-3.5" />
+                          <MapPinPlus className="w-3.5 h-3.5 m-0 shrink-0" />
                           {pickMode ? '退出标点' : '地图标点'}
                         </Button>
                       )}
@@ -900,9 +900,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                           handleFitAll();
                           setShowFilterMenu(false);
                         }}
-                        className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary transition cursor-pointer"
+                        className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary transition cursor-pointer ${
+                          !onTogglePickMode ? 'col-span-2' : ''
+                        }`}
                       >
-                        <LocateFixed className="w-3.5 h-3.5" />
+                        <LocateFixed className="w-3.5 h-3.5 m-0 shrink-0" />
                         看全图
                       </Button>
                     </div>
