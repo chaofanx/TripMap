@@ -3,6 +3,7 @@ import {
   Dropdown,
   Input,
   Label,
+  Popover,
   Separator,
   Surface,
   Tabs,
@@ -618,15 +619,38 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           )}
                         </Button>
                         {trip.days.length > 1 && (
-                          <Button
-                            variant="danger-soft"
-                            size="sm"
-                            type="button"
-                            onPress={() => onDeleteDay(day.id)}
-                            className="h-7 px-2.5 text-[11px] rounded-full gap-1"
-                          >
-                            <Trash2 className="w-3 h-3" /> 删除当天
-                          </Button>
+                          <Popover>
+                            <Button
+                              variant="danger-soft"
+                              size="sm"
+                              type="button"
+                              className="h-7 px-2.5 text-[11px] rounded-full gap-1"
+                            >
+                              <Trash2 className="w-3 h-3" /> 删除当天
+                            </Button>
+                            <Popover.Content placement="top" className="z-[2400] rounded-2xl">
+                              <Popover.Arrow />
+                              <Popover.Dialog className="w-52 p-3">
+                                <Popover.Heading className="text-sm font-semibold">
+                                  确定删除第 {day.dayNumber} 天的行程？
+                                </Popover.Heading>
+                                <div className="mt-3 flex justify-end gap-2">
+                                  <Button slot="close" variant="secondary" size="sm" type="button">
+                                    取消
+                                  </Button>
+                                  <Button
+                                    slot="close"
+                                    variant="danger"
+                                    size="sm"
+                                    type="button"
+                                    onPress={() => onDeleteDay(day.id)}
+                                  >
+                                    确认删除
+                                  </Button>
+                                </div>
+                              </Popover.Dialog>
+                            </Popover.Content>
+                          </Popover>
                         )}
                       </div>
 
