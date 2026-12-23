@@ -283,11 +283,11 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   );
 
   return (
-    <Surface className="tripmap-map-float w-[364px] lg:w-[410px] shrink-0 rounded-[24px] flex flex-col h-full overflow-hidden bg-white">
+    <Surface className="tripmap-map-float w-[364px] lg:w-[410px] shrink-0 rounded-[24px] flex flex-col h-full overflow-hidden">
       {activeTab === 'days' ? (
         <>
           {/* Top Row: Sleek Colored Day Strip */}
-          <div className="px-3.5 pt-3.5 pb-1.5 shrink-0 flex items-center gap-1.5">
+          <div className="tm-glass-bar px-3.5 pt-3.5 pb-1.5 shrink-0 flex items-center gap-1.5">
             <Tabs
               selectedKey={focusedDayId}
               onSelectionChange={(key) => {
@@ -306,7 +306,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       className={`w-auto h-[38px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer opacity-100 ${
                         focusedDayId === 'all'
                           ? 'bg-[#16181d] text-white shadow-xs'
-                          : 'bg-[#f7f8fa] text-[#5f6672] hover:bg-[#eef0f3] hover:text-[#16181d]'
+                          : 'bg-surface-secondary text-[#5f6672] hover:bg-surface-tertiary hover:text-[#16181d]'
                       }`}
                       style={
                         focusedDayId === 'all' ? { color: '#ffffff' } : undefined
@@ -326,7 +326,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                         className={`w-auto flex-1 min-w-[86px] h-[38px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 tabular-nums opacity-100 ${
                           active
                             ? 'bg-[#16181d] text-white shadow-xs'
-                            : 'bg-[#f7f8fa] text-[#16181d] hover:bg-[#eef0f3]'
+                            : 'bg-surface-secondary text-[#16181d] hover:bg-surface-tertiary'
                         }`}
                         style={active ? { color: '#ffffff' } : undefined}
                       >
@@ -359,7 +359,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 onClick={onCollapse}
                 aria-label="收起排程面板"
                 title="收起排程面板"
-                className="h-[38px] w-[30px] rounded-xl text-[#9aa1ad] hover:text-[#16181d] hover:bg-[#f7f8fa] flex items-center justify-center shrink-0 transition cursor-pointer"
+                className="h-[38px] w-[30px] rounded-xl text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-secondary flex items-center justify-center shrink-0 transition cursor-pointer"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
@@ -445,7 +445,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                           className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
                             toolsOpen
                               ? 'bg-[#16181d] text-white'
-                              : 'text-[#9aa1ad] hover:text-[#16181d] hover:bg-[#f1f3f6]'
+                              : 'text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-tertiary'
                           }`}
                         >
                           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -500,7 +500,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
                   {/* Collapsible Day Settings & Route Tools Drawer */}
                   {toolsOpen && (
-                    <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-[#f7f8fa] border border-[#eceef2] space-y-2.5 text-xs">
+                    <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-surface-secondary border border-[#eceef2] space-y-2.5 text-xs">
                       <div className="grid grid-cols-[1fr_118px] gap-2">
                         <Input
                           type="text"
@@ -616,7 +616,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       </div>
 
                       {/* Anti-Burnout Workload Meter */}
-                      <div className="bg-white rounded-xl p-2.5 border border-[#eceef2]">
+                      <div className="tm-inset rounded-xl p-2.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-semibold text-[#16181d] flex items-center gap-1.5">
                             <span
@@ -630,7 +630,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             {formatDuration(transitMins)}
                           </span>
                         </div>
-                        <div className="w-full h-1.5 bg-[#f1f3f6] rounded-full overflow-hidden my-1.5">
+                        <div className="w-full h-1.5 bg-surface-tertiary rounded-full overflow-hidden my-1.5">
                           <div
                             className="h-full rounded-full transition-all duration-300"
                             style={{
@@ -645,7 +645,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       </div>
 
                       {/* Stay Hotel Selector & Endpoints */}
-                      <div className="bg-white rounded-xl p-2.5 border border-[#eceef2] space-y-2">
+                      <div className="tm-inset rounded-xl p-2.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-[#5f6672] flex items-center gap-1 shrink-0">
                             <BedDouble className="w-3.5 h-3.5 text-[#8b5cf6]" />{' '}
@@ -743,7 +743,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       </div>
 
                       {/* Day Backups */}
-                      <div className="bg-white rounded-xl p-2.5 border border-[#eceef2] space-y-1.5">
+                      <div className="tm-inset rounded-xl p-2.5 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <strong className="shrink-0 text-[11px] text-[#5f6672]">
                             当天备选 · {day.alternativeIds?.length || 0}
@@ -843,7 +843,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                       </div>
 
                       {/* Day Memo */}
-                      <div className="flex items-center gap-1.5 bg-white rounded-xl px-2.5 py-1.5 border border-[#eceef2]">
+                      <div className="flex items-center gap-1.5 tm-inset rounded-xl px-2.5 py-1.5">
                         <StickyNote className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
                         <Input
                           type="text"
@@ -962,7 +962,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                   {/* Stop Item Surface */}
                                   <div
                                     className={`group relative flex items-center gap-3 p-2.5 rounded-2xl transition cursor-pointer ${
-                                      isSelected ? '' : 'hover:bg-[#f7f8fa]'
+                                      isSelected ? '' : 'hover:bg-surface-secondary'
                                     }`}
                                     style={
                                       isSelected
@@ -1155,7 +1155,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                         )
                                       }
                                       aria-expanded={isSegExpanded}
-                                      className="inline-flex items-center gap-1.5 text-xs text-[#5f6672] bg-[#f7f8fa] hover:bg-[#eef0f3] px-2.5 py-1 rounded-full transition cursor-pointer max-w-full"
+                                      className="inline-flex items-center gap-1.5 text-xs text-[#5f6672] bg-surface-secondary hover:bg-surface-tertiary px-2.5 py-1 rounded-full transition cursor-pointer max-w-full"
                                     >
                                       <TransportIcon
                                         mode={seg.mode}
@@ -1178,9 +1178,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
                                     {/* Expanded Segment Editor */}
                                     {isSegExpanded && (
-                                      <div className="bg-[#f7f8fa] rounded-2xl p-2.5 space-y-2 border border-[#eceef2] text-xs mr-1">
+                                      <div className="bg-surface-secondary rounded-2xl p-2.5 space-y-2 border border-[#eceef2] text-xs mr-1">
                                         {/* Mode Switcher */}
-                                        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white border border-[#eceef2]">
+                                        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full tm-inset">
                                           {(
                                             [
                                               'taxi',
@@ -1209,7 +1209,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                                 className={`inline-flex items-center justify-center gap-1 rounded-full transition cursor-pointer ${
                                                   active
                                                     ? 'bg-[#1a6dff]/12 text-[#1a6dff] px-2.5 py-1 text-[11px] font-semibold'
-                                                    : 'w-7 h-7 text-[#9aa1ad] hover:text-[#16181d] hover:bg-[#f7f8fa]'
+                                                    : 'w-7 h-7 text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-secondary'
                                                 }`}
                                               >
                                                 <TransportIcon
@@ -1433,14 +1433,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           </div>
 
           {/* Bottom Sticky Two-Button Action Bar */}
-          <div className="border-t border-[#eceef2] px-4 py-3 flex items-center gap-2 shrink-0 bg-white">
+          <div className="border-t px-4 py-3 flex items-center gap-2 shrink-0 tm-glass-bar">
             <button
               type="button"
               onClick={() => onTogglePoolColumn?.()}
               className={`flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 showPoolColumn
                   ? 'bg-[#16181d] text-white'
-                  : 'bg-[#f7f8fa] hover:bg-[#eef0f3] text-[#16181d]'
+                  : 'bg-surface-secondary hover:bg-surface-tertiary text-[#16181d]'
               }`}
             >
               <Plus className="w-4 h-4" />
@@ -1464,7 +1464,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       ) : (
         /* HOTELS COMPARISON VIEW (with sleek back-to-timeline header) */
         <>
-          <div className="px-4 py-3 border-b border-[#eceef2] flex items-center justify-between gap-2 shrink-0 bg-white">
+          <div className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0 tm-glass-bar">
             <button
               type="button"
               onClick={() => setActiveTab('days')}
@@ -1479,7 +1479,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           </div>
 
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-            <div className="bg-[#f7f8fa] rounded-2xl p-3 text-xs text-[#363b45] space-y-1">
+            <div className="bg-surface-secondary rounded-2xl p-3 text-xs text-[#363b45] space-y-1">
               <div className="font-semibold text-[#16181d] flex items-center gap-1.5">
                 <HotelIcon className="w-3.5 h-3.5 text-[#8b5cf6]" />
                 备选酒店位置对比
@@ -1491,7 +1491,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             </div>
 
             {hotels.length === 0 ? (
-              <div className="bg-[#f7f8fa] rounded-2xl p-6 text-center text-xs text-[#5f6672]">
+              <div className="bg-surface-secondary rounded-2xl p-6 text-center text-xs text-[#5f6672]">
                 还没有添加候选酒店，点击下方「添加地点」搜索并加入备选酒店。
               </div>
             ) : (
@@ -1504,7 +1504,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 return (
                   <div
                     key={h.id}
-                    className={`relative rounded-2xl border p-3.5 space-y-2.5 transition cursor-pointer bg-white ${
+                    className={`relative rounded-2xl tm-inset p-3.5 space-y-2.5 transition cursor-pointer ${
                       assignedDays.length > 0
                         ? 'border-[#1a6dff]/35 shadow-xs'
                         : 'border-[#eceef2] hover:border-[#d8dde6]'
@@ -1524,7 +1524,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                               assignedDays.length > 0
                                 ? 'bg-[#1a6dff]/12 text-[#1a6dff]'
-                                : 'bg-[#f7f8fa] text-[#5f6672]'
+                                : 'bg-surface-secondary text-[#5f6672]'
                             }`}
                           >
                             {assignedDays.length > 0
@@ -1556,7 +1556,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     </div>
 
                     {coreSpots.length > 0 && m && (
-                      <div className="grid grid-cols-2 gap-2 bg-[#f7f8fa] rounded-xl px-2.5 py-2 text-[11px]">
+                      <div className="grid grid-cols-2 gap-2 bg-surface-secondary rounded-xl px-2.5 py-2 text-[11px]">
                         <div>
                           <span className="text-[#5f6672]">距必去平均 </span>
                           <span className="font-semibold text-[#16181d] tabular-nums">
@@ -1633,7 +1633,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     </div>
 
                     {h.notes && (
-                      <p className="text-[11px] text-[#5f6672] bg-[#f7f8fa] px-2.5 py-2 rounded-xl flex items-start gap-1.5">
+                      <p className="text-[11px] text-[#5f6672] bg-surface-secondary px-2.5 py-2 rounded-xl flex items-start gap-1.5">
                         <Lightbulb className="w-3.5 h-3.5 text-[#f59e0b] shrink-0 mt-0.5" />
                         <span>{h.notes}</span>
                       </p>
@@ -1644,14 +1644,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             )}
           </div>
 
-          <div className="border-t border-[#eceef2] px-4 py-3 flex items-center gap-2 shrink-0 bg-white">
+          <div className="border-t px-4 py-3 flex items-center gap-2 shrink-0 tm-glass-bar">
             <button
               type="button"
               onClick={() => onTogglePoolColumn?.()}
               className={`flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 showPoolColumn
                   ? 'bg-[#16181d] text-white'
-                  : 'bg-[#f7f8fa] hover:bg-[#eef0f3] text-[#16181d]'
+                  : 'bg-surface-secondary hover:bg-surface-tertiary text-[#16181d]'
               }`}
             >
               <Plus className="w-4 h-4" />
@@ -1690,7 +1690,7 @@ function TimeSlotField({
         }}
         placeholder="09:00-10:30"
         aria-label={label}
-        className="w-full min-w-0 bg-[#f7f8fa] text-[13px] font-semibold text-[#16181d] placeholder:text-[#c4c9d4] tabular-nums leading-tight rounded px-0.5 focus:outline-none"
+        className="w-full min-w-0 bg-surface-secondary text-[13px] font-semibold text-[#16181d] placeholder:text-[#c4c9d4] tabular-nums leading-tight rounded px-0.5 focus:outline-none"
       />
     );
   }
@@ -1701,7 +1701,7 @@ function TimeSlotField({
       type="button"
       onClick={() => setEditing(true)}
       aria-label={`${label}：${value || '未设置'}，点击编辑`}
-      className="block w-full rounded px-0.5 text-left tabular-nums leading-tight hover:bg-[#f7f8fa] cursor-text"
+      className="block w-full rounded px-0.5 text-left tabular-nums leading-tight hover:bg-surface-secondary cursor-text"
     >
       {range ? (
         <>

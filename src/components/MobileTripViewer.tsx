@@ -484,7 +484,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           {offlineBadge || (
             <span
               title={phase.label}
-              className="px-2.5 py-1 rounded-full bg-[#f1f3f6] text-[#363b45] text-[11px] font-semibold shrink-0 whitespace-nowrap"
+              className="px-2.5 py-1 rounded-full bg-surface-tertiary text-[#363b45] text-[11px] font-semibold shrink-0 whitespace-nowrap"
             >
               {phase.label.split(' · ').pop()}
             </span>
@@ -608,7 +608,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         className={`w-auto h-[38px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer opacity-100 ${
                           focusedDayId === 'all'
                             ? 'bg-[#16181d] text-white shadow-xs'
-                            : 'bg-[#f7f8fa] text-[#5f6672] active:bg-[#eef0f3]'
+                            : 'bg-surface-secondary text-[#5f6672] active:bg-surface-tertiary'
                         }`}
                         style={
                           focusedDayId === 'all' ? { color: '#ffffff' } : undefined
@@ -627,7 +627,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           className={`w-auto h-[38px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center gap-1.5 shrink-0 tabular-nums transition cursor-pointer opacity-100 ${
                             active
                               ? 'bg-[#16181d] text-white shadow-xs'
-                              : 'bg-[#f7f8fa] text-[#16181d] active:bg-[#eef0f3]'
+                              : 'bg-surface-secondary text-[#16181d] active:bg-surface-tertiary'
                           }`}
                           style={active ? { color: '#ffffff' } : undefined}
                         >
@@ -834,7 +834,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                             className={`w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer ${
                               toolsOpen
                                 ? 'bg-[#16181d] text-white'
-                                : 'text-[#9aa1ad] active:bg-[#f1f3f6]'
+                                : 'text-[#9aa1ad] active:bg-surface-tertiary'
                             }`}
                           >
                             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -893,7 +893,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 
                     {/* Collapsible Day Settings: date + workload */}
                     {toolsOpen && (
-                      <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-[#f7f8fa] border border-[#eceef2] space-y-2.5 text-xs">
+                      <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-surface-secondary border border-[#eceef2] space-y-2.5 text-xs">
                         <div className="flex items-center justify-between gap-2 font-semibold text-[#5f6672]">
                           <label htmlFor={`day-date-${day.id}`} className="inline-flex items-center gap-1.5">
                             <CalendarDays className="w-3.5 h-3.5 text-[#9aa1ad]" /> 日期
@@ -907,7 +907,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           />
                         </div>
                         {day.stops.length > 0 && (
-                          <div className="bg-white rounded-xl p-2.5 border border-[#eceef2]">
+                          <div className="tm-inset rounded-xl p-2.5">
                             <div className="flex items-center justify-between text-[11px]">
                               <span className="font-semibold text-[#16181d] flex items-center gap-1.5">
                                 <span
@@ -920,7 +920,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                 玩 {formatDuration(visitMins)} + 路途 {formatDuration(transitMins)}
                               </span>
                             </div>
-                            <div className="w-full h-1.5 bg-[#f1f3f6] rounded-full overflow-hidden my-1.5">
+                            <div className="w-full h-1.5 bg-surface-tertiary rounded-full overflow-hidden my-1.5">
                               <div
                                 className="h-full rounded-full"
                                 style={{ width: `${workload.percent}%`, backgroundColor: workload.barColor }}
@@ -1014,7 +1014,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                     style={{ backgroundColor: day.color, boxShadow: `0 0 0 1px ${day.color}66` }}
                                   />
 
-                                  <div className="relative flex items-center gap-3 p-2.5 rounded-2xl transition active:bg-[#f7f8fa]">
+                                  <div className="relative flex items-center gap-3 p-2.5 rounded-2xl transition active:bg-surface-secondary">
                                     <button
                                       type="button"
                                       aria-label={`查看${place.name}详情`}
@@ -1142,7 +1142,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   </div>
 
                                   {editId === stop.id && (
-                                    <div data-trip-draft className="mt-1 mb-1.5 rounded-2xl bg-[#f7f8fa] border border-[#eceef2] p-3 space-y-2.5 text-xs">
+                                    <div data-trip-draft className="mt-1 mb-1.5 rounded-2xl bg-surface-secondary border border-[#eceef2] p-3 space-y-2.5 text-xs">
                                       <form
                                         className="flex items-center gap-2"
                                         onSubmit={(e) => {
@@ -1202,7 +1202,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       type="button"
                                       onClick={() => setExpandedSegKey(isSegExpanded ? null : segOpenKey)}
                                       aria-expanded={isSegExpanded}
-                                      className="inline-flex items-center gap-1.5 text-xs text-[#5f6672] bg-[#f7f8fa] active:bg-[#eef0f3] px-2.5 py-1 rounded-full max-w-full cursor-pointer"
+                                      className="inline-flex items-center gap-1.5 text-xs text-[#5f6672] bg-surface-secondary active:bg-surface-tertiary px-2.5 py-1 rounded-full max-w-full cursor-pointer"
                                     >
                                       <TransportIcon mode={seg.mode} className="w-3.5 h-3.5 shrink-0" />
                                       <span className="truncate">{seg.transportNote || TRANSPORT_META[seg.mode].short}</span>
@@ -1215,7 +1215,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                       )}
                                     </button>
                                     {isSegExpanded && (
-                                      <div className="bg-[#f7f8fa] rounded-2xl border border-[#eceef2] p-2.5 mr-1 space-y-1 text-[11px] text-[#5f6672] leading-snug">
+                                      <div className="bg-surface-secondary rounded-2xl border border-[#eceef2] p-2.5 mr-1 space-y-1 text-[11px] text-[#5f6672] leading-snug">
                                         <div className="tabular-nums">
                                           <span className="font-semibold text-[#16181d]">{TRANSPORT_META[seg.mode].label}</span>
                                           {' · '}{formatDistance(seg.distanceMeters)} · {formatDuration(seg.durationMinutes)}
@@ -1244,7 +1244,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                             <button
                               type="button"
                               key={id}
-                              className="px-2.5 py-1 rounded-full bg-[#f7f8fa] active:bg-[#eef0f3] text-[#16181d] font-medium cursor-pointer"
+                              className="px-2.5 py-1 rounded-full bg-surface-secondary active:bg-surface-tertiary text-[#16181d] font-medium cursor-pointer"
                               onClick={() => setDetailPlace(placeById[id])}
                             >
                               {placeById[id].name}
@@ -1286,7 +1286,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   setSearching(false);
                 }
               }}>
-                <div className="flex-1 min-w-0 flex items-center bg-[#f7f8fa] focus-within:bg-white focus-within:ring-2 focus-within:ring-accent/20 rounded-xl pl-3 transition">
+                <div className="flex-1 min-w-0 flex items-center bg-surface-secondary focus-within:bg-white focus-within:ring-2 focus-within:ring-accent/20 rounded-xl pl-3 transition">
                   <Search className="w-4 h-4 text-[#9aa1ad] shrink-0" />
                   <Input type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="搜索地点"
                     placeholder={`搜索${citiesLabel}的地点`}
@@ -1316,7 +1316,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                 )}
               </div>
               {notice && (
-                <p role="status" className="text-xs text-[#5f6672] bg-[#f7f8fa] rounded-xl px-3 py-2">{notice}</p>
+                <p role="status" className="text-xs text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-2">{notice}</p>
               )}
               {results.length > 0 && (
                 <div className="divide-y divide-[#eceef2] -mx-1">
@@ -1376,7 +1376,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   return (
                     <div key={place.id} className="relative flex items-center gap-3 px-2.5 py-3">
                       <button type="button" aria-label={`查看${place.name}详情`}
-                        className="absolute inset-0 cursor-pointer active:bg-[#f7f8fa]"
+                        className="absolute inset-0 cursor-pointer active:bg-surface-secondary"
                         onClick={() => setDetailPlace(place)} />
                       <span className="relative pointer-events-none w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                         style={{ backgroundColor: `${meta.color}16`, color: meta.color }}>
@@ -1396,11 +1396,11 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       </div>
                       <button type="button" aria-label={`在地图定位${place.name}`}
                         onClick={() => handleLocateOnMap(place.id, 'all')}
-                        className="relative w-8 h-8 rounded-full text-[#9aa1ad] active:bg-[#f1f3f6] flex items-center justify-center shrink-0 cursor-pointer">
+                        className="relative w-8 h-8 rounded-full text-[#9aa1ad] active:bg-surface-tertiary flex items-center justify-center shrink-0 cursor-pointer">
                         <MapPin className="w-4 h-4" />
                       </button>
                       {target && (
-                        <Button size="sm" type="button" className="relative h-8 px-2.5 rounded-full text-xs font-semibold gap-1 shrink-0 bg-[#f7f8fa] text-[#16181d]"
+                        <Button size="sm" type="button" className="relative h-8 px-2.5 rounded-full text-xs font-semibold gap-1 shrink-0 bg-surface-secondary text-[#16181d]"
                           onPress={async () => {
                             await onSchedule(place.id, target.id);
                             onChangeFocusedDay(target.id);
@@ -1554,7 +1554,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     <h2 className="text-xl font-semibold tracking-tight text-[#16181d]">住宿选址</h2>
                     <span className="text-[13px] text-[#5f6672] tabular-nums">{hotels.length} 家</span>
                   </div>
-                  <div className="bg-[#f7f8fa] rounded-2xl p-3 text-[12px] text-[#5f6672] leading-relaxed flex items-start gap-2">
+                  <div className="bg-surface-secondary rounded-2xl p-3 text-[12px] text-[#5f6672] leading-relaxed flex items-start gap-2">
                     <HotelIcon className="w-4 h-4 text-[#8b5cf6] shrink-0 mt-0.5" />
                     <span>按到必去景点的平均直线距离对比每家酒店，已入住的晚数显示在标签上。</span>
                   </div>
@@ -1579,7 +1579,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                                   className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                                     assignedDays.length > 0
                                       ? 'bg-[#1a6dff]/12 text-[#1a6dff]'
-                                      : 'bg-[#f7f8fa] text-[#5f6672]'
+                                      : 'bg-surface-secondary text-[#5f6672]'
                                   }`}
                                 >
                                   {assignedDays.length > 0
@@ -1606,7 +1606,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           </div>
 
                           {coreSpots.length > 0 && m && (
-                            <div className="grid grid-cols-2 gap-2 bg-[#f7f8fa] rounded-xl px-3 py-2 text-xs">
+                            <div className="grid grid-cols-2 gap-2 bg-surface-secondary rounded-xl px-3 py-2 text-xs">
                               <div>
                                 <span className="text-[#5f6672]">距必去平均 </span>
                                 <span className="font-semibold text-[#16181d] tabular-nums">{formatDistance(m.avgMeters)}</span>
@@ -1619,7 +1619,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                           )}
 
                           {h.notes && (
-                            <p className="text-xs text-[#5f6672] bg-[#f7f8fa] px-3 py-2 rounded-xl flex items-start gap-1.5">
+                            <p className="text-xs text-[#5f6672] bg-surface-secondary px-3 py-2 rounded-xl flex items-start gap-1.5">
                               <Lightbulb className="w-3.5 h-3.5 text-[#f59e0b] shrink-0 mt-0.5" />
                               <span className="line-clamp-3">{h.notes}</span>
                             </p>
@@ -1723,14 +1723,14 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {detailPlace.name}
                   </h2>
                   <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#f1f3f6] text-[#5f6672]">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-tertiary text-[#5f6672]">
                       {CATEGORY_META[detailPlace.category].label}
                     </span>
                     <span
                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
                         detailPlace.priority === 'confirmed'
                           ? 'bg-warning-soft text-warning-soft-foreground'
-                          : 'bg-[#f1f3f6] text-[#5f6672]'
+                          : 'bg-surface-tertiary text-[#5f6672]'
                       }`}
                     >
                       {detailPlace.priority === 'confirmed' && <Star className="w-3 h-3 shrink-0" />}
@@ -1758,7 +1758,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                       setDetailPlace(null);
                     }}
                     aria-label="编辑地点"
-                    className="w-8 h-8 rounded-full bg-[#f1f3f6] text-[#5f6672] flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-surface-tertiary text-[#5f6672] flex items-center justify-center cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -1766,7 +1766,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     type="button"
                     onClick={() => setDetailPlace(null)}
                     aria-label="关闭详情"
-                    className="w-8 h-8 rounded-full bg-[#f1f3f6] text-[#5f6672] flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-surface-tertiary text-[#5f6672] flex items-center justify-center cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1866,7 +1866,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                         key={url}
                         type="button"
                         onPress={() => setPreviewImg(url)}
-                        className="w-full h-auto p-0 rounded-xl overflow-hidden bg-[#f7f8fa] aspect-[4/3]"
+                        className="w-full h-auto p-0 rounded-xl overflow-hidden bg-surface-secondary aspect-[4/3]"
                       >
                         <img
                           src={url}

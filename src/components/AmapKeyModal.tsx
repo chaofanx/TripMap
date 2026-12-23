@@ -351,7 +351,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 </Button>
 
                 {showAdvancedJs && (
-                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#f7f8fa] p-3.5 rounded-xl border border-[#eceef2]">
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-secondary p-3.5 rounded-xl border border-[#eceef2]">
                     <div>
                       <label className="block text-xs font-medium text-[#363b45] mb-1">
                         Web端 (JS API) Key
@@ -577,7 +577,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                             className={`w-full text-left px-3 py-1.5 text-xs font-mono cursor-pointer ${
                               llmModel === m
                                 ? 'bg-accent/10 text-accent-soft-foreground font-semibold'
-                                : 'hover:bg-[#f7f8fa] text-[#363b45]'
+                                : 'hover:bg-surface-secondary text-[#363b45]'
                             }`}
                           >
                             {m}

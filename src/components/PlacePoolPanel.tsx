@@ -176,7 +176,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
       {/* Header + Integrated Search & Quick Add */}
       <div
         ref={searchAreaRef}
-        className="px-3.5 py-3 border-b border-slate-200/70 space-y-2.5 relative"
+        className="tm-glass-bar px-3.5 py-3 border-b space-y-2.5 relative"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -435,7 +435,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         key={hc.name}
                         type="button"
                         onPress={() => search.onAddTripCity(hc.name)}
-                        className="px-2 py-0.5 bg-[#f1f3f6] hover:bg-accent/15 hover:text-accent-soft-foreground text-[10px] text-[#5f6672] min-w-0"
+                        className="px-2 py-0.5 bg-surface-tertiary hover:bg-accent/15 hover:text-accent-soft-foreground text-[10px] text-[#5f6672] min-w-0"
                       >
                         +{hc.name}
                       </Button>
@@ -508,7 +508,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     <span className="text-xs font-semibold text-[#16181d] truncate flex-1">
                       {poi.name}
                     </span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#f1f3f6] text-[#5f6672] shrink-0">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-surface-tertiary text-[#5f6672] shrink-0">
                       {meta.shortLabel}
                     </span>
                   </div>
@@ -521,7 +521,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                     <Button variant="ghost" size="sm"
                       type="button"
                       onPress={() => search.onAddSearchResult(poi, null)}
-                      className="flex-1 py-1 text-[11px] font-semibold bg-[#f1f3f6] hover:bg-[#e8ebf0] text-[#16181d]"
+                      className="flex-1 py-1 text-[11px] font-semibold bg-surface-tertiary hover:bg-slate-900/12 text-[#16181d]"
                     >
                       + 候选池
                     </Button>

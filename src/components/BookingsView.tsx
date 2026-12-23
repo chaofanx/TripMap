@@ -328,7 +328,7 @@ function BookingEditor({
   );
   return (
     <Modal title="预订详情" onDismiss={close} className="max-w-[38rem]">
-      <Surface className="shadow-surface max-h-[90dvh] overflow-y-auto rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0">
+      <Surface variant="transparent" className="max-h-[90dvh] overflow-y-auto rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0">
         <form
           className="space-y-4 p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-xs text-[#363b45]"
           onPaste={(e) => {

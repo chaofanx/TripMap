@@ -952,7 +952,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
                 className={`h-7 rounded-full px-3 text-xs transition cursor-pointer ${
                   depCity === c
                     ? 'bg-[#16181d] font-semibold text-white'
-                    : 'bg-[#f1f3f6] text-[#363b45] hover:bg-[#e8ebf0]'
+                    : 'bg-surface-tertiary text-[#363b45] hover:bg-slate-900/12'
                 }`}
               >
                 {c}

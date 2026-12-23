@@ -457,7 +457,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               })}
             </section>}
             <h3 className="text-sm font-semibold text-[#16181d]">攻略地点</h3>
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f7f8fa] p-3 rounded-xl border border-[#eceef2]">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-secondary p-3 rounded-xl border border-[#eceef2]">
               <div className="flex items-center gap-2 text-xs text-[#363b45]">
                 <span className="font-semibold">
                   共提取 {rows.length} 个地点，已匹配坐标 {matchedSelectedCount} 个
@@ -499,7 +499,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                     className={`p-3 rounded-xl border transition ${
                       row.selected
                         ? 'bg-white border-[#eceef2]'
-                        : 'bg-[#f7f8fa] border-slate-200/60 opacity-60'
+                        : 'bg-surface-secondary border-slate-200/60 opacity-60'
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-2">

@@ -877,10 +877,10 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     onClick={() => onChangeFocusedDay?.(active ? 'all' : d.id)}
                     className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 tabular-nums ${
                       active
-                        ? 'bg-[#f7f8fa] text-[#16181d]'
+                        ? 'bg-surface-secondary text-[#16181d]'
                         : focusedDayId === 'all'
-                          ? 'text-[#5f6672] hover:bg-[#f7f8fa] hover:text-[#16181d]'
-                          : 'text-[#9aa1ad] hover:bg-[#f7f8fa] hover:text-[#16181d]'
+                          ? 'text-[#5f6672] hover:bg-surface-secondary hover:text-[#16181d]'
+                          : 'text-[#9aa1ad] hover:bg-surface-secondary hover:text-[#16181d]'
                     }`}
                   >
                     <span
@@ -905,7 +905,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 ${
                   showFilterMenu || activeCategories.length > 0 || satelliteMode || hideCandidates || pickMode
                     ? 'bg-[#16181d] text-white'
-                    : 'text-[#5f6672] hover:bg-[#f7f8fa] hover:text-[#16181d]'
+                    : 'text-[#5f6672] hover:bg-surface-secondary hover:text-[#16181d]'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -919,7 +919,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             </div>
 
             {showFilterMenu && (
-              <div className="tripmap-map-pill pointer-events-auto w-[264px] rounded-2xl p-3 space-y-3 bg-white">
+              <div className="tripmap-map-float pointer-events-auto w-[264px] rounded-2xl p-3 space-y-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6672]">
                     <span>地点类别</span>
@@ -946,7 +946,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
                             active
                               ? 'bg-[#16181d] text-white'
-                              : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                              : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                           }`}
                         >
                           <CategoryIcon category={cat} className="w-3 h-3 shrink-0" />
@@ -971,7 +971,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                       satelliteMode
                         ? 'bg-[#16181d] text-white'
-                        : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                        : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                     }`}
                   >
                     <Layers className="w-3.5 h-3.5" />
@@ -983,7 +983,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                       hideCandidates
                         ? 'bg-[#16181d] text-white'
-                        : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                        : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                     }`}
                   >
                     {hideCandidates ? (
@@ -1003,7 +1003,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                       className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                         pickMode
                           ? 'bg-accent/10 text-accent-soft-foreground'
-                          : 'bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3]'
+                          : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                       }`}
                     >
                       <MapPinPlus className="w-3.5 h-3.5" />
@@ -1016,7 +1016,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                       handleFitAll();
                       setShowFilterMenu(false);
                     }}
-                    className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-[#f7f8fa] text-[#363b45] hover:bg-[#eef0f3] transition cursor-pointer"
+                    className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary transition cursor-pointer"
                   >
                     <LocateFixed className="w-3.5 h-3.5" />
                     看全图
@@ -1094,7 +1094,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       {/* Selected Place Floating Callout Card */}
       {selectedPlace && (
         <div
-          className={`tripmap-card absolute z-[600] p-4 space-y-2.5 transition-[left] duration-200 ${
+          className={`tripmap-map-float rounded-[20px] absolute z-[600] p-4 space-y-2.5 transition-[left] duration-200 ${
             mobileLayout
               ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-3 right-3 max-w-md mx-auto'
               : 'bottom-4 right-16 sm:right-auto sm:w-[356px]'

@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!error) return this.props.children;
 
     return (
-      <div className="min-h-dvh w-screen flex items-center justify-center p-4 bg-[#f7f8fa] text-[#16181d]">
+      <div className="min-h-dvh w-screen flex items-center justify-center p-4 tripmap-ambient-bg text-[#16181d]">
         <div className="tripmap-card max-w-lg w-full p-7 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
             <svg
@@ -72,7 +72,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <Button variant="ghost" size="sm"
               type="button"
               onPress={this.handleBackHome}
-              className="px-4 py-2 hover:bg-[#f1f3f6] text-sm font-semibold min-w-0"
+              className="px-4 py-2 hover:bg-surface-tertiary text-sm font-semibold min-w-0"
             >
               返回主页
             </Button>

@@ -897,7 +897,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 </div>
               )}
 
-              <section className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
+              <section className="tm-inset rounded-2xl p-4 space-y-2.5">
                 {replanContext ? (
                   <div className="space-y-2 text-xs text-accent-soft-foreground">
                     <div className="flex items-center gap-2 font-semibold">
@@ -963,7 +963,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 )}
               </section>
 
-              <section className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
+              <section className="tm-inset rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-[#16181d]">本次规划偏好</h3>
                   <Button variant="ghost" size="sm"
@@ -999,7 +999,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 </span>
               </div>
               {questions.map((q, idx) => (
-                <div key={q.id} className="bg-white rounded-2xl border border-[#eceef2] p-4 space-y-2.5">
+                <div key={q.id} className="tm-inset rounded-2xl p-4 space-y-2.5">
                   <div className="text-sm font-semibold text-[#16181d]">
                     <span className="text-accent mr-1.5">Q{idx + 1}</span>
                     {q.question}
@@ -1018,7 +1018,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                             className={`px-3 py-1.5 rounded-full text-xs border transition cursor-pointer ${
                               on
                                 ? 'bg-[#16181d] text-white border-[#16181d] font-semibold'
-                                : 'bg-[#f7f8fa] hover:bg-[#f1f3f6] text-[#363b45] border-[#eceef2]'
+                                : 'bg-surface-secondary hover:bg-surface-tertiary text-[#363b45] border-[#eceef2]'
                             }`}
                           >
                             {o}
@@ -1048,7 +1048,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 return (
                   <div
                     key={d.id}
-                    className="flex items-center gap-3 bg-white rounded-xl border border-[#eceef2] px-4 py-3 text-sm"
+                    className="flex items-center gap-3 tm-inset rounded-xl px-4 py-3 text-sm"
                   >
                     <span
                       className="w-14 text-center text-xs font-semibold text-white rounded-md py-0.5"
@@ -1120,7 +1120,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                   type="button"
                   isDisabled={refining}
                   onPress={() => void handleSendFollowUp(chip)}
-                  className="px-2 py-0.5 rounded-full bg-white border border-[#e2e5eb] hover:bg-[#f1f3f6] text-[11px] text-[#363b45] min-w-0"
+                  className="px-2 py-0.5 rounded-full bg-white border border-[#e2e5eb] hover:bg-surface-tertiary text-[11px] text-[#363b45] min-w-0"
                 >
                   {chip}
                 </Button>
@@ -1195,7 +1195,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() => void runPlanning([])}
-                  className="px-4 py-2 text-sm text-[#5f6672] hover:bg-[#f1f3f6] min-w-0"
+                  className="px-4 py-2 text-sm text-[#5f6672] hover:bg-surface-tertiary min-w-0"
                 >
                   跳过，直接规划
                 </Button>
@@ -1360,7 +1360,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
           )}
 
           {plan.assumptions.length > 0 && (
-            <div className="bg-white border border-[#eceef2] rounded-xl p-3 text-xs space-y-1">
+            <div className="tm-inset rounded-xl p-3 text-xs space-y-1">
               <div className="font-semibold text-[#363b45]">AI 用到的假设（不对请调整后重新规划）</div>
               <ul className="list-disc pl-4 text-[#5f6672] space-y-0.5">
                 {[...new Set(plan.assumptions)].map(a => (
@@ -1510,7 +1510,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                             <CategoryIcon category={category} className="w-3.5 h-3.5 text-[#5f6672] shrink-0" /> {name}
                           </span>
                           {locked && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#f1f3f6] text-[#5f6672] text-[10px] font-semibold inline-flex items-center gap-0.5">
+                            <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px] font-semibold inline-flex items-center gap-0.5">
                               <Lock className="w-3 h-3" /> 时段已由你设定：{stop?.timeSlot}
                             </span>
                           )}
@@ -1664,7 +1664,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
           )}
 
           {'daynote' in s && (
-            <Checkbox className="flex items-start gap-2 text-xs bg-white border border-[#eceef2] rounded-xl p-3 cursor-pointer"
+            <Checkbox className="flex items-start gap-2 text-xs tm-inset rounded-xl p-3 cursor-pointer"
               isSelected={Boolean(s.daynote)}
               onChange={() => toggle(day.id, 'daynote')}
             >
@@ -1679,7 +1679,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
           )}
 
           {dayChat.length > 0 && (
-            <div className="bg-white border border-[#eceef2] rounded-xl p-3 space-y-2">
+            <div className="tm-inset rounded-xl p-3 space-y-2">
               <div className="text-[11px] font-semibold text-[#16181d] flex items-center gap-1">
                 <MessageCircle className="w-3.5 h-3.5 text-[#5f6672]" /> 追问与微调记录
               </div>
@@ -1689,7 +1689,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                     key={turn.id}
                     className={`text-xs rounded-xl px-3 py-2 ${
                       turn.role === 'user'
-                        ? 'bg-[#f1f3f6] text-[#16181d] ml-6'
+                        ? 'bg-surface-tertiary text-[#16181d] ml-6'
                         : 'bg-accent/8 text-[#16181d] mr-6'
                     }`}
                   >

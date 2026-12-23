@@ -199,7 +199,7 @@ export function PublicSharePage({
     return (
       <Surface
         key={day.id}
-        className="shadow-surface rounded-2xl overflow-hidden"
+        className={`rounded-2xl overflow-hidden ${isMobile ? '' : 'tripmap-map-float'}`}
       >
         <div
           className="h-1 w-full"
@@ -353,7 +353,7 @@ export function PublicSharePage({
                     )}
 
                     {stop.stopMemo && (
-                      <p className="mt-1.5 text-[11.5px] text-[#363b45] bg-white rounded-xl px-2.5 py-1.5">
+                      <p className="mt-1.5 text-[11.5px] text-[#363b45] bg-(--card-bg) rounded-xl px-2.5 py-1.5">
                         {stop.stopMemo}
                       </p>
                     )}
@@ -490,7 +490,7 @@ export function PublicSharePage({
                   className={`w-auto h-auto inline-flex items-center justify-center px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 border ${
                     focusedDayId === 'all'
                       ? 'bg-[#16181d] text-white border-[#16181d]'
-                      : 'bg-white text-[#363b45] border-[#eceef2]'
+                      : 'bg-(--card-bg) text-[#363b45] border-(--glass-border)'
                   }`}
                   style={
                     focusedDayId === 'all' ? { color: '#ffffff' } : undefined
@@ -505,7 +505,7 @@ export function PublicSharePage({
                     className={`w-auto h-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 border ${
                       focusedDayId === d.id
                         ? 'bg-[#16181d] text-white border-[#16181d]'
-                        : 'bg-white text-[#363b45] border-[#eceef2]'
+                        : 'bg-(--card-bg) text-[#363b45] border-(--glass-border)'
                     }`}
                     style={
                       focusedDayId === d.id ? { color: '#ffffff' } : undefined

@@ -295,7 +295,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                   cities.length >= 5
                     ? 'bg-accent-soft text-accent-soft-foreground'
-                    : 'bg-[#f1f3f6] text-[#5f6672]'
+                    : 'bg-surface-tertiary text-[#5f6672]'
                 }`}
               >
                 已选 {cities.length} / 5 个
@@ -445,7 +445,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() => handleDaysChange(daysCount - 1)}
-                  className="px-3 py-1.5 bg-[#f7f8fa] hover:bg-[#f1f3f6] text-sm font-semibold min-w-0"
+                  className="px-3 py-1.5 bg-surface-secondary hover:bg-surface-tertiary text-sm font-semibold min-w-0"
                 >
                   -
                 </Button>
@@ -455,7 +455,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   onPress={() => handleDaysChange(daysCount + 1)}
-                  className="px-3 py-1.5 bg-[#f7f8fa] hover:bg-[#f1f3f6] text-sm font-semibold min-w-0"
+                  className="px-3 py-1.5 bg-surface-secondary hover:bg-surface-tertiary text-sm font-semibold min-w-0"
                 >
                   +
                 </Button>

@@ -512,7 +512,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     {passkeys.map((pk) => (
                       <div
                         key={pk.id}
-                        className="rounded-xl bg-white border border-[#eceef2] px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        className="rounded-xl tm-inset px-3.5 py-2.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0 flex-1">
                           {renamingCredId === pk.id ? (
@@ -539,7 +539,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               <Button variant="ghost" size="sm"
                                 type="button"
                                 onPress={() => setRenamingCredId(null)}
-                                className="px-2 py-1 bg-[#f1f3f6] text-[#5f6672] text-[11px] min-w-0"
+                                className="px-2 py-1 bg-surface-tertiary text-[#5f6672] text-[11px] min-w-0"
                               >
                                 取消
                               </Button>
@@ -612,7 +612,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         return (
                           <div
                             key={provider}
-                            className="rounded-xl bg-white border border-[#eceef2] px-3.5 py-2.5 flex items-center justify-between gap-3"
+                            className="rounded-xl tm-inset px-3.5 py-2.5 flex items-center justify-between gap-3"
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-semibold text-[#16181d]">{label}</div>
@@ -829,7 +829,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </form>
 
                 {latestCreatedUrl && (
-                  <div className="rounded-xl bg-white border border-[#eceef2] p-3 space-y-2">
+                  <div className="rounded-xl tm-inset p-3 space-y-2">
                     <div className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       已生成：{latestCreatedUrl.label}
@@ -881,14 +881,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     {activeInvites.map((inv) => (
                       <div
                         key={inv.id}
-                        className="rounded-xl bg-white border border-[#eceef2] px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
+                        className="rounded-xl tm-inset px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-semibold text-[#16181d] truncate">
                               {inv.label || (inv.kind === 'recovery' ? '快捷登录链接' : inv.kind === 'trip' ? inv.tripName || '行程邀请' : '新成员邀请')}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-[#f1f3f6] text-[#5f6672] text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px]">
                               {inv.kind === 'recovery'
                                 ? '找回登录'
                                 : inv.kind === 'trip'

@@ -376,7 +376,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
             </div>
 
             <div className="text-xs text-[#9aa1ad] pt-2">
-              支持导入单行程文件（<code className="bg-[#f1f3f6] text-[#5f6672] px-1.5 py-0.5 rounded">*_tripmap.json</code>）与工作区备份（<code className="bg-[#f1f3f6] text-[#5f6672] px-1.5 py-0.5 rounded">trips.json</code>）
+              支持导入单行程文件（<code className="bg-surface-tertiary text-[#5f6672] px-1.5 py-0.5 rounded">*_tripmap.json</code>）与工作区备份（<code className="bg-surface-tertiary text-[#5f6672] px-1.5 py-0.5 rounded">trips.json</code>）
             </div>
           </div>
         ) : (
@@ -587,7 +587,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
                       placeholder="筛选行程或城市..."
-                      className="w-full pl-8 pr-3 h-9 rounded-xl text-sm sm:text-xs bg-white"
+                      className="w-full pl-8 pr-3 h-9 rounded-xl text-sm sm:text-xs bg-(--glass-bg-thick)"
                     />
                   </div>
                 </div>
@@ -618,7 +618,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       <article
                         key={trip.id}
                         className={`tripmap-card tripmap-card-interactive p-2 flex flex-col ${
-                          isActive ? 'ring-1 ring-[#16181d]/70' : ''
+                          isActive ? 'outline outline-accent/45' : ''
                         }`}
                       >
                         {/* Rounded Scenic CityCover */}
@@ -637,7 +637,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
                           {/* Frosted Status Badge */}
                           <span
-                            className="pointer-events-none absolute left-2.5 top-2.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-[#16181d] shadow-xs"
+                            className="pointer-events-none absolute left-2.5 top-2.5 px-2.5 py-1 rounded-full text-[11px] font-semibold tm-glass-media"
                           >
                             {phase.label}
                           </span>
@@ -649,7 +649,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           </span>
 
                           {isShared && (
-                            <span className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white text-[#16181d] shadow-xs">
+                            <span className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold tm-glass-media">
                               <Users className="w-2.5 h-2.5" />
                               {role === 'admin' ? '协作管理员' : '协作'}
                             </span>

@@ -268,7 +268,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                       className={`px-2 py-1 text-xs rounded-full border transition cursor-pointer ${
                         draft.visitMinutes === p.mins
                           ? 'bg-[#16181d] border-[#16181d] text-white font-semibold'
-                          : 'bg-[#f7f8fa] border-[#eceef2] text-[#5f6672] hover:bg-[#f1f3f6]'
+                          : 'bg-surface-secondary border-[#eceef2] text-[#5f6672] hover:bg-surface-tertiary'
                       }`}
                     >
                       {p.label}
@@ -381,7 +381,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="text-xs font-semibold text-[#363b45]">
                 攻略截图 / 机位参考图（可直接在此弹窗按 Ctrl+V 粘贴截图！）
               </label>
-              <label className="px-2.5 py-1 bg-[#f1f3f6] hover:bg-[#e8ebf0] text-[#363b45] text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition">
+              <label className="px-2.5 py-1 bg-surface-tertiary hover:bg-slate-900/12 text-[#363b45] text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition">
                 <ImagePlus className="w-3.5 h-3.5" />
                 {uploading ? '上传中...' : '上传图片'}
                 <input
@@ -399,7 +399,7 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
                 {draft.images.map((img, i) => (
                   <div
                     key={i}
-                    className="relative group aspect-square rounded-xl overflow-hidden border border-[#eceef2] bg-[#f1f3f6]"
+                    className="relative group aspect-square rounded-xl overflow-hidden border border-[#eceef2] bg-surface-tertiary"
                   >
                     <img
                       src={img}

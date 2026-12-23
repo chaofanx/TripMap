@@ -545,7 +545,8 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
     }} title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="max-w-md">
       <div className="w-full">
         <Surface
-          className="shadow-surface rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
+          variant="transparent"
+          className="rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 w-full overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] max-sm:max-h-[92dvh]"
         >
           {/* Mobile sheet handle */}
           <div className="sm:hidden pt-2.5 flex justify-center shrink-0">

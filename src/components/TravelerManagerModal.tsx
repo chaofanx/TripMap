@@ -554,7 +554,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 {generalInvites.map((inv) => (
                   <div
                     key={inv.id}
-                    className="rounded-xl bg-white border border-[#eceef2] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                    className="rounded-xl tm-inset px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -565,7 +565,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                           多人可用 · 已加入 {inv.useCount} 次
                         </span>
                         {!inv.allowSignup && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#f1f3f6] text-[#5f6672] text-[10px]">
+                          <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px]">
                             仅限已有账号
                           </span>
                         )}

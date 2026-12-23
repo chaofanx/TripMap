@@ -12,7 +12,7 @@
   [data-theme="light"],
   [data-theme="default"] {
     /* Core Neutrals */
-    --background: #f7f8fa;
+    --background: #eef3f9;
     --foreground: #16181d;
     --muted: #5f6672;
 
@@ -47,19 +47,19 @@
     --danger-soft-foreground: #be123c;
     --danger-soft-hover: rgba(225, 29, 72, 0.16);
 
-    /* Pure Crisp White Surfaces & Elevation */
+    /* Nested blocks pick up the tint of their parent. */
     --surface: #ffffff;
     --surface-foreground: var(--foreground);
-    --surface-secondary: #f7f8fa;
+    --surface-secondary: rgba(43, 69, 112, 0.05);
     --surface-secondary-foreground: var(--foreground);
-    --surface-tertiary: #f1f3f6;
+    --surface-tertiary: rgba(43, 69, 112, 0.085);
     --surface-tertiary-foreground: var(--foreground);
     --surface-hover: #ffffff;
 
     /* Overlays (modal / popover / select) are frosted glass, see .modal__dialog below */
-    --overlay: rgba(255, 255, 255, 0.84);
+    --overlay: var(--glass-bg-thick);
     --overlay-foreground: var(--foreground);
-    --backdrop: rgba(16, 24, 40, 0.22);
+    --backdrop: rgba(19, 34, 61, 0.26);
 
     /* Controls & Form Fields */
     --default: #ffffff;
@@ -75,12 +75,12 @@
     --segment: #ffffff;
     --segment-foreground: #16181d;
 
-    --field-background: #f7f8fa;
+    --field-background: rgba(246, 249, 253, 0.78);
     --field-foreground: #16181d;
     --field-placeholder: #9aa1ad;
     --field-hover: #ffffff;
     --field-focus: #ffffff;
-    --field-border: #e2e5eb;
+    --field-border: rgba(43, 69, 112, 0.14);
     --field-border-width: 1px;
     --field-border-hover: rgba(26, 109, 255, 0.4);
     --field-border-focus: rgba(26, 109, 255, 0.72);
@@ -89,73 +89,98 @@
     --separator: rgba(16, 24, 40, 0.07);
     --link: var(--accent);
 
-    --glass-rim: rgba(16, 24, 40, 0.06);
+    /* Use a solid backing until the browser can blur content underneath. */
+    --glass-filter: none;
+    --scrim-filter: none;
+    --media-bg: #25354e;
+    --media-filter: none;
+    --glass-bg: #f8faff;
+    --glass-bg-thick: #fbfcff;
+    --card-bg: #ffffff;
+    --glass-sheen: linear-gradient(145deg, rgb(255 255 255 / 38%), transparent 52%, rgb(221 235 255 / 14%));
+    --glass-border: rgb(255 255 255 / 76%);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 85%);
+    --glass-rim: 0 0 0 1px rgb(32 58 98 / 6%);
     --surface-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.035),
-      0 6px 20px -12px rgba(16, 24, 40, 0.1);
-    --overlay-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.05),
-      0 24px 56px -20px rgba(16, 24, 40, 0.26);
-    --field-shadow: none;
-
-    /*
-     * Material system (three layers, nothing else):
-     *   1. Canvas  – flat --background, no color blobs.
-     *   2. Content – solid white cards (.tripmap-card / HeroUI .surface); nested blocks use
-     *                bg-surface-secondary fills, never translucent white + blur.
-     *   3. Glass   – chrome floating above content or the map (.tm-glass) and overlays
-     *                (modal / popover). One blur recipe, two densities.
-     */
-    --glass-filter: blur(24px) saturate(180%);
-    --glass-bg: rgba(255, 255, 255, 0.72);
-    --glass-bg-thick: rgba(255, 255, 255, 0.84);
-    --glass-border: rgba(16, 24, 40, 0.07);
-    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      var(--glass-highlight), var(--glass-rim),
+      0 2px 4px -2px rgb(24 48 85 / 8%),
+      0 14px 32px -18px rgb(24 48 85 / 19%);
     --glass-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.04),
-      0 12px 32px -16px rgba(16, 24, 40, 0.2);
+      var(--glass-highlight), var(--glass-rim),
+      0 3px 8px -4px rgb(24 48 85 / 14%),
+      0 16px 40px -16px rgb(24 48 85 / 24%);
+    --overlay-shadow:
+      var(--glass-highlight), var(--glass-rim),
+      0 6px 18px -8px rgb(20 39 72 / 16%),
+      0 28px 72px -24px rgb(20 39 72 / 32%);
+    --control-shadow: var(--glass-highlight), 0 1px 3px rgb(24 48 85 / 8%);
+    --field-shadow: inset 0 1px 2px rgb(24 48 85 / 4%);
+
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+      @media not all and (prefers-reduced-transparency: reduce) {
+        --glass-filter: blur(22px) saturate(155%);
+        --scrim-filter: blur(8px);
+        --media-bg: rgb(15 30 53 / 62%);
+        --media-filter: blur(12px) saturate(135%);
+        --glass-bg: rgb(249 252 255 / 72%);
+        --glass-bg-thick: rgb(252 253 255 / 84%);
+        --card-bg: rgb(255 255 255 / 64%);
+      }
+    }
   }
 }
 
 @layer components {
-  /* Layer 2: solid white content card */
-  .surface:not(.surface--transparent) {
-    border: 1px solid var(--glass-rim);
+  /* The canvas is already diffuse. Keep long card lists off the blur path. */
+  .surface--default,
+  .tripmap-card {
+    background: var(--glass-sheen), var(--card-bg);
+    border: 1px solid var(--glass-border);
     box-shadow: var(--surface-shadow);
   }
 
-  /* Layer 3: the single glass recipe for chrome over content or the map */
+  /* These surfaces sit over moving tiles, photos or scrolling text. */
   .tm-glass,
   .tripmap-map-float,
   .tripmap-map-pill {
-    background: var(--glass-bg);
+    background: var(--glass-sheen), var(--glass-bg);
     -webkit-backdrop-filter: var(--glass-filter);
     backdrop-filter: var(--glass-filter);
     border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight), var(--glass-shadow);
+    box-shadow: var(--glass-shadow);
   }
 
   /* Panels carrying dense content over the map read better slightly thicker */
   .tripmap-map-float {
-    /* Nested HeroUI surfaces inside a glass panel read as a lighter frosted tier */
-    --surface: rgba(255, 255, 255, 0.62);
-    background: var(--glass-bg-thick);
+    background-color: var(--glass-bg-thick);
+  }
+
+  /* Inset sections and toolbars share their panel's blur. */
+  .tm-glass-bar {
+    background: linear-gradient(110deg, rgb(255 255 255 / 48%), rgb(245 249 255 / 30%));
+    border-color: var(--separator);
+  }
+  .tm-inset {
+    background-color: var(--card-bg);
+    border: 1px solid var(--separator);
+    box-shadow: var(--glass-highlight);
   }
 
   /* Frosted chips sitting on photos / covers */
   .tm-glass-media {
-    background: rgba(255, 255, 255, 0.16);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    backdrop-filter: blur(16px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: var(--media-bg);
+    -webkit-backdrop-filter: var(--media-filter);
+    backdrop-filter: var(--media-filter);
+    border: 1px solid rgb(255 255 255 / 28%);
     color: #ffffff;
   }
 
   .tripmap-topbar {
-    background: var(--glass-bg);
+    background: var(--glass-sheen), var(--glass-bg);
     -webkit-backdrop-filter: var(--glass-filter);
     backdrop-filter: var(--glass-filter);
     border-bottom: 1px solid var(--glass-border);
+    box-shadow: 0 1px 0 var(--separator), 0 6px 20px -12px rgb(24 48 85 / 16%);
   }
 
   .modal__dialog,
@@ -165,43 +190,40 @@
   .select__popover,
   .combo-box__popover,
   .toast {
-    background-color: var(--glass-bg-thick);
+    background: var(--glass-sheen), var(--glass-bg-thick);
     -webkit-backdrop-filter: var(--glass-filter);
     backdrop-filter: var(--glass-filter);
     border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-highlight), var(--overlay-shadow);
+    box-shadow: var(--overlay-shadow);
   }
 
-  .modal__backdrop--blur {
-    -webkit-backdrop-filter: blur(8px) saturate(120%);
-    backdrop-filter: blur(8px) saturate(120%);
+  .modal__backdrop--blur,
+  .alert-dialog__backdrop--blur {
+    -webkit-backdrop-filter: var(--scrim-filter);
+    backdrop-filter: var(--scrim-filter);
   }
 
   .tripmap-card {
-    background: #ffffff;
     border-radius: 20px;
-    border: 1px solid rgba(16, 24, 40, 0.06);
-    box-shadow: var(--surface-shadow);
     transition: box-shadow 200ms ease, border-color 200ms ease;
   }
   .tripmap-card-interactive:hover {
-    border-color: rgba(16, 24, 40, 0.1);
-    box-shadow:
-      0 1px 2px rgba(16, 24, 40, 0.04),
-      0 12px 28px -14px rgba(16, 24, 40, 0.16);
+    border-color: #fff;
+    box-shadow: var(--glass-shadow);
   }
 
   /* Segmented Control Track & Active Pill */
   .tripmap-seg-track {
-    background: rgba(16, 24, 40, 0.05);
+    background: var(--surface-tertiary);
+    box-shadow: inset 0 1px 2px rgb(24 48 85 / 7%), 0 1px 0 rgb(255 255 255 / 70%);
     border-radius: 12px;
     padding: 3px;
   }
   .tripmap-seg-active {
-    background: #ffffff !important;
+    background: var(--glass-sheen), var(--glass-bg-thick) !important;
     color: #16181d !important;
     font-weight: 600;
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 0 0 0.5px rgba(16, 24, 40, 0.04);
+    box-shadow: var(--control-shadow), var(--glass-rim);
   }
 
   /* Buttons are flat: color carries emphasis, never a colored glow */
@@ -211,26 +233,26 @@
 
   /* Dark pill: the one high-emphasis CTA per bar */
   .tripmap-dark-pill {
-    background: #16181d !important;
+    background: linear-gradient(#303a4e, #171e2b) !important;
     color: #ffffff !important;
     border: none !important;
     border-radius: 9999px !important;
-    box-shadow: none;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 3px 8px -3px rgb(24 48 85 / 32%);
   }
   .tripmap-dark-pill:hover {
-    background: #272b34 !important;
+    background: linear-gradient(#3a465e, #252e40) !important;
   }
 
   /* AI entry: neutral pill, the sparkle icon carries the accent */
   .tripmap-ai-pill {
     color: #16181d !important;
-    background: #ffffff !important;
-    border: 1px solid #e2e5eb !important;
+    background: var(--card-bg) !important;
+    border: 1px solid var(--field-border) !important;
     border-radius: 9999px !important;
-    box-shadow: none;
+    box-shadow: var(--control-shadow);
   }
   .tripmap-ai-pill:hover {
-    background: #f7f8fa !important;
+    background: #ffffff !important;
   }
 
   /* AI action inside panels: soft accent tint instead of a gradient block */
@@ -244,19 +266,13 @@
     background: var(--accent-soft-hover) !important;
   }
 
-  .tripmap-nav-pill-active {
-    background: #ffffff !important;
-    color: #16181d !important;
-    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
-  }
-
   .button--secondary {
-    --button-bg: #ffffff;
-    --button-bg-hover: #f7f8fa;
+    --button-bg: var(--card-bg);
+    --button-bg-hover: #ffffff;
     --button-bg-pressed: #f1f3f6;
     --button-fg: #16181d;
-    border: 1px solid #e2e5eb;
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+    border: 1px solid var(--field-border);
+    box-shadow: var(--control-shadow);
   }
 
   .button--ghost {
@@ -269,7 +285,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #f7f8fa;
+  background-color: var(--background);
   color: #16181d;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -318,11 +334,11 @@ body {
 
 /* Leaflet zoom controls */
 .leaflet-control-zoom {
-  border: 1px solid rgba(16, 24, 40, 0.06) !important;
+  border: 1px solid var(--glass-border) !important;
   border-radius: 14px !important;
   overflow: hidden;
-  box-shadow: var(--glass-highlight), var(--glass-shadow) !important;
-  background: var(--glass-bg) !important;
+  box-shadow: var(--glass-shadow) !important;
+  background: var(--glass-sheen), var(--glass-bg) !important;
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
 }
@@ -341,9 +357,20 @@ body {
   color: #1a6dff !important;
 }
 
-/* Layer 1 canvas: flat neutral, no color blobs */
+/* Cool skylight behind cards, with a warmer edge near the bottom. */
 .tripmap-ambient-bg {
-  background-color: #f7f8fa;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 65% 70% at 0% 0%, rgb(139 184 255 / 32%), transparent 88%),
+    radial-gradient(ellipse 55% 64% at 100% 18%, rgb(135 219 215 / 23%), transparent 86%),
+    radial-gradient(ellipse 66% 60% at 80% 105%, rgb(255 216 176 / 22%), transparent 94%),
+    linear-gradient(145deg, #f6f9ff, var(--background) 55%, #e9effa);
+}
+
+@media (pointer: fine) {
+  .tripmap-ambient-bg {
+    background-attachment: fixed;
+  }
 }
 
 /* Custom thin scrollbars */

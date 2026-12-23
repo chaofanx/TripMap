@@ -56,7 +56,7 @@ export function AddDayButton({
           variant="ghost"
           type="button"
           aria-label="增加一天"
-          className="size-[38px] shrink-0 rounded-xl bg-[#f7f8fa] text-[#5f6672] hover:bg-[#eef0f3] hover:text-[#16181d] active:bg-[#eef0f3]"
+          className="size-[38px] shrink-0 rounded-xl bg-surface-secondary text-[#5f6672] hover:bg-surface-tertiary hover:text-[#16181d] active:bg-surface-tertiary"
         >
           <Plus className="w-4 h-4"><title>增加一天</title></Plus>
         </Button>
