@@ -401,7 +401,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                           onPress={() =>
                             setFilterCategory(active ? 'all' : st.category)
                           }
-                          className={`w-full text-left rounded-xl px-2 py-1 transition cursor-pointer ${
+                          className={`block h-auto w-full min-w-0 text-left rounded-xl px-2 py-1 transition cursor-pointer ${
                             active
                               ? 'bg-white shadow-xs'
                               : 'hover:bg-white'
@@ -503,7 +503,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                             <Button variant="ghost" size="sm"
                               type="button"
                               onPress={() => onOpenEditExpense(item)}
-                              className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                              className="flex h-auto items-center justify-start gap-2.5 min-w-0 flex-1 px-0 text-left"
                             >
                               <span
                                 className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"

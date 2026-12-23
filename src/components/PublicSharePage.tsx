@@ -244,7 +244,7 @@ export function PublicSharePage({
                 <Button variant="ghost"
                   type="button"
                   onPress={() => handleFocusPlace(stayHotel)}
-                  className="h-auto px-0 text-[length:inherit] justify-start whitespace-normal inline-flex items-center gap-1.5 font-semibold text-accent-soft-foreground hover:underline text-left truncate"
+                  className="h-auto px-0 text-[length:inherit] justify-start inline-flex min-w-0 items-center gap-1.5 font-semibold text-accent-soft-foreground hover:underline text-left truncate"
                 >
                   <BedDouble className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">当晚入住：{stayHotel.name}</span>

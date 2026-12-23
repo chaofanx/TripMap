@@ -230,9 +230,9 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                       <Button variant="ghost" size="sm"
                         type="button"
                         aria-label="关闭城市选择" slot="close"
-                        className="p-0.5 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
+                        className="h-auto p-0.5 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5 m-0" />
                       </Button>
                     </div>
 

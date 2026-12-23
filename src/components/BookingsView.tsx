@@ -207,7 +207,7 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
         <div key={url} className="relative">
           <Button variant="ghost" size="sm"
             type="button"
-            className="block cursor-zoom-in"
+            className="block h-auto min-w-0 p-0 rounded-xl cursor-zoom-in"
             onPress={() => setPreview(url)}
           >
             <img
@@ -233,7 +233,7 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
         <Modal title="预览凭证" placement="center" onDismiss={() => setPreview('')} className="max-w-full">
           <Button variant="ghost" size="sm"
             type="button"
-            className="block cursor-zoom-out"
+            className="block h-auto min-w-0 p-0 rounded-xl cursor-zoom-out"
             aria-label="关闭预览"
             onPress={() => setPreview('')}
           >

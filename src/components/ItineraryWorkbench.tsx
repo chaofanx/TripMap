@@ -711,7 +711,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                   variant="ghost"
                                   size="sm"
                                   type="button"
-                                  className="min-w-0 flex-1 truncate text-left font-semibold h-6 px-1"
+                                  className="block min-w-0 flex-1 truncate text-left font-semibold h-6 px-1"
                                   onPress={() => onSelectPlace(id)}
                                 >
                                   {placeById[id]?.name}

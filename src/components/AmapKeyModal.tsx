@@ -545,7 +545,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                             key={m}
                             type="button"
                             onPress={() => setLlmModel(m)}
-                            className={`w-full text-left px-3 py-1.5 text-xs font-mono cursor-pointer ${
+                            className={`w-full h-auto justify-start rounded-none text-left px-3 py-1.5 text-xs font-mono cursor-pointer ${
                               llmModel === m
                                 ? 'bg-accent/10 text-accent-soft-foreground font-semibold'
                                 : 'hover:bg-surface-secondary text-[#363b45]'

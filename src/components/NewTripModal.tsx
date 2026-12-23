@@ -304,10 +304,10 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                       onPress={() =>
                         syncCities(cities.filter((item) => item !== c))
                       }
-                      className="ml-0.5 hover:bg-black/20 p-0.5 min-w-0"
+                      className="h-auto ml-0.5 hover:bg-black/20 p-0.5 min-w-0"
                       aria-label="移除该城市"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3 h-3 m-0" />
                     </Button>
                   </span>
                 ))}

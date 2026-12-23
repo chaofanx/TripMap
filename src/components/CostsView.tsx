@@ -466,7 +466,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
               return (
                 <div key={e.id} className="flex items-center gap-2 px-3 hover:bg-white transition">
                   <Button variant="ghost" size="sm" type="button" onPress={() => onOpenEditExpense(e)}
-                    className="flex h-auto flex-1 min-w-0 items-center gap-2.5 py-3 text-left">
+                    className="flex h-auto flex-1 min-w-0 items-center justify-start gap-2.5 px-0 py-3 text-left">
                     <span className="grid size-9 shrink-0 place-items-center rounded-xl"
                       style={{ backgroundColor: meta.softBg, color: meta.color }}>
                       <ExpenseCategoryIcon category={e.category} customIcon={e.customIcon} />

@@ -85,7 +85,7 @@ function EditableText({
         type="button"
         aria-label={`${label} ${value}`}
         className={
-          'min-w-0 h-auto flex-1 rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-surface-secondary ' +
+          'min-w-0 h-auto flex-1 justify-start rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-surface-secondary ' +
           (done ? 'text-[#5f6672] line-through' : '')
         }
         onPress={() => setEditing(true)}
@@ -523,7 +523,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                       const checked = !deselected.has(additionItemKey(group.title, item));
                       return (
                         <ToggleButton key={item} size="sm" isSelected={checked}
-                          className={`h-auto min-w-0 gap-1 rounded-full px-2.5 py-1 text-xs whitespace-normal text-left ${
+                          className={`h-auto min-w-0 justify-start gap-1 rounded-full px-2.5 py-1 text-xs whitespace-normal text-left ${
                             checked ? 'border-transparent bg-accent/10 text-accent-soft-foreground hover:bg-accent/15' : 'opacity-55 line-through'
                           }`}
                           onChange={() => toggleItem(group.title, item)}>

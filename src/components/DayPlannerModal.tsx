@@ -723,7 +723,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
             <Button variant="ghost" size="sm"
               type="button"
               onPress={() => onMinimizedChange?.(false)}
-              className="flex-1 min-w-0 flex items-center gap-2.5 text-left group"
+              className="flex-1 min-w-0 flex h-auto items-center justify-start gap-2.5 px-0 text-left group"
             >
               <span
                 className={`relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
