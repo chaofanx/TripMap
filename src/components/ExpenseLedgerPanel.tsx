@@ -1,4 +1,6 @@
-import { Button, Input } from '@heroui/react';
+import { Button, Chip, Input, ToggleButton } from '@heroui/react';
+import { RatioMeter } from '@/components/ui/RatioMeter';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import {
@@ -301,48 +303,23 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                   : `${usagePercent}%`}
               </span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${Math.min(100, usagePercent)}%`,
-                  backgroundColor: isOverBudget ? 'var(--danger)' : 'var(--accent)',
-                }}
-              />
-            </div>
+            <RatioMeter label="预算占比" percent={usagePercent} track="h-1.5 bg-white"
+              color={isOverBudget ? 'var(--danger)' : 'var(--accent)'} />
           </div>
         )}
       </div>
 
       {/* Sub-tab Segmented Control: Actual Ledger vs Trip Estimate */}
-      <div className="tripmap-seg-track grid grid-cols-2 gap-0.5">
-        <Button variant="ghost"
-          type="button"
-          onPress={() => setSubTab('ledger')}
-          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-[9px] text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
-            subTab === 'ledger'
-              ? 'tripmap-seg-active'
-              : 'font-medium text-[#5f6672] hover:text-[#16181d]'
-          }`}
-        >
+      <Segments label="费用视图" value={subTab} onChange={setSubTab} className="grid w-full grid-cols-2 gap-0.5">
+        <ToggleButton id="ledger" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
           <ReceiptText className="size-3.5 m-0" />
           <span>记账流水</span>
           {expenses.length > 0 && (
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground tabular-nums">
-              {expenses.length}
-            </span>
+            <Chip size="sm" className="h-auto leading-normal text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground tabular-nums">{expenses.length}</Chip>
           )}
-        </Button>
+        </ToggleButton>
 
-        <Button variant="ghost"
-          type="button"
-          onPress={() => setSubTab('estimate')}
-          className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-[9px] text-xs flex items-center justify-center gap-1.5 transition cursor-pointer ${
-            subTab === 'estimate'
-              ? 'tripmap-seg-active'
-              : 'font-medium text-[#5f6672] hover:text-[#16181d]'
-          }`}
-        >
+        <ToggleButton id="estimate" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
           <Wallet className="size-3.5 m-0" />
           <span>行程预估</span>
           {estimateTotal > 0 && (
@@ -350,8 +327,8 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
               ¥{formatMoney(estimateTotal)}
             </span>
           )}
-        </Button>
-      </div>
+        </ToggleButton>
+      </Segments>
 
       {/* SUBTAB 1: ACTUAL EXPENSE LEDGER */}
       {subTab === 'ledger' && (
@@ -445,15 +422,8 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                               ¥{formatMoney(st.amount)}
                             </span>
                           </div>
-                          <div className="h-1 w-full rounded-full bg-slate-900/[0.06] mt-1 overflow-hidden">
-                            <div
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{
-                                width: `${Math.max(4, st.percent)}%`,
-                                backgroundColor: st.color,
-                              }}
-                            />
-                          </div>
+                          <RatioMeter label={`${st.label}支出占比`} percent={st.percent} color={st.color}
+                            className="mt-1" track="h-1 bg-slate-900/6" />
                         </Button>
                       );
                     })}
@@ -507,9 +477,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
                           {group.displayLabel}
                         </span>
                         {group.dayBadge && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-warning-soft text-warning-soft-foreground shrink-0">
-                            {group.dayBadge}
-                          </span>
+                          <Chip size="sm" className="h-auto leading-normal text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-warning-soft text-warning-soft-foreground shrink-0">{group.dayBadge}</Chip>
                         )}
                       </div>
                       <span className="text-xs font-semibold text-accent-soft-foreground tabular-nums shrink-0">

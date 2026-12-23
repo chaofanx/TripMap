@@ -1,4 +1,5 @@
-import { Button, Input, toast } from '@heroui/react';
+import { Button, Chip, Disclosure, Input, SearchField, Spinner, ToggleButton, toast } from '@heroui/react';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -8,7 +9,6 @@ import {
   CheckCircle2,
   ExternalLink,
   KeyRound,
-  Loader2,
   Map as MapIcon,
   Plane,
   ShieldCheck,
@@ -230,41 +230,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
         {/* Segmented Tabs */}
         <div className="px-6 pt-3.5 pb-3 border-b border-slate-900/[0.06]">
-          <div className="grid grid-cols-3 gap-1 tripmap-seg-track">
-            <Button variant="ghost"
-              type="button"
-              onPress={() => setTab('amap')}
-              className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                tab === 'amap'
-                  ? 'tripmap-seg-active'
-                  : 'text-[#5f6672] hover:text-[#16181d]'
-              }`}
-            >
+          <Segments label="服务配置" value={tab} onChange={setTab} className="grid w-full grid-cols-3 gap-1">
+            <ToggleButton id="amap" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
               <MapIcon className="size-3.5 m-0" /> 高德地图
-            </Button>
-            <Button variant="ghost"
-              type="button"
-              onPress={() => setTab('flight')}
-              className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                tab === 'flight'
-                  ? 'tripmap-seg-active'
-                  : 'text-[#5f6672] hover:text-[#16181d]'
-              }`}
-            >
+            </ToggleButton>
+            <ToggleButton id="flight" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
               <Plane className="size-3.5 m-0" /> 航班时刻
-            </Button>
-            <Button variant="ghost"
-              type="button"
-              onPress={() => setTab('llm')}
-              className={`w-full min-w-0 h-auto min-h-8 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                tab === 'llm'
-                  ? 'tripmap-seg-active'
-                  : 'text-[#5f6672] hover:text-[#16181d]'
-              }`}
-            >
+            </ToggleButton>
+            <ToggleButton id="llm" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
               <Bot className="size-3.5 m-0" /> LLM 模型
-            </Button>
-          </div>
+            </ToggleButton>
+          </Segments>
         </div>
 
         <div className="p-6 space-y-5 max-h-[72vh] overflow-y-auto">
@@ -290,9 +266,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   </div>
                   <div>
                     2. 服务平台选择{' '}
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 font-semibold">
-                      Web服务
-                    </span>
+                    <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 font-semibold">Web服务</Chip>
                     （只需复制 1 个 Key）
                   </div>
                 </div>
@@ -316,7 +290,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                     isDisabled={testing}
                     className="px-4 py-2.5 text-sm font-medium flex items-center gap-1.5 shrink-0 min-w-0"
                   >
-                    {testing ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                    {testing ? <Spinner aria-label="加载中" className="w-4 h-4" /> : null}
                     测试连接
                   </Button>
                 </div>
@@ -339,18 +313,16 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 )}
               </div>
 
-              <div className="border-t border-[#f1f3f6] pt-3">
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => setShowAdvancedJs(!showAdvancedJs)}
-                  className="text-xs text-[#5f6672] hover:text-[#16181d] underline"
+              <Disclosure isExpanded={showAdvancedJs} onExpandedChange={setShowAdvancedJs}
+                className="border-t border-[#f1f3f6] pt-3">
+                <Disclosure.Trigger className="text-xs text-[#5f6672] hover:text-[#16181d] underline"
                 >
                   {showAdvancedJs
                     ? '收起「Web端 (JS API)」备用配置'
                     : '如果是「Web端 (JS API)」类型的 Key？点此填入'}
-                </Button>
+                </Disclosure.Trigger>
 
-                {showAdvancedJs && (
+                <Disclosure.Content>
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-secondary p-3.5 rounded-xl border border-[#eceef2]">
                     <div>
                       <label className="block text-xs font-medium text-[#363b45] mb-1">
@@ -377,8 +349,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                       />
                     </div>
                   </div>
-                )}
-              </div>
+                </Disclosure.Content>
+              </Disclosure>
             </>
           ) : tab === 'flight' ? (
             <>
@@ -542,7 +514,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                     isDisabled={loadingModels}
                     className="px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 min-w-0"
                   >
-                    {loadingModels && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {loadingModels && <Spinner aria-label="加载中" className="w-3.5 h-3.5" />}
                     识别模型列表
                   </Button>
                 </div>
@@ -557,13 +529,12 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
                 {models.length > 0 && (
                   <div className="border border-[#eceef2] rounded-xl overflow-hidden">
-                    <Input
-                      type="text"
-                      value={modelFilter}
-                      onChange={(e) => setModelFilter(e.target.value)}
-                      placeholder={`在 ${models.length} 个模型中筛选...`}
-                      className="w-full px-3 text-xs"
-                    />
+                    <SearchField aria-label="筛选模型" value={modelFilter} onChange={setModelFilter}>
+                      <SearchField.Group>
+                        <SearchField.Input placeholder={`在 ${models.length} 个模型中筛选...`} className="text-xs" />
+                        <SearchField.ClearButton aria-label="清空筛选" />
+                      </SearchField.Group>
+                    </SearchField>
                     <div className="max-h-40 overflow-y-auto divide-y divide-[#f1f3f6]">
                       {models
                         .filter((m) =>
@@ -594,7 +565,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                     isDisabled={testingLlm || !llmModel.trim()}
                     className="px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 min-w-0"
                   >
-                    {testingLlm && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {testingLlm && <Spinner aria-label="加载中" className="w-3.5 h-3.5" />}
                     测试模型调用
                   </Button>
                   <span className="text-[11px] text-[#5f6672]">

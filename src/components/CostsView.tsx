@@ -1,11 +1,14 @@
+import { Button, Chip, Disclosure, Surface, Table, ToggleButton, ToggleButtonGroup, toast } from '@heroui/react';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { RatioMeter } from '@/components/ui/RatioMeter';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import { CurrencySelect } from './CurrencySelect';
 import { loadRates } from '@/services/expenseService';
 import { settlementLedger, settlementAmount, converted, exchangeRate } from '@/utils/ledger';
 import { unit, type Currency, type Exchange } from '@/types/currency';
-import { Button, Surface, toast } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
   Download, MapPin, Pencil, Plus, ReceiptText, RefreshCw, Users, Wallet,
@@ -48,50 +51,6 @@ function useMoney() {
   return (amount: number) => prefix + formatMoney(amount);
 }
 
-function Pill({ active, onClick, children }: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button type="button" onPress={onClick} aria-pressed={active}
-      variant="secondary" size="sm"
-      className={active ? 'border-transparent bg-[#16181d] text-white hover:bg-[#16181d]/90' : undefined}>
-      {children}
-    </Button>
-  );
-}
-
-function Segment({ active, onClick, children }: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Button type="button" onPress={onClick} aria-pressed={active} variant="ghost" size="sm"
-      className={`h-7 rounded-[9px] px-3 text-xs ${active ? 'tripmap-seg-active' : 'font-medium text-[#5f6672] hover:text-[#16181d]'}`}>
-      {children}
-    </Button>
-  );
-}
-
-function Avatar({ traveler }: { traveler: TripTraveler }) {
-  return (
-    <span aria-hidden="true" className="inline-grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white"
-      style={{ backgroundColor: traveler.color }}>
-      {Array.from(traveler.name)[0]}
-    </span>
-  );
-}
-
-function Progress({ percent, color }: { percent: number; color: string }) {
-  return (
-    <span className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-900/6">
-      <span className="block h-full rounded-full transition-all" style={{ width: `${Math.min(100, percent)}%`, backgroundColor: color }} />
-    </span>
-  );
-}
-
 function SummaryCards({ trip, total, top, budget, summary }: {
   trip: TripPlan;
   total: number;
@@ -115,7 +74,7 @@ function SummaryCards({ trip, total, top, budget, summary }: {
             <p className={over ? 'text-xs text-danger' : muted}>
               预算占比 {usage}% · {over ? `超支 ${money(total - estimated)}` : `预估 ${money(estimated)}`}
             </p>
-            <Progress percent={usage} color={over ? 'var(--danger)' : 'var(--accent)'} />
+            <RatioMeter label="预算占比" percent={usage} color={over ? 'var(--danger)' : 'var(--accent)'} />
           </div>
         ) : <p className={muted}>暂无预算预估</p>}
       </Surface>
@@ -168,16 +127,16 @@ function CategoryChart({ stats, total, selected, onSelect }: {
         <div className="w-full min-w-0 space-y-1">
           {!stats.length && <p className={muted}>记一笔后查看分类占比</p>}
           {stats.map((s) => (
-            <Button variant="ghost" size="sm" key={s.category} type="button" onPress={() => onSelect(s.category)}
-              aria-pressed={s === active}
-              className="block w-full space-y-1.5 p-2 hover:bg-surface-secondary aria-pressed:bg-surface-secondary min-w-0">
+            <ToggleButton variant="ghost" size="sm" key={s.category} onChange={() => onSelect(s.category)}
+              isSelected={s === active}
+              className="block h-auto w-full space-y-1.5 p-2 hover:bg-surface-secondary aria-pressed:bg-surface-secondary min-w-0">
               <span className="flex items-center gap-1.5">
                 <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
                 <strong>{s.label}</strong><span className={muted}>{s.count} 笔 · {s.percent}%</span>
                 <strong className="ml-auto">{money(s.amount)}</strong>
               </span>
-              <Progress color={s.color} percent={s.percent} />
-            </Button>
+              <RatioMeter label={`${s.label}支出占比`} color={s.color} percent={s.percent} />
+            </ToggleButton>
           ))}
         </div>
       </div>
@@ -218,54 +177,54 @@ function Balances({ summary, myTravelerId }: { summary: SmartSplitSummary; myTra
   return (
     <Surface className={card}>
       <h2 className={heading}><Users />成员收支看板</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full text-right whitespace-nowrap">
-          <thead className={muted}>
-            <tr>
-              <th className="text-left pb-2">同行人</th>
-              {['实付总额', '实际消费', '净收支'].map((item) => (
-                <th key={item} className="pl-2 pb-2 font-medium">{item}</th>
+      <Table variant="secondary">
+        <Table.ScrollContainer>
+          <Table.Content aria-label="成员收支看板" className="w-full whitespace-nowrap text-xs">
+            <Table.Header className={muted}>
+              <Table.Column id="name" isRowHeader className="bg-transparent text-left p-0 pb-2">同行人</Table.Column>
+              {['实付总额', '实际消费', '净收支'].map(item => (
+                <Table.Column key={item} id={item} className="bg-transparent text-right p-0 pl-2 pb-2 font-medium">{item}</Table.Column>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {summary.balances.map(({ traveler, paid, consumed, net }) => {
-              const isMe = Boolean(myTravelerId && traveler.id === myTravelerId);
-              return (
-                <tr key={traveler.id} className={`border-t border-slate-900/6 ${isMe ? 'bg-accent/[0.07]' : ''}`}>
-                  <th className="flex items-center gap-1.5 py-3 pl-1 text-left">
-                    <Avatar traveler={traveler} />
-                    <div className="min-w-0">
-                      <span className="flex items-center gap-1 font-semibold text-[#16181d]" title={traveler.name}>
-                        <span className="max-w-24 truncate">{traveler.name}</span>
-                        {isMe && (
-                          <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-soft-foreground shrink-0">
-                            我
+            </Table.Header>
+            <Table.Body>
+              {summary.balances.map(({ traveler, paid, consumed, net }) => {
+                const isMe = Boolean(myTravelerId && traveler.id === myTravelerId);
+                return (
+                  <Table.Row key={traveler.id} id={traveler.id} className={`border-t border-slate-900/6 ${isMe ? 'bg-accent/[0.07]' : ''}`}>
+                    <Table.Cell className="text-left py-3 pl-1 pr-0">
+                      <div className="flex items-center gap-1.5">
+                        <PersonAvatar name={traveler.name} color={traveler.color} className="size-6 text-[11px]" />
+                        <div className="min-w-0">
+                          <span className="flex items-center gap-1 font-semibold text-[#16181d]" title={traveler.name}>
+                            <span className="max-w-24 truncate">{traveler.name}</span>
+                            {isMe && (
+                              <Chip size="sm" className="h-auto bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-soft-foreground">我</Chip>
+                            )}
                           </span>
-                        )}
-                      </span>
-                      {traveler.note && (
-                        <span className="block max-w-28 truncate text-[10px] font-normal text-[#9aa1ad]" title={traveler.note}>
-                          {traveler.note}
-                        </span>
-                      )}
-                    </div>
-                  </th>
-                  <td className="pl-2">{money(paid)}</td>
-                  <td className="pl-2">{money(consumed)}</td>
-                  <td className="pl-2 pr-1">
-                    <span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${
-                      net > 0 ? 'bg-emerald-500/10 text-emerald-700' : net < 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-[#5f6672]'
-                    }`}>
-                      {net > 0 ? `应收 +${money(net)}` : net < 0 ? `应付 -${money(-net)}` : '已结平'}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                          {traveler.note && (
+                            <span className="block max-w-28 truncate text-[10px] font-normal text-[#9aa1ad]" title={traveler.note}>
+                              {traveler.note}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </Table.Cell>
+                    <Table.Cell className="text-xs text-right p-0 pl-2">{money(paid)}</Table.Cell>
+                    <Table.Cell className="text-xs text-right p-0 pl-2">{money(consumed)}</Table.Cell>
+                    <Table.Cell className="text-xs text-right p-0 pl-2 pr-1">
+                      <Chip size="sm" className={`h-auto rounded-full px-2 py-1 text-[11px] font-semibold ${
+                        net > 0 ? 'bg-emerald-500/10 text-emerald-700' : net < 0 ? 'bg-rose-500/10 text-rose-600' : 'bg-slate-500/10 text-[#5f6672]'
+                      }`}>
+                        {net > 0 ? `应收 +${money(net)}` : net < 0 ? `应付 -${money(-net)}` : '已结平'}
+                      </Chip>
+                    </Table.Cell>
+                  </Table.Row>
+                );
+              })}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
+      </Table>
     </Surface>
   );
 }
@@ -379,16 +338,20 @@ function Settlements({ trip, summary, members, myTravelerId, onAddSettlement, on
         })}
       </div>
       {Boolean(trip.settlements?.length) && (
-        <details className="border-t border-slate-900/6 pt-3">
-          <summary className="cursor-pointer text-[#5f6672]">已结清记录 · {trip.settlements?.length} 笔 · {money(summary.settledTotal)}</summary>
-          {trip.settlements?.slice().sort((a,b) => b.settledAt - a.settledAt).map((s) => (
-            <div key={s.id} className="flex items-center gap-2 pt-3">
-              <span className="hidden sm:block text-[#5f6672]">{new Date(s.settledAt).toLocaleDateString('zh-CN')}</span>
-              {transfer(s)}
-              <Button type="button" variant="secondary" size="sm" onPress={() => onRemoveSettlement(s.id)}>撤销</Button>
-            </div>
-          ))}
-        </details>
+        <Disclosure className="border-t border-slate-900/6 pt-3">
+          <Disclosure.Trigger className="inline-flex items-center gap-1 cursor-pointer text-[#5f6672]">
+            <Disclosure.Indicator className="size-3" />已结清记录 · {trip.settlements?.length} 笔 · {money(summary.settledTotal)}
+          </Disclosure.Trigger>
+          <Disclosure.Content>
+            {trip.settlements?.slice().sort((a,b) => b.settledAt - a.settledAt).map((s) => (
+              <div key={s.id} className="flex items-center gap-2 pt-3">
+                <span className="hidden sm:block text-[#5f6672]">{new Date(s.settledAt).toLocaleDateString('zh-CN')}</span>
+                {transfer(s)}
+                <Button type="button" variant="secondary" size="sm" onPress={() => onRemoveSettlement(s.id)}>撤销</Button>
+              </div>
+            ))}
+          </Disclosure.Content>
+        </Disclosure>
       )}
     </Surface>
   );
@@ -440,37 +403,45 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
         <div className="space-y-2">
           <div className={filterRow}>
             <span className="w-10 text-[#5f6672]">分类</span>
-            <Pill active={!filters.category} onClick={() => onFilter({ ...filters, category: undefined })}>全部</Pill>
-            {stats.map(({ category, label }) => (
-              <Pill key={category} active={filters.category === category}
-                onClick={() => onFilter({ ...filters, category: filters.category === category ? undefined : category })}>
-                {label}
-              </Pill>
-            ))}
+            <ToggleButtonGroup aria-label="分类" isDetached selectionMode="single" className="tm-choices tm-choices-dark"
+              selectedKeys={[filters.category ?? 'all']}
+              onSelectionChange={keys => {
+                const [key] = keys;
+                const category = stats.find(item => item.category === key)?.category;
+                onFilter({ ...filters, category });
+              }}>
+              <ToggleButton id="all">全部</ToggleButton>
+              {stats.map(({ category, label }) => (
+                <ToggleButton key={category} id={category}>{label}</ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </div>
           {(['payer', 'participant'] as const).map((key) => (
             (key === 'payer' || members.size > 0) && (
               <div key={key} className={filterRow}>
                 <span className="w-10 text-[#5f6672]">{key === 'payer' ? '付款人' : '参与人'}</span>
-                <Pill active={!filters[key] && !(key === 'payer' && filters.unassigned)}
-                  onClick={() => onFilter({ ...filters, [key]: undefined, unassigned: key === 'payer' ? false : filters.unassigned })}>
-                  全部
-                </Pill>
-                {Array.from(members.values()).map((t) => (
-                  <Pill key={t.id} active={filters[key] === t.id}
-                    onClick={() => onFilter({ ...filters, [key]: filters[key] === t.id ? undefined : t.id, unassigned: false })}>
-                    <span className="size-2 rounded-full" style={{ backgroundColor: t.color }} />
-                    <span className="max-w-28 truncate">{t.name}</span>
-                    {myTravelerId && t.id === myTravelerId && (
-                      <span className="text-[10px] opacity-80">我</span>
-                    )}
-                  </Pill>
-                ))}
-                {key === 'payer' && (
-                  <Pill active={Boolean(filters.unassigned)} onClick={() => onFilter({
-                    ...filters, payer: undefined, participant: undefined, unassigned: !filters.unassigned,
-                  })}>仅未指定</Pill>
-                )}
+                <ToggleButtonGroup isDetached selectionMode="single" className="tm-choices tm-choices-dark"
+                  aria-label={key === 'payer' ? '付款人' : '参与人'}
+                  selectedKeys={[key === 'payer' && filters.unassigned ? 'unassigned' : filters[key] ? `:${filters[key]}` : 'all']}
+                  onSelectionChange={keys => {
+                    const [choice] = keys;
+                    if (choice === 'unassigned') {
+                      onFilter({ ...filters, payer: undefined, participant: undefined, unassigned: true });
+                    } else {
+                      const id = typeof choice === 'string' && choice.startsWith(':') ? choice.slice(1) : undefined;
+                      onFilter({ ...filters, [key]: id, unassigned: key === 'payer' || id ? false : filters.unassigned });
+                    }
+                  }}>
+                  <ToggleButton id="all">全部</ToggleButton>
+                  {Array.from(members.values()).map(t => (
+                    <ToggleButton key={t.id} id={`:${t.id}`}>
+                      <span className="size-2 rounded-full" style={{ backgroundColor: t.color }} />
+                      <span className="max-w-28 truncate">{t.name}</span>
+                      {myTravelerId === t.id && <span className="text-[10px] opacity-80">我</span>}
+                    </ToggleButton>
+                  ))}
+                  {key === 'payer' && <ToggleButton id="unassigned">仅未指定</ToggleButton>}
+                </ToggleButtonGroup>
               </div>
             )
           ))}
@@ -482,7 +453,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
       {groups.map((group) => (
         <div key={group.groupKey} className="overflow-hidden rounded-xl bg-surface-secondary">
           <div className="flex items-center justify-between gap-2 bg-surface-tertiary px-3 py-2 font-semibold">
-            <span>{group.displayLabel} {group.dayBadge && <span className="bg-warning-soft text-warning-soft-foreground rounded-full px-2">{group.dayBadge}</span>}</span>
+            <span>{group.displayLabel} {group.dayBadge && <Chip size="sm" className="h-auto leading-normal bg-warning-soft text-warning-soft-foreground rounded-full px-2">{group.dayBadge}</Chip>}</span>
             <span className="text-accent-soft-foreground">小计 {money(group.total)}</span>
           </div>
           <div className="divide-y divide-slate-900/5">
@@ -507,7 +478,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
                       </span>
                       {payer ? (
                         <span className="inline-flex max-w-full w-fit items-center gap-1 rounded-full bg-white pr-2 text-[11px]">
-                          <Avatar traveler={payer} />
+                          <PersonAvatar name={payer.name} color={payer.color} className="size-6 text-[11px]" />
                           <span className="max-w-24 truncate">
                             {payer.name}{myTravelerId && payer.id === myTravelerId ? ' (我)' : ''}
                           </span>
@@ -523,9 +494,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
                             <>{unit(e.fx?.currency)}{formatMoney(e.amount)}</>
                           )}
                           {e.settled && (
-                            <span className="ml-1 rounded bg-accent/12 px-1 py-0.5 text-[10px] font-medium text-accent-soft-foreground">
-                              实付锁定
-                            </span>
+                            <Chip size="sm" className="h-auto leading-normal ml-1 rounded bg-accent/12 px-1 py-0.5 text-[10px] font-medium text-accent-soft-foreground">实付锁定</Chip>
                           )}
                         </span>
                       )}
@@ -665,10 +634,17 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
         <Surface className={card}>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="mr-auto text-xl font-bold tracking-tight text-[#16181d]">行程费用与智能分账</h1>
-            <div className="tripmap-seg-track flex gap-0.5">
-              <Segment active={!estimate} onClick={() => showLedger(filters)}>实际账本</Segment>
-              <Segment active={estimate} onClick={() => { setEstimate(true); showDetails(); }}>预算预估对比</Segment>
-            </div>
+            <Segments label="费用视图" value={estimate ? 'estimate' : 'ledger'} className="gap-0.5"
+              onChange={next => {
+                if (next === 'ledger') showLedger(filters);
+                else {
+                  setEstimate(true);
+                  showDetails();
+                }
+              }}>
+              <ToggleButton id="ledger">实际账本</ToggleButton>
+              <ToggleButton id="estimate">预算预估对比</ToggleButton>
+            </Segments>
             <div className="flex flex-wrap items-center gap-2">
               {onOpenTravelerManager && (
                 <Button type="button" variant="secondary" size="sm" onPress={onOpenTravelerManager}>

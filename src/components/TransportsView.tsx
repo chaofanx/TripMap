@@ -1,4 +1,4 @@
-import { Button, Input, Surface } from '@heroui/react';
+import { Button, Chip, Input, Surface } from '@heroui/react';
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
@@ -398,9 +398,7 @@ export const TransportsView = ({
               >
                 <div className="min-w-0 flex-auto space-y-1">
                   <p>
-                    <span className="mr-2 rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-soft-foreground">
-                      {kinds[leg.kind]}
-                    </span>
+                    <Chip size="sm" className="h-auto leading-normal mr-2 rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-soft-foreground">{kinds[leg.kind]}</Chip>
                     <strong>{leg.title}</strong> {leg.code} {leg.carrier}
                   </p>
                   <p>

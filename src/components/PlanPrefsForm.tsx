@@ -1,4 +1,5 @@
-import { Input, TextArea } from '@heroui/react';
+import { TripTimeField } from '@/components/ui/ScheduleFields';
+import { TextArea } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import type React from 'react';
 import type { PlanPrefs } from '../types/trip';
@@ -40,19 +41,11 @@ const TimeRange: React.FC<{
     <span className="w-14 shrink-0 text-[11px] font-semibold text-[#5f6672]">
       {label}
     </span>
-    <Input
-      type="time"
-      value={value[a]}
-      onChange={(e) => onChange({ ...value, [a]: e.target.value })}
-      className={inputCls}
-    />
+    <TripTimeField label={`${label}开始时间`} value={value[a]} className={inputCls}
+      onChange={time => onChange({ ...value, [a]: time })} />
     <span className="text-[#9aa1ad] text-xs">至</span>
-    <Input
-      type="time"
-      value={value[b]}
-      onChange={(e) => onChange({ ...value, [b]: e.target.value })}
-      className={inputCls}
-    />
+    <TripTimeField label={`${label}结束时间`} value={value[b]} className={inputCls}
+      onChange={time => onChange({ ...value, [b]: time })} />
   </div>
 );
 

@@ -1,12 +1,8 @@
+import { Button, Disclosure, Dropdown, Input, Label, Separator, Surface, ToggleButton } from '@heroui/react';
+import { RatioMeter } from '@/components/ui/RatioMeter';
+import { TripDateField } from '@/components/ui/ScheduleFields';
+import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { DayTabs } from './DayTabs';
-import {
-  Button,
-  Dropdown,
-  Input,
-  Label,
-  Separator,
-  Surface,
-} from '@heroui/react';
 import {
   AlertCircle,
   ArrowDown,
@@ -356,449 +352,433 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     visibleIdx > 0 ? 'pt-3 border-t border-[#eceef2]' : ''
                   }
                 >
-                  {/* Editorial Day Header */}
-                  <div className="px-5 pt-3.5 pb-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-baseline gap-2 min-w-0">
-                        <h2 className="text-[22px] font-semibold tracking-tight text-[#16181d] shrink-0 flex items-center gap-2">
-                          {visibleDays.length > 1 && (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: day.color }}
-                            />
-                          )}
-                          第 {day.dayNumber} 天
-                        </h2>
-                        <span className="text-[15px] font-medium text-[#5f6672] truncate">
-                          {formatDateWithWeekday(day.date)}
-                        </span>
+                  <Disclosure isExpanded={toolsOpen} onExpandedChange={open => setExpandedToolsDayId(open ? day.id : null)}>
+                    {/* Editorial Day Header */}
+                    <div className="px-5 pt-3.5 pb-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2 min-w-0">
+                          <h2 className="text-[22px] font-semibold tracking-tight text-[#16181d] shrink-0 flex items-center gap-2">
+                            {visibleDays.length > 1 && (
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: day.color }}
+                              />
+                            )}
+                            第 {day.dayNumber} 天
+                          </h2>
+                          <span className="text-[15px] font-medium text-[#5f6672] truncate">
+                            {formatDateWithWeekday(day.date)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <WeatherBadge weather={weatherByDate[day.date]} />
+                          <Disclosure.Trigger type="button"
+                            aria-label="当日设置与路线工具"
+                            className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+                              toolsOpen
+                                ? 'bg-[#16181d] text-white'
+                                : 'text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-tertiary'
+                            }`}
+                          >
+                            <SlidersHorizontal className="w-3.5 h-3.5" />
+                          </Disclosure.Trigger>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <WeatherBadge weather={weatherByDate[day.date]} />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedToolsDayId(toolsOpen ? null : day.id)
-                          }
-                          aria-expanded={toolsOpen}
-                          aria-label="展开当日设置与路线工具"
-                          title="当日设置与路线工具"
-                          className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer ${
-                            toolsOpen
-                              ? 'bg-[#16181d] text-white'
-                              : 'text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-tertiary'
-                          }`}
-                        >
-                          <SlidersHorizontal className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      <p className="text-[13px] text-[#5f6672] mt-1 tabular-nums flex flex-wrap items-center gap-x-1.5">
+                        <span>{day.stops.length} 个地点</span>
+                        <span className="text-[#c4c9d4]">·</span>
+                        <span>约 {totalHours} 小时</span>
+                        {transitMins > 0 && (
+                          <>
+                            <span className="text-[#c4c9d4]">·</span>
+                            <span>交通 {transitMins} 分钟</span>
+                          </>
+                        )}
+                        {dayCostPerPerson > 0 && (
+                          <>
+                            <span className="text-[#c4c9d4]">·</span>
+                            <span>
+                              <strong className="text-[#16181d] font-semibold">
+                                ¥{dayCostPerPerson}
+                              </strong>
+                              /人
+                            </span>
+                          </>
+                        )}
+                      </p>
+
+                      {!toolsOpen && (day.title || tonightHotel) && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#5f6672]">
+                          {day.title && (
+                            <span title={day.title} className="truncate max-w-full">
+                              {day.title}
+                            </span>
+                          )}
+                          {tonightHotel && (
+                            <span
+                              title={`住 ${tonightHotel.name}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#8b5cf6]/10 text-[#6d28d9] text-[11px] font-medium max-w-full min-w-0"
+                            >
+                              <BedDouble className="w-3 h-3 shrink-0" />
+                              <span className="truncate">
+                                住 {tonightHotel.name}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    <p className="text-[13px] text-[#5f6672] mt-1 tabular-nums flex flex-wrap items-center gap-x-1.5">
-                      <span>{day.stops.length} 个地点</span>
-                      <span className="text-[#c4c9d4]">·</span>
-                      <span>约 {totalHours} 小时</span>
-                      {transitMins > 0 && (
-                        <>
-                          <span className="text-[#c4c9d4]">·</span>
-                          <span>交通 {transitMins} 分钟</span>
-                        </>
-                      )}
-                      {dayCostPerPerson > 0 && (
-                        <>
-                          <span className="text-[#c4c9d4]">·</span>
-                          <span>
-                            <strong className="text-[#16181d] font-semibold">
-                              ¥{dayCostPerPerson}
-                            </strong>
-                            /人
-                          </span>
-                        </>
-                      )}
-                    </p>
-
-                    {!toolsOpen && (day.title || tonightHotel) && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#5f6672]">
-                        {day.title && (
-                          <span title={day.title} className="truncate max-w-full">
-                            {day.title}
-                          </span>
-                        )}
-                        {tonightHotel && (
-                          <span
-                            title={`住 ${tonightHotel.name}`}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#8b5cf6]/10 text-[#6d28d9] text-[11px] font-medium max-w-full min-w-0"
-                          >
-                            <BedDouble className="w-3 h-3 shrink-0" />
-                            <span className="truncate">
-                              住 {tonightHotel.name}
-                            </span>
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Collapsible Day Settings & Route Tools Drawer */}
-                  {toolsOpen && (
-                    <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-surface-secondary border border-[#eceef2] space-y-2.5 text-xs">
-                      <div className="grid grid-cols-[1fr_118px] gap-2">
-                        <Input
-                          type="text"
-                          value={day.title}
-                          onChange={(e) =>
-                            onUpdateDayMeta(day.id, { title: e.target.value })
-                          }
-                          placeholder="当日主题..."
-                          className="text-xs font-medium bg-white"
-                        />
-                        <Input
-                          type="date"
-                          value={day.date}
-                          onChange={(e) =>
-                            onUpdateDayMeta(day.id, { date: e.target.value })
-                          }
-                          className="text-xs bg-white px-2"
-                        />
-                      </div>
-
-                      {/* Quick Action Chips */}
-                      <div className="flex flex-wrap gap-1.5">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          onPress={() => onOptimize(day)}
-                          className="h-7 px-2.5 text-[11px] rounded-full gap-1"
-                        >
-                          <Route className="w-3 h-3 text-[#1a6dff]" /> 优化路线
-                        </Button>
-                        {hasPendingStop && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            type="button"
-                            onPress={() => onOpenPlanB(day.id)}
-                            className="h-7 px-2.5 text-[11px] rounded-full"
-                          >
-                            调整剩余
-                          </Button>
-                        )}
-                        {hasAmapKey && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            type="button"
-                            onPress={onRefreshAllRealRoutes}
-                            isDisabled={refreshingRoutes}
-                            className="h-7 px-2.5 text-[11px] rounded-full gap-1"
-                          >
-                            <RefreshCw
-                              className={`w-3 h-3 ${
-                                refreshingRoutes ? 'animate-spin' : ''
-                              }`}
+                    {/* Collapsible Day Settings & Route Tools Drawer */}
+                    <Disclosure.Content>
+                      {toolsOpen && (
+                        <div className="mx-4 mb-2.5 p-3 rounded-2xl bg-surface-secondary border border-[#eceef2] space-y-2.5 text-xs">
+                          <div className="grid grid-cols-[minmax(0,1fr)_138px] gap-2">
+                            <Input
+                              type="text"
+                              value={day.title}
+                              onChange={(e) =>
+                                onUpdateDayMeta(day.id, { title: e.target.value })
+                              }
+                              placeholder="当日主题..."
+                              className="text-xs font-medium bg-white"
                             />
-                            刷新耗时
-                          </Button>
-                        )}
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          onPress={onOpenFlightManager}
-                          className="h-7 px-2.5 text-[11px] rounded-full gap-1"
-                        >
-                          {isTrainTransport(
-                            trip.outboundFlight || trip.returnFlight
-                          ) ? (
-                            <BulletTrainIcon className="w-3 h-3 text-[#1a6dff]" />
-                          ) : (
-                            <FlightIcon className="w-3 h-3 text-[#1a6dff]" />
-                          )}
-                          往返大交通
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          onPress={() => setActiveTab('hotels')}
-                          className="h-7 px-2.5 text-[11px] rounded-full gap-1"
-                        >
-                          <BedDouble className="w-3 h-3 text-[#8b5cf6]" />
-                          住宿选址 ({hotels.length})
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          onPress={() => onOpenAddExpense()}
-                          className="h-7 px-2.5 text-[11px] rounded-full gap-1"
-                        >
-                          <Plus className="w-3 h-3 text-[#12a150]" /> 记一笔
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          onPress={() => onOpenCostsTab?.()}
-                          className="h-7 px-2.5 text-[11px] rounded-full gap-1 tabular-nums"
-                        >
-                          <Wallet className="w-3 h-3 text-[#5f6672]" />
-                          {unit(trip.exchange?.currency)}
-                          {formatMoney(
-                            actualExpenseTotal > 0
-                              ? actualExpenseTotal
-                              : budgetEstimate.grandTotal
-                          )}
-                        </Button>
-                        {trip.days.length > 1 && (
-                          <DeleteDayButton dayNumber={day.dayNumber} onConfirm={() => onDeleteDay(day.id)} />
-                        )}
-                      </div>
-
-                      {/* Anti-Burnout Workload Meter */}
-                      <div className="tm-inset rounded-xl p-2.5">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-[#16181d] flex items-center gap-1.5">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: workload.barColor }}
-                            />
-                            {workload.badge}
-                          </span>
-                          <span className="text-[#5f6672] tabular-nums">
-                            玩 {formatDuration(visitMins)} + 路途{' '}
-                            {formatDuration(transitMins)}
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 bg-surface-tertiary rounded-full overflow-hidden my-1.5">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${workload.percent}%`,
-                              backgroundColor: workload.barColor,
-                            }}
-                          />
-                        </div>
-                        <p className="text-[11px] text-[#5f6672]">
-                          {workload.advice}
-                        </p>
-                      </div>
-
-                      {/* Stay Hotel Selector & Endpoints */}
-                      <div className="tm-inset rounded-xl p-2.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[#5f6672] flex items-center gap-1 shrink-0">
-                            <BedDouble className="w-3.5 h-3.5 text-[#8b5cf6]" />{' '}
-                            当晚住
-                          </span>
-                          <TripSelect
-                            aria-label="当晚住宿"
-                            value={day.stayHotelId || ''}
-                            onValueChange={(nextValue) =>
-                              onUpdateDayMeta(day.id, {
-                                stayHotelId: nextValue || null,
-                              })
-                            }
-                            className="flex-1 min-w-0 max-w-[230px] text-[11px]"
-                          >
-                            <Option value="">暂未选定当晚住宿</Option>
-                            {hotels.map((h) => (
-                              <Option key={h.id} value={h.id}>
-                                {h.name} {h.cost ? `(¥${h.cost}/晚)` : ''}
-                              </Option>
-                            ))}
-                          </TripSelect>
-                        </div>
-
-                        {isSwitchingHotel && prevHotel && tonightHotel && (
-                          <div className="text-[11px] font-medium px-2 py-1 rounded-lg bg-amber-500/12 text-amber-800">
-                            换酒店日：{prevHotel.name} → {tonightHotel.name}
+                            <TripDateField label={`第 ${day.dayNumber} 天日期`} value={day.date}
+                              onChange={date => onUpdateDayMeta(day.id, { date })} />
                           </div>
-                        )}
-                        {isSameMultiNight && tonightHotel && (
-                          <div className="text-[11px] text-[#5f6672]">
-                            连住 {tonightHotel.name}（免收拾行李）
-                          </div>
-                        )}
 
-                        {startCandidateHotel && (
+                          {/* Quick Action Chips */}
                           <div className="flex flex-wrap gap-1.5">
                             <Button
-                              type="button"
+                              variant="secondary"
                               size="sm"
-                              variant={
-                                firstStopPlaceId === startCandidateHotel.id
-                                  ? 'primary'
-                                  : 'secondary'
-                              }
-                              onPress={() =>
-                                onSetHotelAsDayEndpoint(
-                                  day.id,
-                                  startCandidateHotel.id,
-                                  'start'
-                                )
-                              }
-                              className="h-6 px-2 text-[11px] rounded-full gap-1"
+                              type="button"
+                              onPress={() => onOptimize(day)}
+                              className="h-7 px-2.5 text-[11px] rounded-full gap-1"
                             >
-                              <Sun className="w-3 h-3" /> 设为首站
+                              <Route className="w-3 h-3 text-[#1a6dff]" /> 优化路线
                             </Button>
-                            {tonightHotel && (
+                            {hasPendingStop && (
                               <Button
-                                type="button"
+                                variant="secondary"
                                 size="sm"
-                                variant={
-                                  lastStopPlaceId === tonightHotel.id
-                                    ? 'primary'
-                                    : 'secondary'
-                                }
-                                onPress={() =>
-                                  onSetHotelAsDayEndpoint(
-                                    day.id,
-                                    tonightHotel.id,
-                                    'end'
-                                  )
-                                }
-                                className="h-6 px-2 text-[11px] rounded-full gap-1"
+                                type="button"
+                                onPress={() => onOpenPlanB(day.id)}
+                                className="h-7 px-2.5 text-[11px] rounded-full"
                               >
-                                <Moon className="w-3 h-3" /> 设为尾站
+                                调整剩余
                               </Button>
                             )}
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-1.5">
-                          <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
-                          <Input
-                            type="text"
-                            value={day.luggageNote}
-                            onChange={(e) =>
-                              onUpdateDayMeta(day.id, {
-                                luggageNote: e.target.value,
-                              })
-                            }
-                            placeholder="行李备注（如：寄存前台）..."
-                            className="w-full text-[11px] px-2"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Day Backups */}
-                      <div className="tm-inset rounded-xl p-2.5 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="shrink-0 text-[11px] text-[#5f6672]">
-                            当天备选 · {day.alternativeIds?.length || 0}
-                          </strong>
-                          <TripSelect
-                            className="min-w-0 max-w-[60%] text-[11px]"
-                            aria-label={`D${day.dayNumber} 添加备选`}
-                            value=""
-                            onValueChange={(nextValue) =>
-                              onUpdateDayMeta(day.id, {
-                                alternativeIds: [
-                                  ...(day.alternativeIds || []),
-                                  nextValue,
-                                ],
-                              })
-                            }
-                          >
-                            <Option disabled value="">
-                              从候选池添加
-                            </Option>
-                            {trip.places
-                              .filter(
-                                (p) =>
-                                  !day.stops.some((s) => s.placeId === p.id) &&
-                                  !day.alternativeIds?.includes(p.id)
-                              )
-                              .map((p) => (
-                                <Option key={p.id} value={p.id}>
-                                  {p.name}
-                                </Option>
-                              ))}
-                          </TripSelect>
-                        </div>
-                        {hasAlternatives && promoteAt === null && (
-                          <p className="text-[11px] text-[#b45309]">
-                            返程酒店前的路段不可拆分，已保留备选。
-                          </p>
-                        )}
-                        {day.alternativeIds?.map((id) => (
-                          <div
-                            key={id}
-                            className="flex items-center gap-1.5 text-[11px] text-[#1252cc]"
-                          >
+                            {hasAmapKey && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                type="button"
+                                onPress={onRefreshAllRealRoutes}
+                                isDisabled={refreshingRoutes}
+                                className="h-7 px-2.5 text-[11px] rounded-full gap-1"
+                              >
+                                <RefreshCw
+                                  className={`w-3 h-3 ${
+                                    refreshingRoutes ? 'animate-spin' : ''
+                                  }`}
+                                />
+                                刷新耗时
+                              </Button>
+                            )}
                             <Button
-                              variant="ghost"
+                              variant="secondary"
                               size="sm"
                               type="button"
-                              className="min-w-0 flex-1 truncate text-left font-semibold h-6 px-1"
-                              onPress={() => onSelectPlace(id)}
+                              onPress={onOpenFlightManager}
+                              className="h-7 px-2.5 text-[11px] rounded-full gap-1"
                             >
-                              {placeById[id]?.name}
+                              {isTrainTransport(
+                                trip.outboundFlight || trip.returnFlight
+                              ) ? (
+                                <BulletTrainIcon className="w-3 h-3 text-[#1a6dff]" />
+                              ) : (
+                                <FlightIcon className="w-3 h-3 text-[#1a6dff]" />
+                              )}
+                              往返大交通
                             </Button>
                             <Button
-                              variant="ghost"
+                              variant="secondary"
                               size="sm"
                               type="button"
-                              isDisabled={promoteAt === null}
-                              className="h-6 px-1.5 text-[11px]"
-                              onPress={() => {
-                                if (promoteAt !== null) {
-                                  onDropItemToDay(
-                                    { type: 'pool_place', placeId: id },
-                                    day.id,
-                                    promoteAt
-                                  );
+                              onPress={() => setActiveTab('hotels')}
+                              className="h-7 px-2.5 text-[11px] rounded-full gap-1"
+                            >
+                              <BedDouble className="w-3 h-3 text-[#8b5cf6]" />
+                              住宿选址 ({hotels.length})
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              type="button"
+                              onPress={() => onOpenAddExpense()}
+                              className="h-7 px-2.5 text-[11px] rounded-full gap-1"
+                            >
+                              <Plus className="w-3 h-3 text-[#12a150]" /> 记一笔
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              type="button"
+                              onPress={() => onOpenCostsTab?.()}
+                              className="h-7 px-2.5 text-[11px] rounded-full gap-1 tabular-nums"
+                            >
+                              <Wallet className="w-3 h-3 text-[#5f6672]" />
+                              {unit(trip.exchange?.currency)}
+                              {formatMoney(
+                                actualExpenseTotal > 0
+                                  ? actualExpenseTotal
+                                  : budgetEstimate.grandTotal
+                              )}
+                            </Button>
+                            {trip.days.length > 1 && (
+                              <DeleteDayButton dayNumber={day.dayNumber} onConfirm={() => onDeleteDay(day.id)} />
+                            )}
+                          </div>
+
+                          {/* Anti-Burnout Workload Meter */}
+                          <div className="tm-inset rounded-xl p-2.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-[#16181d] flex items-center gap-1.5">
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: workload.barColor }}
+                                />
+                                {workload.badge}
+                              </span>
+                              <span className="text-[#5f6672] tabular-nums">
+                                玩 {formatDuration(visitMins)} + 路途{' '}
+                                {formatDuration(transitMins)}
+                              </span>
+                            </div>
+                            <RatioMeter label="行程强度" percent={workload.percent} color={workload.barColor} track="h-1.5 bg-surface-tertiary" className="my-1.5" />
+                            <p className="text-[11px] text-[#5f6672]">
+                              {workload.advice}
+                            </p>
+                          </div>
+
+                          {/* Stay Hotel Selector & Endpoints */}
+                          <div className="tm-inset rounded-xl p-2.5 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[#5f6672] flex items-center gap-1 shrink-0">
+                                <BedDouble className="w-3.5 h-3.5 text-[#8b5cf6]" />{' '}
+                                当晚住
+                              </span>
+                              <TripSelect
+                                aria-label="当晚住宿"
+                                value={day.stayHotelId || ''}
+                                onValueChange={(nextValue) =>
+                                  onUpdateDayMeta(day.id, {
+                                    stayHotelId: nextValue || null,
+                                  })
                                 }
-                              }}
-                            >
-                              转正式
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              type="button"
-                              className="h-6 px-1.5 text-[11px]"
-                              onPress={() => onInsert(placeById[id], day)}
-                            >
-                              顺路插入
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              type="button"
-                              className="h-6 px-1.5 text-[11px] text-[#5f6672]"
-                              onPress={() =>
-                                onUpdateDayMeta(day.id, {
-                                  alternativeIds: day.alternativeIds?.filter(
-                                    (x) => x !== id
-                                  ),
-                                })
-                              }
-                            >
-                              移除
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
+                                className="flex-1 min-w-0 max-w-[230px] text-[11px]"
+                              >
+                                <Option value="">暂未选定当晚住宿</Option>
+                                {hotels.map((h) => (
+                                  <Option key={h.id} value={h.id}>
+                                    {h.name} {h.cost ? `(¥${h.cost}/晚)` : ''}
+                                  </Option>
+                                ))}
+                              </TripSelect>
+                            </div>
 
-                      {/* Day Memo */}
-                      <div className="flex items-center gap-1.5 tm-inset rounded-xl px-2.5 py-1.5">
-                        <StickyNote className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
-                        <Input
-                          type="text"
-                          value={day.dayNote}
-                          onChange={(e) =>
-                            onUpdateDayMeta(day.id, { dayNote: e.target.value })
-                          }
-                          placeholder="补充今日备忘（穿搭、伴手礼等）..."
-                          className="w-full text-[11px] bg-transparent border-0 shadow-none"
-                        />
-                      </div>
-                    </div>
-                  )}
+                            {isSwitchingHotel && prevHotel && tonightHotel && (
+                              <div className="text-[11px] font-medium px-2 py-1 rounded-lg bg-amber-500/12 text-amber-800">
+                                换酒店日：{prevHotel.name} → {tonightHotel.name}
+                              </div>
+                            )}
+                            {isSameMultiNight && tonightHotel && (
+                              <div className="text-[11px] text-[#5f6672]">
+                                连住 {tonightHotel.name}（免收拾行李）
+                              </div>
+                            )}
+
+                            {startCandidateHotel && (
+                              <div className="flex flex-wrap gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    firstStopPlaceId === startCandidateHotel.id
+                                      ? 'primary'
+                                      : 'secondary'
+                                  }
+                                  onPress={() =>
+                                    onSetHotelAsDayEndpoint(
+                                      day.id,
+                                      startCandidateHotel.id,
+                                      'start'
+                                    )
+                                  }
+                                  className="h-6 px-2 text-[11px] rounded-full gap-1"
+                                >
+                                  <Sun className="w-3 h-3" /> 设为首站
+                                </Button>
+                                {tonightHotel && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                      lastStopPlaceId === tonightHotel.id
+                                        ? 'primary'
+                                        : 'secondary'
+                                    }
+                                    onPress={() =>
+                                      onSetHotelAsDayEndpoint(
+                                        day.id,
+                                        tonightHotel.id,
+                                        'end'
+                                      )
+                                    }
+                                    className="h-6 px-2 text-[11px] rounded-full gap-1"
+                                  >
+                                    <Moon className="w-3 h-3" /> 设为尾站
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="flex items-center gap-1.5">
+                              <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
+                              <Input
+                                type="text"
+                                value={day.luggageNote}
+                                onChange={(e) =>
+                                  onUpdateDayMeta(day.id, {
+                                    luggageNote: e.target.value,
+                                  })
+                                }
+                                placeholder="行李备注（如：寄存前台）..."
+                                className="w-full text-[11px] px-2"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Day Backups */}
+                          <div className="tm-inset rounded-xl p-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <strong className="shrink-0 text-[11px] text-[#5f6672]">
+                                当天备选 · {day.alternativeIds?.length || 0}
+                              </strong>
+                              <TripSelect
+                                className="min-w-0 max-w-[60%] text-[11px]"
+                                aria-label={`D${day.dayNumber} 添加备选`}
+                                value=""
+                                onValueChange={(nextValue) =>
+                                  onUpdateDayMeta(day.id, {
+                                    alternativeIds: [
+                                      ...(day.alternativeIds || []),
+                                      nextValue,
+                                    ],
+                                  })
+                                }
+                              >
+                                <Option disabled value="">
+                                  从候选池添加
+                                </Option>
+                                {trip.places
+                                  .filter(
+                                    (p) =>
+                                      !day.stops.some((s) => s.placeId === p.id) &&
+                                      !day.alternativeIds?.includes(p.id)
+                                  )
+                                  .map((p) => (
+                                    <Option key={p.id} value={p.id}>
+                                      {p.name}
+                                    </Option>
+                                  ))}
+                              </TripSelect>
+                            </div>
+                            {hasAlternatives && promoteAt === null && (
+                              <p className="text-[11px] text-[#b45309]">
+                                返程酒店前的路段不可拆分，已保留备选。
+                              </p>
+                            )}
+                            {day.alternativeIds?.map((id) => (
+                              <div
+                                key={id}
+                                className="flex items-center gap-1.5 text-[11px] text-[#1252cc]"
+                              >
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  type="button"
+                                  className="min-w-0 flex-1 truncate text-left font-semibold h-6 px-1"
+                                  onPress={() => onSelectPlace(id)}
+                                >
+                                  {placeById[id]?.name}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  type="button"
+                                  isDisabled={promoteAt === null}
+                                  className="h-6 px-1.5 text-[11px]"
+                                  onPress={() => {
+                                    if (promoteAt !== null) {
+                                      onDropItemToDay(
+                                        { type: 'pool_place', placeId: id },
+                                        day.id,
+                                        promoteAt
+                                      );
+                                    }
+                                  }}
+                                >
+                                  转正式
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  type="button"
+                                  className="h-6 px-1.5 text-[11px]"
+                                  onPress={() => onInsert(placeById[id], day)}
+                                >
+                                  顺路插入
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  type="button"
+                                  className="h-6 px-1.5 text-[11px] text-[#5f6672]"
+                                  onPress={() =>
+                                    onUpdateDayMeta(day.id, {
+                                      alternativeIds: day.alternativeIds?.filter(
+                                        (x) => x !== id
+                                      ),
+                                    })
+                                  }
+                                >
+                                  移除
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Day Memo */}
+                          <div className="flex items-center gap-1.5 tm-inset rounded-xl px-2.5 py-1.5">
+                            <StickyNote className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
+                            <Input
+                              type="text"
+                              value={day.dayNote}
+                              onChange={(e) =>
+                                onUpdateDayMeta(day.id, { dayNote: e.target.value })
+                              }
+                              placeholder="补充今日备忘（穿搭、伴手礼等）..."
+                              className="w-full text-[11px] bg-transparent border-0 shadow-none"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </Disclosure.Content>
+                  </Disclosure>
 
                   {/* Two-Column Vertical Journey Timeline */}
                   <div className="px-3.5 pb-1">
@@ -1083,20 +1063,12 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                               {nextStop && seg && (
                                 <div className="grid grid-cols-[52px_minmax(0,1fr)]">
                                   <div />
-                                  <div
+                                  <Disclosure isExpanded={isSegExpanded}
+                                    onExpandedChange={open => setExpandedSegKey(open ? `${day.id}_${segKey}` : null)}
                                     className="border-l-2 border-dashed ml-1.5 py-1.5 pl-5 space-y-2"
                                     style={{ borderColor: `${day.color}55` }}
                                   >
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedSegKey(
-                                          isSegExpanded
-                                            ? null
-                                            : `${day.id}_${segKey}`
-                                        )
-                                      }
-                                      aria-expanded={isSegExpanded}
+                                    <Disclosure.Trigger type="button"
                                       className="inline-flex items-center gap-1.5 text-xs text-[#5f6672] bg-surface-secondary hover:bg-surface-tertiary px-2.5 py-1 rounded-full transition cursor-pointer max-w-full"
                                     >
                                       <TransportIcon
@@ -1116,251 +1088,243 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                           ¥{seg.cost}
                                         </span>
                                       )}
-                                    </button>
+                                    </Disclosure.Trigger>
 
                                     {/* Expanded Segment Editor */}
-                                    {isSegExpanded && (
-                                      <div className="bg-surface-secondary rounded-2xl p-2.5 space-y-2 border border-[#eceef2] text-xs mr-1">
-                                        {/* Mode Switcher */}
-                                        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full tm-inset">
-                                          {(
-                                            [
-                                              'taxi',
-                                              'transit',
-                                              'walk',
-                                              'train',
-                                              'flight',
-                                            ] as TransportMode[]
-                                          ).map((m) => {
-                                            const tm = TRANSPORT_META[m];
-                                            const active = seg.mode === m;
-                                            return (
-                                              <button
-                                                key={m}
-                                                type="button"
-                                                onClick={() =>
-                                                  onChangeSegmentMode(
+                                    <Disclosure.Content>
+                                      {isSegExpanded && (
+                                        <div className="bg-surface-secondary rounded-2xl p-2.5 space-y-2 border border-[#eceef2] text-xs mr-1">
+                                          {/* Mode Switcher */}
+                                          <ChoiceGroup label="交通方式" value={seg.mode} className="gap-0.5 p-0.5 rounded-full tm-inset"
+                                            onChange={mode => onChangeSegmentMode(day.id, segKey, stop.placeId, nextStop.placeId, mode)}>
+                                            {(
+                                              [
+                                                'taxi',
+                                                'transit',
+                                                'walk',
+                                                'train',
+                                                'flight',
+                                              ] as TransportMode[]
+                                            ).map((m) => {
+                                              const tm = TRANSPORT_META[m];
+                                              const active = seg.mode === m;
+                                              return (
+                                                <ToggleButton key={m} id={m} variant="ghost"
+                                                  aria-label={tm.label}
+                                                  className={`h-7 px-0 inline-flex items-center justify-center gap-1 rounded-full transition cursor-pointer ${
+                                                    active
+                                                      ? 'bg-[#1a6dff]/12 text-[#1a6dff] px-2.5 py-1 text-[11px] font-semibold'
+                                                      : 'w-7 h-7 text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-secondary'
+                                                  }`}
+                                                >
+                                                  <TransportIcon
+                                                    mode={m}
+                                                    className="w-3.5 h-3.5 shrink-0"
+                                                  />
+                                                  {active && (
+                                                    <span>{tm.short}</span>
+                                                  )}
+                                                </ToggleButton>
+                                              );
+                                            })}
+                                          </ChoiceGroup>
+
+                                          <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                              <label
+                                                htmlFor={`segment-duration-${segKey}`}
+                                                className="block text-[10px] font-semibold text-[#5f6672] mb-0.5"
+                                              >
+                                                预计耗时 (分钟)
+                                              </label>
+                                              <Input
+                                                id={`segment-duration-${segKey}`}
+                                                type="number"
+                                                min={1}
+                                                value={seg.durationMinutes}
+                                                onChange={(e) =>
+                                                  onUpdateSegmentPatch(
                                                     day.id,
                                                     segKey,
-                                                    stop.placeId,
-                                                    nextStop.placeId,
-                                                    m
+                                                    {
+                                                      durationMinutes: Math.max(
+                                                        1,
+                                                        Number(e.target.value) ||
+                                                          1
+                                                      ),
+                                                      customDuration: true,
+                                                    }
                                                   )
                                                 }
-                                                aria-label={tm.label}
-                                                className={`inline-flex items-center justify-center gap-1 rounded-full transition cursor-pointer ${
-                                                  active
-                                                    ? 'bg-[#1a6dff]/12 text-[#1a6dff] px-2.5 py-1 text-[11px] font-semibold'
-                                                    : 'w-7 h-7 text-[#9aa1ad] hover:text-[#16181d] hover:bg-surface-secondary'
-                                                }`}
+                                                className="w-full px-2 text-xs bg-white"
+                                              />
+                                            </div>
+                                            <div>
+                                              <label
+                                                htmlFor={`segment-cost-${segKey}`}
+                                                className="block text-[10px] font-semibold text-[#5f6672] mb-0.5"
                                               >
-                                                <TransportIcon
-                                                  mode={m}
-                                                  className="w-3.5 h-3.5 shrink-0"
-                                                />
-                                                {active && (
-                                                  <span>{tm.short}</span>
-                                                )}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-2">
-                                          <div>
-                                            <label
-                                              htmlFor={`segment-duration-${segKey}`}
-                                              className="block text-[10px] font-semibold text-[#5f6672] mb-0.5"
-                                            >
-                                              预计耗时 (分钟)
-                                            </label>
-                                            <Input
-                                              id={`segment-duration-${segKey}`}
-                                              type="number"
-                                              min={1}
-                                              value={seg.durationMinutes}
-                                              onChange={(e) =>
-                                                onUpdateSegmentPatch(
-                                                  day.id,
-                                                  segKey,
-                                                  {
-                                                    durationMinutes: Math.max(
-                                                      1,
-                                                      Number(e.target.value) ||
-                                                        1
-                                                    ),
-                                                    customDuration: true,
-                                                  }
-                                                )
-                                              }
-                                              className="w-full px-2 text-xs bg-white"
-                                            />
-                                          </div>
-                                          <div>
-                                            <label
-                                              htmlFor={`segment-cost-${segKey}`}
-                                              className="block text-[10px] font-semibold text-[#5f6672] mb-0.5"
-                                            >
-                                              {seg.mode === 'taxi'
-                                                ? '整车打车费 (¥)'
-                                                : '单人票价 (¥/人)'}
-                                            </label>
-                                            <Input
-                                              id={`segment-cost-${segKey}`}
-                                              type="number"
-                                              min={0}
-                                              value={seg.cost || ''}
-                                              placeholder="0"
-                                              onChange={(e) =>
-                                                onUpdateSegmentPatch(
-                                                  day.id,
-                                                  segKey,
-                                                  {
-                                                    costUserSet: true,
-                                                    cost: Math.max(
-                                                      0,
-                                                      Number(e.target.value) ||
-                                                        0
-                                                    ),
-                                                  }
-                                                )
-                                              }
-                                              className="w-full px-2 text-xs bg-white"
-                                            />
-                                          </div>
-                                        </div>
-
-                                        <div>
-                                          <label
-                                            htmlFor={`segment-note-${segKey}`}
-                                            className="block text-[10px] font-semibold text-[#5f6672] mb-0.5"
-                                          >
-                                            车次 / 航班号 / 换乘备注
-                                          </label>
-                                          <div className="flex gap-1.5">
-                                            <Input
-                                              id={`segment-note-${segKey}`}
-                                              type="text"
-                                              value={seg.transportNote}
-                                              onChange={(e) =>
-                                                onUpdateSegmentPatch(
-                                                  day.id,
-                                                  segKey,
-                                                  {
-                                                    transportNote:
-                                                      e.target.value,
-                                                  }
-                                                )
-                                              }
-                                              placeholder="如：地铁 4 号线 / MU5655 / G1654"
-                                              className="flex-1 px-2 text-xs bg-white"
-                                            />
-                                            {(seg.mode === 'flight' ||
-                                              seg.mode === 'train') && (
-                                              <Button
-                                                variant="primary"
-                                                size="sm"
-                                                type="button"
-                                                isDisabled={
-                                                  segFlightLookingKey ===
-                                                    `${day.id}_${segKey}` ||
-                                                  !seg.transportNote.trim()
+                                                {seg.mode === 'taxi'
+                                                  ? '整车打车费 (¥)'
+                                                  : '单人票价 (¥/人)'}
+                                              </label>
+                                              <Input
+                                                id={`segment-cost-${segKey}`}
+                                                type="number"
+                                                min={0}
+                                                value={seg.cost || ''}
+                                                placeholder="0"
+                                                onChange={(e) =>
+                                                  onUpdateSegmentPatch(
+                                                    day.id,
+                                                    segKey,
+                                                    {
+                                                      costUserSet: true,
+                                                      cost: Math.max(
+                                                        0,
+                                                        Number(e.target.value) ||
+                                                          0
+                                                      ),
+                                                    }
+                                                  )
                                                 }
-                                                onPress={async () => {
-                                                  const lk = `${day.id}_${segKey}`;
-                                                  setSegFlightLookingKey(lk);
-                                                  try {
-                                                    const p2 =
-                                                      placeById[
-                                                        nextStop.placeId
-                                                      ];
-                                                    const depCtx =
-                                                      place.district ||
-                                                      trip.departureCity ||
-                                                      trip.city;
-                                                    const arrCtx =
-                                                      p2?.district || trip.city;
-                                                    const outcome =
-                                                      seg.mode === 'train'
-                                                        ? await lookupTrainSchedule(
-                                                            seg.transportNote,
-                                                            day.date ||
-                                                              trip.startDate,
-                                                            depCtx,
-                                                            arrCtx,
-                                                            config
-                                                          )
-                                                        : await lookupFlightSchedule(
-                                                            seg.transportNote,
-                                                            day.date ||
-                                                              trip.startDate,
-                                                            depCtx,
-                                                            arrCtx,
-                                                            config
-                                                          );
-                                                    if (outcome) {
-                                                      const f = outcome.flight;
-                                                      const daySuffix =
-                                                        f.arriveDayDiff &&
-                                                        f.arriveDayDiff > 0
-                                                          ? `(+${f.arriveDayDiff}天)`
-                                                          : '';
-                                                      const timeStr =
-                                                        f.depTime && f.arrTime
-                                                          ? `${f.depTime}-${f.arrTime}${daySuffix}`
-                                                          : '';
-                                                      const formatted =
+                                                className="w-full px-2 text-xs bg-white"
+                                              />
+                                            </div>
+                                          </div>
+
+                                          <div>
+                                            <label
+                                              htmlFor={`segment-note-${segKey}`}
+                                              className="block text-[10px] font-semibold text-[#5f6672] mb-0.5"
+                                            >
+                                              车次 / 航班号 / 换乘备注
+                                            </label>
+                                            <div className="flex gap-1.5">
+                                              <Input
+                                                id={`segment-note-${segKey}`}
+                                                type="text"
+                                                value={seg.transportNote}
+                                                onChange={(e) =>
+                                                  onUpdateSegmentPatch(
+                                                    day.id,
+                                                    segKey,
+                                                    {
+                                                      transportNote:
+                                                        e.target.value,
+                                                    }
+                                                  )
+                                                }
+                                                placeholder="如：地铁 4 号线 / MU5655 / G1654"
+                                                className="flex-1 px-2 text-xs bg-white"
+                                              />
+                                              {(seg.mode === 'flight' ||
+                                                seg.mode === 'train') && (
+                                                <Button
+                                                  variant="primary"
+                                                  size="sm"
+                                                  type="button"
+                                                  isDisabled={
+                                                    segFlightLookingKey ===
+                                                      `${day.id}_${segKey}` ||
+                                                    !seg.transportNote.trim()
+                                                  }
+                                                  onPress={async () => {
+                                                    const lk = `${day.id}_${segKey}`;
+                                                    setSegFlightLookingKey(lk);
+                                                    try {
+                                                      const p2 =
+                                                        placeById[
+                                                          nextStop.placeId
+                                                        ];
+                                                      const depCtx =
+                                                        place.district ||
+                                                        trip.departureCity ||
+                                                        trip.city;
+                                                      const arrCtx =
+                                                        p2?.district || trip.city;
+                                                      const outcome =
                                                         seg.mode === 'train'
-                                                          ? `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}→${f.arrAirport}${
-                                                              f.seatInfo
-                                                                ? ` (${f.seatInfo})`
-                                                                : ''
-                                                            }`.trim()
-                                                          : `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}${f.depTerminal || ''}→${f.arrAirport}${f.arrTerminal || ''}`.trim();
-                                                      onUpdateSegmentPatch(
-                                                        day.id,
-                                                        segKey,
-                                                        {
-                                                          transportNote:
-                                                            formatted,
-                                                          durationMinutes:
-                                                            f.durationMinutes ||
-                                                            seg.durationMinutes,
-                                                          customDuration: true,
-                                                          cost:
-                                                            f.cost ?? seg.cost,
-                                                        }
+                                                          ? await lookupTrainSchedule(
+                                                              seg.transportNote,
+                                                              day.date ||
+                                                                trip.startDate,
+                                                              depCtx,
+                                                              arrCtx,
+                                                              config
+                                                            )
+                                                          : await lookupFlightSchedule(
+                                                              seg.transportNote,
+                                                              day.date ||
+                                                                trip.startDate,
+                                                              depCtx,
+                                                              arrCtx,
+                                                              config
+                                                            );
+                                                      if (outcome) {
+                                                        const f = outcome.flight;
+                                                        const daySuffix =
+                                                          f.arriveDayDiff &&
+                                                          f.arriveDayDiff > 0
+                                                            ? `(+${f.arriveDayDiff}天)`
+                                                            : '';
+                                                        const timeStr =
+                                                          f.depTime && f.arrTime
+                                                            ? `${f.depTime}-${f.arrTime}${daySuffix}`
+                                                            : '';
+                                                        const formatted =
+                                                          seg.mode === 'train'
+                                                            ? `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}→${f.arrAirport}${
+                                                                f.seatInfo
+                                                                  ? ` (${f.seatInfo})`
+                                                                  : ''
+                                                              }`.trim()
+                                                            : `${f.flightNo} ${f.airline} ${timeStr} ${f.depAirport}${f.depTerminal || ''}→${f.arrAirport}${f.arrTerminal || ''}`.trim();
+                                                        onUpdateSegmentPatch(
+                                                          day.id,
+                                                          segKey,
+                                                          {
+                                                            transportNote:
+                                                              formatted,
+                                                            durationMinutes:
+                                                              f.durationMinutes ||
+                                                              seg.durationMinutes,
+                                                            customDuration: true,
+                                                            cost:
+                                                              f.cost ?? seg.cost,
+                                                          }
+                                                        );
+                                                      }
+                                                    } finally {
+                                                      setSegFlightLookingKey(
+                                                        null
                                                       );
                                                     }
-                                                  } finally {
-                                                    setSegFlightLookingKey(
-                                                      null
-                                                    );
+                                                  }}
+                                                  className={`px-2.5 h-8 rounded-lg disabled:opacity-40 text-[11px] font-semibold shrink-0 inline-flex items-center gap-1 ${
+                                                    seg.mode === 'train'
+                                                      ? 'bg-violet-500/10 hover:bg-violet-500/15 text-violet-700'
+                                                      : 'bg-accent/10 hover:bg-accent/15 text-accent-soft-foreground'
+                                                  }`}
+                                                  aria-label={
+                                                    seg.mode === 'train'
+                                                      ? '按火车车次或粘贴 12306 短信自动识别发到时间与耗时'
+                                                      : '按航班号或粘贴文本自动识别起降时间与飞行时长'
                                                   }
-                                                }}
-                                                className={`px-2.5 h-8 rounded-lg disabled:opacity-40 text-[11px] font-semibold shrink-0 inline-flex items-center gap-1 ${
-                                                  seg.mode === 'train'
-                                                    ? 'bg-violet-500/10 hover:bg-violet-500/15 text-violet-700'
-                                                    : 'bg-accent/10 hover:bg-accent/15 text-accent-soft-foreground'
-                                                }`}
-                                                aria-label={
-                                                  seg.mode === 'train'
-                                                    ? '按火车车次或粘贴 12306 短信自动识别发到时间与耗时'
-                                                    : '按航班号或粘贴文本自动识别起降时间与飞行时长'
-                                                }
-                                              >
-                                                <Search className="w-3 h-3" />
-                                                {segFlightLookingKey ===
-                                                `${day.id}_${segKey}`
-                                                  ? '识别中'
-                                                  : '识时刻'}
-                                              </Button>
-                                            )}
+                                                >
+                                                  <Search className="w-3 h-3" />
+                                                  {segFlightLookingKey ===
+                                                  `${day.id}_${segKey}`
+                                                    ? '识别中'
+                                                    : '识时刻'}
+                                                </Button>
+                                              )}
+                                            </div>
                                           </div>
                                         </div>
-                                      </div>
-                                    )}
-                                  </div>
+                                      )}
+                                    </Disclosure.Content>
+                                  </Disclosure>
                                 </div>
                               )}
                             </StopRow>
@@ -1376,10 +1340,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
 
           {/* Bottom Sticky Two-Button Action Bar */}
           <div className="border-t px-4 py-3 flex items-center gap-2 shrink-0 tm-glass-bar">
-            <button
+            <Button variant="ghost"
               type="button"
-              onClick={() => onTogglePoolColumn?.()}
-              className={`flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              onPress={() => onTogglePoolColumn?.()}
+              className={`px-0 flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 showPoolColumn
                   ? 'bg-[#16181d] text-white'
                   : 'bg-surface-secondary hover:bg-surface-tertiary text-[#16181d]'
@@ -1387,34 +1351,34 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             >
               <Plus className="w-4 h-4" />
               {showPoolColumn ? '收起地点池' : '添加地点'}
-            </button>
+            </Button>
 
-            <button
+            <Button variant="ghost"
               type="button"
-              onClick={() =>
+              onPress={() =>
                 onOpenAiPlanner(
                   focusedDayId !== 'all' ? focusedDayId : trip.days[0]?.id
                 )
               }
-              className="tripmap-ai-btn flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="px-0 tripmap-ai-btn flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               AI 补全空档
-            </button>
+            </Button>
           </div>
         </>
       ) : (
         /* HOTELS COMPARISON VIEW (with sleek back-to-timeline header) */
         <>
           <div className="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0 tm-glass-bar">
-            <button
+            <Button variant="ghost"
               type="button"
-              onClick={() => setActiveTab('days')}
-              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#16181d] hover:text-[#1a6dff] transition cursor-pointer"
+              onPress={() => setActiveTab('days')}
+              className="h-auto px-0 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#16181d] hover:text-[#1a6dff] transition cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               返回排程时间轴
-            </button>
+            </Button>
             <span className="text-xs text-[#5f6672] font-medium tabular-nums">
               住宿选址 ({hotels.length})
             </span>
@@ -1587,10 +1551,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
           </div>
 
           <div className="border-t px-4 py-3 flex items-center gap-2 shrink-0 tm-glass-bar">
-            <button
+            <Button variant="ghost"
               type="button"
-              onClick={() => onTogglePoolColumn?.()}
-              className={`flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              onPress={() => onTogglePoolColumn?.()}
+              className={`px-0 flex-1 h-[38px] rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 showPoolColumn
                   ? 'bg-[#16181d] text-white'
                   : 'bg-surface-secondary hover:bg-surface-tertiary text-[#16181d]'
@@ -1598,7 +1562,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
             >
               <Plus className="w-4 h-4" />
               {showPoolColumn ? '收起地点池' : '添加酒店'}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -1620,7 +1584,7 @@ function TimeSlotField({
 
   if (editing) {
     return (
-      <input
+      <Input
         type="text"
         // biome-ignore lint/a11y/noAutofocus: opened by an explicit click on the time label
         autoFocus
@@ -1639,11 +1603,11 @@ function TimeSlotField({
 
   const range = value.match(TIME_SLOT_RANGE);
   return (
-    <button
+    <Button variant="ghost"
       type="button"
-      onClick={() => setEditing(true)}
+      onPress={() => setEditing(true)}
       aria-label={`${label}：${value || '未设置'}，点击编辑`}
-      className="block w-full rounded px-0.5 text-left tabular-nums leading-tight hover:bg-surface-secondary cursor-text"
+      className="block h-auto w-full whitespace-normal rounded px-0.5 text-left tabular-nums leading-tight hover:bg-surface-secondary cursor-text"
     >
       {range ? (
         <>
@@ -1663,6 +1627,6 @@ function TimeSlotField({
           {value || '--:--'}
         </span>
       )}
-    </button>
+    </Button>
   );
 }

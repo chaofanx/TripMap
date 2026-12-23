@@ -189,6 +189,7 @@
   .dropdown__popover,
   .select__popover,
   .combo-box__popover,
+  .date-picker__popover,
   .toast {
     background: var(--glass-sheen), var(--glass-bg-thick);
     -webkit-backdrop-filter: var(--glass-filter);
@@ -213,17 +214,72 @@
   }
 
   /* Segmented Control Track & Active Pill */
-  .tripmap-seg-track {
+  .tm-segments {
     background: var(--surface-tertiary);
     box-shadow: inset 0 1px 2px rgb(24 48 85 / 7%), 0 1px 0 rgb(255 255 255 / 70%);
     border-radius: 12px;
     padding: 3px;
+    justify-content: flex-start;
   }
-  .tripmap-seg-active {
-    background: var(--glass-sheen), var(--glass-bg-thick) !important;
-    color: #16181d !important;
+  .toggle-button-group.tm-segments > .toggle-button {
+    --toggle-button-bg: transparent;
+    --toggle-button-bg-hover: transparent;
+    --toggle-button-bg-pressed: transparent;
+    color: #5f6672;
+    border-radius: 9px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    gap: 6px;
+    height: 28px;
+    padding-inline: 12px;
+  }
+  .tm-segments .toggle-button:hover {
+    color: #16181d;
+  }
+  .tm-segments .toggle-button svg {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+  }
+  .tm-segments .toggle-button[data-selected="true"] {
+    background: var(--glass-sheen), var(--glass-bg-thick);
+    color: #16181d;
     font-weight: 600;
     box-shadow: var(--control-shadow), var(--glass-rim);
+  }
+
+  .tm-choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: auto;
+    gap: 6px;
+  }
+  .tm-choices .toggle-button {
+    --toggle-button-bg: var(--card-bg);
+    --toggle-button-bg-hover: white;
+    --toggle-button-bg-selected: var(--accent);
+    --toggle-button-bg-selected-hover: var(--accent-hover);
+    --toggle-button-bg-selected-pressed: var(--accent);
+    --toggle-button-fg-selected: white;
+    border: 1px solid var(--field-border);
+    box-shadow: var(--control-shadow);
+    font-size: 12px;
+    padding-inline: 10px;
+    height: 32px;
+  }
+  .tm-choices .toggle-button[data-selected="true"] {
+    border-color: transparent;
+  }
+  .tm-choices-dark .toggle-button {
+    --toggle-button-bg-selected: #16181d;
+    --toggle-button-bg-selected-hover: #272b34;
+    --toggle-button-bg-selected-pressed: #16181d;
+  }
+  .tm-segments.tm-glass {
+    background: var(--glass-sheen), var(--glass-bg);
+    box-shadow: var(--glass-shadow);
   }
 
   /* Buttons are flat: color carries emphasis, never a colored glow */

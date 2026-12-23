@@ -1,4 +1,5 @@
-import { Button, Input } from '@heroui/react';
+import { Button, Chip, Input, Spinner } from '@heroui/react';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { Modal } from '@/components/ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import type React from 'react';
@@ -8,7 +9,6 @@ import {
   Copy,
   Crown,
   Link2,
-  Loader2,
   LogOut,
   Plus,
   Shield,
@@ -541,7 +541,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 className="text-xs gap-1 shrink-0"
               >
                 {collabBusy === 'general-invite' ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                 ) : (
                   <UserPlus className="w-3.5 h-3.5" />
                 )}
@@ -561,13 +561,9 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                         <span className="font-semibold text-[#16181d]">
                           行程通用邀请
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-medium">
-                          多人可用 · 已加入 {inv.useCount} 次
-                        </span>
+                        <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-medium">多人可用 · 已加入 {inv.useCount} 次</Chip>
                         {!inv.allowSignup && (
-                          <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px]">
-                            仅限已有账号
-                          </span>
+                          <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px]">仅限已有账号</Chip>
                         )}
                       </div>
                       <div className="text-[10px] text-[#5f6672]">
@@ -667,10 +663,9 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                         setColorPickerId(pickingColor ? null : member.id)
                       }
                       aria-label="点击更换头像色标"
-                      className="w-8 h-8 text-xs font-semibold text-white shrink-0 flex items-center justify-center min-w-0"
-                      style={{ backgroundColor: member.color }}
+                      className="size-8 p-0 shrink-0 min-w-0"
                     >
-                      {Array.from(member.name.trim())[0] || '?'}
+                      <PersonAvatar name={member.name} color={member.color} className="size-8 text-xs" />
                     </Button>
 
                     <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -868,7 +863,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                                 className="text-[11px] h-6 px-2 gap-1 text-accent-soft-foreground"
                               >
                                 {collabBusy === `invite_${member.id}` ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  <Spinner aria-label="加载中" className="w-3 h-3" />
                                 ) : (
                                   <Link2 className="w-3 h-3" />
                                 )}

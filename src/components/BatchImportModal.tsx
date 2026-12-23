@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, TextArea } from '@heroui/react';
+import { Button, Checkbox, Input, Spinner, TextArea } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
@@ -6,7 +6,6 @@ import { useRef, useState } from 'react';
 import {
   Check,
   ImagePlus,
-  Loader2,
   MapPin,
   Plus,
   Search,
@@ -464,7 +463,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 </span>
                 {batchSearching && (
                   <span className="inline-flex items-center gap-1 text-accent font-medium">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> 正在跨城定位...
+                    <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 正在跨城定位...
                   </span>
                 )}
               </div>
@@ -621,7 +620,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                       <div className="flex-1 min-w-[80%] sm:min-w-[190px]">
                         {row.searching ? (
                           <span className="text-xs text-[#9aa1ad] inline-flex items-center gap-1">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> 搜索坐标中...
+                            <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 搜索坐标中...
                           </span>
                         ) : row.options.length > 0 ? (
                           <TripSelect aria-label="匹配地点"

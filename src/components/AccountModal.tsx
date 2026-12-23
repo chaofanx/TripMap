@@ -1,4 +1,6 @@
-import { Button, Input } from '@heroui/react';
+import { Button, Chip, Input, Spinner, ToggleButton } from '@heroui/react';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { Modal } from '@/components/ui/Modal';
@@ -13,7 +15,6 @@ import {
   Fingerprint,
   KeyRound,
   Link2,
-  Loader2,
   LogOut,
   Pencil,
   Plus,
@@ -368,24 +369,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            {user.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt={user.displayName}
-                className="w-10 h-10 rounded-2xl object-cover border border-[#eceef2] shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-2xl bg-accent text-accent-foreground shadow-sm flex items-center justify-center font-semibold text-sm shrink-0">
-                {user.displayName.slice(0, 1).toUpperCase()}
-              </div>
-            )}
+            <PersonAvatar name={user.displayName} src={user.avatarUrl} className="size-10 rounded-2xl text-sm shadow-sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-[#16181d] truncate">
                   {user.displayName}
                 </h2>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                <Chip size="sm"
+                  className={`h-auto leading-normal inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                     isAdmin
                       ? 'bg-amber-500/15 text-amber-800 border border-amber-500/25'
                       : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
@@ -393,7 +384,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 >
                   {isAdmin && <Crown className="w-3 h-3" />}
                   {isAdmin ? '管理员' : '受邀成员'}
-                </span>
+                </Chip>
               </div>
               <p className="text-xs text-[#5f6672] truncate">@{user.username}</p>
             </div>
@@ -412,25 +403,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         {/* Tabs */}
         {isAdmin && (
           <div className="px-6 pt-3 pb-2 border-b border-slate-900/[0.06] flex items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              onPress={() => setTab('profile')}
-              variant={tab === 'profile' ? 'primary' : 'secondary'} size="sm" className="text-xs flex gap-1.5"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              个人账号与通行密钥
-            </Button>
-            <Button
-              type="button"
-              onPress={() => {
-                setTab('admin');
-                void loadAdminData();
-              }}
-              variant={tab === 'admin' ? 'primary' : 'secondary'} size="sm" className="text-xs flex gap-1.5"
-            >
-              <Users className="w-3.5 h-3.5" />
-              邀请熟人与成员管理 ({adminUsers.length || '…'})
-            </Button>
+            <ChoiceGroup label="账号设置" value={tab} className="tm-choices" onChange={next => {
+              setTab(next);
+              if (next === 'admin') void loadAdminData();
+            }}>
+              <ToggleButton id="profile"><ShieldCheck className="size-3.5" />个人账号与通行密钥</ToggleButton>
+              <ToggleButton id="admin"><Users className="size-3.5" />邀请熟人与成员管理 ({adminUsers.length || '…'})</ToggleButton>
+            </ChoiceGroup>
             {onOpenServiceConfig && (
               <Button
                 type="button"
@@ -487,7 +466,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       className="text-xs gap-1.5 shrink-0"
                     >
                       {addingPasskey ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                       ) : (
                         <Plus className="w-3.5 h-3.5" />
                       )}
@@ -498,7 +477,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
                 {loadingPasskeys ? (
                   <div className="py-4 text-center text-xs text-[#5f6672] flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner aria-label="加载中" className="w-4 h-4" />
                     加载通行密钥列表...
                   </div>
                 ) : passkeys.length === 0 ? (
@@ -550,9 +529,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 {pk.name}
                               </span>
                               {pk.backedUp && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 text-[10px] font-semibold">
-                                  云端同步
-                                </span>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 text-[10px] font-semibold">云端同步</Chip>
                               )}
                             </div>
                           )}
@@ -692,7 +669,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       isDisabled={savingProfile}
                       className="text-xs gap-1.5"
                     >
-                      {savingProfile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      {savingProfile && <Spinner aria-label="加载中" className="w-3.5 h-3.5" />}
                       保存资料
                     </Button>
                   </div>
@@ -767,7 +744,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       isDisabled={savingPassword}
                       className="text-xs gap-1.5"
                     >
-                      {savingPassword && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      {savingPassword && <Spinner aria-label="加载中" className="w-3.5 h-3.5" />}
                       {user.hasPassword ? '更新密码' : '保存密码'}
                     </Button>
                   </div>
@@ -820,7 +797,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     className="w-full min-w-0 sm:col-span-3 text-xs flex gap-1.5"
                   >
                     {creatingInvite ? (
-                      <Loader2 className="size-3.5 m-0 animate-spin" />
+                      <Spinner aria-label="加载中" className="size-3.5 m-0" />
                     ) : (
                       <Plus className="size-3.5 m-0" />
                     )}
@@ -968,19 +945,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               </span>
                               <span className="text-[11px] text-[#5f6672]">@{m.username}</span>
                               {m.role === 'admin' && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 text-[10px] font-semibold">
-                                  管理员
-                                </span>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 text-[10px] font-semibold">管理员</Chip>
                               )}
                               {isSelf && (
-                                <span className="px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-semibold">
-                                  我
-                                </span>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-semibold">我</Chip>
                               )}
                               {m.disabled && (
-                                <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 text-[10px] font-semibold">
-                                  已停用
-                                </span>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 text-[10px] font-semibold">已停用</Chip>
                               )}
                             </div>
                             <div className="text-[11px] text-[#5f6672] mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5">

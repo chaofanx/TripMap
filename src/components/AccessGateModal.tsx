@@ -1,4 +1,5 @@
-import { Button, Input, Surface } from '@heroui/react';
+import { Button, Input, Spinner, Surface, ToggleButton } from '@heroui/react';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -9,7 +10,6 @@ import {
   EyeOff,
   Fingerprint,
   KeyRound,
-  Loader2,
   Lock,
   ShieldCheck,
   Sparkles,
@@ -507,7 +507,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 className="w-full text-sm flex gap-2"
               >
                 {promotingPasskey ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-4 h-4" />
                 ) : (
                   <Fingerprint className="w-4 h-4" />
                 )}
@@ -546,7 +546,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
           <div className="p-7 space-y-4">
             {inviteLoading ? (
               <div className="py-10 flex flex-col items-center gap-2.5 text-[#5f6672]">
-                <Loader2 className="w-6 h-6 animate-spin text-accent" />
+                <Spinner aria-label="加载中" className="w-6 h-6 text-accent" />
                 <span className="text-xs font-medium">正在验证邀请链接...</span>
               </div>
             ) : !inviteInfo?.valid ? (
@@ -589,7 +589,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                   className="w-full text-sm flex gap-2"
                 >
                   {submitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner aria-label="加载中" className="w-4 h-4" />
                   ) : (
                     <ArrowRight className="w-4 h-4" />
                   )}
@@ -627,7 +627,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     className="w-full text-sm flex gap-2"
                   >
                     {submitting ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Spinner aria-label="加载中" className="w-4 h-4" />
                     ) : (
                       <ArrowRight className="w-4 h-4" />
                     )}
@@ -678,38 +678,16 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 </div>
 
                 {inviteInfo.tripId && inviteInfo.allowSignup !== false && (
-                  <div className="grid grid-cols-2 gap-1.5 tripmap-seg-track">
-                    <Button variant="ghost"
-                      type="button"
-                      onPress={() => {
-                        setInviteAccountMode('register');
-                        setError('');
-                      }}
-                      className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        inviteAccountMode === 'register'
-                          ? 'tripmap-seg-active'
-                          : 'text-[#5f6672] hover:text-[#16181d]'
-                      }`}
-                    >
+                  <Segments label="加入方式" value={inviteAccountMode} onChange={next => { setInviteAccountMode(next); setError(''); }} className="grid w-full grid-cols-2 gap-1.5">
+                    <ToggleButton id="register" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
                       <UserPlus className="size-3.5 m-0 text-accent" />
                       新用户注册加入
-                    </Button>
-                    <Button variant="ghost"
-                      type="button"
-                      onPress={() => {
-                        setInviteAccountMode('login');
-                        setError('');
-                      }}
-                      className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        inviteAccountMode === 'login'
-                          ? 'tripmap-seg-active'
-                          : 'text-[#5f6672] hover:text-[#16181d]'
-                      }`}
-                    >
+                    </ToggleButton>
+                    <ToggleButton id="login" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
                       <Lock className="size-3.5 m-0 text-[#5f6672]" />
                       已有账号登录加入
-                    </Button>
-                  </div>
+                    </ToggleButton>
+                  </Segments>
                 )}
 
                 {inviteInfo.tripId && (inviteInfo.allowSignup === false || inviteAccountMode === 'login') ? (
@@ -728,7 +706,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                         className="w-full text-sm flex gap-2"
                       >
                         {passkeyBusy ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Spinner aria-label="加载中" className="w-4 h-4" />
                         ) : (
                           <Fingerprint className="w-4 h-4" />
                         )}
@@ -806,7 +784,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                         className="w-full text-sm flex gap-2"
                       >
                         {submitting ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Spinner aria-label="加载中" className="w-4 h-4" />
                         ) : (
                           <ArrowRight className="w-4 h-4" />
                         )}
@@ -817,38 +795,16 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 ) : (
                   <>
                     {caps.platformAuthenticator && caps.conditionalGet && (
-                      <div className="grid grid-cols-2 gap-1.5 tripmap-seg-track">
-                        <Button variant="ghost"
-                          type="button"
-                          onPress={() => {
-                            setInviteJoinMethod('passkey');
-                            setError('');
-                          }}
-                          className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                            inviteJoinMethod === 'passkey'
-                              ? 'tripmap-seg-active'
-                              : 'text-[#5f6672] hover:text-[#16181d]'
-                          }`}
-                        >
+                      <Segments label="注册方式" value={inviteJoinMethod} onChange={next => { setInviteJoinMethod(next); setError(''); }} className="grid w-full grid-cols-2 gap-1.5">
+                        <ToggleButton id="passkey" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
                           <Fingerprint className="size-3.5 m-0 text-accent" />
                           面容/指纹免密
-                        </Button>
-                        <Button variant="ghost"
-                          type="button"
-                          onPress={() => {
-                            setInviteJoinMethod('password');
-                            setError('');
-                          }}
-                          className={`w-full min-w-0 h-auto min-h-8 px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                            inviteJoinMethod === 'password'
-                              ? 'tripmap-seg-active'
-                              : 'text-[#5f6672] hover:text-[#16181d]'
-                          }`}
-                        >
+                        </ToggleButton>
+                        <ToggleButton id="password" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
                           <KeyRound className="size-3.5 m-0 text-[#5f6672]" />
                           设置密码加入
-                        </Button>
-                      </div>
+                        </ToggleButton>
+                      </Segments>
                     )}
 
                     <form onSubmit={handleAcceptInviteSubmit} className="space-y-3">
@@ -950,7 +906,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                         className="w-full text-sm flex gap-2"
                       >
                         {submitting || passkeyBusy ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Spinner aria-label="加载中" className="w-4 h-4" />
                         ) : inviteJoinMethod === 'passkey' ? (
                           <Fingerprint className="w-4 h-4" />
                         ) : (
@@ -1118,7 +1074,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 className="w-full text-sm flex gap-2"
               >
                 {submitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-4 h-4" />
                 ) : (
                   <ShieldCheck className="w-4 h-4" />
                 )}
@@ -1151,7 +1107,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     className="w-full text-sm flex gap-2"
                   >
                     {passkeyBusy ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Spinner aria-label="加载中" className="w-4 h-4" />
                     ) : (
                       <Fingerprint className="w-4 h-4" />
                     )}
@@ -1239,7 +1195,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
 
               <Button variant={caps.supported ? 'secondary' : 'primary'} type="submit" isDisabled={submitting} fullWidth>
                 {submitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-4 h-4" />
                 ) : (
                   <Lock className="w-4 h-4" />
                 )}

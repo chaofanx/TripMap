@@ -1,4 +1,5 @@
-import { Button } from '@heroui/react';
+import { Button, ToggleButton } from '@heroui/react';
+import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { useState } from 'react';
@@ -86,18 +87,21 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
       {selected && (
         <div className="grid gap-4 md:grid-cols-[2fr_3fr]">
           <div className="space-y-3">
-            {options.map((option, i) => (
-              <Button variant="ghost" size="sm" type="button" key={option.label} aria-pressed={index === i}
-                onPress={() => { setIndex(i); setOriginal(false); }}
-                className="block w-full text-left bg-surface-secondary p-3 aria-pressed:bg-accent/10 aria-pressed:text-accent-soft-foreground min-w-0">
-                <strong>{option.label}</strong>
-                <span className="block mt-1 text-xs leading-5">
-                  {place ? <>通勤 {signed(option.delta)} · 停留 {signed(place.visitMinutes)} · 共 {signed(option.delta + place.visitMinutes)}</>
-                    : <>原路线 · {order(source)}<br />建议 · {order(option.day)}</>}
-                  {option.estimated && '（估算）'}
-                </span>
-              </Button>
-            ))}
+            <ChoiceGroup label="路线方案" value={String(index)} orientation="vertical" className="flex w-full gap-3"
+              onChange={key => { setIndex(Number(key)); setOriginal(false); }}>
+              {options.map((option, i) => (
+                <ToggleButton variant="ghost" key={option.label} id={String(i)}
+                  onPress={() => setOriginal(false)}
+                  className="block h-auto w-full whitespace-normal text-left bg-surface-secondary p-3 aria-pressed:bg-accent/10 aria-pressed:text-accent-soft-foreground min-w-0">
+                  <strong>{option.label}</strong>
+                  <span className="block mt-1 text-xs leading-5">
+                    {place ? <>通勤 {signed(option.delta)} · 停留 {signed(place.visitMinutes)} · 共 {signed(option.delta + place.visitMinutes)}</>
+                      : <>原路线 · {order(source)}<br />建议 · {order(option.day)}</>}
+                    {option.estimated && '（估算）'}
+                  </span>
+                </ToggleButton>
+              ))}
+            </ChoiceGroup>
             <p className="whitespace-pre-line text-xs text-amber-800 empty:hidden">
               {scheduleWarnings(selected.day, places).join('\n')}
             </p>

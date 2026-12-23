@@ -1,11 +1,10 @@
-import { Button, Checkbox, Surface, toast } from '@heroui/react';
+import { Button, Checkbox, Input, Spinner, Surface, toast } from '@heroui/react';
 import { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
   ExternalLink,
   Globe,
-  Loader2,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -114,7 +113,7 @@ export function TripSharePanel({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16 text-[#5f6672] gap-2 text-sm">
-        <Loader2 className="w-4 h-4 animate-spin text-accent" />
+        <Spinner aria-label="加载中" className="w-4 h-4 text-accent" />
         正在读取公开分享状态...
       </div>
     );
@@ -187,7 +186,7 @@ export function TripSharePanel({
                 公开访问链接
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                <input
+                <Input
                   id="tripmap-public-share-url"
                   type="text"
                   readOnly
@@ -273,7 +272,7 @@ export function TripSharePanel({
                     className="text-xs flex items-center gap-1.5"
                   >
                     {saving ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                     ) : (
                       <RefreshCw className="w-3.5 h-3.5" />
                     )}
@@ -352,7 +351,7 @@ export function TripSharePanel({
                 className="text-xs flex items-center gap-1.5"
               >
                 {saving ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                 ) : (
                   <Globe className="w-3.5 h-3.5" />
                 )}

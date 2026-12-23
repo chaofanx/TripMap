@@ -1,5 +1,5 @@
+import { Button, Chip, Popover, Surface, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { MapDayFilter } from './DayTabs';
-import { Button, Surface } from '@heroui/react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -116,11 +116,25 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     return counts;
   }, [trip.places]);
 
-  const toggleCategoryFilter = (cat: PlaceCategory) => {
-    setActiveCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
+  const categoryFilters = (
+    <ToggleButtonGroup isDetached selectionMode="multiple" aria-label="地点类别"
+      selectedKeys={activeCategories}
+      onSelectionChange={keys => setActiveCategories(Array.from(keys) as PlaceCategory[])}
+      className={mobileLayout ? 'gap-1 shrink-0' : 'flex flex-wrap justify-start gap-1.5'}>
+      {MAP_FILTER_CATEGORIES.map(cat => (
+        <ToggleButton key={cat} id={cat} variant="ghost"
+          className={`h-7 gap-1 rounded-full bg-surface-secondary font-medium text-[#363b45] hover:bg-surface-tertiary data-[selected=true]:bg-[#16181d] data-[selected=true]:text-white ${
+            mobileLayout ? 'px-2 text-[11px] font-semibold' : 'px-2.5 text-xs'
+          }`}>
+          <CategoryIcon category={cat} className="size-3 shrink-0" />
+          <span>{CATEGORY_META[cat].shortLabel}</span>
+          {(!mobileLayout || categoryCounts[cat] > 0) && (
+            <span className="text-[10px] opacity-75 tabular-nums">{categoryCounts[cat]}</span>
+          )}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
 
   const placeById = useMemo(
     () => Object.fromEntries(trip.places.map((p) => [p.id, p])),
@@ -741,29 +755,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               >
                 全部类
               </Button>
-              {MAP_FILTER_CATEGORIES.map((cat) => {
-                const active = activeCategories.includes(cat);
-                const meta = CATEGORY_META[cat];
-                const count = categoryCounts[cat];
-                return (
-                  <Button variant="ghost" size="sm"
-                    key={cat}
-                    type="button"
-                    onPress={() => toggleCategoryFilter(cat)}
-                    className={`h-7 inline-flex items-center gap-1 px-2 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
-                      active
-                        ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
-                        : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
-                    }`}
-                  >
-                    <CategoryIcon category={cat} className="w-3 h-3" />
-                    <span>{meta.shortLabel}</span>
-                    {count > 0 && (
-                      <span className="text-[10px] opacity-75">{count}</span>
-                    )}
-                  </Button>
-                );
-              })}
+              {categoryFilters}
             </Surface>
           </div>
 
@@ -777,9 +769,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             >
               <LocateFixed className="w-4 h-4" />
             </Button>
-            <Button variant="ghost" isIconOnly size="sm"
-              type="button"
-              onPress={() => setSatelliteMode(!satelliteMode)}
+            <ToggleButton variant="ghost" isIconOnly size="sm" isSelected={satelliteMode}
+              onChange={setSatelliteMode}
               aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 satelliteMode
@@ -788,10 +779,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               }`}
             >
               <Layers className="w-4 h-4" />
-            </Button>
-            <Button variant="ghost" isIconOnly size="sm"
-              type="button"
-              onPress={() => setHideCandidates(!hideCandidates)}
+            </ToggleButton>
+            <ToggleButton variant="ghost" isIconOnly size="sm" isSelected={hideCandidates}
+              onChange={setHideCandidates}
               aria-label={hideCandidates ? '显示备选点' : '隐藏备选点'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 hideCandidates
@@ -804,7 +794,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               ) : (
                 <Eye className="w-4 h-4" />
               )}
-            </Button>
+            </ToggleButton>
           </div>
         </>
       ) : (
@@ -824,133 +814,102 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 </>
               )}
 
-              <button
-                type="button"
-                onClick={() => setShowFilterMenu((v) => !v)}
-                aria-expanded={showFilterMenu}
-                aria-label="筛选地图图层与地点类别"
-                className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 ${
-                  showFilterMenu || activeCategories.length > 0 || satelliteMode || hideCandidates || pickMode
-                    ? 'bg-[#16181d] text-white'
-                    : 'text-[#5f6672] hover:bg-surface-secondary hover:text-[#16181d]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>筛选</span>
-                {activeCategories.length > 0 && (
-                  <span className="text-[10px] opacity-80 tabular-nums">
-                    {activeCategories.length}
-                  </span>
-                )}
-              </button>
-            </div>
+              <Popover isOpen={showFilterMenu} onOpenChange={setShowFilterMenu}>
+                <Button variant="ghost" size="sm"
+                  type="button"
+                  aria-label="筛选地图图层与地点类别"
+                  className={`h-auto flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 ${
+                    showFilterMenu || activeCategories.length > 0 || satelliteMode || hideCandidates || pickMode
+                      ? 'bg-[#16181d] text-white'
+                      : 'text-[#5f6672] hover:bg-surface-secondary hover:text-[#16181d]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>筛选</span>
+                  {activeCategories.length > 0 && (
+                    <span className="text-[10px] opacity-80 tabular-nums">
+                      {activeCategories.length}
+                    </span>
+                  )}
+                </Button>
+                <Popover.Content placement="bottom end" offset={10} className="z-[2400] rounded-2xl">
+                  <Popover.Dialog aria-label="筛选地图图层与地点类别" className="w-[264px] p-3 space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6672]">
+                        <span>地点类别</span>
+                        {activeCategories.length > 0 && (
+                          <Button variant="ghost"
+                            type="button"
+                            onPress={() => setActiveCategories([])}
+                            className="h-auto px-0 text-[length:inherit] [font-weight:inherit] text-[#1a6dff] hover:underline cursor-pointer"
+                          >
+                            清空
+                          </Button>
+                        )}
+                      </div>
+                      {categoryFilters}
+                    </div>
 
-            {showFilterMenu && (
-              <div className="tripmap-map-float pointer-events-auto w-[264px] rounded-2xl p-3 space-y-3">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6672]">
-                    <span>地点类别</span>
-                    {activeCategories.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveCategories([])}
-                        className="text-[#1a6dff] hover:underline cursor-pointer"
+                    <div className="pt-2.5 border-t border-[#eceef2] grid grid-cols-2 gap-1.5">
+                      <ToggleButton variant="ghost" isSelected={satelliteMode}
+                        onChange={setSatelliteMode}
+                        className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          satelliteMode
+                            ? 'bg-[#16181d] text-white'
+                            : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
+                        }`}
                       >
-                        清空
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {MAP_FILTER_CATEGORIES.map((cat) => {
-                      const active = activeCategories.includes(cat);
-                      const meta = CATEGORY_META[cat];
-                      const count = categoryCounts[cat];
-                      return (
-                        <button
-                          key={cat}
+                        <Layers className="w-3.5 h-3.5" />
+                        {satelliteMode ? '街道图' : '卫星图'}
+                      </ToggleButton>
+                      <ToggleButton variant="ghost" isSelected={hideCandidates}
+                        onChange={setHideCandidates}
+                        className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                          hideCandidates
+                            ? 'bg-[#16181d] text-white'
+                            : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
+                        }`}
+                      >
+                        {hideCandidates ? (
+                          <Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                        {hideCandidates ? '显示备选' : '隐藏备选'}
+                      </ToggleButton>
+                      {onTogglePickMode && (
+                        <Button variant="ghost"
                           type="button"
-                          onClick={() => toggleCategoryFilter(cat)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
-                            active
-                              ? 'bg-[#16181d] text-white'
+                          onPress={() => {
+                            onTogglePickMode();
+                            setShowFilterMenu(false);
+                          }}
+                          className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                            pickMode
+                              ? 'bg-accent/10 text-accent-soft-foreground'
                               : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                           }`}
                         >
-                          <CategoryIcon category={cat} className="w-3 h-3 shrink-0" />
-                          <span>{meta.shortLabel}</span>
-                          <span
-                            className={`text-[10px] tabular-nums ${
-                              active ? 'text-white/80' : 'text-[#9aa1ad]'
-                            }`}
-                          >
-                            {count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="pt-2.5 border-t border-[#eceef2] grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSatelliteMode(!satelliteMode)}
-                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      satelliteMode
-                        ? 'bg-[#16181d] text-white'
-                        : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
-                    }`}
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    {satelliteMode ? '街道图' : '卫星图'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHideCandidates(!hideCandidates)}
-                    className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      hideCandidates
-                        ? 'bg-[#16181d] text-white'
-                        : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
-                    }`}
-                  >
-                    {hideCandidates ? (
-                      <Eye className="w-3.5 h-3.5" />
-                    ) : (
-                      <EyeOff className="w-3.5 h-3.5" />
-                    )}
-                    {hideCandidates ? '显示备选' : '隐藏备选'}
-                  </button>
-                  {onTogglePickMode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onTogglePickMode();
-                        setShowFilterMenu(false);
-                      }}
-                      className={`h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        pickMode
-                          ? 'bg-accent/10 text-accent-soft-foreground'
-                          : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
-                      }`}
-                    >
-                      <MapPinPlus className="w-3.5 h-3.5" />
-                      {pickMode ? '退出标点' : '地图标点'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleFitAll();
-                      setShowFilterMenu(false);
-                    }}
-                    className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary transition cursor-pointer"
-                  >
-                    <LocateFixed className="w-3.5 h-3.5" />
-                    看全图
-                  </button>
-                </div>
-              </div>
-            )}
+                          <MapPinPlus className="w-3.5 h-3.5" />
+                          {pickMode ? '退出标点' : '地图标点'}
+                        </Button>
+                      )}
+                      <Button variant="ghost"
+                        type="button"
+                        onPress={() => {
+                          handleFitAll();
+                          setShowFilterMenu(false);
+                        }}
+                        className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary transition cursor-pointer"
+                      >
+                        <LocateFixed className="w-3.5 h-3.5" />
+                        看全图
+                      </Button>
+                    </div>
+                  </Popover.Dialog>
+                </Popover.Content>
+              </Popover>
+            </div>
           </div>
 
           {/* Desktop Bottom-Right Pure White Zoom Control + Locate */}
@@ -961,44 +920,43 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             }}
           >
             {pickMode && onTogglePickMode && (
-              <button
+              <Button variant="ghost"
                 type="button"
-                onClick={onTogglePickMode}
-                className="tm-glass px-3.5 py-2 rounded-full text-xs font-semibold text-[#16181d] flex items-center gap-1.5 cursor-pointer"
+                onPress={onTogglePickMode}
+                className="h-auto tm-glass px-3.5 py-2 rounded-full text-xs font-semibold text-[#16181d] flex items-center gap-1.5 cursor-pointer"
               >
                 <MapPinPlus className="w-3.5 h-3.5 text-accent" />
                 点击落点 · 退出
-              </button>
+              </Button>
             )}
 
-            <button
+            <Button variant="ghost" isIconOnly
               type="button"
-              onClick={handleFitAll}
+              onPress={handleFitAll}
               aria-label="看全图"
-              title="看全图"
-              className="tm-glass w-10 h-10 rounded-xl text-[#16181d] hover:bg-white flex items-center justify-center transition cursor-pointer"
+              className="px-0 text-[length:inherit] [font-weight:inherit] tm-glass w-10 h-10 rounded-xl text-[#16181d] hover:bg-white flex items-center justify-center transition cursor-pointer"
             >
               <LocateFixed className="w-4 h-4" />
-            </button>
+            </Button>
 
             <div className="tm-glass rounded-xl overflow-hidden flex flex-col">
-              <button
+              <Button variant="ghost" isIconOnly
                 type="button"
-                onClick={() => mapRef.current?.zoomIn()}
+                onPress={() => mapRef.current?.zoomIn()}
                 aria-label="放大地图"
-                className="w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-white transition cursor-pointer"
+                className="px-0 text-[length:inherit] [font-weight:inherit] rounded-none w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-white transition cursor-pointer"
               >
                 <Plus className="w-[18px] h-[18px]" />
-              </button>
+              </Button>
               <div className="h-px bg-[#eceef2]" />
-              <button
+              <Button variant="ghost" isIconOnly
                 type="button"
-                onClick={() => mapRef.current?.zoomOut()}
+                onPress={() => mapRef.current?.zoomOut()}
                 aria-label="缩小地图"
-                className="w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-white transition cursor-pointer"
+                className="px-0 text-[length:inherit] [font-weight:inherit] rounded-none w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-white transition cursor-pointer"
               >
                 <Minus className="w-[18px] h-[18px]" />
-              </button>
+              </Button>
             </div>
           </div>
         </>
@@ -1165,9 +1123,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     <FileText className="w-3.5 h-3.5" />
                     攻略详情
                     {selectedPlace.images.length > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground">
-                        {selectedPlace.images.length}图
-                      </span>
+                      <Chip size="sm" className="h-auto leading-normal text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground">{selectedPlace.images.length}图</Chip>
                     )}
                   </Button>
                 )}

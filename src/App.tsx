@@ -1,4 +1,6 @@
-import { Button, Dropdown, Surface, toast } from '@heroui/react';
+import { Button, Dropdown, Spinner, Surface, ToggleButton, toast } from '@heroui/react';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import { useBeijingDate } from './hooks/useBeijingDate';
 import { useAuth } from './hooks/useAuth';
 import { CityCover } from './components/ui/CityCover';
@@ -18,7 +20,6 @@ import {
   Compass,
   FolderPlus,
   ListChecks,
-  Loader2,
   PanelLeftOpen,
   PlaneTakeoff,
   RefreshCw,
@@ -178,7 +179,7 @@ const PublicSharePage = lazy(() =>
 
 const lazyFallback = (
   <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#5f6672] gap-2">
-    <Loader2 className="w-5 h-5 animate-spin text-accent" />
+    <Spinner aria-label="加载中" className="w-5 h-5 text-accent" />
     <span className="text-sm font-semibold">正在加载…</span>
   </div>
 );
@@ -1512,7 +1513,7 @@ export function App() {
   if (authChecking) {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#5f6672] gap-2">
-        <Loader2 className="w-5 h-5 animate-spin text-accent" />
+        <Spinner aria-label="加载中" className="w-5 h-5 text-accent" />
         <span className="text-sm font-semibold">正在检查登录状态...</span>
       </div>
     );
@@ -1586,7 +1587,7 @@ export function App() {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#363b45]">
         <Surface className="shadow-surface px-5 py-3 rounded-2xl flex items-center gap-2.5">
-          <Loader2 className="w-5 h-5 animate-spin text-accent" />
+          <Spinner aria-label="加载中" className="w-5 h-5 text-accent" />
           <span className="text-sm font-semibold">正在加载 TripMap 行程...</span>
         </Surface>
       </div>
@@ -2325,25 +2326,12 @@ export function App() {
           </div>
 
           {/* Center: 5 Vertical Module Tabs (Fusion Segmented Track) */}
-          <nav
-            aria-label="行程功能视图切换"
-            className="tripmap-seg-track flex items-center gap-0.5 overflow-x-auto no-scrollbar"
-          >
+          <Segments label="行程功能视图切换" value={workspaceTab} onChange={setWorkspaceTab}
+            className="flex gap-0.5 overflow-x-auto no-scrollbar">
             {workspaceTabs.map((tab) => {
               const active = workspaceTab === tab.id;
               return (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  key={tab.id}
-                  type="button"
-                  onPress={() => setWorkspaceTab(tab.id)}
-                  className={`h-8 px-3.5 rounded-[9px] text-[13px] flex items-center gap-1.5 transition shrink-0 cursor-pointer ${
-                    active
-                      ? 'tripmap-seg-active'
-                      : 'text-[#5f6672] font-medium hover:text-[#16181d]'
-                  }`}
-                >
+                <ToggleButton key={tab.id} id={tab.id} className="h-8 px-3.5 text-[13px] shrink-0">
                   <span className={active ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}>
                     {tab.icon}
                   </span>
@@ -2359,10 +2347,10 @@ export function App() {
                       {tab.badge}
                     </span>
                   )}
-                </Button>
+                </ToggleButton>
               );
             })}
-          </nav>
+          </Segments>
 
           {/* Right: Clean 3-item Action Group (AI Pill + Share Dark Pill + Avatar) */}
           <div className="flex items-center gap-2 shrink-0">
@@ -2420,19 +2408,7 @@ export function App() {
                 aria-label={`${currentUser.displayName} (@${currentUser.username}) · 账号与邀请管理`}
                 className="w-[34px] h-[34px] p-0 rounded-full min-w-0 shrink-0"
               >
-                {currentUser.avatarUrl ? (
-                  <img
-                    src={currentUser.avatarUrl}
-                    alt={currentUser.displayName}
-                    className="w-[34px] h-[34px] rounded-full object-cover border border-black/10"
-                  />
-                ) : (
-                  <span
-                    className="w-[34px] h-[34px] rounded-full bg-[#16181d] text-white text-[13px] font-semibold flex items-center justify-center"
-                  >
-                    {currentUser.displayName.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <PersonAvatar name={currentUser.displayName} src={currentUser.avatarUrl} color="#16181d" className="size-[34px] rounded-full text-[13px]" />
               </Button>
             )}
           </div>
@@ -2656,7 +2632,7 @@ export function App() {
           <Suspense
             fallback={
               <div className="h-64 flex items-center justify-center text-[#5f6672] gap-2 text-sm">
-                <Loader2 className="w-4 h-4 animate-spin text-accent" />
+                <Spinner aria-label="加载中" className="w-4 h-4 text-accent" />
                 正在加载视图…
               </div>
             }

@@ -1,16 +1,16 @@
+import { Button, Input, Surface, ToggleButton, ToggleButtonGroup } from '@heroui/react';
+import { TripDateField, TripTimeField } from '@/components/ui/ScheduleFields';
+import { ChoiceGroup, Segments } from '@/components/ui/ChoiceGroup';
 import { CurrencySelect } from './CurrencySelect';
 import { loadRates } from '@/services/expenseService';
 import { unit, type Currency, type Exchange, type Rates } from '@/types/currency';
 import { converted, exchangeRate } from '@/utils/ledger';
-import { Button, Input, Surface } from '@heroui/react';
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import type React from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   ScanLine,
-  CalendarDays,
-  Clock,
   MapPin,
   StickyNote,
   Trash2,
@@ -41,7 +41,6 @@ import { splitAmountByShares, splitAmountEqually, toCents } from '@/utils/expens
 import { parseExpenseReceipt } from '../services/llmService';
 import { compressImageForLlm } from '../utils/imageCompress';
 
-const chipActive = 'border-transparent bg-[#16181d] text-white hover:bg-[#16181d]/90';
 
 interface SplitDraft {
   payer?: string;
@@ -147,54 +146,53 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
       <h2 className="font-semibold">付款人与分摊</h2>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[#5f6672]">付款人</span>
-        {legacy && (
-          <Button type="button" aria-pressed={!paidBy} variant="secondary" size="sm"
-            className={!paidBy ? chipActive : undefined}
-            onPress={() => onChange({ payer: '' })}>不指定</Button>
-        )}
-        {members.map(({ id, name, color, userId }) => (
-          <Button key={id} type="button" aria-pressed={paidBy === id}
-            variant="secondary" size="sm" className={paidBy === id ? chipActive : undefined}
-            onPress={() => onChange({ payer: id })}>
-            <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
-            <span className="max-w-28 truncate">{name}</span>
-            {currentUserId && userId === currentUserId && (
-              <span className="text-[10px] opacity-80">我</span>
-            )}
-          </Button>
-        ))}
+        <ChoiceGroup label="付款人" value={`:${paidBy}`} onChange={key => onChange({ payer: key.slice(1) })}
+          className="tm-choices tm-choices-dark">
+          {legacy && <ToggleButton id=":">不指定</ToggleButton>}
+          {members.map(({ id, name, color, userId }) => (
+            <ToggleButton key={id} id={`:${id}`}>
+              <span className="size-2 rounded-full" style={{ backgroundColor: color }} />
+              <span className="max-w-28 truncate">{name}</span>
+              {currentUserId && userId === currentUserId && <span className="text-[10px] opacity-80">我</span>}
+            </ToggleButton>
+          ))}
+        </ChoiceGroup>
       </div>
       {!paidBy ? (
         <p className="text-[11px] text-[#5f6672]">未指定付款人的账单不计入智能分账。</p>
       ) : (
         <>
-          <fieldset className="tripmap-seg-track grid grid-cols-2 min-[420px]:grid-cols-4 gap-0.5 text-[11px]">
-            <legend className="sr-only">分摊方式</legend>
-            {(Object.keys(SPLIT_MODE_LABELS) as ExpenseSplitMode[]).map((value) => (
-              <Button type="button" key={value} aria-pressed={mode === value}
-                variant="ghost" size="sm"
-                className={`h-7 w-full min-w-0 rounded-[9px] px-2 text-[11px] ${mode === value ? 'tripmap-seg-active' : 'font-medium text-[#5f6672] hover:text-[#16181d]'}`}
-                onPress={() => onChange({ mode: value })}>
+          <Segments label="分摊方式" value={mode} onChange={value => onChange({ mode: value })}
+            className="grid w-full grid-cols-2 min-[420px]:grid-cols-4 gap-0.5">
+            {(Object.keys(SPLIT_MODE_LABELS) as ExpenseSplitMode[]).map(value => (
+              <ToggleButton key={value} id={value} className="w-full px-2 text-[11px]">
                 {SPLIT_MODE_LABELS[value]}
-              </Button>
+              </ToggleButton>
             ))}
-          </fieldset>
+          </Segments>
           {mode === 'equal' || mode === 'personal' ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[#5f6672]">{mode === 'equal' ? '参与人' : '受益人'}</span>
-              {members.map(({ id, name }) => {
-                const selected = mode === 'equal' ? participants.includes(id) : beneficiary === id;
-                return (
-                  <Button type="button" key={id} aria-pressed={selected} variant="secondary" size="sm"
-                    className={selected ? chipActive : undefined}
-                    onPress={() => onChange(mode === 'personal'
-                      ? { beneficiary: id === paidBy ? undefined : id }
-                      : { participants: selected ? participants.filter((p) => p !== id) : [...participants, id] })}>
+              <ToggleButtonGroup isDetached className="tm-choices tm-choices-dark"
+                aria-label={mode === 'equal' ? '参与人' : '受益人'}
+                selectionMode={mode === 'equal' ? 'multiple' : 'single'}
+                disallowEmptySelection={mode === 'personal'}
+                selectedKeys={mode === 'equal' ? participants : [beneficiary]}
+                onSelectionChange={keys => {
+                  const ids = Array.from(keys, String);
+                  onChange(mode === 'personal'
+                    ? { beneficiary: ids[0] === paidBy ? undefined : ids[0] }
+                    : { participants: ids });
+                }}>
+                {members.map(({ id, name }) => (
+                  <ToggleButton key={id} id={id}>
                     <span className="max-w-28 truncate">{name}</span>
-                    {selected && <span className="tabular-nums">{prefix}{preview.get(id)?.toFixed(2)}</span>}
-                  </Button>
-                );
-              })}
+                    {(mode === 'equal' ? participants.includes(id) : beneficiary === id) && (
+                      <span className="tabular-nums">{prefix}{preview.get(id)?.toFixed(2)}</span>
+                    )}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -709,20 +707,15 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 <span className="block text-xs font-semibold text-[#363b45]">
                   消费分类
                 </span>
-                <div className="grid grid-cols-4 gap-2">
+                <ChoiceGroup label="消费分类" value={category} className="grid w-full grid-cols-4 gap-2"
+                  onChange={next => {
+                    setCategory(next);
+                    if (next !== 'other') setCustomIcon('');
+                  }}>
                   {EXPENSE_CATEGORIES.map((cat) => {
                     const selected = category === cat.id;
                     return (
-                      <Button variant="ghost" size="sm"
-                        key={cat.id}
-                        aria-pressed={selected}
-                        type="button"
-                        onPress={() => {
-                          setCategory(cat.id);
-                          if (cat.id !== 'other') {
-                            setCustomIcon('');
-                          }
-                        }}
+                      <ToggleButton key={cat.id} id={cat.id} variant="ghost"
                         className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                           selected
                             ? ''
@@ -758,10 +751,10 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                           />
                         </span>
                         <span>{cat.label}</span>
-                      </Button>
+                      </ToggleButton>
                     );
                   })}
-                </div>
+                </ChoiceGroup>
               </div>
 
               {/* Custom Emoji Picker for 'other' category */}
@@ -816,55 +809,17 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 <span className="block text-xs font-semibold text-[#363b45]">
                   日期与时间
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    type="button"
-                    onPress={() => handleDateChange(todayStr)}
-                    variant="secondary" size="sm" className={`text-xs ${date === todayStr ? chipActive : ''}`}
-                  >
-                    今天
-                  </Button>
-                  <Button
-                    type="button"
-                    onPress={() => handleDateChange(yesterdayStr)}
-                    variant="secondary" size="sm" className={`text-xs ${date === yesterdayStr ? chipActive : ''}`}
-                  >
-                    昨天
-                  </Button>
-                  {firstTripDate &&
-                    firstTripDate !== todayStr &&
-                    firstTripDate !== yesterdayStr && (
-                      <Button
-                        type="button"
-                        onPress={() => handleDateChange(firstTripDate)}
-                        variant="secondary" size="sm" className={`text-xs ${date === firstTripDate ? chipActive : ''}`}
-                      >
-                        出发日 ({firstTripDate.slice(5)})
-                      </Button>
-                    )}
-                </div>
+                <ChoiceGroup label="快捷日期" value={date} onChange={handleDateChange} className="tm-choices tm-choices-dark">
+                  <ToggleButton id={todayStr}>今天</ToggleButton>
+                  <ToggleButton id={yesterdayStr}>昨天</ToggleButton>
+                  {firstTripDate && firstTripDate !== todayStr && firstTripDate !== yesterdayStr && (
+                    <ToggleButton id={firstTripDate}>出发日 ({firstTripDate.slice(5)})</ToggleButton>
+                  )}
+                </ChoiceGroup>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <label htmlFor={`${titleId}-date`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-[#363b45]">
-                    <CalendarDays className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
-                    <Input
-                      id={`${titleId}-date`} aria-label="支出日期"
-                      type="date"
-                      value={date}
-                      onChange={(e) => handleDateChange(e.target.value)}
-                      className="w-full min-w-0 text-xs font-medium"
-                    />
-                  </label>
-                  <label htmlFor={`${titleId}-time`} className="min-w-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-field shadow-field text-xs text-[#363b45]">
-                    <Clock className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0" />
-                    <Input
-                      id={`${titleId}-time`} aria-label="支出时间"
-                      type="time"
-                      value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                      className="w-full min-w-0 text-xs font-medium"
-                    />
-                  </label>
+                  <TripDateField label="支出日期" value={date} onChange={handleDateChange} className="w-full" />
+                  <TripTimeField label="支出时间" value={time} onChange={setTime} className="w-full text-xs font-medium" />
                 </div>
               </div>
 

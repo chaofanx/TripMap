@@ -1,4 +1,6 @@
-import { Button, Input } from '@heroui/react';
+import { Button, Input, NumberField, ToggleButton, ToggleButtonGroup } from '@heroui/react';
+import { TripDateField } from '@/components/ui/ScheduleFields';
+import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
 import { useState } from 'react';
@@ -57,17 +59,12 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     }
   };
 
-  const handleToggleHotCity = (name: string) => {
-    if (cities.includes(name)) {
-      const next = cities.filter((c) => c !== name);
-      syncCities(next);
-      return;
-    }
-    if (cities.length >= 5) {
+  const handleHotCities = (next: string[]) => {
+    if (next.length > 5) {
       setLimitHint('最多支持同时选择 5 个目的地城市（可先点 × 移除一个再选）');
       return;
     }
-    syncCities([...cities, name]);
+    syncCities(next);
   };
 
   const handleAddCustomCity = () => {
@@ -269,19 +266,9 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 className="w-36 px-2.5 text-xs font-semibold"
               />
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {POPULAR_DEPARTURE_CITIES.map((c) => (
-                <Button variant={departureCity === c ? 'primary' : 'secondary'} size="sm"
-                  aria-pressed={departureCity === c}
-                  key={c}
-                  type="button"
-                  onPress={() => setDepartureCity(c)}
-                  className="min-w-0 px-2.5 text-xs"
-                >
-                  {c}
-                </Button>
-              ))}
-            </div>
+            <ChoiceGroup label="热门出发城市" value={departureCity} onChange={setDepartureCity} className="tm-choices">
+              {POPULAR_DEPARTURE_CITIES.map(city => <ToggleButton key={city} id={city}>{city}</ToggleButton>)}
+            </ChoiceGroup>
           </div>
 
           {/* 1-5 Destination Cities Picker */}
@@ -388,24 +375,18 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               <div className="text-[11px] text-[#9aa1ad] mb-1.5">
                 点击点亮/取消热门城市（可多选 1～5 个）：
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {CHINA_HOT_CITIES.map((c) => {
-                  const selectedIdx = cities.indexOf(c.name);
-                  const isSelected = selectedIdx !== -1;
+              <ToggleButtonGroup isDetached selectionMode="multiple" aria-label="热门目的地城市"
+                selectedKeys={cities} onSelectionChange={keys => handleHotCities(Array.from(keys, String))}
+                className="tm-choices">
+                {CHINA_HOT_CITIES.map(({ name }) => {
+                  const index = cities.indexOf(name);
                   return (
-                    <Button variant={isSelected ? 'primary' : 'secondary'} size="sm"
-                      aria-pressed={isSelected}
-                      key={c.name}
-                      type="button"
-                      onPress={() => handleToggleHotCity(c.name)}
-                      className="min-w-0 px-2.5 text-xs"
-                    >
-                      {isSelected ? `${selectedIdx + 1}. ` : ''}
-                      {c.name}
-                    </Button>
+                    <ToggleButton key={name} id={name}>
+                      {index >= 0 ? `${index + 1}. ` : ''}{name}
+                    </ToggleButton>
                   );
                 })}
-              </div>
+              </ToggleButtonGroup>
             </div>
           </div>
 
@@ -429,53 +410,34 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               <label className="block text-xs font-semibold text-[#363b45] mb-1 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5 text-[#9aa1ad]" /> 出发日期
               </label>
-              <Input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-2.5 text-xs"
-              />
+              <TripDateField label="出发日期" value={startDate} onChange={setStartDate} className="w-full" />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 计划天数
               </label>
-              <div className="flex items-center border border-[#dde1e8] rounded-xl overflow-hidden">
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => handleDaysChange(daysCount - 1)}
-                  className="px-3 py-1.5 bg-surface-secondary hover:bg-surface-tertiary text-sm font-semibold min-w-0"
-                >
-                  -
-                </Button>
-                <span className="flex-1 text-center text-sm font-semibold">
-                  {daysCount} 天
-                </span>
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => handleDaysChange(daysCount + 1)}
-                  className="px-3 py-1.5 bg-surface-secondary hover:bg-surface-tertiary text-sm font-semibold min-w-0"
-                >
-                  +
-                </Button>
-              </div>
+              <NumberField aria-label="计划天数" minValue={1} maxValue={12} step={1} value={daysCount}
+                onChange={n => handleDaysChange(Number.isFinite(n) ? n : 1)} className="w-full">
+                <NumberField.Group className="h-9 rounded-xl border-[#dde1e8]">
+                  <NumberField.DecrementButton className="bg-surface-secondary hover:bg-surface-tertiary" />
+                  <div className="flex min-w-0 items-center justify-center gap-1">
+                    <NumberField.Input className="w-6 min-w-0 px-0 text-right text-sm font-semibold" />
+                    <span aria-hidden="true" className="text-sm font-semibold">天</span>
+                  </div>
+                  <NumberField.IncrementButton className="bg-surface-secondary hover:bg-surface-tertiary" />
+                </NumberField.Group>
+              </NumberField>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#363b45] mb-1">
                 同行人数
               </label>
-              <Input
-                type="number"
-                min={1}
-                max={20}
-                value={travelers}
-                onChange={(e) =>
-                  setTravelers(Math.max(1, Number(e.target.value) || 1))
-                }
-                className="w-full px-3 text-sm"
-              />
+              <NumberField aria-label="同行人数" minValue={1} maxValue={20} value={travelers}
+                onChange={n => setTravelers(Number.isFinite(n) ? n : 1)} className="w-full">
+                <NumberField.Group><NumberField.Input className="w-full px-3 text-sm" /></NumberField.Group>
+              </NumberField>
             </div>
           </div>
         </div>

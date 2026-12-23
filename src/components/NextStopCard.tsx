@@ -1,4 +1,4 @@
-import { Button, Surface } from '@heroui/react';
+import { Button, Disclosure, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { useEffect, useState } from 'react';
 import { Navigation } from 'lucide-react';
@@ -83,15 +83,19 @@ function DayCard({ preview, trip, day, now, places, navigationUrl, onToggleStopA
         </>
       ) : <p>{day.stops.length ? '当天行程已完成' : '当天暂无正式安排'}</p>}
       {!preview && arrived.size > 0 && (
-        <details>
-          <summary className="cursor-pointer text-accent-soft-foreground">已到达 · 点击查看或取消</summary>
-          {day.stops.filter(s => arrived.has(s.id)).map(s => (
-            <div key={s.id} className="flex items-center justify-between gap-2">
-              <span className="truncate">{s.timeSlot} {places[s.placeId]?.name}</span>
-              <Button size="sm" variant="ghost" onPress={() => onToggleStopArrival(s.id, null)}>取消到达</Button>
-            </div>
-          ))}
-        </details>
+        <Disclosure>
+          <Disclosure.Trigger className="inline-flex items-center gap-1 cursor-pointer text-accent-soft-foreground">
+            <Disclosure.Indicator className="size-3" />已到达 · 点击查看或取消
+          </Disclosure.Trigger>
+          <Disclosure.Content>
+            {day.stops.filter(s => arrived.has(s.id)).map(s => (
+              <div key={s.id} className="flex items-center justify-between gap-2">
+                <span className="truncate">{s.timeSlot} {places[s.placeId]?.name}</span>
+                <Button size="sm" variant="ghost" onPress={() => onToggleStopArrival(s.id, null)}>取消到达</Button>
+              </div>
+            ))}
+          </Disclosure.Content>
+        </Disclosure>
       )}
       {!preview && stop && onOpenPlanB && (
         <div className="flex flex-wrap items-center gap-1 border-t border-[#eceef2] pt-2">

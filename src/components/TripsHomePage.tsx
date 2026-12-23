@@ -1,4 +1,7 @@
-import { Button, Input, Surface } from '@heroui/react';
+import { Button, Input, SearchField, Surface, ToggleButton } from '@heroui/react';
+import { PersonAvatar } from '@/components/ui/PersonAvatar';
+import { RatioMeter } from '@/components/ui/RatioMeter';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import { tripPhase } from '../utils/tripPhase';
 import type React from 'react';
 import { useMemo, useRef, useState } from 'react';
@@ -14,7 +17,6 @@ import {
   Pencil,
   PlaneTakeoff,
   Plus,
-  Search,
   Sparkles,
   TrainFront,
   Trash2,
@@ -273,19 +275,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                 aria-label={`${currentUser.displayName} (@${currentUser.username}) · 账号与通行密钥设置`}
                 className="pl-1 pr-2 sm:pr-2.5 h-9 rounded-full text-xs gap-1.5 min-w-0"
               >
-                {currentUser.avatarUrl ? (
-                  <img
-                    src={currentUser.avatarUrl}
-                    alt={currentUser.displayName}
-                    className="w-7 h-7 rounded-full object-cover border border-black/10"
-                  />
-                ) : (
-                  <span
-                    className="w-7 h-7 rounded-full bg-accent text-white text-xs font-semibold flex items-center justify-center shrink-0"
-                  >
-                    {currentUser.displayName.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <PersonAvatar name={currentUser.displayName} src={currentUser.avatarUrl} className="size-7 rounded-full text-xs" />
                 <span className="hidden md:inline max-w-[84px] truncate text-[#16181d] font-medium">
                   {currentUser.displayName}
                 </span>
@@ -490,18 +480,8 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               : Math.min(100, Math.round((d.stops.length / 5) * 100));
                           return (
                             <div key={d.id}>
-                              <div
-                                className="h-1.5 rounded-full overflow-hidden"
-                                style={{ backgroundColor: `${d.color}22` }}
-                              >
-                                <div
-                                  className="h-full rounded-full transition-all"
-                                  style={{
-                                    width: `${fillPct}%`,
-                                    backgroundColor: d.color,
-                                  }}
-                                />
-                              </div>
+                              <RatioMeter label={`第 ${d.dayNumber} 天`} valueText={`${d.stops.length} 站`}
+                                percent={fillPct} color={d.color} background={`${d.color}22`} />
                               <div className="text-[11px] text-[#5f6672] mt-1.5 font-medium tabular-nums truncate">
                                 D{d.dayNumber}{' '}
                                 <span className="text-[#9aa1ad]">{d.stops.length}站</span>
@@ -552,7 +532,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   {/* Segmented Phase Filter */}
-                  <div className="tripmap-seg-track inline-flex items-center gap-0.5 text-xs">
+                  <Segments label="行程阶段" value={phaseFilter} onChange={setPhaseFilter} className="gap-0.5">
                     {(
                       [
                         ['all', `全部 ${phaseCounts.all}`],
@@ -560,36 +540,19 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                         ['road', `行中 ${phaseCounts.road}`],
                         ['review', `已结束 ${phaseCounts.review}`],
                       ] as const
-                    ).map(([key, label]) => {
-                      const active = phaseFilter === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setPhaseFilter(key)}
-                          className={`px-3 py-1.5 rounded-[9px] transition cursor-pointer tabular-nums ${
-                            active
-                              ? 'tripmap-seg-active'
-                              : 'text-[#5f6672] hover:text-[#16181d]'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                    ).map(([key, label]) => (
+                      <ToggleButton key={key} id={key} className="tabular-nums">{label}</ToggleButton>
+                    ))}
+                  </Segments>
 
                   {/* Sleek Search Input */}
-                  <div className="relative w-full sm:w-56">
-                    <Search className="w-3.5 h-3.5 text-[#9aa1ad] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <Input
-                      type="text"
-                      value={searchText}
-                      onChange={(e) => setSearchText(e.target.value)}
-                      placeholder="筛选行程或城市..."
-                      className="w-full pl-8 pr-3 h-9 rounded-xl text-sm sm:text-xs bg-(--glass-bg-thick)"
-                    />
-                  </div>
+                  <SearchField aria-label="筛选行程或城市" value={searchText} onChange={setSearchText} className="w-full sm:w-56">
+                    <SearchField.Group className="h-9 rounded-xl bg-(--glass-bg-thick)">
+                      <SearchField.SearchIcon className="size-3.5" />
+                      <SearchField.Input placeholder="筛选行程或城市..." className="text-sm sm:text-xs" />
+                      <SearchField.ClearButton aria-label="清空筛选" />
+                    </SearchField.Group>
+                  </SearchField>
                 </div>
               </div>
 
@@ -697,13 +660,13 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           ) : (
                             <div className="flex items-start justify-between gap-2">
                               <h3 className="text-[17px] font-semibold tracking-tight text-[#16181d] leading-snug line-clamp-2 min-w-0">
-                                <button
+                                <Button variant="ghost"
                                   type="button"
-                                  onClick={() => onOpenTrip(trip.id)}
-                                  className="text-left cursor-pointer hover:text-[#1a6dff] transition-colors"
+                                  onPress={() => onOpenTrip(trip.id)}
+                                  className="h-auto px-0 text-[length:inherit] [font-weight:inherit] justify-start whitespace-normal text-left cursor-pointer hover:text-[#1a6dff] transition-colors"
                                 >
                                   {trip.name}
-                                </button>
+                                </Button>
                               </h3>
                               <Button
                                 variant="ghost"

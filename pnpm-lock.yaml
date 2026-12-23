@@ -32,6 +32,9 @@ importers:
       '@heroui/styles':
         specifier: 3.2.9
         version: 3.2.9(tailwindcss@4.3.5)
+      '@internationalized/date':
+        specifier: 3.12.4
+        version: 3.12.4
       '@prisma/adapter-pg':
         specifier: ^7.10.1
         version: 7.10.1

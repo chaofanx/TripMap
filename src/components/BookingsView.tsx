@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input, Surface, TextArea } from '@heroui/react';
+import { Button, Checkbox, Chip, Input, Surface, TextArea } from '@heroui/react';
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
@@ -787,9 +787,7 @@ export const BookingsView = ({
                   className="shadow-surface flex min-w-0 flex-col gap-3 rounded-3xl p-5 wrap-anywhere"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-soft-foreground">
-                      {categories[item.category]}
-                    </span>
+                    <Chip size="sm" className="h-auto leading-normal rounded-full bg-accent/10 px-2 py-1 text-xs text-accent-soft-foreground">{categories[item.category]}</Chip>
                     <h3 className="font-semibold">{item.title}</h3>
                     <Button variant="ghost" size="sm"
                       type="button"

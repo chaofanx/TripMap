@@ -1,4 +1,6 @@
-import { Button, Input } from '@heroui/react';
+import { Button, Input, Spinner, ToggleButton } from '@heroui/react';
+import { TripDateField, TripTimeField } from '@/components/ui/ScheduleFields';
+import { ChoiceGroup, Segments } from '@/components/ui/ChoiceGroup';
 import { Option, StationComboBox, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
@@ -9,7 +11,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ExternalLink,
-  Loader2,
   MapPin,
   PlaneLanding,
   PlaneTakeoff,
@@ -494,28 +495,14 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
         </h3>
 
         <div className="flex items-center gap-1">
-          <div
-            role="group"
-            aria-label={`${legLabel}交通方式`}
-            className="tripmap-seg-track inline-flex text-xs"
-          >
-            {(['flight', 'train'] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                aria-pressed={mode === kind}
-                onClick={() => handleSwitchMode(kind)}
-                className={`inline-flex h-7 items-center gap-1 rounded-[9px] px-2.5 transition cursor-pointer ${
-                  mode === kind
-                    ? 'tripmap-seg-active'
-                    : 'text-[#5f6672] hover:text-[#16181d]'
-                }`}
-              >
+          <Segments label={`${legLabel}交通方式`} value={mode} onChange={handleSwitchMode} className="gap-0">
+            {(['flight', 'train'] as const).map(kind => (
+              <ToggleButton key={kind} id={kind} className="px-2.5 gap-1">
                 <TransportIcon mode={kind} className="size-3.5" />
                 {kind === 'flight' ? '飞机' : '火车/高铁'}
-              </button>
+              </ToggleButton>
             ))}
-          </div>
+          </Segments>
           {flight && (
             <Button
               variant="ghost"
@@ -567,27 +554,27 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
           onPress={() => void handleLookup()}
           className="shrink-0"
         >
-          {lookingUp && <Loader2 className="size-4 animate-spin" />}
+          {lookingUp && <Spinner aria-label="加载中" className="size-4" />}
           识别
         </Button>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5f6672]">
         {!flight && (
-          <button
+          <Button variant="ghost"
             type="button"
-            onClick={() => updateField({})}
-            className="hover:text-[#16181d] hover:underline cursor-pointer"
+            onPress={() => updateField({})}
+            className="h-auto px-0 text-[length:inherit] [font-weight:inherit] hover:text-[#16181d] hover:underline cursor-pointer"
           >
             手动填写
-          </button>
+          </Button>
         )}
-        <button
+        <Button variant="ghost"
           type="button"
-          onClick={() => setQueryInput(samplePaste)}
-          className="hover:text-[#16181d] hover:underline cursor-pointer"
+          onPress={() => setQueryInput(samplePaste)}
+          className="h-auto px-0 text-[length:inherit] [font-weight:inherit] hover:text-[#16181d] hover:underline cursor-pointer"
         >
           填入示例短信
-        </button>
+        </Button>
       </div>
 
       {/* Lookup result: quiet on success, highlighted only when something needs attention */}
@@ -608,13 +595,13 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1 pl-5 font-medium">
               {!isTrain && feedback.needsKey && onOpenServiceConfig && (
-                <button
+                <Button variant="ghost"
                   type="button"
-                  onClick={onOpenServiceConfig}
-                  className="text-[#1a6dff] hover:underline cursor-pointer"
+                  onPress={onOpenServiceConfig}
+                  className="h-auto px-0 text-[length:inherit] [font-weight:inherit] text-[#1a6dff] hover:underline cursor-pointer"
                 >
                   前往服务配置
-                </button>
+                </Button>
               )}
               {flight?.flightNo && (
                 <a
@@ -685,16 +672,11 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
                 className="w-full"
               />
             </label>
-            <label className="block min-w-0">
+            <div className="block min-w-0">
               <span className={FIELD_LABEL}>{isTrain ? '乘车日期' : '飞行日期'}</span>
-              <Input
-                type="date"
-                variant="secondary"
-                value={flight.date}
-                onChange={(e) => updateField({ date: e.target.value })}
-                className="w-full"
-              />
-            </label>
+              <TripDateField label={isTrain ? '乘车日期' : '飞行日期'} value={flight.date}
+                onChange={date => updateField({ date })} className="w-full" />
+            </div>
             <label className="block min-w-0">
               <span className={FIELD_LABEL}>票价（每人）</span>
               <Input
@@ -717,14 +699,8 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] sm:gap-4">
             <div className="min-w-0 space-y-2">
               <span className={FIELD_LABEL}>{isTrain ? '发车' : '起飞'}</span>
-              <Input
-                type="time"
-                variant="secondary"
-                aria-label={isTrain ? '发车时间' : '起飞时间'}
-                value={flight.depTime}
-                onChange={(e) => updateField({ depTime: e.target.value })}
-                className="w-full text-xl font-semibold tabular-nums"
-              />
+              <TripTimeField label={isTrain ? '发车时间' : '起飞时间'} value={flight.depTime}
+                onChange={depTime => updateField({ depTime })} className="w-full text-xl font-semibold" />
               {depHubPicker}
               <Input
                 type="text"
@@ -769,14 +745,8 @@ const SingleFlightEditor: React.FC<SingleFlightEditorProps> = ({
 
             <div className="min-w-0 space-y-2">
               <span className={FIELD_LABEL}>{isTrain ? '到站' : '到达'}</span>
-              <Input
-                type="time"
-                variant="secondary"
-                aria-label={isTrain ? '到站时间' : '到达时间'}
-                value={flight.arrTime}
-                onChange={(e) => updateField({ arrTime: e.target.value })}
-                className="w-full text-xl font-semibold tabular-nums"
-              />
+              <TripTimeField label={isTrain ? '到站时间' : '到达时间'} value={flight.arrTime}
+                onChange={arrTime => updateField({ arrTime })} className="w-full text-xl font-semibold" />
               {arrHubPicker}
               {isTrain ? (
                 <TripSelect
@@ -942,23 +912,9 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
               className="w-40 text-sm font-semibold"
             />
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {POPULAR_DEPARTURE_CITIES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={depCity === c}
-                onClick={() => setDepCity(c)}
-                className={`h-7 rounded-full px-3 text-xs transition cursor-pointer ${
-                  depCity === c
-                    ? 'bg-[#16181d] font-semibold text-white'
-                    : 'bg-surface-tertiary text-[#363b45] hover:bg-slate-900/12'
-                }`}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup label="热门出发城市" value={depCity} onChange={setDepCity} className="tm-choices tm-choices-dark mt-3">
+            {POPULAR_DEPARTURE_CITIES.map(city => <ToggleButton key={city} id={city}>{city}</ToggleButton>)}
+          </ChoiceGroup>
         </section>
 
         <SingleFlightEditor

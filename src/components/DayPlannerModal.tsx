@@ -1,4 +1,4 @@
-import { Button, Checkbox, Input } from '@heroui/react';
+import { Button, Checkbox, Chip, Input, ProgressBar, Spinner } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { WeatherBadge } from './WeatherBadge';
@@ -13,7 +13,6 @@ import {
   Clock,
   Settings2,
   Lightbulb,
-  Loader2,
   Lock,
   Maximize2,
   MessageCircle,
@@ -738,7 +737,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 }`}
               >
                 {badgeAccent === 'thinking' ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-4 h-4" />
                 ) : badgeAccent === 'ready' ? (
                   <CheckCircle2 className="w-4 h-4" />
                 ) : badgeAccent === 'action' ? (
@@ -811,12 +810,11 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           </div>
 
           {stage === 'planning' && totalSelectedCount > 0 && (
-            <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-900/[0.08] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-accent transition-all duration-500"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+            <ProgressBar aria-label="行程规划进度" value={progressPercent} className="mt-2.5 gap-0">
+              <ProgressBar.Track className="h-1.5 rounded-full bg-slate-900/[0.08]">
+                <ProgressBar.Fill className="rounded-full duration-500" />
+              </ProgressBar.Track>
+            </ProgressBar>
           )}
         </div>
       </div>
@@ -985,7 +983,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
 
           {stage === 'asking' && (
             <div className="py-16 text-center space-y-3 text-[#5f6672]">
-              <Loader2 className="w-8 h-8 animate-spin text-accent mx-auto" />
+              <Spinner aria-label="加载中" className="w-8 h-8 text-accent mx-auto" />
               <p className="text-sm font-semibold">正在分析行程，看看还有哪些信息需要向你确认…</p>
             </div>
           )}
@@ -1062,7 +1060,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                     )}
                     {r?.status === 'running' && (
                       <span className="text-xs text-accent inline-flex items-center gap-1">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> 规划中
+                        <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 规划中
                       </span>
                     )}
                     {r?.status === 'done' && (
@@ -1156,7 +1154,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 className="px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 shrink-0 min-w-0"
               >
                 {refining ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                 ) : (
                   <Send className="w-3.5 h-3.5" />
                 )}
@@ -1212,7 +1210,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
           {(stage === 'asking' || stage === 'planning') && (
             <>
               <span className="text-xs text-[#5f6672] inline-flex items-center gap-1.5">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> 请稍候，可收起到角落先操作页面
+                <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 请稍候，可收起到角落先操作页面
               </span>
               {onMinimizedChange && (
                 <Button variant="secondary" size="sm"
@@ -1242,7 +1240,7 @@ export const DayPlannerModal: React.FC<DayPlannerModalProps> = ({
                 className="px-5 py-2 text-sm font-semibold inline-flex items-center gap-1.5 min-w-0"
               >
                 {applying ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-4 h-4" />
                 ) : (
                   <Check className="w-4 h-4" />
                 )}
@@ -1346,7 +1344,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
 
       {run?.status === 'running' && (
         <div className="py-10 text-center text-sm text-[#5f6672]">
-          <Loader2 className="w-6 h-6 animate-spin text-accent mx-auto mb-2" />
+          <Spinner aria-label="加载中" className="w-6 h-6 text-accent mx-auto mb-2" />
           重新规划中…
         </div>
       )}
@@ -1698,9 +1696,7 @@ const PreviewPane: React.FC<PreviewPaneProps> = ({
                         {turn.role === 'user' ? '你' : 'AI 规划师'}
                       </span>
                       {turn.updatedPlan && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 font-semibold">
-                          已更新上方预览方案
-                        </span>
+                        <Chip size="sm" className="h-auto leading-normal text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-700 font-semibold">已更新上方预览方案</Chip>
                       )}
                     </div>
                     <div className="leading-relaxed whitespace-pre-wrap">{turn.text}</div>

@@ -1,6 +1,6 @@
+import { Button, Checkbox, Input, ProgressBar, Surface, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { generateChecklist, isLlmConfigured, type ChecklistPrefs, type ChecklistSuggestion } from '@/services/llmService';
 import { additionItemKey, appendChecklist, checklistAdditions, filterChecklistAdditions } from '@/utils/checklist';
-import { Button, Checkbox, Input, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Check, ClipboardList, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -39,21 +39,16 @@ function PrefChips({ legend, options, selected, onChange }: {
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-xs font-semibold text-[#5f6672]">{legend}</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map(option => {
-          const checked = selected.includes(option);
-          return (
-            <Button key={option} size="sm" type="button" variant="secondary" aria-pressed={checked}
-              className={`h-auto min-w-0 gap-1 rounded-full px-2.5 py-1 text-xs ${
-                checked ? 'border-transparent bg-accent/10 text-accent-soft-foreground hover:bg-accent/15' : ''
-              }`}
-              onPress={() => onChange(checked ? selected.filter(s => s !== option) : [...selected, option])}>
-              {checked && <Check size={12} className="shrink-0" />}
-              {option}
-            </Button>
-          );
-        })}
-      </div>
+      <ToggleButtonGroup isDetached selectionMode="multiple" aria-label={legend} selectedKeys={selected}
+        onSelectionChange={keys => onChange(Array.from(keys, String))}
+        className="tm-choices">
+        {options.map(option => (
+          <ToggleButton key={option} id={option} className="h-auto gap-1 py-1 data-[selected=true]:bg-accent/10 data-[selected=true]:text-accent-soft-foreground">
+            {selected.includes(option) && <Check size={12} className="shrink-0" />}
+            {option}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
     </fieldset>
   );
 }
@@ -527,16 +522,14 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                     {group.items.map(item => {
                       const checked = !deselected.has(additionItemKey(group.title, item));
                       return (
-                        <Button key={item} size="sm" type="button"
-                          variant="secondary"
-                          aria-pressed={checked}
+                        <ToggleButton key={item} size="sm" isSelected={checked}
                           className={`h-auto min-w-0 gap-1 rounded-full px-2.5 py-1 text-xs whitespace-normal text-left ${
                             checked ? 'border-transparent bg-accent/10 text-accent-soft-foreground hover:bg-accent/15' : 'opacity-55 line-through'
                           }`}
-                          onPress={() => toggleItem(group.title, item)}>
+                          onChange={() => toggleItem(group.title, item)}>
                           {checked && <Check size={12} className="shrink-0" />}
                           <span>{item}</span>
-                        </Button>
+                        </ToggleButton>
                       );
                     })}
                   </div>
@@ -592,12 +585,11 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
               </Checkbox>
             </div>
           </div>
-          <progress
-            aria-label="清单完成进度"
-            value={done}
-            max={items.length || 1}
-            className="block h-2 w-full overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-[#e8ebf0] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent accent-accent"
-          />
+          <ProgressBar aria-label="清单完成进度" value={done} maxValue={items.length || 1} className="gap-0">
+            <ProgressBar.Track className="h-2 rounded-full bg-[#e8ebf0]">
+              <ProgressBar.Fill className="rounded-full" />
+            </ProgressBar.Track>
+          </ProgressBar>
         </Surface>
         {creating && !full && (
           <Surface className="shadow-surface rounded-2xl p-4">

@@ -52,6 +52,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@heroui/react": "3.2.9",
     "@heroui/styles": "3.2.9",
+    "@internationalized/date": "3.12.4",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@simplewebauthn/server": "^14.2.1",

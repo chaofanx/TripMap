@@ -1,5 +1,5 @@
+import { Button, Chip, Spinner, Surface, toast } from '@heroui/react';
 import { DayTabs } from './DayTabs';
-import { Button, Surface, toast } from '@heroui/react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -8,7 +8,6 @@ import {
   CopyPlus,
   ExternalLink,
   Home,
-  Loader2,
   Luggage,
   MapPin,
   Navigation,
@@ -148,7 +147,7 @@ export function PublicSharePage({
   if (loading) {
     return (
       <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#5f6672] gap-2">
-        <Loader2 className="w-5 h-5 animate-spin text-accent" />
+        <Spinner aria-label="加载中" className="w-5 h-5 text-accent" />
         <span className="text-sm font-semibold">正在加载分享行程...</span>
       </div>
     );
@@ -242,14 +241,14 @@ export function PublicSharePage({
           <div className="rounded-xl bg-surface-secondary px-3 py-2 text-[11.5px] text-[#363b45] space-y-1">
             {stayHotel && (
               <div className="flex items-center justify-between gap-2">
-                <button
+                <Button variant="ghost"
                   type="button"
-                  onClick={() => handleFocusPlace(stayHotel)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-accent-soft-foreground hover:underline text-left truncate"
+                  onPress={() => handleFocusPlace(stayHotel)}
+                  className="h-auto px-0 text-[length:inherit] justify-start whitespace-normal inline-flex items-center gap-1.5 font-semibold text-accent-soft-foreground hover:underline text-left truncate"
                 >
                   <BedDouble className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">当晚入住：{stayHotel.name}</span>
-                </button>
+                </Button>
                 <a
                   href={buildAmapNavUrl(stayHotel)}
                   target="_blank"
@@ -292,10 +291,10 @@ export function PublicSharePage({
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <button
+                      <Button variant="ghost"
                         type="button"
-                        onClick={() => handleFocusPlace(place)}
-                        className="flex items-start gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                        onPress={() => handleFocusPlace(place)}
+                        className="h-auto px-0 text-[length:inherit] [font-weight:inherit] justify-start whitespace-normal flex items-start gap-2 min-w-0 flex-1 text-left cursor-pointer"
                       >
                         <span
                           className="w-5 h-5 rounded-full text-[11px] font-semibold text-white flex items-center justify-center shrink-0 mt-0.5"
@@ -306,9 +305,7 @@ export function PublicSharePage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {stop.timeSlot && (
-                              <span className="text-[11px] font-semibold text-accent-soft-foreground bg-accent/10 px-1.5 py-0.5 rounded-md">
-                                {stop.timeSlot}
-                              </span>
+                              <Chip size="sm" className="h-auto leading-normal text-[11px] font-semibold text-accent-soft-foreground bg-accent/10 px-1.5 py-0.5 rounded-md">{stop.timeSlot}</Chip>
                             )}
                             <span className="text-sm font-semibold text-[#16181d] break-words">
                               {place.name}
@@ -328,7 +325,7 @@ export function PublicSharePage({
                             {place.cost > 0 && <span>参考 ¥{place.cost}</span>}
                           </div>
                         </div>
-                      </button>
+                      </Button>
 
                       <a
                         href={buildAmapNavUrl(place)}
@@ -380,18 +377,18 @@ export function PublicSharePage({
                     {shareMeta?.includeImages && place.images.length > 0 && (
                       <div className="flex gap-2 overflow-x-auto pt-2">
                         {place.images.map((src) => (
-                          <button
+                          <Button variant="ghost"
                             key={src}
                             type="button"
-                            onClick={() => setPreviewImage(src)}
-                            className="shrink-0 rounded-xl overflow-hidden cursor-pointer hover:opacity-90 transition"
+                            onPress={() => setPreviewImage(src)}
+                            className="h-auto px-0 text-[length:inherit] [font-weight:inherit] shrink-0 rounded-xl overflow-hidden cursor-pointer hover:opacity-90 transition"
                           >
                             <img
                               src={src}
                               alt={`${place.name} 攻略配图`}
                               className="w-16 h-16 object-cover block"
                             />
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     )}
@@ -462,7 +459,7 @@ export function PublicSharePage({
                   className="text-xs flex items-center gap-1"
                 >
                   {cloning ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                   ) : (
                     <CopyPlus className="w-3.5 h-3.5" />
                   )}
@@ -572,7 +569,7 @@ export function PublicSharePage({
                 className="tripmap-dark-pill text-xs px-3.5 flex items-center gap-1.5"
               >
                 {cloning ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
                 ) : (
                   <CopyPlus className="w-3.5 h-3.5" />
                 )}
