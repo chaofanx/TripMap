@@ -89,6 +89,7 @@ import {
   toDesktopTab,
   type TripRouteSection,
 } from './utils/tripRoute';
+import { resolveFocusedDayId } from './utils/tripPhase';
 import { matchPath, useLocation, useNavigate } from 'react-router';
 
 // Heavy views and modals are split into async chunks so the initial bundle stays small.
@@ -238,7 +239,7 @@ export function App() {
     },
     [navigateToSection]
   );
-  const [focusedDayId, setFocusedDayId] = useState<string>('all');
+  const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [showPoolColumn, setShowPoolColumn] = useState(false);
   const [showWorkbenchColumn, setShowWorkbenchColumn] = useState(true);
@@ -291,7 +292,7 @@ export function App() {
   const busyEditing = Boolean(routeEdits || refreshingRoutes || editingPlaceState || expenseModalState ||
     (showAiPlannerModal && !aiPlannerMinimized) || showTravelerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
   const handleCloudInstalled = useCallback(() => { setUndo(null); setPreview(null); }, []);
-  const handleWorkspaceLoaded = useCallback(() => setFocusedDayId('all'), []);
+  const handleWorkspaceLoaded = useCallback(() => setSelectedDayId(null), []);
   const {
     trips,
     setTrips,
@@ -444,6 +445,7 @@ export function App() {
     if (viewPage === 'editor' && routeTripId) return routeTrip;
     return trips.find((t) => t.id === activeTripId) || trips[0] || null;
   }, [viewPage, routeTripId, routeTrip, trips, activeTripId]);
+  const focusedDayId = resolveFocusedDayId(activeTrip?.days ?? [], selectedDayId, isMobile ? today : undefined);
 
   useEffect(() => {
     if (!hydrated || !currentUser || !activeTrip || viewPage !== 'editor' || routeShareToken ||
@@ -1153,7 +1155,7 @@ export function App() {
       ...prev,
       days: [...prev.days, newDay],
     }));
-    setFocusedDayId(newDay.id);
+    setSelectedDayId(newDay.id);
   };
 
   const handleDeleteDay = (dayId: string) => {
@@ -1168,7 +1170,7 @@ export function App() {
         }));
       return { ...prev, days: remaining };
     });
-    if (focusedDayId === dayId) setFocusedDayId('all');
+    if (focusedDayId === dayId) setSelectedDayId('all');
   };
 
   const handleFlyToCity = async (cityName: string) => {
@@ -1419,7 +1421,7 @@ export function App() {
     if (imported.length === 0) return;
     setTrips((prev) => [...imported, ...prev]);
     setActiveTripId(imported[0].id);
-    setFocusedDayId('all');
+    setSelectedDayId(null);
     setSelectedPlaceId(null);
     if (openEditor) {
       navigate(buildTripPath(imported[0].id, 'plan'));
@@ -1657,7 +1659,7 @@ export function App() {
           setTripRoles((prev) => ({ ...prev, [newTrip.id]: 'owner' }));
           setActiveTripId(newTrip.id);
           setSearchScopeCity('all');
-          setFocusedDayId(newTrip.days[0]?.id || 'all');
+          setSelectedDayId(newTrip.days[0]?.id || 'all');
           setSelectedPlaceId(null);
           navigate(buildTripPath(newTrip.id, 'plan'));
         }}
@@ -1680,7 +1682,7 @@ export function App() {
           saveNotice={offlineMode ? <>{offlineBadge}{saveNotice}</> : saveNotice}
           onOpenTrip={(tripId) => {
             setActiveTripId(tripId);
-            setFocusedDayId('all');
+            setSelectedDayId(null);
             setSelectedPlaceId(null);
             navigate(buildTripPath(tripId, 'plan'));
           }}
@@ -2030,12 +2032,12 @@ export function App() {
           onBackHome={() => navigate('/')}
           onSwitchTrip={(tripId) => {
             setActiveTripId(tripId);
-            setFocusedDayId('all');
+            setSelectedDayId(null);
             setSelectedPlaceId(null);
             navigate(buildTripPath(tripId, routeSection));
           }}
           onChangeSection={navigateToSection}
-          onChangeFocusedDay={setFocusedDayId}
+          onChangeFocusedDay={setSelectedDayId}
           onSelectPlace={setSelectedPlaceId}
           onOpenAddExpense={(prefill) =>
             setExpenseModalState({ expense: null, prefill: prefill || null })
@@ -2155,7 +2157,7 @@ export function App() {
               });
               setUndo({ before, after, places: activeTrip.places });
               setPreview(null);
-              setFocusedDayId(after.id);
+              setSelectedDayId(after.id);
             }} />
         </Suspense>
       )}
@@ -2183,7 +2185,7 @@ export function App() {
           leftInsetPx={mapLeftInsetPx}
           rightInsetPx={mapRightInsetPx}
           topInsetPx={0}
-          onChangeFocusedDay={setFocusedDayId}
+          onChangeFocusedDay={setSelectedDayId}
           onTogglePickMode={() => setPickMode(!pickMode)}
           onMapPickPoint={editRoute(handleMapPickPoint)}
           onSelectPlace={setSelectedPlaceId}
@@ -2257,7 +2259,7 @@ export function App() {
                       className={t.id === activeTrip.id ? 'font-semibold text-accent' : undefined}
                       onAction={() => {
                         setActiveTripId(t.id);
-                        setFocusedDayId('all');
+                        setSelectedDayId(null);
                         setSelectedPlaceId(null);
                         setShowAiPlannerModal(false);
                         setAiPlannerMinimized(false);
@@ -2464,7 +2466,7 @@ export function App() {
                   selectedPlaceId={selectedPlaceId}
                   showPoolColumn={showPoolColumn}
                   onTogglePoolColumn={() => setShowPoolColumn((v) => !v)}
-                  onChangeFocusedDay={setFocusedDayId}
+                  onChangeFocusedDay={setSelectedDayId}
                   onSelectPlace={(pid) => setSelectedPlaceId(pid)}
                   onEditPlace={(place) => setEditingPlaceState({ place, isNew: false })}
                   onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
@@ -2692,7 +2694,7 @@ export function App() {
                   })
                 }
                 onJumpToDay={(dayId) => {
-                  setFocusedDayId(dayId);
+                  setSelectedDayId(dayId);
                   setWorkspaceTab('plan');
                 }}
               />

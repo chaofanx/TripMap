@@ -1,5 +1,11 @@
 import type { TripDay } from '../types/trip';
 
+// null means opening a trip. An explicit "all" must override today's default.
+export function resolveFocusedDayId(days: TripDay[], selected: string | null, today?: string) {
+  if (selected === 'all' || (selected && days.some(day => day.id === selected))) return selected;
+  return (today && tripPhase(days, today).current?.id) || 'all';
+}
+
 export function tripPhase(days: TripDay[], today: string) {
   const dates = days.map(day => day.date);
   const incomplete = !dates.length || dates.some((date, i) =>

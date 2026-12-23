@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { beijingTime } from '../src/utils/nextStop.ts';
-import { tripPhase } from '../src/utils/tripPhase.ts';
+import { resolveFocusedDayId, tripPhase } from '../src/utils/tripPhase.ts';
 import { normalizeDayPlan } from '../src/services/llmService.ts';
 import { planningDay } from '../src/utils/planning.ts';
+
+test('an explicit selection overrides the current day, including newly added days and all', () => {
+  const days = [
+    { id: 'd1', date: '2027-01-01', dayNumber: 1 },
+    { id: 'd2', date: '2027-01-02', dayNumber: 2 },
+  ];
+  const today = days[0].date;
+  assert.equal(resolveFocusedDayId(days, null, today), 'd1');
+  assert.equal(resolveFocusedDayId(days, null), 'all');
+  assert.equal(resolveFocusedDayId(days, 'all', today), 'all');
+  assert.equal(resolveFocusedDayId(days, 'd2', today), 'd2');
+  assert.equal(resolveFocusedDayId(days, 'd2'), 'd2');
+  assert.equal(resolveFocusedDayId(days.slice(0, 1), 'd2', today), 'd1');
+  assert.equal(resolveFocusedDayId(days, 'removed'), 'all');
+  assert.equal(resolveFocusedDayId([], null, today), 'all');
+});
 
 test('phase follows Beijing midnight, inclusive daily dates and gaps', () => {
   const days = [{ date: '2027-01-01', dayNumber: 1 }, { date: '2027-01-03', dayNumber: 2 }];

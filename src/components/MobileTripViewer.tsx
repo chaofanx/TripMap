@@ -1,7 +1,8 @@
+import { DayTabs } from './DayTabs';
 import { WeatherBadge } from './WeatherBadge';
 import type { ListsViewProps } from './ListsView';
 import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
-import { Button, Dropdown, Input, Label, Separator, Tabs } from '@heroui/react';
+import { Button, Dropdown, Input, Label, Separator } from '@heroui/react';
 import { AddDayButton } from '@/components/DayActions';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
@@ -263,7 +264,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   trip,
   trips,
   section,
-  focusedDayId: initialFocus,
+  focusedDayId,
   selectedPlaceId,
   onBackHome,
   onSwitchTrip,
@@ -275,13 +276,6 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
 }) => {
   const phase = tripPhase(trip.days, today);
   const current = phase.current;
-  const [focusedDayId, setFocusedDayId] = useState(() =>
-    current?.id || (trip.days.some(d => d.id === initialFocus) ? initialFocus : 'all'));
-  useEffect(() => {
-    if (focusedDayId !== 'all' && !trip.days.some(d => d.id === focusedDayId)) {
-      setFocusedDayId(current?.id || 'all');
-    }
-  }, [trip.days, focusedDayId, current?.id]);
   const [preview, setPreview] = useState(false);
   const [picking, setPicking] = useState(false);
   const [editId, setEditId] = useState('');
@@ -293,7 +287,6 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   const tabScrollRef = useRef({ schedule: 0, pool: 0, costs: 0, more: 0 });
   const onChangeFocusedDay = (id: string) => {
     if (id !== focusedDayId) tabScrollRef.current.schedule = 0;
-    setFocusedDayId(id);
     changeFocus(id);
     setEditId('');
   };
@@ -425,6 +418,13 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
     onChangeFocusedDay(id);
     tabScrollRef.current.schedule = 0;
     window.scrollTo(0, 0);
+  };
+
+  const handleAddDay = () => {
+    onAddDay();
+    setEditId('');
+    tabScrollRef.current.schedule = 0;
+    if (activeTab === 'schedule') window.scrollTo(0, 0);
   };
 
   const handleLocateOnMap = (placeId: string, dayId?: string) => {
@@ -587,69 +587,17 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
       <main className="relative z-10 flex-1 flex flex-col">
         {/* Daily schedule */}
         {activeTab === 'schedule' && (
-          <div className="flex-1 flex flex-col">
-            {/* Sticky Day Strip (same pills as the desktop planner) */}
-            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-20 tripmap-topbar px-3 py-2 flex items-center gap-1.5">
-              <Tabs
-                selectedKey={focusedDayId}
-                onSelectionChange={(key) => {
-                  if (key != null) handleSelectScheduleDay(String(key));
-                }}
-                className="flex-1 min-w-0 gap-0"
-              >
-                <Tabs.ListContainer className="bg-transparent rounded-none">
-                  <Tabs.List
-                    aria-label="按天筛选行程"
-                    className="items-center gap-2 p-0"
-                  >
-                    {trip.days.length > 1 && (
-                      <Tabs.Tab
-                        id="all"
-                        className={`w-auto h-[38px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer opacity-100 ${
-                          focusedDayId === 'all'
-                            ? 'bg-[#16181d] text-white shadow-xs'
-                            : 'bg-surface-secondary text-[#5f6672] active:bg-surface-tertiary'
-                        }`}
-                        style={
-                          focusedDayId === 'all' ? { color: '#ffffff' } : undefined
-                        }
-                      >
-                        全部
-                      </Tabs.Tab>
-                    )}
-                    {trip.days.map((d) => {
-                      const active = focusedDayId === d.id;
-                      const dateLabel = current?.id === d.id ? '今天' : formatShortMD(d.date);
-                      return (
-                        <Tabs.Tab
-                          key={d.id}
-                          id={d.id}
-                          className={`w-auto h-[38px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center gap-1.5 shrink-0 tabular-nums transition cursor-pointer opacity-100 ${
-                            active
-                              ? 'bg-[#16181d] text-white shadow-xs'
-                              : 'bg-surface-secondary text-[#16181d] active:bg-surface-tertiary'
-                          }`}
-                          style={active ? { color: '#ffffff' } : undefined}
-                        >
-                          <span
-                            className="w-[7px] h-[7px] rounded-full shrink-0"
-                            style={{ backgroundColor: d.color }}
-                          />
-                          <span>D{d.dayNumber}</span>
-                          {dateLabel && (
-                            <span className={`text-xs font-medium ${active ? 'text-white/80' : 'text-[#9aa1ad]'}`}>
-                              {dateLabel}
-                            </span>
-                          )}
-                        </Tabs.Tab>
-                      );
-                    })}
-                  </Tabs.List>
-                </Tabs.ListContainer>
-              </Tabs>
-              <AddDayButton trip={trip} onConfirm={onAddDay} />
-            </div>
-
+          <DayTabs
+            mobile
+            days={trip.days}
+            focusedDayId={focusedDayId}
+            todayId={current?.id}
+            onChange={handleSelectScheduleDay}
+            className="flex-1 min-w-0 gap-0"
+            headerClassName="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-20 tripmap-topbar px-3 py-2 flex items-center gap-1.5"
+            panelClassName="flex flex-col flex-1 min-w-0"
+            headerExtra={<AddDayButton trip={trip} onConfirm={handleAddDay} />}
+          >
             {/* Day Actions */}
             <div className="flex items-center gap-2 px-3 pt-3 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0">
               <Button
@@ -1264,7 +1212,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               })}
 
             </div>
-          </div>
+          </DayTabs>
         )}
 
         {activeTab === 'pool' && (
@@ -1312,7 +1260,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {trip.days.map(d => <Option key={d.id} value={d.id}>加入 D{d.dayNumber} {formatShortMD(d.date)}</Option>)}
                   </TripSelect>
                 ) : (
-                  <AddDayButton trip={trip} onConfirm={onAddDay} showLabel />
+                  <AddDayButton trip={trip} onConfirm={handleAddDay} showLabel />
                 )}
               </div>
               {notice && (
