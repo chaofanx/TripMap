@@ -5,6 +5,7 @@ import {
   Label,
   Separator,
   Surface,
+  Tabs,
 } from '@heroui/react';
 import {
   AlertCircle,
@@ -285,61 +286,76 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
       {activeTab === 'days' ? (
         <>
           {/* Top Row: Sleek Colored Day Strip */}
-          <div className="px-3.5 pt-3.5 pb-1 shrink-0 flex items-center gap-1.5">
-            <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {trip.days.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => onChangeFocusedDay('all')}
-                  className={`h-[34px] px-2.5 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
-                    focusedDayId === 'all'
-                      ? 'bg-[#16181d] text-white shadow-xs'
-                      : 'bg-[#f7f8fa] text-[#5f6672] hover:bg-[#eef0f3] hover:text-[#16181d]'
-                  }`}
+          <div className="px-3.5 pt-3.5 pb-1.5 shrink-0 flex items-center gap-1.5">
+            <Tabs
+              selectedKey={focusedDayId}
+              onSelectionChange={(key) => {
+                if (key != null) onChangeFocusedDay(String(key));
+              }}
+              className="flex-1 min-w-0 gap-0"
+            >
+              <Tabs.ListContainer className="bg-transparent rounded-none">
+                <Tabs.List
+                  aria-label="按天筛选行程"
+                  className="items-center gap-2 p-0"
                 >
-                  全部
-                </button>
-              )}
+                  {trip.days.length > 1 && (
+                    <Tabs.Tab
+                      id="all"
+                      className={`w-auto h-[38px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer opacity-100 ${
+                        focusedDayId === 'all'
+                          ? 'bg-[#16181d] text-white shadow-xs'
+                          : 'bg-[#f7f8fa] text-[#5f6672] hover:bg-[#eef0f3] hover:text-[#16181d]'
+                      }`}
+                      style={
+                        focusedDayId === 'all' ? { color: '#ffffff' } : undefined
+                      }
+                    >
+                      全部
+                    </Tabs.Tab>
+                  )}
 
-              {trip.days.map((d) => {
-                const active = focusedDayId === d.id;
-                const shortDate = formatShortMD(d.date);
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => onChangeFocusedDay(d.id)}
-                    className={`flex-1 min-w-[74px] h-[34px] px-2 rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 tabular-nums ${
-                      active
-                        ? 'bg-[#16181d] text-white shadow-xs'
-                        : 'bg-[#f7f8fa] text-[#16181d] hover:bg-[#eef0f3]'
-                    }`}
-                  >
-                    <span
-                      className="w-[7px] h-[7px] rounded-full shrink-0"
-                      style={{ backgroundColor: d.color }}
-                    />
-                    <span>D{d.dayNumber}</span>
-                    {shortDate && (
-                      <span
-                        className={`text-xs font-medium ${
-                          active ? 'text-white/80' : 'text-[#9aa1ad]'
+                  {trip.days.map((d) => {
+                    const active = focusedDayId === d.id;
+                    const shortDate = formatShortMD(d.date);
+                    return (
+                      <Tabs.Tab
+                        key={d.id}
+                        id={d.id}
+                        className={`w-auto flex-1 min-w-[86px] h-[38px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 tabular-nums opacity-100 ${
+                          active
+                            ? 'bg-[#16181d] text-white shadow-xs'
+                            : 'bg-[#f7f8fa] text-[#16181d] hover:bg-[#eef0f3]'
                         }`}
+                        style={active ? { color: '#ffffff' } : undefined}
                       >
-                        {shortDate}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                        <span
+                          className="w-[7px] h-[7px] rounded-full shrink-0"
+                          style={{ backgroundColor: d.color }}
+                        />
+                        <span>D{d.dayNumber}</span>
+                        {shortDate && (
+                          <span
+                            className={`text-xs font-medium ${
+                              active ? 'text-white/80' : 'text-[#9aa1ad]'
+                            }`}
+                          >
+                            {shortDate}
+                          </span>
+                        )}
+                      </Tabs.Tab>
+                    );
+                  })}
+                </Tabs.List>
+              </Tabs.ListContainer>
+            </Tabs>
 
             <button
               type="button"
               onClick={onAddDay}
               aria-label="增加一天"
               title="增加一天"
-              className="h-[34px] w-[34px] rounded-xl bg-[#f7f8fa] hover:bg-[#eef0f3] text-[#5f6672] hover:text-[#16181d] flex items-center justify-center shrink-0 transition cursor-pointer"
+              className="h-[38px] w-[38px] rounded-xl bg-[#f7f8fa] hover:bg-[#eef0f3] text-[#5f6672] hover:text-[#16181d] flex items-center justify-center shrink-0 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -350,7 +366,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                 onClick={onCollapse}
                 aria-label="收起排程面板"
                 title="收起排程面板"
-                className="h-[34px] w-[30px] rounded-xl text-[#9aa1ad] hover:text-[#16181d] hover:bg-[#f7f8fa] flex items-center justify-center shrink-0 transition cursor-pointer"
+                className="h-[38px] w-[30px] rounded-xl text-[#9aa1ad] hover:text-[#16181d] hover:bg-[#f7f8fa] flex items-center justify-center shrink-0 transition cursor-pointer"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>

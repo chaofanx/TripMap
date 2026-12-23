@@ -1,4 +1,4 @@
-import { Button, Surface } from '@heroui/react';
+import { Button, Surface, Tabs } from '@heroui/react';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -719,47 +719,62 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
         <>
           {/* Mobile: Horizontal Day Filter Pills + Category Filter Pills */}
           <div className="absolute top-3 left-3 right-14 z-[500] pointer-events-none space-y-1.5">
-            <Surface
-              className="tm-glass pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar px-2 py-1.5 rounded-2xl"
-            >
-              {onChangeFocusedDay && (
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => onChangeFocusedDay('all')}
-                  className={`h-7 px-2.5 rounded-xl text-[11px] font-semibold shrink-0 transition cursor-pointer ${
-                    focusedDayId === 'all'
-                      ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
-                      : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
-                  }`}
-                >
-                  全部
-                </Button>
-              )}
-              {trip.days.map((d) => {
-                const active = focusedDayId === d.id;
-                return (
-                  <Button variant="ghost" size="sm"
-                    key={d.id}
-                    type="button"
-                    onPress={() => onChangeFocusedDay?.(d.id)}
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border ${
-                      active
-                        ? 'bg-[#16181d] text-white border-transparent'
-                        : 'bg-surface-secondary text-[#16181d] border-transparent'
-                    }`}
-                    style={{
-                      opacity: focusedDayId === 'all' || active ? 1 : 0.72,
-                    }}
+            <Surface className="tm-glass pointer-events-auto flex items-center gap-1.5 px-2 py-1.5 rounded-2xl">
+              <Tabs
+                selectedKey={focusedDayId}
+                onSelectionChange={(key) => {
+                  if (key != null) onChangeFocusedDay?.(String(key));
+                }}
+                className="min-w-0 flex-1 w-full gap-0"
+              >
+                <Tabs.ListContainer className="bg-transparent rounded-none">
+                  <Tabs.List
+                    aria-label="按天筛选地图行程"
+                    className="items-center gap-1.5 p-0"
                   >
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: d.color }}
-                    />
-                    D{d.dayNumber}
-                    <span className="opacity-70 text-[10px]">({d.stops.length})</span>
-                  </Button>
-                );
-              })}
+                    {onChangeFocusedDay && (
+                      <Tabs.Tab
+                        id="all"
+                        className={`w-auto h-7 inline-flex items-center justify-center px-2.5 rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 ${
+                          focusedDayId === 'all'
+                            ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
+                            : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
+                        }`}
+                        style={
+                          focusedDayId === 'all' ? { color: '#ffffff' } : undefined
+                        }
+                      >
+                        全部
+                      </Tabs.Tab>
+                    )}
+                    {trip.days.map((d) => {
+                      const active = focusedDayId === d.id;
+                      return (
+                        <Tabs.Tab
+                          key={d.id}
+                          id={d.id}
+                          className={`w-auto h-9 md:h-8 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-xl shrink-0 transition cursor-pointer border whitespace-nowrap opacity-100 ${
+                            active
+                              ? 'bg-[#16181d] text-white border-transparent'
+                              : 'bg-surface-secondary text-[#16181d] border-transparent'
+                          }`}
+                          style={{
+                            opacity: focusedDayId === 'all' || active ? 1 : 0.72,
+                            color: active ? '#ffffff' : undefined,
+                          }}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: d.color }}
+                          />
+                          D{d.dayNumber}
+                          <span className="opacity-70 text-[10px]">({d.stops.length})</span>
+                        </Tabs.Tab>
+                      );
+                    })}
+                  </Tabs.List>
+                </Tabs.ListContainer>
+              </Tabs>
             </Surface>
 
             {/* Mobile Category Filter Pills */}

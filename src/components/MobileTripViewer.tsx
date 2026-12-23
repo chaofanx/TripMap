@@ -1,7 +1,7 @@
 import { WeatherBadge } from './WeatherBadge';
 import type { ListsViewProps } from './ListsView';
 import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
-import { Button, Dropdown, Input, Label, Separator } from '@heroui/react';
+import { Button, Dropdown, Input, Label, Separator, Tabs } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { ImagePreview } from '@/components/ImagePreview';
@@ -589,53 +589,68 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
           <div className="flex-1 flex flex-col">
             {/* Sticky Day Strip (same pills as the desktop planner) */}
             <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-20 tripmap-topbar px-3 py-2 flex items-center gap-1.5">
-              <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {trip.days.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectScheduleDay('all')}
-                    className={`h-[34px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
-                      focusedDayId === 'all'
-                        ? 'bg-[#16181d] text-white shadow-xs'
-                        : 'bg-[#f7f8fa] text-[#5f6672] active:bg-[#eef0f3]'
-                    }`}
+              <Tabs
+                selectedKey={focusedDayId}
+                onSelectionChange={(key) => {
+                  if (key != null) handleSelectScheduleDay(String(key));
+                }}
+                className="flex-1 min-w-0 gap-0"
+              >
+                <Tabs.ListContainer className="bg-transparent rounded-none">
+                  <Tabs.List
+                    aria-label="按天筛选行程"
+                    className="items-center gap-2 p-0"
                   >
-                    全部
-                  </button>
-                )}
-                {trip.days.map((d) => {
-                  const active = focusedDayId === d.id;
-                  const dateLabel = current?.id === d.id ? '今天' : formatShortMD(d.date);
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => handleSelectScheduleDay(d.id)}
-                      className={`h-[34px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center gap-1.5 shrink-0 tabular-nums transition cursor-pointer ${
-                        active
-                          ? 'bg-[#16181d] text-white shadow-xs'
-                          : 'bg-[#f7f8fa] text-[#16181d] active:bg-[#eef0f3]'
-                      }`}
-                    >
-                      <span
-                        className="w-[7px] h-[7px] rounded-full shrink-0"
-                        style={{ backgroundColor: d.color }}
-                      />
-                      <span>D{d.dayNumber}</span>
-                      {dateLabel && (
-                        <span className={`text-xs font-medium ${active ? 'text-white/80' : 'text-[#9aa1ad]'}`}>
-                          {dateLabel}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                    {trip.days.length > 1 && (
+                      <Tabs.Tab
+                        id="all"
+                        className={`w-auto h-[38px] px-3 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer opacity-100 ${
+                          focusedDayId === 'all'
+                            ? 'bg-[#16181d] text-white shadow-xs'
+                            : 'bg-[#f7f8fa] text-[#5f6672] active:bg-[#eef0f3]'
+                        }`}
+                        style={
+                          focusedDayId === 'all' ? { color: '#ffffff' } : undefined
+                        }
+                      >
+                        全部
+                      </Tabs.Tab>
+                    )}
+                    {trip.days.map((d) => {
+                      const active = focusedDayId === d.id;
+                      const dateLabel = current?.id === d.id ? '今天' : formatShortMD(d.date);
+                      return (
+                        <Tabs.Tab
+                          key={d.id}
+                          id={d.id}
+                          className={`w-auto h-[38px] px-2.5 rounded-xl text-[13px] font-semibold flex items-center gap-1.5 shrink-0 tabular-nums transition cursor-pointer opacity-100 ${
+                            active
+                              ? 'bg-[#16181d] text-white shadow-xs'
+                              : 'bg-[#f7f8fa] text-[#16181d] active:bg-[#eef0f3]'
+                          }`}
+                          style={active ? { color: '#ffffff' } : undefined}
+                        >
+                          <span
+                            className="w-[7px] h-[7px] rounded-full shrink-0"
+                            style={{ backgroundColor: d.color }}
+                          />
+                          <span>D{d.dayNumber}</span>
+                          {dateLabel && (
+                            <span className={`text-xs font-medium ${active ? 'text-white/80' : 'text-[#9aa1ad]'}`}>
+                              {dateLabel}
+                            </span>
+                          )}
+                        </Tabs.Tab>
+                      );
+                    })}
+                  </Tabs.List>
+                </Tabs.ListContainer>
+              </Tabs>
               <button
                 type="button"
                 onClick={onAddDay}
                 aria-label="增加一天"
-                className="h-[34px] w-[34px] rounded-xl bg-[#f7f8fa] active:bg-[#eef0f3] text-[#5f6672] flex items-center justify-center shrink-0 cursor-pointer"
+                className="h-[38px] w-[38px] rounded-xl bg-[#f7f8fa] active:bg-[#eef0f3] text-[#5f6672] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
               </button>

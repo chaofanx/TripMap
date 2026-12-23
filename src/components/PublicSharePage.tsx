@@ -1,4 +1,4 @@
-import { Button, Surface, toast } from '@heroui/react';
+import { Button, Surface, Tabs, toast } from '@heroui/react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -473,37 +473,54 @@ export function PublicSharePage({
         </header>
 
         <div className="px-3 space-y-3 pb-8">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <button
-              type="button"
-              onClick={() => setFocusedDayId('all')}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition border ${
-                focusedDayId === 'all'
-                  ? 'bg-[#16181d] text-white border-[#16181d]'
-                  : 'bg-white text-[#363b45] border-[#eceef2]'
-              }`}
-            >
-              全部 ({trip.days.length}天)
-            </button>
-            {trip.days.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => setFocusedDayId(d.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition flex items-center gap-1.5 border ${
-                  focusedDayId === d.id
-                    ? 'bg-[#16181d] text-white border-[#16181d]'
-                    : 'bg-white text-[#363b45] border-[#eceef2]'
-                }`}
+          <Tabs
+            selectedKey={focusedDayId}
+            onSelectionChange={(key) => {
+              if (key != null) setFocusedDayId(String(key));
+            }}
+            className="w-full min-w-0 gap-0"
+          >
+            <Tabs.ListContainer className="bg-transparent rounded-none">
+              <Tabs.List
+                aria-label="按天筛选行程"
+                className="items-center gap-1.5 p-0 py-0.5"
               >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: d.color || '#1977DA' }}
-                />
-                D{d.dayNumber}
-              </button>
-            ))}
-          </div>
+                <Tabs.Tab
+                  id="all"
+                  className={`w-auto h-auto inline-flex items-center justify-center px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 border ${
+                    focusedDayId === 'all'
+                      ? 'bg-[#16181d] text-white border-[#16181d]'
+                      : 'bg-white text-[#363b45] border-[#eceef2]'
+                  }`}
+                  style={
+                    focusedDayId === 'all' ? { color: '#ffffff' } : undefined
+                  }
+                >
+                  全部 ({trip.days.length}天)
+                </Tabs.Tab>
+                {trip.days.map((d) => (
+                  <Tabs.Tab
+                    key={d.id}
+                    id={d.id}
+                    className={`w-auto h-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 border ${
+                      focusedDayId === d.id
+                        ? 'bg-[#16181d] text-white border-[#16181d]'
+                        : 'bg-white text-[#363b45] border-[#eceef2]'
+                    }`}
+                    style={
+                      focusedDayId === d.id ? { color: '#ffffff' } : undefined
+                    }
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: d.color || '#1977DA' }}
+                    />
+                    D{d.dayNumber}
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs.ListContainer>
+          </Tabs>
 
           <div className="h-[36vh] min-h-[240px] rounded-3xl overflow-hidden border border-[#eceef2] shadow-surface tripmap-readonly-map">
             <TripMapCanvas
@@ -612,36 +629,55 @@ export function PublicSharePage({
 
       {/* Floating left itinerary stream */}
       <aside className="pointer-events-none absolute top-[84px] left-3 bottom-3 w-[380px] z-20 flex flex-col gap-2.5">
-        <div className="pointer-events-auto tm-glass rounded-2xl p-2 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
-          <button
-            type="button"
-            onClick={() => setFocusedDayId('all')}
-            className={`px-2.5 py-1 rounded-xl text-xs font-semibold shrink-0 transition cursor-pointer ${
-              focusedDayId === 'all'
-                ? 'bg-[#16181d] text-white'
-                : 'text-[#5f6672] hover:bg-[#16181d]/5'
-            }`}
+        <div className="pointer-events-auto tm-glass rounded-2xl p-2 flex items-center gap-1 shrink-0">
+          <Tabs
+            selectedKey={focusedDayId}
+            onSelectionChange={(key) => {
+              if (key != null) setFocusedDayId(String(key));
+            }}
+            className="min-w-0 flex-1 w-full gap-0"
           >
-            全部
-          </button>
-          {trip.days.map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => setFocusedDayId(d.id)}
-              className={`px-2.5 py-1 rounded-xl text-xs font-semibold shrink-0 transition flex items-center gap-1.5 cursor-pointer ${
-                focusedDayId === d.id
-                  ? 'bg-[#16181d] text-white'
-                  : 'text-[#5f6672] hover:bg-[#16181d]/5'
-              }`}
-            >
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{ backgroundColor: d.color || '#1977DA' }}
-              />
-              D{d.dayNumber}
-            </button>
-          ))}
+            <Tabs.ListContainer className="bg-transparent rounded-none">
+              <Tabs.List
+                aria-label="按天筛选行程"
+                className="items-center gap-1 p-0"
+              >
+                <Tabs.Tab
+                  id="all"
+                  className={`w-auto h-auto inline-flex items-center justify-center px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 ${
+                    focusedDayId === 'all'
+                      ? 'bg-[#16181d] text-white'
+                      : 'text-[#5f6672] hover:bg-[#16181d]/5'
+                  }`}
+                  style={
+                    focusedDayId === 'all' ? { color: '#ffffff' } : undefined
+                  }
+                >
+                  全部
+                </Tabs.Tab>
+                {trip.days.map((d) => (
+                  <Tabs.Tab
+                    key={d.id}
+                    id={d.id}
+                    className={`w-auto h-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer opacity-100 ${
+                      focusedDayId === d.id
+                        ? 'bg-[#16181d] text-white'
+                        : 'text-[#5f6672] hover:bg-[#16181d]/5'
+                    }`}
+                    style={
+                      focusedDayId === d.id ? { color: '#ffffff' } : undefined
+                    }
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: d.color || '#1977DA' }}
+                    />
+                    D{d.dayNumber}
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs.ListContainer>
+          </Tabs>
         </div>
 
         <div className="pointer-events-auto flex-1 overflow-y-auto pr-0.5 space-y-3">
