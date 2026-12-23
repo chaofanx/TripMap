@@ -5,6 +5,7 @@ interface ConfirmActionProps {
   title: string;
   description: string;
   action: string;
+  actionVariant?: 'primary' | 'danger';
   onConfirm: () => void;
   children?: ReactElement;
   open?: boolean;
@@ -12,7 +13,7 @@ interface ConfirmActionProps {
 }
 
 export function ConfirmAction({
-  title, description, action, onConfirm, children, open, onOpenChange,
+  title, description, action, actionVariant = 'danger', onConfirm, children, open, onOpenChange,
 }: ConfirmActionProps) {
   const dialog = (
     <AlertDialog.Backdrop variant="blur" isOpen={open} onOpenChange={onOpenChange} className="z-[2500]">
@@ -26,7 +27,7 @@ export function ConfirmAction({
           </AlertDialog.Body>
           <AlertDialog.Footer>
             <Button slot="close" variant="secondary">取消</Button>
-            <Button slot="close" variant="danger" onPress={onConfirm}>{action}</Button>
+            <Button slot="close" variant={actionVariant} onPress={onConfirm}>{action}</Button>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>
       </AlertDialog.Container>
