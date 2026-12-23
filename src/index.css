@@ -335,6 +335,12 @@
     --button-bg-hover: rgba(16, 24, 40, 0.045);
     --button-bg-pressed: rgba(16, 24, 40, 0.08);
   }
+
+  /* Reset HeroUI default icon offsets (-mx-0.5 my-0.5 sm:my-1) so button gap-* spacing stays exact */
+  .button svg:not([data-slot="spinner"] svg, [data-slot="link-icon"] svg),
+  .toggle-button svg {
+    margin: 0;
+  }
 }
 
 html,
