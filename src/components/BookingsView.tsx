@@ -450,7 +450,9 @@ function BookingEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label
-              className="cursor-pointer rounded-full bg-default px-3 py-2 text-sm focus-within:ring-2"
+              className={`relative inline-flex items-center gap-1.5 rounded-full border border-[var(--field-border)] bg-default px-3 py-1.5 text-xs font-medium text-[#16181d] transition focus-within:ring-2 focus-within:ring-accent ${
+                uploading ? 'pointer-events-none opacity-60' : 'cursor-pointer hover:bg-default-hover'
+              }`}
             >
               <ImagePlus size={15} />
               {uploading ? '正在上传…' : '上传凭证'}
@@ -459,7 +461,7 @@ function BookingEditor({
                 multiple
                 accept="image/*"
                 disabled={uploading}
-                className="absolute inset-0 w-full cursor-pointer opacity-0"
+                className="sr-only"
                 onChange={(e) => {
                   void upload(Array.from(e.target.files ?? []));
                   e.target.value = '';
