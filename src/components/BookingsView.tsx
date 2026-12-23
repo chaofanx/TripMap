@@ -2,6 +2,7 @@ import { Button, Checkbox, Chip, Input, Surface, TextArea } from '@heroui/react'
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
+import { TripDateField, TripDateTimeField, TripTimeField } from '@/components/ui/ScheduleFields';
 import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { downloadBookingIcs, formatRemindCountdown, inferBookingRemindAt } from '@/utils/ics';
@@ -308,7 +309,7 @@ function BookingEditor({
   }
 
   const field = (
-    key: 'title' | 'remindAt' | 'date' | 'endDate' | 'time' | 'confirmationNo' | 'provider' | 'url',
+    key: 'title' | 'confirmationNo' | 'provider' | 'url',
     label: string,
     type = 'text'
   ) => (
@@ -320,7 +321,6 @@ function BookingEditor({
         type={type}
         value={draft[key] ?? ''}
         required={key === 'title'}
-        min={key === 'endDate' ? draft.date : undefined}
         maxLength={key === 'url' ? 2048 : key === 'title' ? 300 : 200}
         onChange={(e) => update({ [key]: e.target.value })}
       />
@@ -381,9 +381,34 @@ function BookingEditor({
                   ))}
                 </TripSelect>
               </div>
-              {field('date', '开始日期', 'date')}
-              {field('endDate', '结束日期', 'date')}
-              {field('time', '时间', 'time')}
+              <div className="min-w-0 space-y-1">
+                <span>开始日期</span>
+                <TripDateField
+                  label="开始日期"
+                  value={draft.date}
+                  onChange={(date) => update({ date })}
+                  className="w-full"
+                />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <span>结束日期</span>
+                <TripDateField
+                  label="结束日期"
+                  value={draft.endDate}
+                  min={draft.date}
+                  onChange={(endDate) => update({ endDate })}
+                  className="w-full"
+                />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <span>时间</span>
+                <TripTimeField
+                  label="时间"
+                  value={draft.time}
+                  onChange={(time) => update({ time })}
+                  className="w-full text-xs"
+                />
+              </div>
               <label htmlFor="booking-cost" className="min-w-0 space-y-1">
                 <span>总费用（元）</span>
                 <Input id="booking-cost"
@@ -431,7 +456,15 @@ function BookingEditor({
                 </TripSelect>
               </div>
             </div>
-            {field('remindAt', '抢票提醒（北京时间）', 'datetime-local')}
+            <div className="min-w-0 space-y-1">
+              <span>抢票提醒（北京时间）</span>
+              <TripDateTimeField
+                label="抢票提醒（北京时间）"
+                value={draft.remindAt}
+                onChange={(remindAt) => update({ remindAt })}
+                className="w-full"
+              />
+            </div>
             {field('url', '预订链接', 'url')}
             {!validLink && (
               <p role="alert" className="text-danger">

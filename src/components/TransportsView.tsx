@@ -2,6 +2,7 @@ import { Button, Chip, Input, Surface } from '@heroui/react';
 import { Modal } from './ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
+import { TripDateField, TripTimeField } from '@/components/ui/ScheduleFields';
 import { ArrowRight, Plus, RefreshCw, Route } from 'lucide-react';
 import { useState } from 'react';
 import { TransportIcon } from '@/components/icons/TripIcons';
@@ -144,6 +145,9 @@ function LegEditor({
   close: () => void;
   save: (next: TripTransportLeg) => void;
 }) {
+  const [date, setDate] = useState(leg.date ?? '');
+  const [depTime, setDepTime] = useState(leg.depTime ?? '');
+  const [arrTime, setArrTime] = useState(leg.arrTime ?? '');
   const field = (
     name: keyof TripTransportLeg,
     label: string,
@@ -191,11 +195,11 @@ function LegEditor({
               title: value('title'),
               carrier: value('carrier'),
               code: value('code'),
-              date: value('date'),
+              date,
               depLocation: value('depLocation'),
               arrLocation: value('arrLocation'),
-              depTime: value('depTime'),
-              arrTime: value('arrTime'),
+              depTime,
+              arrTime,
               arriveDayDiff: number('arriveDayDiff'),
               durationMinutes: number('durationMinutes'),
               cost: number('cost'),
@@ -221,7 +225,15 @@ function LegEditor({
             </label>
             {field('code', '车次 / 航班号', 'text', 100)}
             {field('carrier', '承运方')}
-            {field('date', '出发日期', 'date')}
+            <div className="min-w-0 space-y-1">
+              <span>出发日期</span>
+              <TripDateField
+                label="出发日期"
+                value={date}
+                onChange={setDate}
+                className="w-full"
+              />
+            </div>
             <label className="min-w-0 space-y-1">
               <span>关联行程</span>
               <TripSelect aria-label="关联行程" name="dayId" className={input} defaultValue={leg.dayId}>
@@ -235,8 +247,24 @@ function LegEditor({
             </label>
             {field('depLocation', '出发地', 'text', 300)}
             {field('arrLocation', '目的地', 'text', 300)}
-            {field('depTime', '出发时间', 'time')}
-            {field('arrTime', '到达时间', 'time')}
+            <div className="min-w-0 space-y-1">
+              <span>出发时间</span>
+              <TripTimeField
+                label="出发时间"
+                value={depTime}
+                onChange={setDepTime}
+                className="w-full text-xs"
+              />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <span>到达时间</span>
+              <TripTimeField
+                label="到达时间"
+                value={arrTime}
+                onChange={setArrTime}
+                className="w-full text-xs"
+              />
+            </div>
             {field('arriveDayDiff', '跨天数', 'number')}
             {field('durationMinutes', '时长（分钟）', 'number')}
             {field('bookingRef', '预订编号')}
