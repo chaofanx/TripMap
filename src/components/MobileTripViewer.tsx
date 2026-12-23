@@ -1403,22 +1403,22 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {
                       id: 'transports',
                       label: '交通',
-                      icon: <PlaneTakeoff className="size-3.5 m-0" />,
+                      icon: <PlaneTakeoff className="size-3.5" />,
                     },
                     {
                       id: 'bookings',
                       label: '预订',
-                      icon: <CalendarCheck2 className="size-3.5 m-0" />,
+                      icon: <CalendarCheck2 className="size-3.5" />,
                     },
                     {
                       id: 'lists',
                       label: '清单',
-                      icon: <ListChecks className="size-3.5 m-0" />,
+                      icon: <ListChecks className="size-3.5" />,
                     },
                     {
                       id: 'hotels',
                       label: '住宿',
-                      icon: <BedDouble className="size-3.5 m-0" />,
+                      icon: <BedDouble className="size-3.5" />,
                     },
                   ] as const
                 ).map((item) => {
@@ -1614,7 +1614,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             <ToggleButton key={id} id={id}
               onPress={id === 'map' && activeTab === 'map' ? () => setPicking(false) : undefined}
               className="w-full h-auto min-h-[52px] px-1 py-2 rounded-xl flex-col gap-1 text-[11px] leading-tight [&>svg]:size-5">
-              <Icon className={`size-5 m-0 ${activeTab === id ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}`} />
+              <Icon className={`size-5 ${activeTab === id ? 'text-[#1a6dff]' : 'text-[#9aa1ad]'}`} />
               <span>{label}</span>
             </ToggleButton>
           ))}

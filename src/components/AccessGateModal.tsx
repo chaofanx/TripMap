@@ -437,7 +437,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               onPress={() => handleOAuthClick('github')}
               className="w-full min-w-0 text-xs flex gap-2"
             >
-              <GitHubIcon className="size-4 m-0 text-[#16181d] shrink-0" />
+              <GitHubIcon className="size-4 text-[#16181d] shrink-0" />
               <span>GitHub 登录</span>
             </Button>
           )}
@@ -447,7 +447,7 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
               onPress={() => handleOAuthClick('google')}
               className="w-full min-w-0 text-xs flex gap-2"
             >
-              <GoogleIcon className="size-4 m-0 shrink-0" />
+              <GoogleIcon className="size-4 shrink-0" />
               <span>Google 登录</span>
             </Button>
           )}
@@ -680,11 +680,11 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                 {inviteInfo.tripId && inviteInfo.allowSignup !== false && (
                   <Segments label="加入方式" value={inviteAccountMode} onChange={next => { setInviteAccountMode(next); setError(''); }} className="grid w-full grid-cols-2 gap-1.5">
                     <ToggleButton id="register" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-                      <UserPlus className="size-3.5 m-0 text-accent" />
+                      <UserPlus className="size-3.5 text-accent" />
                       新用户注册加入
                     </ToggleButton>
                     <ToggleButton id="login" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-                      <Lock className="size-3.5 m-0 text-[#5f6672]" />
+                      <Lock className="size-3.5 text-[#5f6672]" />
                       已有账号登录加入
                     </ToggleButton>
                   </Segments>
@@ -797,11 +797,11 @@ export const AccessGateModal: React.FC<AccessGateModalProps> = ({
                     {caps.platformAuthenticator && caps.conditionalGet && (
                       <Segments label="注册方式" value={inviteJoinMethod} onChange={next => { setInviteJoinMethod(next); setError(''); }} className="grid w-full grid-cols-2 gap-1.5">
                         <ToggleButton id="passkey" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-                          <Fingerprint className="size-3.5 m-0 text-accent" />
+                          <Fingerprint className="size-3.5 text-accent" />
                           面容/指纹免密
                         </ToggleButton>
                         <ToggleButton id="password" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-                          <KeyRound className="size-3.5 m-0 text-[#5f6672]" />
+                          <KeyRound className="size-3.5 text-[#5f6672]" />
                           设置密码加入
                         </ToggleButton>
                       </Segments>

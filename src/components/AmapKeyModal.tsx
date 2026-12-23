@@ -232,13 +232,13 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         <div className="px-6 pt-3.5 pb-3 border-b border-slate-900/[0.06]">
           <Segments label="服务配置" value={tab} onChange={setTab} className="grid w-full grid-cols-3 gap-1">
             <ToggleButton id="amap" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <MapIcon className="size-3.5 m-0" /> 高德地图
+              <MapIcon className="size-3.5" /> 高德地图
             </ToggleButton>
             <ToggleButton id="flight" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <Plane className="size-3.5 m-0" /> 航班时刻
+              <Plane className="size-3.5" /> 航班时刻
             </ToggleButton>
             <ToggleButton id="llm" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <Bot className="size-3.5 m-0" /> LLM 模型
+              <Bot className="size-3.5" /> LLM 模型
             </ToggleButton>
           </Segments>
         </div>

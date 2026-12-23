@@ -232,7 +232,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                         aria-label="关闭城市选择" slot="close"
                         className="h-auto p-0.5 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
                       >
-                        <X className="w-3.5 h-3.5 m-0" />
+                        <X className="w-3.5 h-3.5" />
                       </Button>
                     </div>
 
@@ -382,7 +382,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
             onPress={onOpenBatchModal}
             className="tripmap-ai-btn w-full min-w-0 px-2 text-[11px] flex gap-1"
           >
-            <Sparkles className="size-3.5 m-0 shrink-0" />
+            <Sparkles className="size-3.5 shrink-0" />
             <span>AI 智能导入</span>
           </Button>
           {onTogglePickMode ? (
@@ -392,7 +392,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
               variant={pickMode ? 'primary' : 'secondary'} size="sm" className="w-full min-w-0 px-2 text-[11px] flex gap-1"
             >
               <MapPinPlus
-                className={`size-3.5 m-0 shrink-0 ${
+                className={`size-3.5 shrink-0 ${
                   pickMode ? 'text-white' : 'text-accent'
                 }`}
               />
@@ -566,7 +566,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           </ToggleButton>
           <ToggleButton variant="ghost" size="sm" isSelected={sortByVotes} onChange={setSortByVotes}
             className="h-7 gap-1 rounded-full px-2.5 text-[11px] text-[#5f6672] aria-pressed:bg-accent/15 aria-pressed:text-accent-soft-foreground">
-            <Heart className="size-3 m-0 shrink-0" /> 按想去排序
+            <Heart className="size-3 shrink-0" /> 按想去排序
           </ToggleButton>
         </div>
       </div>
@@ -728,7 +728,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                       aria-label={`${wanted ? '取消想去' : '想去'}${place.name}，${voters.length} 票`}
                       onChange={next => onTogglePlaceVote(place.id, next)}
                       className="ml-auto h-7 min-w-0 gap-1 rounded-full bg-surface-tertiary px-2 text-[11px] tabular-nums text-[#5f6672] aria-pressed:bg-accent/15 aria-pressed:text-accent-soft-foreground">
-                      <Heart className="size-[13px] m-0 shrink-0" fill={wanted ? 'currentColor' : 'none'} />
+                      <Heart className="size-[13px] shrink-0" fill={wanted ? 'currentColor' : 'none'} />
                       {voters.length}
                       {voters.map(uid => {
                         const traveler = travelers?.find(t => t.userId === uid);

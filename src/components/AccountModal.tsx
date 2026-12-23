@@ -799,7 +799,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     {creatingInvite ? (
                       <Spinner aria-label="加载中" className="size-3.5 m-0" />
                     ) : (
-                      <Plus className="size-3.5 m-0" />
+                      <Plus className="size-3.5" />
                     )}
                     生成邀请链接
                   </Button>

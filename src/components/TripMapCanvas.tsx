@@ -859,7 +859,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                             : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                         }`}
                       >
-                        <Layers className="w-3.5 h-3.5 m-0 shrink-0" />
+                        <Layers className="w-3.5 h-3.5 shrink-0" />
                         {satelliteMode ? '街道图' : '卫星图'}
                       </ToggleButton>
                       <ToggleButton variant="ghost" isSelected={hideCandidates}
@@ -871,9 +871,9 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                         }`}
                       >
                         {hideCandidates ? (
-                          <Eye className="w-3.5 h-3.5 m-0 shrink-0" />
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
                         ) : (
-                          <EyeOff className="w-3.5 h-3.5 m-0 shrink-0" />
+                          <EyeOff className="w-3.5 h-3.5 shrink-0" />
                         )}
                         {hideCandidates ? '显示备选' : '隐藏备选'}
                       </ToggleButton>
@@ -890,7 +890,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                               : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
                           }`}
                         >
-                          <MapPinPlus className="w-3.5 h-3.5 m-0 shrink-0" />
+                          <MapPinPlus className="w-3.5 h-3.5 shrink-0" />
                           {pickMode ? '退出标点' : '地图标点'}
                         </Button>
                       )}
@@ -904,7 +904,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                           !onTogglePickMode ? 'col-span-2' : ''
                         }`}
                       >
-                        <LocateFixed className="w-3.5 h-3.5 m-0 shrink-0" />
+                        <LocateFixed className="w-3.5 h-3.5 shrink-0" />
                         看全图
                       </Button>
                     </div>

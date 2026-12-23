@@ -312,7 +312,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
       {/* Sub-tab Segmented Control: Actual Ledger vs Trip Estimate */}
       <Segments label="费用视图" value={subTab} onChange={setSubTab} className="grid w-full grid-cols-2 gap-0.5">
         <ToggleButton id="ledger" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-          <ReceiptText className="size-3.5 m-0" />
+          <ReceiptText className="size-3.5" />
           <span>记账流水</span>
           {expenses.length > 0 && (
             <Chip size="sm" className="h-auto leading-normal text-[10px] px-1.5 py-0.2 rounded-full bg-accent/10 text-accent-soft-foreground tabular-nums">{expenses.length}</Chip>
@@ -320,7 +320,7 @@ export const ExpenseLedgerPanel: React.FC<ExpenseLedgerPanelProps> = ({
         </ToggleButton>
 
         <ToggleButton id="estimate" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-          <Wallet className="size-3.5 m-0" />
+          <Wallet className="size-3.5" />
           <span>行程预估</span>
           {estimateTotal > 0 && (
             <span className="text-[10px] text-[#5f6672] tabular-nums">

@@ -225,7 +225,7 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
               onPress={() => remove(url)}
               className="absolute -right-1 -top-1 bg-slate-800/80 p-1 text-white min-w-0"
             >
-              <X className="size-[13px] m-0 shrink-0" />
+              <X className="size-[13px] shrink-0" />
             </Button>
           )}
         </div>
@@ -562,7 +562,7 @@ function Confirmation({ number }: { number: string }) {
           }
         }}
       >
-        <Copy className="size-[13px] m-0 shrink-0" />
+        <Copy className="size-[13px] shrink-0" />
         <span aria-live="polite">{feedback || '复制'}</span>
       </Button>
     </div>
@@ -688,7 +688,7 @@ export const BookingsView = ({
                 onPress={() => void syncToLedger(unrecordedBooked)}
                 className="text-xs gap-1.5"
               >
-                <Wallet className="size-[13px] m-0 shrink-0" />
+                <Wallet className="size-[13px] shrink-0" />
                 {syncingBookings
                   ? '正在同步入账…'
                   : `同步 ${unrecordedBooked.length} 笔已订费用入账 (¥${formatMoney(unrecordedTotal)})`}
@@ -844,7 +844,7 @@ export const BookingsView = ({
                       </span>
                       <Button type="button" size="sm" variant="ghost" className={action}
                         onPress={() => downloadBookingIcs(item, trip.name)}>
-                        <CalendarCheck className="size-3.5 m-0 shrink-0" /> 加入日历
+                        <CalendarCheck className="size-3.5 shrink-0" /> 加入日历
                       </Button>
                     </div>
                   )}
