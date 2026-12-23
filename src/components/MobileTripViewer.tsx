@@ -2,6 +2,7 @@ import { WeatherBadge } from './WeatherBadge';
 import type { ListsViewProps } from './ListsView';
 import { type DayWeatherSummary, assessStopScheduleRisks } from '../utils/scheduleGuard';
 import { Button, Dropdown, Input, Label, Separator, Tabs } from '@heroui/react';
+import { AddDayButton } from '@/components/DayActions';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import { ImagePreview } from '@/components/ImagePreview';
@@ -646,14 +647,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   </Tabs.List>
                 </Tabs.ListContainer>
               </Tabs>
-              <button
-                type="button"
-                onClick={onAddDay}
-                aria-label="增加一天"
-                className="h-[38px] w-[38px] rounded-xl bg-[#f7f8fa] active:bg-[#eef0f3] text-[#5f6672] flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
+              <AddDayButton trip={trip} onConfirm={onAddDay} />
             </div>
 
             {/* Day Actions */}
@@ -1318,7 +1312,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                     {trip.days.map(d => <Option key={d.id} value={d.id}>加入 D{d.dayNumber} {formatShortMD(d.date)}</Option>)}
                   </TripSelect>
                 ) : (
-                  <Button variant="ghost" size="sm" type="button" className="ml-auto rounded-full" onPress={onAddDay}>增加一天</Button>
+                  <AddDayButton trip={trip} onConfirm={onAddDay} showLabel />
                 )}
               </div>
               {notice && (

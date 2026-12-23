@@ -98,9 +98,6 @@ const AccessGateModal = lazy(() =>
   }))
 );
 const ConflictActions = lazy(() => import('./components/ConflictActions'));
-const ConfirmAction = lazy(() =>
-  import('./components/ui/ConfirmAction').then((m) => ({ default: m.ConfirmAction }))
-);
 const RoutePreview = lazy(() => import('./components/RoutePreview'));
 const TripMapCanvas = lazy(() =>
   import('./components/TripMapCanvas').then((m) => ({ default: m.TripMapCanvas }))
@@ -276,7 +273,6 @@ export function App() {
   const [batchInput, setBatchInput] = useState<{ text?: string; images?: string[] } | null>(null);
   const showBatchModal = Boolean(batchInput);
   const [showNewTripModal, setShowNewTripModal] = useState(false);
-  const [addDayTripId, setAddDayTripId] = useState<string | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [editingPlaceState, setEditingPlaceState] = useState<{
     place: PlaceItem;
@@ -292,7 +288,7 @@ export function App() {
   const [undo, setUndo] = useState<{
     before: TripDay; after: TripDay; places: PlaceItem[];
   } | null>(null);
-  const busyEditing = Boolean(routeEdits || refreshingRoutes || editingPlaceState || expenseModalState || addDayTripId ||
+  const busyEditing = Boolean(routeEdits || refreshingRoutes || editingPlaceState || expenseModalState ||
     (showAiPlannerModal && !aiPlannerMinimized) || showTravelerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
   const handleCloudInstalled = useCallback(() => { setUndo(null); setPreview(null); }, []);
   const handleWorkspaceLoaded = useCallback(() => setFocusedDayId('all'), []);
@@ -384,7 +380,6 @@ export function App() {
       rememberOfflineUser(null);
       resetSync();
       setBatchInput(null);
-      setAddDayTripId(null);
       setExpenseModalState(null);
       lock();
       setHydrated(false);
@@ -399,10 +394,6 @@ export function App() {
       setShowPoolColumn(false);
     }
   }, [isTablet]);
-
-  useEffect(() => {
-    if (addDayTripId && addDayTripId !== routeTripId) setAddDayTripId(null);
-  }, [addDayTripId, routeTripId]);
 
   // Keep the URL and active trip in sync (`/trip/:tripId/:section` is shareable / deep-linkable)
   useEffect(() => {
@@ -1856,20 +1847,8 @@ export function App() {
     openAiPlanner(dayId, { dayId, preset, startTime, weather: weatherByDate[day.date] });
   };
 
-  const requestAddDay = () => setAddDayTripId(activeTrip.id);
   const planningModals = (
     <>
-      <Suspense fallback={null}>
-        <ConfirmAction
-          open={addDayTripId === activeTrip.id}
-          onOpenChange={open => setAddDayTripId(open ? activeTrip.id : null)}
-          title="增加一天？"
-          description={`将在行程末尾添加第 ${activeTrip.days.length + 1} 天，并切换到这一天。`}
-          action="确认增加"
-          actionVariant="primary"
-          onConfirm={handleAddDay}
-        />
-      </Suspense>
       <DayPlannerModal
         isOpen={showAiPlannerModal}
         minimized={aiPlannerMinimized}
@@ -1975,7 +1954,7 @@ export function App() {
           onBatch={() => setBatchInput({})}
           onPlan={id => openAiPlanner(id)}
           onOpenTravelerManager={() => setShowTravelerModal(true)}
-          onAddDay={requestAddDay}
+          onAddDay={handleAddDay}
           onDate={(id, date) => updateActiveTrip(t => ({
             ...t,
             startDate: t.days[0]?.id === id ? date : t.startDate,
@@ -2490,7 +2469,7 @@ export function App() {
                   onEditPlace={(place) => setEditingPlaceState({ place, isNew: false })}
                   onInsert={(place, day) => setPreview({ trip: activeTrip, place, day })}
                   onOptimize={day => setPreview({ trip: activeTrip, day })}
-                  onAddDay={requestAddDay}
+                  onAddDay={handleAddDay}
                   onDeleteDay={handleDeleteDay}
                   onUpdateDayMeta={(dayId, patch) =>
                     updateActiveTrip((prev) => ({
