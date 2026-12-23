@@ -68,7 +68,7 @@ function BoardingPass({
         onPress={open}
         className="flex w-full min-w-0 h-auto min-h-16 md:min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-400/50 text-accent hover:bg-white"
       >
-        <Plus size={18} /> 添加{direction}航班或火车
+        <Plus className="size-[18px] m-0 shrink-0" /> 添加{direction}航班或火车
       </Button>
     );
   const label = flight.flightNo || getTransportTypeLabel(flight);
@@ -364,8 +364,7 @@ export const TransportsView = ({
             onPress={onRefreshAllRealRoutes}
           >
             <RefreshCw
-              size={13}
-              className={refreshingRoutes ? 'mr-1 inline animate-spin' : 'mr-1 inline'}
+              className={refreshingRoutes ? 'size-[13px] m-0 shrink-0 animate-spin' : 'size-[13px] m-0 shrink-0'}
             />
             {refreshingRoutes ? '刷新中…' : '刷新高德真实路线'}
           </Button>

@@ -566,7 +566,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
           </ToggleButton>
           <ToggleButton variant="ghost" size="sm" isSelected={sortByVotes} onChange={setSortByVotes}
             className="h-7 gap-1 rounded-full px-2.5 text-[11px] text-[#5f6672] aria-pressed:bg-accent/15 aria-pressed:text-accent-soft-foreground">
-            <Heart size={12} /> 按想去排序
+            <Heart className="size-3 m-0 shrink-0" /> 按想去排序
           </ToggleButton>
         </div>
       </div>
@@ -728,7 +728,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
                       aria-label={`${wanted ? '取消想去' : '想去'}${place.name}，${voters.length} 票`}
                       onChange={next => onTogglePlaceVote(place.id, next)}
                       className="ml-auto h-7 min-w-0 gap-1 rounded-full bg-surface-tertiary px-2 text-[11px] tabular-nums text-[#5f6672] aria-pressed:bg-accent/15 aria-pressed:text-accent-soft-foreground">
-                      <Heart size={13} fill={wanted ? 'currentColor' : 'none'} />
+                      <Heart className="size-[13px] m-0 shrink-0" fill={wanted ? 'currentColor' : 'none'} />
                       {voters.length}
                       {voters.map(uid => {
                         const traveler = travelers?.find(t => t.userId === uid);

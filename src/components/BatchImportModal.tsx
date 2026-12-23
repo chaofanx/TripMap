@@ -396,13 +396,13 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 e.target.value = '';
               }} />
               <Button variant="secondary" size="sm" isDisabled={images.length >= 3}
-                onPress={() => fileInput.current?.click()}><ImagePlus size={15} />选择截图 · {images.length}/3</Button>
+                onPress={() => fileInput.current?.click()}><ImagePlus className="size-[15px] m-0 shrink-0" />选择截图 · {images.length}/3</Button>
               <p className="mt-2 text-xs text-[#5f6672]">可拖入或直接粘贴截图，最多 3 张</p>
               <div className="flex justify-center gap-2">
                 {images.map((url, i) => (
                   <Button key={url} variant="ghost" className="mt-2 h-20" aria-label={`移除截图 ${i + 1}`}
                     onPress={() => setImages(images.filter(image => image !== url))}>
-                    <img src={url} alt={`截图 ${i + 1}`} className="h-16 max-w-16 object-contain" /><X size={14} />
+                    <img src={url} alt={`截图 ${i + 1}`} className="h-16 max-w-16 object-contain" /><X className="size-3.5 m-0 shrink-0" />
                   </Button>
                 ))}
               </div>

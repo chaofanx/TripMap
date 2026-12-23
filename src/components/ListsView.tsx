@@ -44,7 +44,7 @@ function PrefChips({ legend, options, selected, onChange }: {
         className="tm-choices">
         {options.map(option => (
           <ToggleButton key={option} id={option} className="h-auto gap-1 py-1 data-[selected=true]:bg-accent/10 data-[selected=true]:text-accent-soft-foreground">
-            {selected.includes(option) && <Check size={12} className="shrink-0" />}
+            {selected.includes(option) && <Check className="size-3 m-0 shrink-0" />}
             {option}
           </ToggleButton>
         ))}
@@ -178,7 +178,7 @@ function GroupCard({
           aria-label={`删除分组 ${group.title}`}
           onPress={() => setConfirm(true)}
         >
-          <Trash2 size={16} />
+          <Trash2 className="size-4 m-0 shrink-0" />
         </Button>
       </div>
       {confirm && (
@@ -252,7 +252,7 @@ function GroupCard({
                   update({ ...group, items: group.items.filter((i) => i.id !== item.id) })
                 }
               >
-                <X size={15} />
+                <X className="size-[15px] m-0 shrink-0" />
               </Button>
             </li>
           );
@@ -312,7 +312,7 @@ function GroupCard({
             type="submit"
             aria-label="添加条目"
           >
-            <Plus size={16} />
+            <Plus className="size-4 m-0 shrink-0" />
           </Button>
         </form>
       )}
@@ -430,7 +430,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
             isDisabled={editingPrefs || Boolean(suggestions)}
             onPress={openPrefs}
           >
-            <Sparkles size={14} />
+            <Sparkles className="size-3.5 m-0 shrink-0" />
             AI 生成推荐清单
           </Button>
           <Button
@@ -473,7 +473,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
               <Button size="sm" variant="secondary" type="button" isDisabled={generating}
                 onPress={() => setEditingPrefs(false)}>取消</Button>
               <Button size="sm" variant="primary" type="button" isDisabled={generating} onPress={generate}>
-                <Sparkles size={14} />
+                <Sparkles className="size-3.5 m-0 shrink-0" />
                 {generating ? '正在生成…' : '生成推荐清单'}
               </Button>
             </div>
@@ -527,7 +527,7 @@ function Checklist({ trip, config, currentUserId, onSaveChecklists, onToggleChec
                             checked ? 'border-transparent bg-accent/10 text-accent-soft-foreground hover:bg-accent/15' : 'opacity-55 line-through'
                           }`}
                           onChange={() => toggleItem(group.title, item)}>
-                          {checked && <Check size={12} className="shrink-0" />}
+                          {checked && <Check className="size-3 m-0 shrink-0" />}
                           <span>{item}</span>
                         </ToggleButton>
                       );
