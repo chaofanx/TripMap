@@ -450,8 +450,9 @@ function BookingEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label
-              className={`relative inline-flex items-center gap-1.5 rounded-full border border-[var(--field-border)] bg-default px-3 py-1.5 text-xs font-medium text-[#16181d] transition focus-within:ring-2 focus-within:ring-accent ${
-                uploading ? 'pointer-events-none opacity-60' : 'cursor-pointer hover:bg-default-hover'
+              aria-disabled={uploading || undefined}
+              className={`button button--secondary button--sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${
+                uploading ? 'pointer-events-none opacity-60' : ''
               }`}
             >
               <ImagePlus size={15} />

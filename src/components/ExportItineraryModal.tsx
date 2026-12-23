@@ -1342,7 +1342,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               </Button>
 
               <label
-                className="px-2.5 py-2 rounded-xl text-xs font-medium hover:bg-surface-secondary text-slate-700 flex items-center gap-1 cursor-pointer transition"
+                className="button button--ghost button--sm px-2.5 py-2 text-xs font-medium hover:bg-surface-secondary text-slate-700 flex items-center gap-1 min-w-0 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
                 title="导入他人分享的行程文件"
               >
                 <Upload className="w-3.5 h-3.5" /> 导入
@@ -1350,7 +1350,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   type="file"
                   accept=".json"
                   onChange={handleImportJsonFile}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
 

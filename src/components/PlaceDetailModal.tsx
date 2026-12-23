@@ -381,15 +381,21 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
               <label className="text-xs font-semibold text-[#363b45]">
                 攻略截图 / 机位参考图（可直接在此弹窗按 Ctrl+V 粘贴截图！）
               </label>
-              <label className="px-2.5 py-1 bg-surface-tertiary hover:bg-slate-900/12 text-[#363b45] text-xs rounded-lg inline-flex items-center gap-1 cursor-pointer transition">
-                <ImagePlus className="w-3.5 h-3.5" />
+              <label
+                aria-disabled={uploading || undefined}
+                className={`button button--secondary button--sm shrink-0 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${
+                  uploading ? 'pointer-events-none opacity-60' : ''
+                }`}
+              >
+                <ImagePlus size={15} />
                 {uploading ? '上传中...' : '上传图片'}
                 <input
                   type="file"
                   accept="image/*"
                   multiple
+                  disabled={uploading}
                   onChange={handleFileChange}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
             </div>
