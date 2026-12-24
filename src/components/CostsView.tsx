@@ -631,35 +631,38 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
   return (
     <div className="h-full min-h-0 overflow-y-auto text-xs text-[#363b45] tabular-nums">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
-        <Surface className={card}>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="mr-auto text-xl font-bold tracking-tight text-[#16181d]">行程费用与智能分账</h1>
-            <Segments label="费用视图" value={estimate ? 'estimate' : 'ledger'} className="gap-0.5"
-              onChange={next => {
-                if (next === 'ledger') showLedger(filters);
-                else {
-                  setEstimate(true);
-                  showDetails();
-                }
-              }}>
-              <ToggleButton id="ledger">实际账本</ToggleButton>
-              <ToggleButton id="estimate">预算预估对比</ToggleButton>
-            </Segments>
-            <div className="flex flex-wrap items-center gap-2">
-              {onOpenTravelerManager && (
-                <Button type="button" variant="secondary" size="sm" onPress={onOpenTravelerManager}>
-                  <Pencil className="size-3.5" />管理同行人
-                </Button>
-              )}
-              <Button type="button" variant="secondary" size="sm" isDisabled={!trip.expenses?.length}
-                onPress={() => exportExpensesCsv(source, source.expenses ?? [])}>
-                <Download className="size-3.5" />导出 CSV
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="mr-auto flex items-center gap-2 text-xl font-bold text-[#16181d]">
+            <Wallet className="text-accent" />
+            费用分账
+          </h1>
+          <Segments label="费用视图" value={estimate ? 'estimate' : 'ledger'} className="gap-0.5"
+            onChange={next => {
+              if (next === 'ledger') showLedger(filters);
+              else {
+                setEstimate(true);
+                showDetails();
+              }
+            }}>
+            <ToggleButton id="ledger">实际账本</ToggleButton>
+            <ToggleButton id="estimate">预算预估对比</ToggleButton>
+          </Segments>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenTravelerManager && (
+              <Button type="button" variant="secondary" size="sm" onPress={onOpenTravelerManager}>
+                <Pencil className="size-3.5" />管理同行人
               </Button>
-              <Button type="button" variant="primary" size="sm" onPress={() => onOpenAddExpense()}>
-                <Plus className="size-4" />记一笔
-              </Button>
-            </div>
+            )}
+            <Button type="button" variant="secondary" size="sm" isDisabled={!trip.expenses?.length}
+              onPress={() => exportExpensesCsv(source, source.expenses ?? [])}>
+              <Download className="size-3.5" />导出 CSV
+            </Button>
+            <Button type="button" variant="primary" size="sm" onPress={() => onOpenAddExpense()}>
+              <Plus className="size-4" />记一笔
+            </Button>
           </div>
+        </div>
+        <Surface className={card}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">结算币种</span>
             <CurrencySelect label="结算币种" value={currency} onChange={changeCurrency} disabled={switching} />
