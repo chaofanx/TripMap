@@ -8,7 +8,9 @@ import { alternativeNames, bookingPlaces } from '../utils/alternatives';
 import {
   AlertCircle,
   BedDouble,
+  CalendarDays,
   Check,
+  Clock,
   Columns2,
   Copy,
   Download,
@@ -17,17 +19,26 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Luggage,
+  Plane,
+  PlaneTakeoff,
   Printer,
   RotateCcw,
   Scissors,
   Smartphone,
+  StickyNote,
+  TrainFront,
   Upload,
+  Users,
+  Wallet,
   X,
 } from 'lucide-react';
+import { CategoryIcon, TransportIcon } from '@/components/icons/TripIcons';
+import { CityCover } from '@/components/ui/CityCover';
 import {
   getStopMinutes,
   getTransportEmoji,
   isTrainTransport,
+  type FlightInfo,
   type PlaceItem,
   type RouteSegment,
   type TripPlan,
@@ -77,6 +88,33 @@ interface ExportItineraryModalProps {
 
 type ExportViewMode = 'a4' | 'long' | 'share';
 
+/** Solid canvas behind the long poster; also the PNG background so rounded corners blend. */
+const POSTER_BG = '#f4f6f9';
+
+interface RoundTripRow {
+  tag: string;
+  f: FlightInfo;
+}
+
+function getRoundTripRows(trip: TripPlan): RoundTripRow[] {
+  const rows: RoundTripRow[] = [];
+  if (trip.outboundFlight) rows.push({ tag: '去程', f: trip.outboundFlight });
+  if (trip.returnFlight) rows.push({ tag: '返程', f: trip.returnFlight });
+  return rows;
+}
+
+function getRoundTripHeading(rows: RoundTripRow[]): { label: string; allTrain: boolean } {
+  const allTrain = rows.every((r) => isTrainTransport(r.f));
+  const allFlight = rows.every((r) => !isTrainTransport(r.f));
+  return {
+    label: allTrain ? '往返火车' : allFlight ? '往返航班' : '往返大交通',
+    allTrain,
+  };
+}
+
+const BigTransportGlyph: React.FC<{ train: boolean; className: string }> = ({ train, className }) =>
+  train ? <TrainFront className={className} /> : <Plane className={className} />;
+
 function formatShortDate(dateStr?: string): string {
   if (!dateStr) return '';
   const parts = dateStr.split('-');
@@ -93,7 +131,7 @@ function renderSegmentSummary(
 ): string {
   const tm = TRANSPORT_META[seg.mode];
   const parts = [
-    `${tm.emoji} ${tm.short}`,
+    tm.short,
     formatDistance(seg.distanceMeters),
     `约${formatDuration(seg.durationMinutes)}`,
   ];
@@ -143,31 +181,21 @@ const OverviewCardView: React.FC<
     card.totalParts > 1 ? ` (${card.partIndex + 1}/${card.totalParts})` : '';
 
   const renderFlights = () => {
-    if (!trip.outboundFlight && !trip.returnFlight) return null;
-    const rows = [
-      { tag: '去程', f: trip.outboundFlight },
-      { tag: '返程', f: trip.returnFlight },
-    ].filter((item) => Boolean(item.f));
-
-    const allTrain = rows.every((r) => isTrainTransport(r.f));
-    const allFlight = rows.every((r) => !isTrainTransport(r.f));
-    const heading = allTrain
-      ? '🚄 往返火车'
-      : allFlight
-      ? '✈️ 往返航班'
-      : '✈️🚄 往返大交通';
+    const rows = getRoundTripRows(trip);
+    if (rows.length === 0) return null;
+    const heading = getRoundTripHeading(rows);
 
     return (
       <div className="space-y-1">
-        <div className="text-[10px] font-extrabold text-sky-900 flex items-center gap-1">
-          <span>{heading}</span>
+        <div className="text-[10px] font-semibold text-slate-800 flex items-center gap-1">
+          <BigTransportGlyph train={heading.allTrain} className="w-3 h-3 text-slate-500 shrink-0" />
+          <span>{heading.label}</span>
           <span className="text-slate-400 font-normal">
             {trip.departureCity || '出发地'} ⇄ {citiesLabel}
           </span>
         </div>
         <div className="space-y-1">
           {rows.map(({ tag, f }) => {
-            if (!f) return null;
             const isTrain = isTrainTransport(f);
             return (
               <div
@@ -181,14 +209,15 @@ const OverviewCardView: React.FC<
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex items-center gap-1 min-w-0">
                     <span
-                      className={`px-1.5 py-0.2 rounded text-white font-bold text-[9px] shrink-0 ${
-                        isTrain ? 'bg-violet-700' : 'bg-sky-700'
+                      className={`px-1.5 rounded font-semibold text-[9px] shrink-0 ${
+                        isTrain ? 'bg-violet-500/10 text-violet-700' : 'bg-sky-500/10 text-sky-700'
                       }`}
                     >
                       {tag}
                     </span>
-                    <span className="font-extrabold text-slate-900 truncate">
-                      {getTransportEmoji(f)} {f.flightNo}
+                    <BigTransportGlyph train={isTrain} className="w-3 h-3 text-slate-500 shrink-0" />
+                    <span className="font-semibold text-slate-900 truncate">
+                      {f.flightNo}
                     </span>
                     {f.airline && (
                       <span className="text-slate-500 truncate text-[9px]">
@@ -208,21 +237,17 @@ const OverviewCardView: React.FC<
                 </div>
                 <div className="mt-0.5 flex items-center justify-between text-[10px] text-slate-800">
                   <span className="truncate">
-                    <strong className="font-extrabold">
+                    <strong className="font-semibold">
                       {f.depTime || '--:--'}
                     </strong>{' '}
                     {f.depAirport}
                     {f.depTerminal ? (isTrain ? `(${f.depTerminal})` : f.depTerminal) : ''}
                   </span>
-                  <span
-                    className={`font-bold px-1 shrink-0 ${
-                      isTrain ? 'text-violet-600' : 'text-sky-600'
-                    }`}
-                  >
+                  <span className="px-1 shrink-0 text-slate-400">
                     →
                   </span>
                   <span className="truncate text-right">
-                    <strong className="font-extrabold">
+                    <strong className="font-semibold">
                       {f.arrTime || '--:--'}
                       {f.arriveDayDiff && f.arriveDayDiff > 0 ? (
                         <sup className="text-[8px] text-violet-700 ml-0.5">
@@ -244,8 +269,9 @@ const OverviewCardView: React.FC<
 
   const renderDayIndex = () => (
     <div className="space-y-1">
-      <div className="text-[10px] font-extrabold text-slate-700">
-        📅 每日速览（共 {trip.days.length} 天）
+      <div className="text-[10px] font-semibold text-slate-800 flex items-center gap-1">
+        <CalendarDays className="w-3 h-3 text-slate-500 shrink-0" />
+        每日速览（共 {trip.days.length} 天）
       </div>
       <div className="space-y-0.5">
         {trip.days.map((d) => (
@@ -257,7 +283,7 @@ const OverviewCardView: React.FC<
               className="w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: d.color }}
             />
-            <span className="font-bold text-slate-900 shrink-0">
+            <span className="font-semibold text-slate-900 shrink-0">
               D{d.dayNumber}
             </span>
             {d.date && (
@@ -280,7 +306,7 @@ const OverviewCardView: React.FC<
     return (
       <div className="space-y-1">
         {title && (
-          <div className="text-[10px] font-extrabold text-amber-900 flex items-center gap-1">
+          <div className="text-[10px] font-semibold text-amber-900 flex items-center gap-1">
             <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
             <span>{title}</span>
           </div>
@@ -291,7 +317,7 @@ const OverviewCardView: React.FC<
               key={p.id}
               className="text-[10px] leading-[1.35] text-slate-800 bg-amber-50/50 border border-amber-200/70 rounded-md px-2 py-1"
             >
-              <span className="font-bold text-amber-950">• {p.name}：</span>
+              <span className="font-semibold text-amber-950">{p.name}：</span>
               <span className="text-slate-700">
                 {p.bookingNote?.trim() || '需提前预约购票'}
               </span>
@@ -303,11 +329,7 @@ const OverviewCardView: React.FC<
   };
 
   return (
-    <div
-      className={`h-full w-full rounded-xl bg-white border flex flex-col overflow-hidden ${
-        isEco ? 'border-slate-300' : 'border-slate-300'
-      }`}
-    >
+    <div className="h-full w-full rounded-xl bg-white border border-slate-300 flex flex-col overflow-hidden">
       {/* Header */}
       {card.showHeaderMeta ? (
         <div
@@ -317,15 +339,17 @@ const OverviewCardView: React.FC<
               : 'bg-slate-900 text-white'
           }`}
         >
-          <div className="flex items-center justify-between text-[9px] font-bold tracking-wider uppercase">
-            <span className={isEco ? 'text-orange-600' : 'text-orange-300'}>
-              TRIPMAP · 行程总览{partSuffix}
-            </span>
-            <span className={isEco ? 'text-slate-500' : 'text-slate-300'}>
+          <div
+            className={`flex items-center justify-between text-[9px] font-semibold tracking-wide ${
+              isEco ? 'text-slate-500' : 'text-slate-300'
+            }`}
+          >
+            <span>TripMap · 行程总览{partSuffix}</span>
+            <span>
               {citiesLabel} · {trip.days.length}天
             </span>
           </div>
-          <div className="text-[13px] font-extrabold leading-tight truncate mt-0.5">
+          <div className="text-[13px] font-semibold leading-tight truncate mt-0.5">
             {trip.name}
           </div>
           <div
@@ -333,12 +357,26 @@ const OverviewCardView: React.FC<
               isEco ? 'text-slate-600' : 'text-slate-200'
             }`}
           >
-            {trip.departureCity && <span>🛫 {trip.departureCity}出发</span>}
-            {trip.startDate && <span>📅 {trip.startDate}</span>}
-            <span>👥 {trip.travelersCount}人</span>
+            {trip.departureCity && (
+              <span className="inline-flex items-center gap-0.5">
+                <PlaneTakeoff className="w-2.5 h-2.5 shrink-0" />
+                {trip.departureCity}出发
+              </span>
+            )}
+            {trip.startDate && (
+              <span className="inline-flex items-center gap-0.5">
+                <CalendarDays className="w-2.5 h-2.5 shrink-0" />
+                {trip.startDate}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-0.5">
+              <Users className="w-2.5 h-2.5 shrink-0" />
+              {trip.travelersCount}人
+            </span>
             {showCost && (
-              <span>
-                💰 人均¥{totalSummary.perPerson}（共¥{totalSummary.total}）
+              <span className="inline-flex items-center gap-0.5">
+                <Wallet className="w-2.5 h-2.5 shrink-0" />
+                人均¥{totalSummary.perPerson}（共¥{totalSummary.total}）
               </span>
             )}
           </div>
@@ -351,7 +389,7 @@ const OverviewCardView: React.FC<
               : 'bg-slate-800 text-white'
           }`}
         >
-          <span className="text-[11px] font-extrabold">
+          <span className="text-[11px] font-semibold">
             行程总览 · 行前预约清单（续{partSuffix}）
           </span>
           <span className="text-[9px] opacity-80 truncate max-w-[140px]">
@@ -436,9 +474,10 @@ const DayStopColumnView: React.FC<{
           className="text-[9.5px] text-slate-500 pb-0.5 mb-0.5 border-b border-dashed flex items-center gap-1 leading-tight"
           style={{ borderColor: `${dayColor}66` }}
         >
-          <span className="font-bold" style={{ color: dayColor }}>
+          <span className="font-semibold shrink-0" style={{ color: dayColor }}>
             ↳ {incomingLabel}：
           </span>
+          <TransportIcon mode={firstIncoming.mode} className="w-2.5 h-2.5 text-slate-400 shrink-0" />
           <span className="truncate">
             {renderSegmentSummary(firstIncoming, detailMode, showCost)}
           </span>
@@ -447,7 +486,6 @@ const DayStopColumnView: React.FC<{
 
       {entries.map((entry, idx) => {
         const { stop, place, orderNumber, outgoingSegment } = entry;
-        const meta = CATEGORY_META[place.category];
         const durMins = getStopMinutes(stop, place);
         const hasNextInSameCol = idx < entries.length - 1;
 
@@ -455,7 +493,7 @@ const DayStopColumnView: React.FC<{
           <React.Fragment key={stop.id}>
             <div className="flex items-start gap-1.5">
               <span
-                className="w-[17px] h-[17px] rounded-full text-[9.5px] font-extrabold flex items-center justify-center shrink-0 mt-[1px]"
+                className="w-[17px] h-[17px] rounded-full text-[9.5px] font-semibold flex items-center justify-center shrink-0 mt-[1px]"
                 style={
                   isEco
                     ? {
@@ -475,12 +513,16 @@ const DayStopColumnView: React.FC<{
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-[1.3]">
                   {stop.timeSlot && (
-                    <span className="text-[9.5px] font-bold px-1 py-0 rounded bg-slate-100 text-slate-700 border border-slate-200/80">
+                    <span className="text-[9.5px] font-semibold px-1 py-0 rounded bg-slate-100 text-slate-700 border border-slate-200/80">
                       {stop.timeSlot}
                     </span>
                   )}
-                  <span className="text-[11px] font-bold text-slate-900 break-words">
-                    {meta.emoji} {place.name}
+                  <span className="text-[11px] font-semibold text-slate-900 break-words">
+                    <CategoryIcon
+                      category={place.category}
+                      className="inline w-2.5 h-2.5 mr-0.5 align-[-1px] text-slate-500"
+                    />
+                    {place.name}
                   </span>
                   {durMins > 0 && (
                     <span className="text-[9.5px] text-slate-500">
@@ -498,17 +540,18 @@ const DayStopColumnView: React.FC<{
                   <>
                     {place.openingHours?.trim() && (
                       <div className="text-[9.5px] text-slate-500 leading-[1.3] mt-0.5">
-                        🕒 {place.openingHours.trim()}
+                        <Clock className="inline w-2.5 h-2.5 mr-0.5 align-[-1px] text-slate-400" />
+                        {place.openingHours.trim()}
                       </div>
                     )}
                     {stop.stopMemo?.trim() && (
-                      <div className="text-[9.5px] text-violet-900 bg-violet-50/70 border border-violet-200/60 rounded px-1.5 py-0.5 mt-0.5 leading-[1.3] break-words">
-                        🤖 {stop.stopMemo.trim()}
+                      <div className="text-[9.5px] text-slate-700 bg-slate-50 border border-slate-200/70 rounded px-1.5 py-0.5 mt-0.5 leading-[1.3] break-words">
+                        {stop.stopMemo.trim()}
                       </div>
                     )}
                     {place.notes?.trim() && (
-                      <div className="text-[9.5px] text-slate-600 bg-slate-50 border border-slate-200/60 rounded px-1.5 py-0.5 mt-0.5 leading-[1.3] break-words">
-                        💡 {place.notes.trim()}
+                      <div className="text-[9.5px] text-slate-500 mt-0.5 leading-[1.3] break-words">
+                        {place.notes.trim()}
                       </div>
                     )}
                   </>
@@ -516,7 +559,8 @@ const DayStopColumnView: React.FC<{
                   place.bookingRequired &&
                   place.bookingNote?.trim() && (
                     <div className="text-[9px] text-amber-800 leading-[1.25] mt-0.5 truncate">
-                      ⚠ {place.bookingNote.trim()}
+                      <AlertCircle className="inline w-2.5 h-2.5 mr-0.5 align-[-1px] text-amber-600" />
+                      {place.bookingNote.trim()}
                     </div>
                   )
                 )}
@@ -529,6 +573,10 @@ const DayStopColumnView: React.FC<{
                   className="border-l-[1.5px] border-dashed pl-2.5 py-[1px] text-[9.5px] text-slate-500 leading-[1.25] break-words"
                   style={{ borderColor: `${dayColor}99` }}
                 >
+                  <TransportIcon
+                    mode={outgoingSegment.mode}
+                    className="inline w-2.5 h-2.5 mr-0.5 align-[-1px] text-slate-400"
+                  />
                   {renderSegmentSummary(outgoingSegment, detailMode, showCost)}
                 </div>
               </div>
@@ -584,7 +632,7 @@ const DayCardView: React.FC<
         }
       >
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[9.5px] font-extrabold leading-tight">
+          <div className="flex items-center gap-1.5 text-[9.5px] font-semibold leading-tight">
             <span
               style={isEco ? { color: day.color } : undefined}
               className="shrink-0"
@@ -598,7 +646,7 @@ const DayCardView: React.FC<
               </span>
             )}
           </div>
-          <div className="text-[12px] font-extrabold leading-snug truncate">
+          <div className="text-[12px] font-semibold leading-snug truncate">
             {day.title || `第 ${day.dayNumber} 天`}
           </div>
         </div>
@@ -611,9 +659,7 @@ const DayCardView: React.FC<
                 : 'bg-black/20 text-white'
             }`}
           >
-            <div className="font-bold">
-              {wl.emoji} {wl.badge}
-            </div>
+            <div className="font-semibold">{wl.badge}</div>
             <div className={isEco ? 'text-slate-500' : 'opacity-90'}>
               玩{formatDuration(visitMinutes)} · 路{formatDuration(transitMinutes)}
             </div>
@@ -626,8 +672,8 @@ const DayCardView: React.FC<
         <div className="px-3 py-1 bg-slate-50/80 border-b border-slate-200/70 text-[9.5px] space-y-0.5 shrink-0">
           {stayHotel && (
             <div className="flex items-center gap-1 text-slate-800 truncate">
-              <BedDouble className="w-3 h-3 text-violet-600 shrink-0" />
-              <span className="font-bold shrink-0">当晚住：</span>
+              <BedDouble className="w-3 h-3 text-slate-500 shrink-0" />
+              <span className="font-semibold shrink-0">当晚住：</span>
               <span className="truncate font-medium">{stayHotel.name}</span>
               {detailMode === 'full' && stayHotel.address && (
                 <span className="text-slate-400 truncate">
@@ -920,6 +966,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   );
 
   const bookingAlerts = useMemo(() => bookingPlaces(trip), [trip]);
+  const roundTripRows = getRoundTripRows(trip);
+  const roundTripHeading = getRoundTripHeading(roundTripRows);
 
   // Compute total per-person cost
   const totalSummary = useMemo(() => {
@@ -1192,7 +1240,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
         pixelRatio: 2,
         width: fullWidth,
         height: fullHeight,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: POSTER_BG,
         style: {
           height: `${fullHeight}px`,
           maxHeight: 'none',
@@ -1572,152 +1620,142 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               <div className="flex justify-center items-start">
                 <div
                   ref={posterRef}
-                  className="w-[640px] shrink-0 self-start h-fit bg-slate-50 rounded-3xl p-7 space-y-5 border border-slate-200 shadow-sm"
+                  className="w-[640px] shrink-0 self-start h-fit rounded-3xl p-6 space-y-3"
+                  style={{ backgroundColor: POSTER_BG }}
                 >
                   {/* Poster Hero */}
-                  <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-orange-950 text-white rounded-2xl p-6 space-y-3">
-                    <div className="flex items-center justify-between text-xs text-orange-300 font-bold tracking-wider uppercase">
-                      <span>TRIPMAP · 旅行路书</span>
-                      <span>
-                        {citiesLabel} · {trip.days.length}天行程
-                      </span>
-                    </div>
-                    <h1 className="text-2xl font-extrabold leading-snug">
-                      {trip.name}
-                    </h1>
-                    <div className="flex flex-wrap gap-3 pt-1 text-xs text-slate-200">
-                      {trip.departureCity && (
-                        <span>🛫 {trip.departureCity}出发</span>
-                      )}
-                      {trip.startDate && <span>📅 出发：{trip.startDate}</span>}
-                      <span>👥 人数：{trip.travelersCount} 人</span>
-                      {showCost && (
-                        <span>
-                          💰 预估开销：人均 ¥{totalSummary.perPerson}（总计 ¥
-                          {totalSummary.total}）
+                  <div className="bg-white rounded-2xl p-5 flex items-center gap-4">
+                    <span className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                      <CityCover seed={getTripCities(trip)[0] || trip.id} />
+                    </span>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="text-[11px] font-semibold text-[#9aa1ad] tracking-wide">
+                        TripMap 旅行路书 · {citiesLabel} · {trip.days.length} 天行程
+                      </div>
+                      <h1 className="text-xl font-semibold text-[#16181d] leading-snug break-words">
+                        {trip.name}
+                      </h1>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#5f6672]">
+                        {trip.departureCity && (
+                          <span className="inline-flex items-center gap-1">
+                            <PlaneTakeoff className="w-3.5 h-3.5 text-[#9aa1ad]" />
+                            {trip.departureCity}出发
+                          </span>
+                        )}
+                        {trip.startDate && (
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarDays className="w-3.5 h-3.5 text-[#9aa1ad]" />
+                            {trip.startDate}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="w-3.5 h-3.5 text-[#9aa1ad]" />
+                          {trip.travelersCount} 人
                         </span>
-                      )}
+                        {showCost && (
+                          <span className="inline-flex items-center gap-1">
+                            <Wallet className="w-3.5 h-3.5 text-[#9aa1ad]" />
+                            人均 ¥{totalSummary.perPerson}（总计 ¥{totalSummary.total}）
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
                   {/* Round-Trip Big Transport Schedule Card */}
-                  {(trip.outboundFlight || trip.returnFlight) && (
-                    <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-2.5">
-                      <div className="text-xs font-extrabold text-sky-950">
-                        {[trip.outboundFlight, trip.returnFlight]
-                          .filter(Boolean)
-                          .every((x) => isTrainTransport(x))
-                          ? '🚄 往返火车时刻'
-                          : [trip.outboundFlight, trip.returnFlight]
-                              .filter(Boolean)
-                              .every((x) => !isTrainTransport(x))
-                          ? '✈️ 往返航班时刻'
-                          : '✈️🚄 往返大交通时刻'}
-                        （{trip.departureCity || '出发地'} ⇄ {citiesLabel}）
+                  {roundTripRows.length > 0 && (
+                    <div className="bg-white rounded-2xl p-4 space-y-2">
+                      <div className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
+                        <BigTransportGlyph
+                          train={roundTripHeading.allTrain}
+                          className="w-3.5 h-3.5 text-[#9aa1ad]"
+                        />
+                        {roundTripHeading.label}时刻
+                        <span className="font-normal text-[#9aa1ad]">
+                          {trip.departureCity || '出发地'} ⇄ {citiesLabel}
+                        </span>
                       </div>
-                      <div className="space-y-2">
-                        {[
-                          { tag: '去程', f: trip.outboundFlight },
-                          { tag: '返程', f: trip.returnFlight },
-                        ].map(({ tag, f }) => {
-                          if (!f) return null;
-                          const isTrain = isTrainTransport(f);
-                          return (
-                            <div
-                              key={tag}
-                              className={`bg-white rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs ${
-                                isTrain
-                                  ? 'border-violet-200/80'
-                                  : 'border-sky-200/80'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span
-                                  className={`px-2 py-0.5 rounded-md text-white font-bold text-[10px] ${
-                                    isTrain ? 'bg-violet-600' : 'bg-sky-600'
-                                  }`}
-                                >
-                                  {tag}
-                                </span>
-                                <div>
-                                  <div className="font-extrabold text-slate-900">
-                                    {getTransportEmoji(f)} {f.flightNo} ·{' '}
-                                    {f.airline}
-                                  </div>
-                                  <div className="text-[10px] text-slate-500">
-                                    {f.date}
-                                    {isTrain && f.seatInfo
-                                      ? ` · ${f.seatInfo}`
-                                      : ''}
-                                    {showCost && f.cost
-                                      ? ` · ¥${f.cost}/人`
-                                      : ''}
-                                  </div>
+                      {roundTripRows.map(({ tag, f }) => {
+                        const isTrain = isTrainTransport(f);
+                        return (
+                          <div
+                            key={tag}
+                            className="rounded-xl bg-surface-secondary px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                                  isTrain
+                                    ? 'bg-violet-500/10 text-violet-700'
+                                    : 'bg-sky-500/10 text-sky-700'
+                                }`}
+                              >
+                                {tag}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-[#16181d] truncate">
+                                  {f.flightNo}
+                                  {f.airline ? ` · ${f.airline}` : ''}
                                 </div>
-                              </div>
-
-                              <div className="flex items-center gap-3 text-right">
-                                <div>
-                                  <div className="text-sm font-black text-slate-900">
-                                    {f.depTime || '--:--'}
-                                  </div>
-                                  <div className="text-[10px] text-slate-500">
-                                    {f.depAirport}
-                                    {f.depTerminal
-                                      ? isTrain
-                                        ? `(${f.depTerminal})`
-                                        : f.depTerminal
-                                      : ''}
-                                  </div>
-                                </div>
-                                <span
-                                  className={`font-bold ${
-                                    isTrain ? 'text-violet-500' : 'text-sky-500'
-                                  }`}
-                                >
-                                  →
-                                </span>
-                                <div>
-                                  <div className="text-sm font-black text-slate-900">
-                                    {f.arrTime || '--:--'}
-                                    {f.arriveDayDiff && f.arriveDayDiff > 0 ? (
-                                      <sup className="text-[9px] text-violet-600 ml-0.5">
-                                        +{f.arriveDayDiff}天
-                                      </sup>
-                                    ) : null}
-                                  </div>
-                                  <div className="text-[10px] text-slate-500">
-                                    {f.arrAirport}
-                                    {!isTrain ? f.arrTerminal || '' : ''}
-                                  </div>
+                                <div className="text-[11px] text-[#5f6672]">
+                                  {f.date}
+                                  {isTrain && f.seatInfo ? ` · ${f.seatInfo}` : ''}
+                                  {showCost && f.cost ? ` · ¥${f.cost}/人` : ''}
                                 </div>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
+
+                            <div className="flex items-center gap-3 text-right shrink-0">
+                              <div>
+                                <div className="text-sm font-semibold text-[#16181d]">
+                                  {f.depTime || '--:--'}
+                                </div>
+                                <div className="text-[11px] text-[#5f6672]">
+                                  {f.depAirport}
+                                  {f.depTerminal
+                                    ? isTrain
+                                      ? `(${f.depTerminal})`
+                                      : f.depTerminal
+                                    : ''}
+                                </div>
+                              </div>
+                              <span className="text-[#9aa1ad]">→</span>
+                              <div>
+                                <div className="text-sm font-semibold text-[#16181d]">
+                                  {f.arrTime || '--:--'}
+                                  {f.arriveDayDiff && f.arriveDayDiff > 0 ? (
+                                    <span className="text-[10px] text-orange-600 font-semibold ml-0.5">
+                                      +{f.arriveDayDiff}天
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="text-[11px] text-[#5f6672]">
+                                  {f.arrAirport}
+                                  {!isTrain ? f.arrTerminal || '' : ''}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
                   {/* Advance Booking Checklist */}
                   {bookingAlerts.length > 0 && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
-                      <div className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
-                        <AlertCircle className="w-4 h-4 text-orange-600" />
+                    <div className="bg-white rounded-2xl p-4 space-y-2">
+                      <div className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
                         行前必看 · 预约抢票与订房提醒
                       </div>
                       <div className="space-y-1.5">
                         {bookingAlerts.map((p) => (
                           <div
                             key={p.id}
-                            className="text-xs text-amber-900 flex items-start gap-2"
+                            className="rounded-xl bg-amber-500/8 px-3 py-1.5 text-xs text-amber-800"
                           >
-                            <span className="font-bold shrink-0">
-                              • {p.name}：
-                            </span>
-                            <span className="text-amber-800">
-                              {p.bookingNote || '需提前预约'}
-                            </span>
+                            <span className="font-semibold">{p.name}</span>：
+                            {p.bookingNote || '需提前预约'}
                           </div>
                         ))}
                       </div>
@@ -1748,171 +1786,182 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     return (
                       <div
                         key={day.id}
-                        className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs"
+                        className="bg-white rounded-2xl overflow-hidden"
                       >
                         <div
-                          className="px-5 py-3 text-white flex items-center justify-between"
+                          className="h-1 w-full"
                           style={{ backgroundColor: day.color }}
-                        >
-                          <div>
-                            <div className="text-xs font-bold opacity-90">
-                              DAY {day.dayNumber}{' '}
-                              {day.date ? `· ${day.date}` : ''}
-                            </div>
-                            <div className="text-base font-extrabold">
-                              {day.title}
-                            </div>
-                          </div>
-                          <div className="text-right text-xs bg-black/20 px-2.5 py-1 rounded-xl">
-                            <div className="font-bold">
-                              {wl.emoji} {wl.badge}
-                            </div>
-                            <div className="text-[10px] opacity-90">
-                              玩{formatDuration(visitM)} + 路
-                              {formatDuration(transM)}
-                            </div>
-                          </div>
-                        </div>
-
-                        {(stayHotel || day.luggageNote) && (
-                          <div className="px-5 py-2.5 bg-violet-50/70 border-b border-slate-100 text-xs space-y-1">
-                            {stayHotel && (
-                              <div className="flex items-center gap-1.5 text-violet-950 font-semibold">
-                                <BedDouble className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                                <span>当晚住宿：{stayHotel.name}</span>
-                                {stayHotel.address && (
-                                  <span className="text-slate-500 font-normal">
-                                    （{stayHotel.address}）
+                        />
+                        <div className="p-5 space-y-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold text-white"
+                                  style={{ backgroundColor: day.color }}
+                                >
+                                  Day {day.dayNumber}
+                                </span>
+                                {day.date && (
+                                  <span className="text-[11px] font-semibold text-[#5f6672]">
+                                    {day.date}
                                   </span>
                                 )}
+                                <span
+                                  className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${wl.bgClass} ${wl.textClass}`}
+                                >
+                                  {wl.badge}
+                                </span>
                               </div>
-                            )}
-                            {day.luggageNote && (
-                              <div className="flex items-center gap-1.5 text-slate-700">
-                                <Luggage className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                <span>行李安排：{day.luggageNote}</span>
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="p-5 space-y-2">
-                          {day.stops.length === 0 ? (
-                            <div className="text-xs text-slate-400 italic">
-                              自由活动 / 暂未排点
+                              <h3 className="text-base font-semibold text-[#16181d] mt-1 leading-snug">
+                                {day.title || `第 ${day.dayNumber} 天`}
+                              </h3>
                             </div>
-                          ) : (
-                            day.stops.map((st, idx) => {
-                              const p = placeById[st.placeId];
-                              if (!p) return null;
-                              const meta = CATEGORY_META[p.category];
-                              const nextSt = day.stops[idx + 1];
-                              const seg = nextSt
-                                ? day.segments[`${st.id}__${nextSt.id}`]
-                                : null;
+                            <div className="text-right text-[11px] text-[#5f6672] shrink-0 leading-relaxed">
+                              <div>{day.stops.length} 站</div>
+                              <div>
+                                玩 {formatDuration(visitM)} · 路 {formatDuration(transM)}
+                              </div>
+                            </div>
+                          </div>
 
-                              return (
-                                <React.Fragment key={st.id}>
-                                  <div className="flex items-start gap-3">
-                                    <span
-                                      className="w-6 h-6 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5"
-                                      style={{ backgroundColor: day.color }}
-                                    >
-                                      {idx + 1}
-                                    </span>
-                                    <div className="flex-1">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        {st.timeSlot && (
-                                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                                            {st.timeSlot}
-                                          </span>
-                                        )}
-                                        <span className="text-sm font-bold text-slate-900">
-                                          {meta.emoji} {p.name}
-                                        </span>
-                                        {getStopMinutes(st, p) > 0 && (
-                                          <span className="text-xs text-slate-500">
-                                            · 玩{' '}
-                                            {formatDuration(
-                                              getStopMinutes(st, p)
-                                            )}
-                                          </span>
-                                        )}
-                                        {showCost &&
-                                          p.cost > 0 &&
-                                          p.category !== 'hotel' && (
-                                            <span className="text-xs text-emerald-700 font-semibold">
-                                              · ¥{p.cost}/人
+                          {(stayHotel || day.luggageNote) && (
+                            <div className="rounded-xl bg-surface-secondary px-3 py-2 text-xs text-[#363b45] space-y-1">
+                              {stayHotel && (
+                                <div className="flex items-start gap-1.5">
+                                  <BedDouble className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-px" />
+                                  <span>
+                                    <span className="font-semibold">当晚住宿：{stayHotel.name}</span>
+                                    {stayHotel.address && (
+                                      <span className="text-[#5f6672]">
+                                        （{stayHotel.address}）
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                              )}
+                              {day.luggageNote && (
+                                <div className="flex items-start gap-1.5 text-[#5f6672]">
+                                  <Luggage className="w-3.5 h-3.5 text-[#9aa1ad] shrink-0 mt-px" />
+                                  <span>行李安排：{day.luggageNote}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {day.stops.length === 0 ? (
+                            <p className="text-xs text-[#9aa1ad] py-1">
+                              自由活动 / 暂未排点
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {day.stops.map((st, idx) => {
+                                const p = placeById[st.placeId];
+                                if (!p) return null;
+                                const meta = CATEGORY_META[p.category];
+                                const stayMins = getStopMinutes(st, p);
+                                const nextSt = day.stops[idx + 1];
+                                const seg = nextSt
+                                  ? day.segments[`${st.id}__${nextSt.id}`]
+                                  : null;
+
+                                return (
+                                  <React.Fragment key={st.id}>
+                                    <div className="rounded-xl bg-surface-secondary p-3 flex items-start gap-2.5">
+                                      <span
+                                        className="w-5 h-5 rounded-full text-[11px] font-semibold text-white flex items-center justify-center shrink-0 mt-0.5"
+                                        style={{ backgroundColor: day.color }}
+                                      >
+                                        {idx + 1}
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          {st.timeSlot && (
+                                            <span className="text-[11px] font-semibold text-accent-soft-foreground bg-accent/10 px-1.5 py-0.5 rounded-md">
+                                              {st.timeSlot}
                                             </span>
                                           )}
-                                      </div>
-                                      {p.openingHours && (
-                                        <div className="text-[11px] text-slate-500 mt-0.5">
-                                          🕒 {p.openingHours}
+                                          <span className="text-sm font-semibold text-[#16181d] break-words">
+                                            {p.name}
+                                          </span>
                                         </div>
-                                      )}
-                                      {st.stopMemo && (
-                                        <div className="text-xs text-violet-800 mt-1 bg-violet-50 px-2.5 py-1 rounded-lg">
-                                          🤖 {st.stopMemo}
+                                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[#5f6672]">
+                                          <span className="inline-flex items-center gap-1">
+                                            <CategoryIcon category={p.category} className="w-3 h-3" />
+                                            {meta.label}
+                                          </span>
+                                          {stayMins > 0 && (
+                                            <span className="inline-flex items-center gap-0.5">
+                                              <Clock className="w-3 h-3" />
+                                              约 {formatDuration(stayMins)}
+                                            </span>
+                                          )}
+                                          {showCost &&
+                                            p.cost > 0 &&
+                                            p.category !== 'hotel' && (
+                                              <span>¥{p.cost}/人</span>
+                                            )}
                                         </div>
-                                      )}
-                                      {p.notes && (
-                                        <div className="text-xs text-slate-600 mt-1 bg-slate-50 px-2.5 py-1.5 rounded-lg">
-                                          💡 {p.notes}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  {seg && (
-                                    <div className="pl-3 py-1">
-                                      <div
-                                        className="border-l-2 border-dashed pl-4 py-1 text-xs text-slate-500 flex flex-wrap items-center gap-2"
-                                        style={{ borderColor: day.color }}
-                                      >
-                                        <span className="font-semibold text-slate-700">
-                                          {TRANSPORT_META[seg.mode].emoji}{' '}
-                                          {TRANSPORT_META[seg.mode].short}
-                                        </span>
-                                        <span>
-                                          {formatDistance(seg.distanceMeters)}
-                                        </span>
-                                        <span>
-                                          · 约{' '}
-                                          {formatDuration(seg.durationMinutes)}
-                                        </span>
-                                        {showCost && seg.cost > 0 && (
-                                          <span>· ¥{seg.cost}</span>
+                                        {p.openingHours && (
+                                          <p className="text-[11px] text-[#5f6672] mt-1">
+                                            营业：{p.openingHours}
+                                          </p>
                                         )}
+                                        {st.stopMemo && (
+                                          <p className="mt-1.5 text-[11.5px] text-[#363b45] bg-white rounded-lg px-2.5 py-1.5">
+                                            {st.stopMemo}
+                                          </p>
+                                        )}
+                                        {p.notes && (
+                                          <p className="mt-1.5 text-[11.5px] text-[#5f6672] leading-relaxed whitespace-pre-wrap">
+                                            {p.notes}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {seg && (
+                                      <div className="flex items-center gap-1.5 pl-6 text-[11px] text-[#5f6672]">
+                                        <TransportIcon
+                                          mode={seg.mode}
+                                          className="w-3 h-3 text-[#9aa1ad] shrink-0"
+                                        />
+                                        <span>
+                                          {TRANSPORT_META[seg.mode].short} ·{' '}
+                                          {formatDistance(seg.distanceMeters)} · 约{' '}
+                                          {formatDuration(seg.durationMinutes)}
+                                          {showCost && seg.cost > 0 ? ` · ¥${seg.cost}` : ''}
+                                        </span>
                                         {seg.transportNote && (
-                                          <span className="text-slate-600">
+                                          <span className="text-[#9aa1ad]">
                                             （{seg.transportNote}）
                                           </span>
                                         )}
                                       </div>
-                                    </div>
-                                  )}
-                                </React.Fragment>
-                              );
-                            })
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </div>
                           )}
 
                           {day.dayNote && (
-                            <div className="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600">
-                              📌 今日备忘：{day.dayNote}
+                            <div className="flex items-start gap-1.5 text-[11.5px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-2">
+                              <StickyNote className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#9aa1ad]" />
+                              <span className="whitespace-pre-wrap">{day.dayNote}</span>
                             </div>
                           )}
                           {!!day.alternativeIds?.length && (
-                            <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
-                              当天备选 · {alternativeNames(day, placeById)}
-                            </div>
+                            <p className="text-[11px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-1.5">
+                              当天备选：{alternativeNames(day, placeById)}
+                            </p>
                           )}
                         </div>
                       </div>
                     );
                   })}
 
-                  <div className="text-center text-[11px] text-slate-400 pt-1">
+                  <div className="text-center text-[11px] text-[#9aa1ad] pt-1">
                     由 TripMap 旅行攻略排程助手生成 · 祝旅途愉快！
                   </div>
                 </div>

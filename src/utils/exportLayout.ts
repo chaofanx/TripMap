@@ -303,7 +303,7 @@ function buildDayCards(
   const quarterEntries = buildEntries(quarterChars);
   const names = alternativeNames(day, placeById);
   const footer = [
-    day.dayNote?.trim() && '📌 今日备忘 · ' + day.dayNote.trim(),
+    day.dayNote?.trim() && `今日备忘 · ${day.dayNote.trim()}`,
     names && '当天备选 · ' + names,
   ].filter(Boolean).join('\n');
   const dayNoteQuarterH = footer
