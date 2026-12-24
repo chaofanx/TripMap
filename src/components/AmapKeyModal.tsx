@@ -593,9 +593,9 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="border-t border-[#f1f3f6] pt-3 space-y-2">
                 <div className="text-xs font-semibold text-[#16181d]">
-                  AI 规划默认偏好
+                  AI 助手默认规划偏好
                   <span className="font-normal text-[#5f6672]">
-                    （每次规划前仍可临时调整）
+                    （也可在助手面板顶部修改）
                   </span>
                 </div>
                 <PlanPrefsForm value={planPrefs} onChange={setPlanPrefs} />
