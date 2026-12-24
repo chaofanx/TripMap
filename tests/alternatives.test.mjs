@@ -51,7 +51,7 @@ test('file imports require a valid backup envelope and fail atomically', async (
   const file = (data) => new File([JSON.stringify(data)], 'trips.json');
   const [copy] = await readTripFile(file({ trips: [trip] }));
   assert.equal(copy.id, trip.id);
-  await assert.rejects(readTripFile(file({ trips: trip })), /trips/);
+  await assert.rejects(readTripFile(file({ trips: trip })), /备份文件格式不正确/);
   await assert.rejects(readTripFile(file({ trips: [] })), /没有包含/);
   await assert.rejects(readTripFile(file([trip, { ...trip, id: '' }])), /第 2 条/);
 });
