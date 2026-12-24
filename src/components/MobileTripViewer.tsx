@@ -166,6 +166,7 @@ interface MobileTripViewerProps extends ArrivalActions {
   onOpenTravelerManager?: () => void;
   weatherByDate: Record<string, DayWeatherSummary>;
   onToggleChecklistItem: ListsViewProps['onToggleChecklistItem'];
+  onAskAssistant: ListsViewProps['onAskAssistant'];
   trip: TripPlan;
   trips: TripPlan[];
   section: TripRouteSection;
@@ -271,7 +272,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
   onExchange, onAddSettlement, onRemoveSettlement,
   onOpenFlightManager, onSaveExtraTransports, onUpdateSegmentPatch,
   onRefreshAllRealRoutes, onSaveBookings, onQuickRecordBookings, onSaveChecklists, onOpenTravelerManager,
-  weatherByDate, onToggleStopArrival, onResetDayArrivals, onOpenPlanB, onToggleChecklistItem,
+  weatherByDate, onToggleStopArrival, onResetDayArrivals, onOpenPlanB, onToggleChecklistItem, onAskAssistant,
   trip,
   trips,
   section,
@@ -1471,12 +1472,12 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
               )}
 
               {moreSection === 'lists' && (
-                <ListsView config={config}
-                  weatherByDate={weatherByDate}
+                <ListsView
                   trip={trip}
                   currentUserId={currentUser?.id}
                   onToggleChecklistItem={onToggleChecklistItem}
                   onSaveChecklists={onSaveChecklists}
+                  onAskAssistant={onAskAssistant}
                 />
               )}
 

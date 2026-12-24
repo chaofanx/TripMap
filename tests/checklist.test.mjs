@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { generateChecklist } from '../src/services/llmService.ts';
+import { sectionContext } from '../src/services/assistantContext.ts';
+import { proposeChecklist } from '../src/services/assistantTools.ts';
 import { additionItemKey, appendChecklist, checklistAdditions, filterChecklistAdditions } from '../src/utils/checklist.ts';
 import { solarTerms, tripSeason } from '../src/utils/season.ts';
 
@@ -12,21 +13,17 @@ const trip = {
   days: [{ dayNumber: 1, stops: [{ placeId: 'p' }] }], checklists: groups,
 };
 
-test('AI requests itinerary context and previews distinct items before appending', async t => {
-  t.mock.method(globalThis, 'fetch', async (path, init) => {
-    assert.equal(path, '/api/llm/respond');
-    const { input, jsonMode } = JSON.parse(init.body);
-    assert.equal(jsonMode, true);
-    assert.match(input, /熊猫基地/);
-    assert.match(input, /护照/);
-    assert.doesNotMatch(input, /private|assigneeId/);
-    return Response.json({ ok: true, text: JSON.stringify({ groups: [
-      { title: ' 行前待办 ', items: ['护 照', '预约门票'] },
-      { title: '打包', items: ['预约门票', ' USB 线 '] },
-      { title: '打 包', items: ['ｕｓｂ线', '雨伞'] },
-    ] }) });
-  });
-  const preview = checklistAdditions(groups, (await generateChecklist(trip)).groups);
+test('the lists page shares existing items without private fields and previews distinct additions', () => {
+  const context = sectionContext('lists', trip, 'all', {});
+  assert.match(context, /护照/);
+  assert.doesNotMatch(context, /private|assigneeId/);
+  const proposal = proposeChecklist(trip, { groups: [
+    { title: ' 行前待办 ', items: ['护 照', '预约门票'] },
+    { title: '打包', items: ['预约门票', ' USB 线 '] },
+    { title: '打 包', items: ['ｕｓｂ线', '雨伞'] },
+  ] });
+  assert.equal(proposal.newItems, 3);
+  const preview = checklistAdditions(groups, proposal.groups);
   assert.deepEqual(preview.map(g => g.items), [['预约门票'], ['USB 线', '雨伞']]);
   assert.equal(groups[0].items.length, 1);
   const next = appendChecklist(groups, preview);
@@ -36,29 +33,18 @@ test('AI requests itinerary context and previews distinct items before appending
   assert.deepEqual(checklistAdditions(next, preview), []);
 });
 
-test('confirmed preferences, departure city, solar terms and forecasts reach the model', async t => {
-  let sent;
-  t.mock.method(globalThis, 'fetch', async (_path, init) => {
-    sent = JSON.parse(JSON.parse(init.body).input);
-    return Response.json({ ok: true, text: JSON.stringify({
-      summary: '哈尔滨比上海低约 20℃，室内有暖气', groups: [{ title: '打包', items: ['羽绒服'] }],
-    }) });
-  });
+test('solar terms and forecasts reach the model on the lists page', () => {
   const winterTrip = {
     ...trip, city: '哈尔滨', departureCity: '杭州', startDate: '2026-12-20',
     days: [1, 2, 3, 4, 5, 6, 7].map(n => ({ dayNumber: n, date: '', stops: [] })),
   };
-  const result = await generateChecklist(winterTrip, {
-    prefs: { departureCity: '上海', companions: ['带老人'], activities: ['冰雪滑雪'], needs: ['怕冷'], packing: '轻装出行', notes: '' },
-    weather: { '2026-12-20': { date: '2026-12-20', dayWeather: '晴', nightWeather: '晴', dayTemp: '-15', nightTemp: '-26' } },
-  });
-  assert.equal(result.summary, '哈尔滨比上海低约 20℃，室内有暖气');
-  assert.equal(sent.trip.departureCity, '上海');
-  assert.equal(sent.season.dates, '2026-12-20 至 2026-12-26');
-  assert.deepEqual(sent.season.solarTermAtDeparture, { name: '大雪', date: '2026-12-07' });
-  assert.deepEqual(sent.season.solarTermsDuringTrip, [{ name: '冬至', date: '2026-12-22' }]);
-  assert.equal(sent.weather[0].nightTemp, '-26');
-  assert.deepEqual(sent.preferences, { companions: ['带老人'], activities: ['冰雪滑雪'], needs: ['怕冷'], packing: '轻装出行', notes: '' });
+  const weather = { '2026-12-20': { date: '2026-12-20', dayWeather: '晴', nightWeather: '晴', dayTemp: '-15', nightTemp: '-26' } };
+  const sent = JSON.parse(sectionContext('lists', winterTrip, 'all', weather));
+  assert.deepEqual(sent.目的地, ['哈尔滨']);
+  assert.equal(sent.节气.dates, '2026-12-20 至 2026-12-26');
+  assert.deepEqual(sent.节气.solarTermAtDeparture, { name: '大雪', date: '2026-12-07' });
+  assert.deepEqual(sent.节气.solarTermsDuringTrip, [{ name: '冬至', date: '2026-12-22' }]);
+  assert.equal(sent.天气预报[0].nightTemp, '-26');
 });
 
 test('solar terms match published dates, including formula corrections and year boundaries', () => {
@@ -76,12 +62,9 @@ test('solar terms match published dates, including formula corrections and year 
   assert.equal(tripSeason({ startDate: '', days: [] }), undefined);
 });
 
-test('unusable model output and failed requests do not add templates', async t => {
-  let reply = { ok: true, text: '{"groups":[{"title":"行前","items":[" "]}]}' };
-  t.mock.method(globalThis, 'fetch', async () => Response.json(reply));
-  await assert.rejects(generateChecklist(trip), /格式/);
-  reply = { ok: false, message: '模型不可用' };
-  await assert.rejects(generateChecklist(trip), /模型不可用/);
+test('unusable model output does not produce a checklist preview', () => {
+  assert.throws(() => proposeChecklist(trip, { groups: [{ title: '行前', items: [' '] }] }), /格式/);
+  assert.throws(() => proposeChecklist(trip, { groups: [] }), /格式/);
 });
 
 test('limits still allow appending to existing groups', () => {

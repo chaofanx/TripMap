@@ -1,11 +1,10 @@
-import { Button, Checkbox, Input, Spinner, TextArea } from '@heroui/react';
+import { Button, Checkbox, Input, Spinner } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';
 import type React from 'react';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Check,
-  ImagePlus,
   MapPin,
   Plus,
   Search,
@@ -29,17 +28,17 @@ import {
   searchPoisAcrossCities,
 } from '../services/mapService';
 import { CATEGORY_META } from '../constants/ui';
-import { isLlmConfigured, parseSmartImportContent, type SmartImportPlace } from '../services/llmService';
+import type { SmartImportPlace, SmartImportResult } from '../services/llmService';
 import { lookupTrainSchedule, matchTrainStopPair } from '../services/trainService';
 import { lookupFlightSchedule } from '../services/flightService';
-import { compressImageForLlm } from '../utils/imageCompress';
 
 interface BatchImportModalProps {
-  onOpenLlmSettings?: () => void;
-  initialInput?: { text?: string; images?: string[] } | null;
+  /** What the assistant extracted; the user checks coordinates and picks what to keep here */
+  result: SmartImportResult;
+  /** Screenshots from the conversation, offered as booking vouchers */
+  images: string[];
   onImportTransports?: (legs: TripTransportLeg[]) => void;
   onImportBookings?: (bookings: TripBookingItem[]) => void;
-  isOpen: boolean;
   cities: string[];
   config: AmapConfig;
   days: TripDay[];
@@ -77,41 +76,28 @@ function Tick({ checked, onChange, children }: {
   );
 }
 
+const identity = () => ({ id: crypto.randomUUID(), createdAt: Date.now() });
+
 export const BatchImportModal: React.FC<BatchImportModalProps> = ({
-  isOpen, cities, config, days, onClose, onImportPlaces,
-  onOpenLlmSettings, initialInput, onImportBookings, onImportTransports,
+  result, images, cities, config, days, onClose, onImportPlaces, onImportBookings, onImportTransports,
 }) => {
-  const [step, setStep] = useState<'paste' | 'match'>('paste');
-  const [rawText, setRawText] = useState(initialInput?.text ?? '');
-  const [images, setImages] = useState(() => [...new Set(initialInput?.images)].slice(0, 3));
-  const fileInput = useRef<HTMLInputElement>(null);
+  const startDate = days[0]?.date ?? '';
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [scopeCity, setScopeCity] = useState(cities.length === 1 ? cities[0] : 'all');
-  const [rows, setRows] = useState<CandidateRow[]>([]);
-  const [legs, setLegs] = useState<TripTransportLeg[]>([]);
-  const [bookings, setBookings] = useState<TripBookingItem[]>([]);
+  const [rows, setRows] = useState<CandidateRow[]>(() => result.places.map(info => ({
+    rowId: crypto.randomUUID(), queryName: info.name, info,
+    targetCity: cities.length === 1 ? cities[0] : info.city || 'all',
+    category: info.category, priority: 'confirmed', selected: true, searching: false,
+    searched: false, options: [], chosenOptionId: '',
+  })));
+  const [legs, setLegs] = useState<TripTransportLeg[]>(() =>
+    result.transports.map(leg => ({ ...leg, ...identity(), date: leg.date ?? startDate })));
+  const [bookings] = useState<TripBookingItem[]>(() => result.bookings.map(item => ({ ...item, ...identity() })));
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [attachments, setAttachments] = useState<Record<string, string[]>>({});
   const [newWord, setNewWord] = useState('');
   const [assignDayId, setAssignDayId] = useState('pool');
   const [batchSearching, setBatchSearching] = useState(false);
-
-  if (!isOpen) return null;
-  if (!isLlmConfigured(config)) {
-    return (
-      <Modal title="AI 智能导入" onDismiss={onClose} className="max-w-sm rounded-3xl">
-        <div className="space-y-4 p-6 text-sm text-[#363b45] max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
-          <h2 className="font-semibold text-[#16181d]">AI 智能导入尚未开启</h2>
-          <p>{onOpenLlmSettings ? '开启 AI 功能后，即可导入攻略或订单。' : 'AI 功能尚未开启，请联系管理员开启此功能。'}</p>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onPress={onClose}>关闭</Button>
-            {onOpenLlmSettings && <Button onPress={() => { onClose(); onOpenLlmSettings(); }}>前往服务配置</Button>}
-          </div>
-        </div>
-      </Modal>
-    );
-  }
 
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label);
@@ -123,16 +109,6 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     } finally {
       setBusy('');
     }
-  };
-
-  const addImages = (files: FileList) => {
-    const selected = Array.from(files).filter(f => f.type.startsWith('image/'));
-    if (busy || !selected.length) return;
-    void run('压缩中…', async () => {
-      const urls = await Promise.all(selected.slice(0, 3 - images.length).map(f => compressImageForLlm(f)));
-      setImages([...new Set([...images, ...urls])]);
-      if (selected.length + images.length > 3) setError('最多保留 3 张截图');
-    });
   };
 
   const toggle = (id: string, selected: boolean) => {
@@ -170,28 +146,6 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     }
     return searchPoisAcrossCities(query, cities, config, false);
   };
-
-  const handleExtract = () => run('识别中…', async () => {
-    const startDate = days[0]?.date ?? '';
-    const result = await parseSmartImportContent({ text: rawText, images, cities, startDate, dayCount: days.length });
-    if (!result.places.length && !result.transports.length && !result.bookings.length) {
-      throw new Error('未识别到地点、交通或预订，请补充文字或更换截图。');
-    }
-    const identity = () => ({ id: crypto.randomUUID(), createdAt: Date.now() });
-    const nextRows: CandidateRow[] = result.places.map(info => ({
-      rowId: crypto.randomUUID(), queryName: info.name, info,
-      targetCity: scopeCity === 'all' ? info.city || 'all' : scopeCity,
-      category: info.category, priority: 'confirmed', selected: true, searching: false,
-      searched: false, options: [], chosenOptionId: '',
-    }));
-    setRows(nextRows);
-    setLegs(result.transports.map(leg => ({ ...leg, ...identity(), date: leg.date ?? startDate })));
-    setBookings(result.bookings.map(item => ({ ...item, ...identity() })));
-    setAttachments({});
-    setExcluded(new Set());
-    setStep('match');
-    void runBatchPoiLookup(nextRows);
-  });
 
   const runBatchPoiLookup = async (targetRows: CandidateRow[]) => {
     setBatchSearching(true);
@@ -236,12 +190,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     if (!word) return;
     setNewWord('');
     const rowId = `row_${Date.now()}_m`;
-    const defaultRowCity =
-      scopeCity !== 'all'
-        ? scopeCity
-        : cities.length === 1
-        ? cities[0]
-        : 'all';
+    const defaultRowCity = cities.length === 1 ? cities[0] : 'all';
     const newRow: CandidateRow = {
       rowId,
       queryName: word,
@@ -257,6 +206,10 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
     setRows((prev) => [...prev, newRow]);
     await handleSingleReSearch(rowId, word, defaultRowCity);
   };
+
+  // Locate every extracted place once when the review opens; the rows only exist in this modal.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initial lookup only
+  useEffect(() => { void runBatchPoiLookup(rows); }, []);
 
   const selectedLegs = legs.filter(item => !excluded.has(item.id));
   const selectedBookings = bookings.filter(item => !excluded.has(item.id));
@@ -312,22 +265,8 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
   return (
     <Modal
-      title="AI 智能导入（文本 / 截图）"
+      title="核对导入内容"
       locked={Boolean(busy)}
-      onPaste={event => {
-        if (step !== 'paste' || busy) return;
-        const data = event.clipboardData;
-        if (data.files.length) {
-          event.preventDefault();
-          addImages(data.files);
-        } else if (!(event.target instanceof HTMLTextAreaElement)) {
-          const text = data.getData('text/plain');
-          if (text) {
-            event.preventDefault();
-            setRawText(previous => [previous, text].filter(Boolean).join('\n'));
-          }
-        }
-      }}
       onDismiss={onClose}
       className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
     >
@@ -337,7 +276,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               <Sparkles className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-[#16181d]">AI 智能导入（文本 / 截图）</h2>
+              <h2 className="text-base font-semibold text-[#16181d]">核对导入内容</h2>
               <p className="text-xs text-[#5f6672]">
                 目的地范围：{cities.join(' · ')} · 地点、交通与预订
               </p>
@@ -353,62 +292,6 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           </Button>
         </div>
 
-        {step === 'paste' ? (
-          <div inert={Boolean(busy)} className="p-6 space-y-4 overflow-y-auto">
-            {cities.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 bg-surface-secondary px-3 py-2 rounded-xl text-xs">
-                <span className="font-semibold text-[#363b45]">默认检索城市范围：</span>
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  onPress={() => setScopeCity('all')}
-                  className={`h-7 px-2.5 rounded-full font-semibold transition cursor-pointer ${
-                    scopeCity === 'all'
-                      ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
-                      : 'bg-white text-[#363b45] border border-[#e2e5eb] hover:bg-white'
-                  }`}
-                >
-                  全部 {cities.length} 城智能联搜
-                </Button>
-                {cities.map((c) => (
-                  <Button variant="ghost" size="sm"
-                    key={c}
-                    type="button"
-                    onPress={() => setScopeCity(c)}
-                    className={`h-7 px-2.5 rounded-full font-semibold transition cursor-pointer ${
-                      scopeCity === c
-                        ? 'bg-[#16181d] text-white hover:bg-[#272b34]'
-                        : 'bg-white text-[#363b45] border border-[#e2e5eb] hover:bg-white'
-                    }`}
-                  >
-                    仅 {c}
-                  </Button>
-                ))}
-              </div>
-            )}
-
-            <TextArea aria-label="攻略或订单文本" value={rawText} onChange={e => setRawText(e.target.value)}
-              rows={6} placeholder="粘贴旅行攻略、车票、航班或预订短信，也可以只导入截图…"
-              className="w-full text-sm leading-relaxed" />
-            <fieldset className={` border border-dashed border-accent/40 text-center`}
-              onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addImages(e.dataTransfer.files); }}>
-              <input hidden multiple ref={fileInput} type="file" accept="image/*" onChange={e => {
-                if (e.target.files) addImages(e.target.files);
-                e.target.value = '';
-              }} />
-              <Button variant="secondary" size="sm" isDisabled={images.length >= 3}
-                onPress={() => fileInput.current?.click()}><ImagePlus className="size-[15px] shrink-0" />选择截图 · {images.length}/3</Button>
-              <p className="mt-2 text-xs text-[#5f6672]">可拖入或直接粘贴截图，最多 3 张</p>
-              <div className="flex justify-center gap-2">
-                {images.map((url, i) => (
-                  <Button key={url} variant="ghost" className="mt-2 h-20" aria-label={`移除截图 ${i + 1}`}
-                    onPress={() => setImages(images.filter(image => image !== url))}>
-                    <img src={url} alt={`截图 ${i + 1}`} className="h-16 max-w-16 object-contain" /><X className="size-3.5 shrink-0" />
-                  </Button>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-        ) : (
           <div inert={Boolean(busy)} className="p-5 space-y-4 overflow-y-auto flex-1">
             {legs.length > 0 && <section className="space-y-2">
               <h3 className="text-sm font-semibold text-[#16181d]">车次 / 航班 / 交通</h3>
@@ -689,43 +572,17 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               })}
             </div>
           </div>
-        )}
 
         {error && <p role="alert" className="px-5 py-2 text-xs text-rose-700">{error}</p>}
         {busy && <p role="status" className="px-5 py-2 text-xs text-accent-soft-foreground">{busy}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] shrink-0">
-          {step === 'paste' ? (
-            <>
-              <span className="text-xs text-[#5f6672]">
-                内容将交给 AI 识别，仅勾选附件时保存截图。
-              </span>
-              <div className="flex gap-2.5">
-                <Button variant="ghost" size="sm"
-                  type="button"
-                  isDisabled={Boolean(busy)} onPress={onClose}
-                  className="px-4 py-2 text-sm text-[#5f6672] hover:bg-surface-secondary min-w-0"
-                >
-                  取消
-                </Button>
-                <Button variant="primary" size="sm"
-                  type="button"
-                  isDisabled={Boolean(busy) || (!rawText.trim() && !images.length)}
-                  onPress={handleExtract}
-                  className="text-sm flex gap-1.5"
-                >
-                  <Sparkles className="w-4 h-4" /> 智能提取并定位
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
               <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
                 <Button variant="ghost" size="sm"
                   type="button"
-                  isDisabled={Boolean(busy) || batchSearching} onPress={() => { setStep('paste'); setError(''); }}
-                  className="text-[#5f6672] hover:text-[#16181d] underline mr-2"
+                  isDisabled={Boolean(busy)} onPress={onClose}
+                  className="text-[#5f6672] hover:text-[#16181d] mr-2"
                 >
-                  ← 返回修改
+                  取消
                 </Button>
                 {matchedSelectedCount > 0 && <TripSelect aria-label="地点导入位置"
                   value={assignDayId}
@@ -749,8 +606,6 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               >
                 <Check className="w-4 h-4" /> 确认导入 ({count})
               </Button>
-            </>
-          )}
         </div>
     </Modal>
   );

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { ServerResponse } from 'node:http';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
@@ -39,6 +40,7 @@ registerHooks({
 });
 
 const { llmRoutes } = await import('../server/routes/llm.ts');
+const { assistantRoutes } = await import('../server/routes/assistant.ts');
 const { setCookie, clearCookie, parseCookies } = await import('../server/auth.ts');
 const { stateRoutes } = await import('../server/routes/state.ts');
 const { configRoutes } = await import('../server/routes/config.ts');
@@ -437,6 +439,74 @@ test('truncated model output is rejected even if it contains partial text', asyn
   assert.equal(json.ok, false);
   assert.match(json.message, /截断/);
   assert.equal(json.text, undefined);
+});
+
+function streamRes() {
+  const res = new EventEmitter();
+  Object.assign(res, {
+    statusCode: 200, headers: {}, body: '', writableFinished: false, destroyed: false,
+    setHeader(key, value) { this.headers[key.toLowerCase()] = value; },
+    setHeaders(map) { for (const [key, value] of map) this.setHeader(key, value); },
+    writeHead(status) { this.statusCode = status; },
+    write(chunk) { this.body += typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk); return true; },
+    end(chunk) { if (chunk !== undefined) this.body += String(chunk); this.writableFinished = true; },
+  });
+  return res;
+}
+
+async function chat(body, user = { id: 'user_1', role: 'member' }) {
+  const route = assistantRoutes.find(r => r.path === '/api/assistant/chat');
+  const res = streamRes();
+  await route.handle({ req: makeReq('POST', '/api/assistant/chat', body), res, isAdmin: user.role === 'admin', currentUser: user });
+  return res;
+}
+
+const userTurn = (parts) => ({ messages: [{ id: 'u1', role: 'user', parts }] });
+
+test('assistant chat streams the configured model with page instructions and browser tools', async () => {
+  let request;
+  const events = [
+    { type: 'response.created', response: { id: 'r1', created_at: 1, model: 'test-model' } },
+    { type: 'response.output_item.added', output_index: 0, item: { type: 'message', id: 'm1' } },
+    { type: 'response.output_text.delta', item_id: 'm1', delta: '好的' },
+    { type: 'response.output_item.done', output_index: 0, item: { type: 'message', id: 'm1' } },
+    { type: 'response.completed', response: { incomplete_details: null, usage: { input_tokens: 1, output_tokens: 1 } } },
+  ];
+  mockLlm(async (req) => {
+    request = await req.json();
+    return new Response(events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(''), {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+  });
+  const res = await chat({
+    ...userTurn([{ type: 'text', text: '补全 Day 1' }]),
+    system: '你是旅行助手',
+    tools: { navigate_to: { description: '切换页面', parameters: { type: 'object', properties: { section: { type: 'string' } } } } },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.body, /"delta":"好的"/);
+  assert.equal(request.model, 'test-model');
+  assert.equal(request.store, false);
+  assert.deepEqual(request.input[0], { role: 'system', content: '你是旅行助手' });
+  assert.deepEqual(request.tools.map(t => t.name), ['navigate_to']);
+});
+
+test('assistant chat refuses remote images, needs a configured model and hides provider errors from members', async () => {
+  let calls = 0;
+  const remote = userTurn([{ type: 'file', mediaType: 'image/png', url: 'https://internal.example/a.png' }]);
+  assert.equal((await chat(remote)).statusCode, 400);
+  assert.equal((await chat(userTurn([{ type: 'text', text: 'hi' }]))).statusCode, 503);
+  mockLlm(() => {
+    calls++;
+    return Response.json({ error: { message: 'secret test-key' } }, { status: 401 });
+  });
+  const member = await chat(userTurn([{ type: 'text', text: 'hi' }]));
+  assert.match(member.body, /AI 功能暂不可用/);
+  assert.doesNotMatch(member.body, /test-key/);
+  const adminRes = await chat(userTurn([{ type: 'text', text: 'hi' }]), admin);
+  assert.match(adminRes.body, /api_key 无效或无权限/);
+  assert.doesNotMatch(adminRes.body, /test-key/);
+  assert.equal(calls, 2);
 });
 
 test('exchange rates persist in cache, coalesce requests, respect 60s refresh cooldown and expire after 12 hours', async t => {

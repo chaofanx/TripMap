@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { llmRespondSchema } from '../server/schemas.ts';
-import { parseExpenseReceipt, parseSmartImportContent } from '../src/services/llmService.ts';
+import { cleanSmartImport, parseExpenseReceipt } from '../src/services/llmService.ts';
 import * as mapService from '../src/services/mapService.ts';
 import {
   applyOfflineOp, collectTripVoucherUrls, createOfflineVault, prewarmTripVouchers,
@@ -60,7 +60,7 @@ test('POST /api/llm/respond sends ordered multimodal content through the Respons
   assert.equal(requests[2].input, '纯文本');
 });
 
-test('smart import cleans untrusted rows in one JSON call without accepting model attachments', async t => {
+test('smart import cleans untrusted rows without accepting model attachments', () => {
   const output = {
     places: [null, { name: ' ' }, { name: ' 公园 ', category: 'bad', cost: -1, visitMinutes: 99999, bookingRequired: 'false' },
       { name: '餐厅', category: 'food', visitMinutes: 45, cost: '42.30', bookingRequired: true, notes: ' 靠窗 ' }],
@@ -68,16 +68,7 @@ test('smart import cleans untrusted rows in one JSON call without accepting mode
     bookings: [{ title: '民宿', category: 'bad', status: 'unknown', images, confirmationNo: ' 003 ', cost: 1e10,
       date: '2026-03-01', endDate: '2026-02-01' }, {}],
   };
-  const fetch = t.mock.method(globalThis, 'fetch', async (path, init) => {
-    assert.equal(path, '/api/llm/respond');
-    const body = JSON.parse(init.body);
-    assert.deepEqual(body.images, images);
-    assert.equal(body.jsonMode, true);
-    return Response.json({ ok: true, text: JSON.stringify(output) });
-  });
-  const result = await parseSmartImportContent({ cities: ['北京'], startDate: '2026-03-01', dayCount: 3, text: '行程', images });
-  assert.equal(fetch.mock.callCount(), 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(cleanSmartImport(output))), {
     places: [
       { name: '公园', category: 'spot', bookingRequired: false },
       { name: '餐厅', category: 'food', visitMinutes: 45, cost: 42.3, bookingRequired: true, notes: '靠窗' },

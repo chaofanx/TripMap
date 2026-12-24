@@ -178,6 +178,26 @@ export const llmRespondSchema = z.object({
   jsonMode: z.boolean().optional(),
 });
 
+const toolName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const dataImageUrl = z.string().max(1_500_000).regex(/^data:image\/(png|jpeg|jpg|webp);base64,/i);
+// Only inline images may reach the model: a remote URL would make the server download it.
+const assistantPart = z.union([
+  z.looseObject({ type: z.literal('file'), mediaType: z.string().regex(/^image\/(png|jpeg|jpg|webp)$/i), url: dataImageUrl }),
+  z.looseObject({ type: z.string().max(100).refine(type => type !== 'file') }),
+]);
+export const assistantChatSchema = z.looseObject({
+  messages: z.array(z.looseObject({
+    id: z.string().max(200),
+    role: z.enum(['user', 'assistant']),
+    parts: z.array(assistantPart).max(200),
+  })).min(1).max(200),
+  system: z.string().max(100_000).optional(),
+  tools: z.record(toolName, z.looseObject({
+    description: z.string().max(8000).optional(),
+    parameters: z.record(z.string(), z.unknown()),
+  })).refine(tools => Object.keys(tools).length <= 32, '工具数量过多').optional(),
+});
+
 export const uploadSchema = z.object({
   dataUrl: z.string().max(6 * 1024 * 1024),
 });

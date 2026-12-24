@@ -8,7 +8,7 @@ import { useTripStore } from './hooks/useTripStore';
 import { AUTH_REQUIRED_EVENT } from './services/http';
 import type { MicroChange } from '../server/schemas';
 import { beijingTime } from './utils/nextStop';
-import type { DayPlannerReplanContext, PlanBPreset } from './utils/planning';
+import { type PlanBPreset, planBPresets } from './utils/planning';
 import type { DayWeatherSummary } from './utils/scheduleGuard';
 import type React from 'react';
 import { lazy, startTransition, Suspense, useOptimistic, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -71,7 +71,10 @@ import {
   formatTripCitiesLabel,
   getTripCities,
 } from './utils/geo';
-import type { DayApplyPayload } from './components/DayPlannerModal';
+import type { DayApplyPayload } from './services/assistantTools';
+import type { SmartImportResult } from './services/llmService';
+import type { AssistantBridge } from './components/assistant/bridge';
+import type { AssistantRequest } from './components/assistant/TripAssistant';
 import { useViewport } from './hooks/useViewport';
 import { compressImageForLlm } from './utils/imageCompress';
 import { isLlmConfigured } from './services/llmService';
@@ -129,9 +132,7 @@ const ExportItineraryModal = lazy(() =>
 const FlightManagerModal = lazy(() =>
   import('./components/FlightManagerModal').then((m) => ({ default: m.FlightManagerModal }))
 );
-const DayPlannerModal = lazy(() =>
-  import('./components/DayPlannerModal').then((m) => ({ default: m.DayPlannerModal }))
-);
+const TripAssistant = lazy(() => import('./components/assistant/TripAssistant'));
 const TripsHomePage = lazy(() =>
   import('./components/TripsHomePage').then((m) => ({ default: m.TripsHomePage }))
 );
@@ -267,13 +268,20 @@ export function App() {
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keyModalInitialTab, setKeyModalInitialTab] = useState<'amap' | 'flight' | 'llm'>('amap');
   const [showFlightModal, setShowFlightModal] = useState(false);
-  const [showAiPlannerModal, setShowAiPlannerModal] = useState(false);
-  const [aiPlannerMinimized, setAiPlannerMinimized] = useState(false);
-  const [replanContext, setReplanContext] = useState<DayPlannerReplanContext | null>(null);
-  const [aiPlannerDayId, setAiPlannerDayId] = useState<string>('');
+  // The assistant stays mounted after its first opening so the conversation survives page switches.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMounted, setAssistantMounted] = useState(false);
+  const [assistantRunning, setAssistantRunning] = useState(false);
+  const [assistantRequest, setAssistantRequest] = useState<AssistantRequest | null>(null);
+  const clearAssistantRequest = useCallback(() => setAssistantRequest(null), []);
+  const openAssistant = useCallback((request?: Omit<AssistantRequest, 'id'>) => {
+    if (request) setAssistantRequest({ ...request, id: Date.now() });
+    setAssistantMounted(true);
+    setAssistantOpen(true);
+  }, []);
   const [showTravelerModal, setShowTravelerModal] = useState(false);
-  const [batchInput, setBatchInput] = useState<{ text?: string; images?: string[] } | null>(null);
-  const showBatchModal = Boolean(batchInput);
+  const [importReview, setImportReview] = useState<{ result: SmartImportResult; images: string[] } | null>(null);
+  const showBatchModal = Boolean(importReview);
   const [showNewTripModal, setShowNewTripModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [editingPlaceState, setEditingPlaceState] = useState<{
@@ -291,7 +299,7 @@ export function App() {
     before: TripDay; after: TripDay; places: PlaceItem[];
   } | null>(null);
   const busyEditing = Boolean(routeEdits || refreshingRoutes || editingPlaceState || expenseModalState ||
-    (showAiPlannerModal && !aiPlannerMinimized) || showTravelerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
+    showTravelerModal || showNewTripModal || showBatchModal || showFlightModal || showExportModal || preview);
   const handleCloudInstalled = useCallback(() => { setUndo(null); setPreview(null); }, []);
   const handleWorkspaceLoaded = useCallback(() => setSelectedDayId(null), []);
   const {
@@ -381,7 +389,7 @@ export function App() {
     const onAuthRequired = () => {
       rememberOfflineUser(null);
       resetSync();
-      setBatchInput(null);
+      setImportReview(null);
       setExpenseModalState(null);
       lock();
       setHydrated(false);
@@ -462,7 +470,12 @@ export function App() {
       event.preventDefault();
       try {
         const images = await Promise.all(files.map(file => compressImageForLlm(file)));
-        if (!cancelled && !document.querySelector('[role="dialog"]')) setBatchInput({ text, images });
+        if (!cancelled && !document.querySelector('[role="dialog"]')) {
+          openAssistant({
+            text: text ? `请从下面的内容提取地点、交通和预订：\n${text}` : '请从截图中提取地点、交通和预订。',
+            images, send: false,
+          });
+        }
       } catch {
         toast.danger('无法读取剪贴板图片，请重新选择。');
       }
@@ -472,7 +485,8 @@ export function App() {
       cancelled = true;
       window.removeEventListener('paste', paste);
     };
-  }, [hydrated, currentUser, activeTrip, viewPage, routeShareToken, routeInviteCode, busyEditing, showKeyModal, showAccountModal]);
+  }, [hydrated, currentUser, activeTrip, viewPage, routeShareToken, routeInviteCode, busyEditing, showKeyModal, showAccountModal,
+    openAssistant]);
 
   const [optimisticTrip, showMicroChange] = useOptimistic(
     activeTrip,
@@ -1831,15 +1845,16 @@ export function App() {
       }
     };
 
-  const openAiPlanner = (dayId?: string, context: DayPlannerReplanContext | null = null) => {
-    if (!context && showAiPlannerModal && aiPlannerMinimized) {
-      setAiPlannerMinimized(false);
+  const openAiPlanner = (dayId?: string) => {
+    const day = activeTrip.days.find(d => d.id === dayId);
+    if (!day) {
+      openAssistant();
       return;
     }
-    setReplanContext(context);
-    setAiPlannerDayId(dayId || activeTrip.days[0]?.id || '');
-    setAiPlannerMinimized(false);
-    setShowAiPlannerModal(true);
+    openAssistant({
+      text: `请帮我补全 Day ${day.dayNumber}${day.date ? `（${day.date}）` : ''} 的空档：游玩时段、停留时长和交通方式。`,
+      send: true,
+    });
   };
 
   const openPlanB = (dayId: string, preset?: PlanBPreset) => {
@@ -1847,35 +1862,66 @@ export function App() {
     if (!day) return;
     const { minutes } = beijingTime(Date.now());
     const startTime = [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
-    openAiPlanner(dayId, { dayId, preset, startTime, weather: weatherByDate[day.date] });
+    const weather = weatherByDate[day.date];
+    openAssistant({
+      text: [
+        `Plan B：请调整 Day ${day.dayNumber} 的剩余行程，从现在 ${startTime} 开始安排，仅重排未到达且未锁定的站点。`,
+        preset ? planBPresets[preset].note : '',
+        weather ? `当日天气：${weather.dayWeather}，${weather.nightTemp ?? '?'}~${weather.dayTemp ?? '?'}℃。` : '',
+      ].filter(Boolean).join(''),
+      send: true,
+    });
+  };
+
+  const openImportAssistant = () => openAssistant({ text: '请从下面的攻略、订单或截图中提取地点、交通和预订：\n', send: false });
+
+  const assistantBridge: AssistantBridge = {
+    trip: optimisticTrip ?? activeTrip,
+    config,
+    navigate: (section, dayId) => {
+      if (dayId) setSelectedDayId(dayId);
+      navigateToSection(section);
+      if (isMobile) setAssistantOpen(false);
+    },
+    applyDayPlan: editRoute(handleApplyAiPlan),
+    saveChecklists: checklists => updateActiveTrip(prev => ({ ...prev, checklists })),
+    openImport: (result, images) => setImportReview({ result, images }),
   };
 
   const planningModals = (
     <>
-      <DayPlannerModal
-        isOpen={showAiPlannerModal}
-        minimized={aiPlannerMinimized}
-        trip={optimisticTrip ?? activeTrip}
-        config={config}
-        replanContext={replanContext}
-        initialDayId={aiPlannerDayId}
-        onClose={() => {
-          setShowAiPlannerModal(false);
-          setAiPlannerMinimized(false);
-        }}
-        onMinimizedChange={setAiPlannerMinimized}
-        onOpenLlmSettings={isAdmin ? () => {
-          setShowAiPlannerModal(false);
-          setAiPlannerMinimized(false);
-          setKeyModalInitialTab('llm');
-          setShowKeyModal(true);
-        } : undefined}
-        onSaveDefaultPrefs={async (planPrefs) => {
-          const saved = await saveAmapConfig({ ...config, planPrefs });
-          setConfig(saved);
-        }}
-        onApply={editRoute(handleApplyAiPlan)}
-      />
+      {assistantMounted && (
+        <div
+          hidden={!assistantOpen}
+          className={isMobile
+            ? 'fixed inset-0 z-[1600] pt-[env(safe-area-inset-top,0px)] bg-white'
+            : 'absolute top-[60px] right-0 bottom-0 z-[1300] w-[400px] max-w-full border-l border-slate-900/[0.08] shadow-xl'}
+        >
+          <Suspense fallback={null}>
+            <TripAssistant
+              key={`${currentUser?.id}:${activeTrip.id}`}
+              bridge={assistantBridge}
+              section={routeSection}
+              focusedDayId={focusedDayId}
+              weatherByDate={weatherByDate}
+              offline={offlineMode}
+              request={assistantRequest}
+              onRequestHandled={clearAssistantRequest}
+              onRunningChange={setAssistantRunning}
+              onSavePrefs={async planPrefs => setConfig(await saveAmapConfig({ ...config, planPrefs }))}
+              onOpenLlmSettings={isAdmin ? () => { setKeyModalInitialTab('llm'); setShowKeyModal(true); } : undefined}
+              onClose={() => setAssistantOpen(false)}
+            />
+          </Suspense>
+        </div>
+      )}
+      {isMobile && !assistantOpen && (
+        <Button variant="secondary" isIconOnly type="button" onPress={() => openAssistant()}
+          aria-label={assistantRunning ? 'AI 助手处理中' : '打开 AI 助手'}
+          className="tripmap-ai-pill fixed z-[1400] right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] w-11 h-11 rounded-full shadow-lg">
+          {assistantRunning ? <Spinner aria-label="加载中" className="w-4 h-4" /> : <Sparkles className="w-4 h-4 text-[#ff5b36]" />}
+        </Button>
+      )}
 
       <TravelerManagerModal
         isOpen={showTravelerModal}
@@ -1907,10 +1953,9 @@ export function App() {
         }
       />
 
-      {batchInput && <BatchImportModal
-        isOpen
-        initialInput={batchInput}
-        onOpenLlmSettings={isAdmin ? () => { setKeyModalInitialTab('llm'); setShowKeyModal(true); } : undefined}
+      {importReview && <BatchImportModal
+        result={importReview.result}
+        images={importReview.images}
         onImportTransports={legs => updateActiveTrip(prev => ({
           ...prev, extraTransports: [...(prev.extraTransports ?? []), ...legs],
         }))}
@@ -1920,7 +1965,7 @@ export function App() {
         cities={tripCities}
         config={config}
         days={activeTrip.days}
-        onClose={() => setBatchInput(null)}
+        onClose={() => setImportReview(null)}
         onImportPlaces={editRoute(handleBatchImportPlaces)}
       />}
 
@@ -1954,7 +1999,7 @@ export function App() {
               : null
           }
           onPick={editRoute(handleMapPickPoint)}
-          onBatch={() => setBatchInput({})}
+          onBatch={openImportAssistant}
           onPlan={id => openAiPlanner(id)}
           onOpenTravelerManager={() => setShowTravelerModal(true)}
           onAddDay={handleAddDay}
@@ -2024,6 +2069,7 @@ export function App() {
           onToggleStopArrival={handleToggleStopArrival}
           onResetDayArrivals={handleResetDayArrivals}
           onToggleChecklistItem={handleToggleChecklistItem}
+          onAskAssistant={text => openAssistant({ text, send: true })}
           onOpenPlanB={openPlanB}
           trip={optimisticTrip ?? activeTrip}
           trips={trips}
@@ -2076,7 +2122,9 @@ export function App() {
 
   // Compute unobstructed left, right & top offsets for full-bleed map overlays
   const mapLeftInsetPx = showWorkbenchColumn ? (isTablet ? 364 : 410) + 16 : 0;
-  const mapRightInsetPx = !isTablet && showPoolColumn ? 300 + 16 : 0;
+  // The open assistant docks on the right; page content and floating panels move out of its way.
+  const assistantInsetPx = assistantOpen ? 400 : 0;
+  const mapRightInsetPx = (!isTablet && showPoolColumn ? 300 + 16 : 0) + assistantInsetPx;
   const mapTopInsetPx = dbSaveError ? 112 : 76;
 
   // Lightweight badge metrics for top vertical navigation tabs
@@ -2262,8 +2310,6 @@ export function App() {
                         setActiveTripId(t.id);
                         setSelectedDayId(null);
                         setSelectedPlaceId(null);
-                        setShowAiPlannerModal(false);
-                        setAiPlannerMinimized(false);
                         navigate(buildTripPath(t.id, workspaceTab));
                       }}
                     >
@@ -2356,24 +2402,17 @@ export function App() {
           <div className="flex items-center gap-2 shrink-0">
             <Button
               type="button"
-              onPress={() =>
-                openAiPlanner(
-                  focusedDayId !== 'all' ? focusedDayId : activeTrip.days[0]?.id || ''
-                )
-              }
+              onPress={() => assistantOpen ? setAssistantOpen(false) : openAssistant()}
               variant="secondary"
               size="sm"
               className="tripmap-ai-pill h-[34px] px-3.5 text-[13px] font-medium flex gap-1.5"
-              aria-label={
-                showAiPlannerModal && aiPlannerMinimized
-                  ? '恢复已收起的 AI 规划窗口'
-                  : '使用 AI 规划当日空白时段与交通方式'
-              }
+              aria-label={assistantOpen ? '收起 AI 助手' : '打开 AI 助手'}
+              aria-expanded={assistantOpen}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#ff5b36]" />
-              <span className="hidden sm:inline">
-                {showAiPlannerModal && aiPlannerMinimized ? 'AI 规划中' : 'AI 规划'}
-              </span>
+              {assistantRunning
+                ? <Spinner aria-label="加载中" className="w-3.5 h-3.5" />
+                : <Sparkles className="w-3.5 h-3.5 text-[#ff5b36]" />}
+              <span className="hidden sm:inline">{assistantRunning ? 'AI 处理中' : 'AI 助手'}</span>
             </Button>
 
             <Button
@@ -2539,16 +2578,16 @@ export function App() {
           {/* Right Floating Place Candidate Pool (opens on demand via + 添加地点) */}
           {showPoolColumn && (
             <div
-              className="absolute bottom-4 right-4 z-[900] flex items-start pointer-events-none"
-              style={{ top: `${mapTopInsetPx}px` }}
+              className="absolute bottom-4 z-[900] flex items-start pointer-events-none"
+              style={{ top: `${mapTopInsetPx}px`, right: `${16 + assistantInsetPx}px` }}
             >
               <div
                 className={
                   isTablet
-                    ? 'fixed right-4 bottom-4 z-[1100] pointer-events-auto'
+                    ? 'fixed bottom-4 z-[1100] pointer-events-auto'
                     : 'h-full shrink-0 pointer-events-auto'
                 }
-                style={isTablet ? { top: `${mapTopInsetPx}px` } : undefined}
+                style={isTablet ? { top: `${mapTopInsetPx}px`, right: `${16 + assistantInsetPx}px` } : undefined}
               >
                 <PlacePoolPanel
                   placeVotes={optimisticTrip?.placeVotes}
@@ -2615,7 +2654,7 @@ export function App() {
                     setPreview({ trip: activeTrip, place, day })
                   }
                   onAddPlaceToDay={editRoute(handleQuickAddPlaceToDay)}
-                  onOpenBatchModal={() => setBatchInput({})}
+                  onOpenBatchModal={openImportAssistant}
                 />
               </div>
             </div>
@@ -2627,7 +2666,7 @@ export function App() {
       {workspaceTab !== 'plan' && (
         <main
           className="absolute inset-0 z-[500] overflow-y-auto"
-          style={{ paddingTop: `${mapTopInsetPx}px` }}
+          style={{ paddingTop: `${mapTopInsetPx}px`, paddingRight: `${assistantInsetPx}px` }}
         >
           <Suspense
             fallback={
@@ -2701,9 +2740,9 @@ export function App() {
             )}
 
             {workspaceTab === 'lists' && (
-              <ListsView config={config}
-                weatherByDate={weatherByDate}
+              <ListsView
                 onToggleChecklistItem={handleToggleChecklistItem}
+                onAskAssistant={text => openAssistant({ text, send: true })}
                 trip={optimisticTrip ?? activeTrip}
                 currentUserId={currentUser?.id}
                 onSaveChecklists={(checklists: TripChecklistGroup[]) =>

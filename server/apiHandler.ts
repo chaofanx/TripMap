@@ -18,6 +18,7 @@ import { stateRoutes } from './routes/state.js';
 import { tripCollabRoutes } from './routes/trips.js';
 import { configRoutes } from './routes/config.js';
 import { llmRoutes } from './routes/llm.js';
+import { assistantRoutes } from './routes/assistant.js';
 import { uploadRoutes } from './routes/upload.js';
 import { exchangeRoutes } from './routes/exchange.js';
 import { flightRoutes } from './routes/flight.js';
@@ -26,7 +27,7 @@ import { amapRoutes } from './routes/amap.js';
 import { protectedShareRoutes, publicShareRoutes } from './routes/shares.js';
 import { handleUploadAssetRoute } from './routes/uploads.js';
 
-const coreRoutes = [...stateRoutes, ...tripCollabRoutes, ...protectedShareRoutes, ...configRoutes, ...llmRoutes, ...uploadRoutes];
+const coreRoutes = [...stateRoutes, ...tripCollabRoutes, ...protectedShareRoutes, ...configRoutes, ...llmRoutes, ...assistantRoutes, ...uploadRoutes];
 const externalRoutes = [...exchangeRoutes, ...flightRoutes, ...trainRoutes, ...amapRoutes];
 
 function resolveRequestUrl(req: IncomingMessage): URL {

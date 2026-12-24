@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { ServerResponse } from 'node:http';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
-import { planOneDay } from '../src/services/llmService.ts';
+import { tripContext } from '../src/services/assistantContext.ts';
+import { buildDayApplyPayload, dayContextFor, initPlanSelection, proposeDayPlan } from '../src/services/assistantTools.ts';
 import { DEFAULT_PLAN_PREFS } from '../src/types/trip.ts';
-import { planningDay, protectedStopIds, reorderRemaining } from '../src/utils/planning.ts';
+import { planningDay, protectedStopIds } from '../src/utils/planning.ts';
 import { mergeSharedFields, TripSync } from '../src/utils/tripSync.ts';
 import { fake, resetFake } from './helpers/fakeServer.mjs';
 
@@ -95,7 +96,7 @@ test('weather limits requests to five distinct cities and isolates failures', as
 test('Plan B pins shared arrivals and locks, reorders pending stops and offers today’s backup', async t => {
   const ids = ['a', 'b', 'c', 'd', 'e'];
   const day = {
-    id: 'day', date: weather.date, segments: {}, alternativeIds: ['museum'],
+    id: 'day', dayNumber: 1, date: weather.date, segments: {}, alternativeIds: ['museum'], dayNote: '',
     stops: ids.map(id => ({ id, placeId: id, locked: id === 'e' })),
   };
   const trip = {
@@ -104,34 +105,38 @@ test('Plan B pins shared arrivals and locks, reorders pending stops and offers t
   };
   const projected = planningDay(day, trip.stopArrivals);
   assert.deepEqual(protectedStopIds(projected), new Set(['a', 'b', 'e']));
-  let request;
-  t.mock.method(globalThis, 'fetch', async (_url, init) => {
-    request = JSON.parse(init.body);
-    const existing = ref => ({ kind: 'existing', ref, memo: 'change', startTime: '15:00', stayMinutes: 30 });
-    const timeline = [
-      existing('b'), existing('a'), existing('d'), { kind: 'pool', placeId: 'museum' }, existing('e'), existing('c'),
-    ];
-    const removed = [{ ref: 'a' }, { ref: 'e' }];
-    return Response.json({ ok: true, text: JSON.stringify({ timeline, removed }) });
-  });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}));
+  const context = JSON.parse(tripContext({
+    trip: { ...trip, name: 't', startDate: weather.date, cities: ['泉州'] }, section: 'plan', focusedDayId: 'day',
+    prefs: { ...DEFAULT_PLAN_PREFS, dayStart: '14:30' }, weatherByDate: { [weather.date]: weather }, now: '2027-01-01 14:30',
+  }));
+  assert.deepEqual(context.天气预报, [weather]);
+  assert.equal(context.默认规划偏好.每天开始时间, '14:30');
+  assert.equal(context.当前选中, 'Day 1');
   const replanNote = '下雨换室内';
-  const result = await planOneDay({
-    trip, day: projected, prefs: { ...DEFAULT_PLAN_PREFS, dayStart: '14:30' }, answers: [], weather, replanNote,
+  const dayContext = dayContextFor(trip, day, replanNote);
+  assert.equal(dayContext.replanNote, replanNote);
+  assert.deepEqual(dayContext.stops.filter(s => s.arrived && s.protectedStop).map(s => s.stopId), ['a', 'b']);
+  assert.deepEqual(dayContext.alternativeIds, ['museum']);
+  assert.equal(dayContext.candidatePool[0].placeId, 'museum');
+
+  const existing = ref => ({ kind: 'existing', ref, memo: 'change', startTime: '15:00', stayMinutes: 30 });
+  const proposal = await proposeDayPlan(trip, {}, {
+    dayNumber: 1, replan: true, replanNote,
+    timeline: [existing('b'), existing('a'), existing('d'), { kind: 'pool', placeId: 'museum' }, existing('e'), existing('c')],
+    removed: [{ ref: 'a' }, { ref: 'e' }],
   });
-  const input = JSON.parse(request.input);
-  assert.deepEqual(input.当日天气, weather);
-  assert.equal(input.用户偏好.每天开始时间, '14:30');
-  assert.equal(input.这一天.replanNote, replanNote);
-  assert.deepEqual(input.这一天.stops.filter(s => s.arrived && s.protectedStop).map(s => s.stopId), ['a', 'b']);
-  assert.deepEqual(input.这一天.alternativeIds, ['museum']);
-  assert.equal(input.这一天.candidatePool[0].placeId, 'museum');
+  const result = proposal.plan;
+  assert.equal(proposal.replanNote, replanNote);
+  assert.equal(fetch.mock.callCount(), 0);
   assert.deepEqual(result.removed, []);
   assert.deepEqual(result.items.map(i => i.stopId ?? i.placeId), ['a', 'b', 'd', 'museum', 'c', 'e']);
   for (const item of result.items.filter(i => projected.arrivedStopIds.has(i.stopId))) {
     assert.deepEqual([item.startTime, item.memo, item.stayMinutes], [null, '', null]);
   }
-  const applied = reorderRemaining(projected, result.items.filter(i => i.stopId).map(i => i.stopId));
-  assert.deepEqual(applied.map(s => s.id), ['a', 'b', 'd', 'c', 'e']);
+  const payload = buildDayApplyPayload(trip, day, proposal, initPlanSelection(trip, day, proposal), {});
+  assert.deepEqual(payload.stops.map(s => s.placeId), ['a', 'b', 'd', 'museum', 'c', 'e']);
+  assert.deepEqual(payload.stops.filter(s => ids.includes(s.id)).map(s => s.id), ['a', 'b', 'd', 'c', 'e']);
   assert.deepEqual(day.stops.map(s => s.id), ids);
 });
 

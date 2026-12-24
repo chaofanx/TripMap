@@ -17,7 +17,7 @@ A web app for travel in mainland China (single-city or multi-city trips) that tu
 - **Bulk place extraction from guides**: Paste single-city or cross-city guide text to extract place names in bulk and geocode them using city context. Includes 5 icon categories (attraction, hotel, airport/station, food, photo spot) and "must-go / backup" status.
 - **Hotel comparison and budget**: Compare multiple candidate hotels on the same map with 1km / 3km / 5km distance rings, record multi-night stays, hotel switches and luggage storage notes, set a hotel as the day's start/end point in one click, and estimate accommodation, transport and ticket budgets.
 - **Flight and train lookup**: Look up flight schedules by flight number (optional AirLabs / Aviationstack) and train numbers, and attach them to trip start/end or cross-city stops.
-- **AI-assisted planning (optional)**: Connect an LLM service compatible with the OpenAI Responses API to generate or optimize daily routes based on your preferences.
+- **AI assistant (optional)**: Connect an LLM service compatible with the OpenAI Responses API. One assistant panel serves every page of a trip and keeps the conversation while you switch pages; it reads the page you are on, can open other pages, fills gaps in a day, re-plans the rest of a day (Plan B), extracts places/transport/bookings from guides or screenshots and drafts checklists. Every change appears as a preview card and is written only after you confirm it.
 - **Sharing, export, and mobile view**: Share a sanitized public read-only link (`/s/:token`) or export daily itineraries as a long PNG image, Markdown text, or JSON backup/import. On mobile devices the app provides a dedicated bottom-tab workspace supporting schedule editing, map picking, expense tracking, transports, bookings, and checklists synced with `/trip/:id/:section` URLs.
 
 ## Tech Stack
@@ -96,7 +96,7 @@ Open **"API 数据源"** (API Data Sources) at the top right of the app and conf
 - **AMap (recommended)**:
   - **Web Service Key**: used server-side for accurate AMap POI search, reverse geocoding and driving/walking/transit route estimates (falls back to OpenStreetMap Nominatim if not configured).
   - **Web JS API Key + Security Key** (optional): used as a browser-side fallback for AMap JS SDK search and geolocation.
-- **LLM (optional)**: Fill in the `base_url`, `api_key` and model name of an OpenAI Responses API-compatible service (`/v1/models`, `/v1/responses`) to enable AI planning. Planning requests use JSON mode. Choose a model that supports `text.format.type = json_object`. The `api_key` is stored only in the backend database and never returned in plain text to the frontend.
+- **LLM (optional)**: Fill in the `base_url`, `api_key` and model name of an OpenAI Responses API-compatible service (`/v1/models`, `/v1/responses`) to enable the AI assistant. Choose a model that supports streaming and function calling; receipt and train-ticket recognition also use JSON mode (`text.format.type = json_object`). The `api_key` is stored only in the backend database and never returned in plain text to the frontend.
 - **Flight lookup (optional)**: Fill in an AirLabs or Aviationstack free API key to fetch arrival/departure times and terminals from a flight number.
 
 ## Security Notes
