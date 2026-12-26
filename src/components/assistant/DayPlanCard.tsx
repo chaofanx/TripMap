@@ -26,13 +26,13 @@ const addMinutes = (hhmm: string, minutes: number) => {
 export function DayPlanCard({ args, result, status, isError }: ToolCallMessagePartProps<DayPlanArgs, DayPlanProposal>) {
   if (status.type === 'running' || (!result && status.type !== 'incomplete')) {
     return (
-      <div className="tm-inset rounded-xl px-3 py-2 text-xs text-[#5f6672] inline-flex items-center gap-1.5">
+      <div className="tm-inset rounded-xl px-3 py-2 text-xs text-muted inline-flex items-center gap-1.5">
         <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 正在生成 Day {args?.dayNumber ?? ''} 的规划预览…
       </div>
     );
   }
   if (isError || !result) {
-    return <p className="text-xs text-red-700">Day {args?.dayNumber ?? ''} 规划失败：{isError ? String(result) : '已中断'}</p>;
+    return <p className="text-xs text-danger-soft-foreground">Day {args?.dayNumber ?? ''} 规划失败：{isError ? String(result) : '已中断'}</p>;
   }
   return <DayPlanPreview proposal={result} />;
 }
@@ -46,7 +46,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
   const [applied, setApplied] = useState(false);
   const { plan, resolved } = proposal;
 
-  if (!day) return <p className="text-xs text-[#5f6672]">Day {proposal.dayNumber} 已删除。</p>;
+  if (!day) return <p className="text-xs text-muted">Day {proposal.dayNumber} 已删除。</p>;
   const stale = !applied && stopsKey(day) !== proposal.stopsKey;
   const placeById = new Map(trip.places.map(p => [p.id, p]));
   const checked = Object.values(sel).filter(Boolean).length;
@@ -66,30 +66,30 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#eceef2] bg-white p-3 space-y-2.5 text-xs">
+    <div className="rounded-2xl border border-hairline bg-surface p-3 space-y-2.5 text-xs">
       <div className="flex items-center gap-2">
         <span className="px-2 py-0.5 rounded-md text-white font-semibold" style={{ backgroundColor: day.color }}>
           Day {day.dayNumber}
         </span>
-        <span className="font-semibold text-[#16181d] truncate">{proposal.replanNote ? '调整剩余行程' : '补全空档'}</span>
+        <span className="font-semibold text-foreground truncate">{proposal.replanNote ? '调整剩余行程' : '补全空档'}</span>
       </div>
       {plan.summary && (
-        <div className="bg-surface-secondary rounded-xl p-2.5 text-[#16181d] font-medium flex items-start gap-1.5">
+        <div className="bg-surface-secondary rounded-xl p-2.5 text-foreground font-medium flex items-start gap-1.5">
           <Bot className="w-3.5 h-3.5 text-accent shrink-0 mt-px" /> {plan.summary}
         </div>
       )}
       {plan.assumptions.length > 0 && (
         <div className="tm-inset rounded-xl p-2.5 space-y-1">
-          <div className="font-semibold text-[#363b45]">AI 用到的假设（不对可以直接告诉我）</div>
-          <ul className="list-disc pl-4 text-[#5f6672] space-y-0.5">
+          <div className="font-semibold text-ink-secondary">AI 用到的假设（不对可以直接告诉我）</div>
+          <ul className="list-disc pl-4 text-muted space-y-0.5">
             {[...new Set(plan.assumptions)].map(a => <li key={a}>{a}</li>)}
           </ul>
         </div>
       )}
       {plan.warnings.length > 0 && (
-        <div className="bg-amber-500/8 rounded-xl p-2.5 space-y-1">
-          <div className="font-semibold text-amber-900 flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> 需要你留意</div>
-          <ul className="list-disc pl-4 text-amber-900/90 space-y-0.5">
+        <div className="bg-warning-soft rounded-xl p-2.5 space-y-1">
+          <div className="font-semibold text-warning-soft-foreground flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> 需要你留意</div>
+          <ul className="list-disc pl-4 text-warning-soft-foreground space-y-0.5">
             {[...new Set(plan.warnings)].map(w => <li key={w}>{w}</li>)}
           </ul>
         </div>
@@ -143,7 +143,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
 
           return (
             <React.Fragment key={it.key}>
-              <div className={`rounded-xl border p-2.5 ${isAdd ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-white border-[#eceef2]'} ${hasCheck && !sel[stopKey] ? 'opacity-60' : ''}`}>
+              <div className={`rounded-xl border p-2.5 ${isAdd ? 'bg-emerald-500/5 border-emerald-500/30' : 'bg-surface border-hairline'} ${hasCheck && !sel[stopKey] ? 'opacity-60' : ''}`}>
                 <div className="flex items-start gap-2">
                   {hasCheck ? (
                     <Checkbox aria-label="选择行程项目" isSelected={Boolean(sel[stopKey])}
@@ -154,15 +154,15 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {isAdd && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 text-[10px] font-semibold inline-flex items-center gap-0.5">
+                        <span className="px-1.5 py-0.5 rounded bg-success-soft text-success-soft-foreground text-[10px] font-semibold inline-flex items-center gap-0.5">
                           <Plus className="w-3 h-3" /> 新增
                         </span>
                       )}
-                      <span className="text-[13px] font-semibold text-[#16181d] inline-flex items-center gap-1">
-                        <CategoryIcon category={category} className="w-3.5 h-3.5 text-[#5f6672] shrink-0" /> {name}
+                      <span className="text-[13px] font-semibold text-foreground inline-flex items-center gap-1">
+                        <CategoryIcon category={category} className="w-3.5 h-3.5 text-muted shrink-0" /> {name}
                       </span>
                       {locked && (
-                        <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px] font-semibold inline-flex items-center gap-0.5">
+                        <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-muted text-[10px] font-semibold inline-flex items-center gap-0.5">
                           <Lock className="w-3 h-3" /> 时段已由你设定：{stop?.timeSlot}
                         </span>
                       )}
@@ -170,17 +170,17 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
                     {(newSlot || it.stayMinutes !== null) && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         {newSlot && (
-                          <span className="inline-flex items-center gap-1 text-[#16181d]">
+                          <span className="inline-flex items-center gap-1 text-foreground">
                             <Clock className="w-3.5 h-3.5 text-accent" />
-                            {stop?.timeSlot && !locked && <span className="text-[#9aa1ad] line-through">{stop.timeSlot}</span>}
+                            {stop?.timeSlot && !locked && <span className="text-subtle line-through">{stop.timeSlot}</span>}
                             <b>{newSlot}</b>
                           </span>
                         )}
                         {it.stayMinutes !== null && (
-                          <span className="text-[#363b45]">
+                          <span className="text-ink-secondary">
                             停留{' '}
                             {oldMin !== null && oldMin !== it.stayMinutes && (
-                              <span className="text-[#9aa1ad] line-through mr-1">{formatDuration(oldMin)}</span>
+                              <span className="text-subtle line-through mr-1">{formatDuration(oldMin)}</span>
                             )}
                             <b>{formatDuration(it.stayMinutes)}</b>
                           </span>
@@ -188,7 +188,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
                       </div>
                     )}
                     {it.memo && (
-                      <div className="text-[#5f6672] flex items-start gap-1">
+                      <div className="text-muted flex items-start gap-1">
                         <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-px text-amber-600" /> {it.memo}
                       </div>
                     )}
@@ -204,7 +204,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
                       <div className="text-amber-700">没搜到「{it.searchKeyword}」的结果，无法加入</div>
                     ))}
                     {it.kind !== 'search' && isAdd && place && (
-                      <div className="text-[11px] text-[#5f6672]">{it.kind === 'hotel' ? '来自你的住宿：' : '来自候选池：'}{place.address}</div>
+                      <div className="text-[11px] text-muted">{it.kind === 'hotel' ? '来自你的住宿：' : '来自候选池：'}{place.address}</div>
                     )}
                   </div>
                 </div>
@@ -218,27 +218,27 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
                           <Checkbox.Content><Checkbox.Control><Checkbox.Indicator /></Checkbox.Control></Checkbox.Content>
                         </Checkbox>
                       ) : <span className="w-3.5" />}
-                      <span className="inline-flex items-center gap-1 text-[#363b45]">
-                        <ArrowRight className="w-3 h-3 text-[#9aa1ad]" />
+                      <span className="inline-flex items-center gap-1 text-ink-secondary">
+                        <ArrowRight className="w-3 h-3 text-subtle" />
                         {segOld && segOld !== it.modeToNext && (
-                          <span className="text-[#9aa1ad] line-through inline-flex items-center gap-0.5">
+                          <span className="text-subtle line-through inline-flex items-center gap-0.5">
                             <TransportIcon mode={segOld} className="w-3 h-3" />{TRANSPORT_META[segOld].short}
                           </span>
                         )}
                         <b className="inline-flex items-center gap-0.5">
                           <TransportIcon mode={it.modeToNext} className="w-3 h-3" />{TRANSPORT_META[it.modeToNext].short}
                         </b>
-                        {it.noteToNext && <span className="text-[#5f6672]">· {it.noteToNext}</span>}
+                        {it.noteToNext && <span className="text-muted">· {it.noteToNext}</span>}
                       </span>
                     </>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[#9aa1ad]">
+                    <span className="inline-flex items-center gap-1 text-subtle">
                       <ArrowRight className="w-3 h-3" />
                       {segLockedByUser ? <><Lock className="w-3 h-3" /> 交通方式由你设定，保持不变</> : '交通保持原样'}
                     </span>
                   )}
                   {tight && (
-                    <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 font-semibold">
+                    <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning-soft text-warning-soft-foreground font-semibold">
                       <AlertTriangle className="w-3 h-3" /> {tight}
                     </span>
                   )}
@@ -249,7 +249,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
         })}
 
         {plan.removed.length > 0 && (
-          <div className="bg-red-500/8 rounded-xl p-2.5 space-y-1.5">
+          <div className="bg-danger-soft rounded-xl p-2.5 space-y-1.5">
             <div className="font-semibold text-red-900 flex items-center gap-1">
               <Trash2 className="w-3.5 h-3.5" /> 建议移除（默认不勾选，候选池仍保留）
             </div>
@@ -260,7 +260,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
                 <Checkbox key={r.stopId} isSelected={Boolean(sel[`rm:${r.stopId}`])} onChange={() => toggle(`rm:${r.stopId}`)}>
                   <Checkbox.Content>
                     <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                    <span><b className="text-[#16181d]">{p?.name || '该站点'}</b><span className="text-[#5f6672]"> — {r.reason || '未说明原因'}</span></span>
+                    <span><b className="text-foreground">{p?.name || '该站点'}</b><span className="text-muted"> — {r.reason || '未说明原因'}</span></span>
                   </Checkbox.Content>
                 </Checkbox>
               );
@@ -271,14 +271,14 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
           <Checkbox isSelected={Boolean(sel.daynote)} onChange={() => toggle('daynote')}>
             <Checkbox.Content>
               <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-              <span><b className="text-[#16181d]">写入今日备忘：</b><span className="text-[#5f6672]">{plan.dayNote}</span></span>
+              <span><b className="text-foreground">写入今日备忘：</b><span className="text-muted">{plan.dayNote}</span></span>
             </Checkbox.Content>
           </Checkbox>
         )}
       </fieldset>
 
       <div className="flex items-center justify-between gap-2 pt-1">
-        <span className="text-[11px] text-[#5f6672]">
+        <span className="text-[11px] text-muted">
           {applied ? '已写入行程' : stale ? '这一天的站点已变化，建议让我重新规划' : '只写入勾选的改动'}
         </span>
         <Button variant="primary" size="sm" isDisabled={applied || stale || applying || checked === 0} onPress={() => void apply()}

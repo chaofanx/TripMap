@@ -60,7 +60,7 @@ interface CandidateRow {
   chosenOptionId: string;
 }
 
-const card = 'rounded-xl bg-surface-secondary p-3 text-sm text-[#363b45]';
+const card = 'rounded-xl bg-surface-secondary p-3 text-sm text-ink-secondary';
 const categories = { hotel: '住宿', ticket: '门票', restaurant: '餐厅', transport: '交通', activity: '活动', other: '其他' };
 
 function Tick({ checked, onChange, children }: {
@@ -268,16 +268,16 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
       title="核对导入内容"
       locked={Boolean(busy)}
       onDismiss={onClose}
-      className="rounded-3xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[88vh]"
+      className="w-full max-w-3xl max-h-[88dvh]"
     >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-separator shrink-0">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-[#363b45]">
+            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-ink-secondary">
               <Sparkles className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-[#16181d]">核对导入内容</h2>
-              <p className="text-xs text-[#5f6672]">
+              <h2 className="text-base font-semibold text-foreground">核对导入内容</h2>
+              <p className="text-xs text-muted">
                 目的地范围：{cities.join(' · ')} · 地点、交通与预订
               </p>
             </div>
@@ -286,7 +286,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
             type="button"
             isDisabled={Boolean(busy)} aria-label="关闭"
             onPress={onClose}
-            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
+            className="p-1.5 text-muted hover:text-foreground hover:bg-surface-secondary min-w-0"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -294,7 +294,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
           <div inert={Boolean(busy)} className="p-5 space-y-4 overflow-y-auto flex-1">
             {legs.length > 0 && <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-[#16181d]">车次 / 航班 / 交通</h3>
+              <h3 className="text-sm font-semibold text-foreground">车次 / 航班 / 交通</h3>
               {legs.map(leg => (
                 <div key={leg.id} className={card}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -306,12 +306,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   </div>
                   <p className="mt-1 text-xs">{leg.depLocation} {leg.depTime} → {leg.arrLocation} {leg.arrTime} {leg.seatInfo}</p>
                   {leg.cost != null && <p className="mt-1 text-xs">¥{leg.cost}</p>}
-                  {leg.note && <p className="mt-1 text-xs text-[#5f6672]">{leg.note}</p>}
+                  {leg.note && <p className="mt-1 text-xs text-muted">{leg.note}</p>}
                 </div>
               ))}
             </section>}
             {bookings.length > 0 && <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-[#16181d]">预订凭证</h3>
+              <h3 className="text-sm font-semibold text-foreground">预订凭证</h3>
               {bookings.map(item => {
                 const attached = attachments[item.id] ?? [];
                 const attach = (urls: string[]) => setAttachments({ ...attachments, [item.id]: urls });
@@ -338,9 +338,9 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 );
               })}
             </section>}
-            <h3 className="text-sm font-semibold text-[#16181d]">攻略地点</h3>
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-secondary p-3 rounded-xl border border-[#eceef2]">
-              <div className="flex items-center gap-2 text-xs text-[#363b45]">
+            <h3 className="text-sm font-semibold text-foreground">攻略地点</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-secondary p-3 rounded-xl border border-hairline">
+              <div className="flex items-center gap-2 text-xs text-ink-secondary">
                 <span className="font-semibold">
                   共提取 {rows.length} 个地点，已匹配坐标 {matchedSelectedCount} 个
                 </span>
@@ -363,7 +363,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 <Button variant="ghost" size="sm"
                   type="button"
                   onPress={handleAddManualRow}
-                  className="px-2.5 py-1.5 bg-[#272b34] text-white text-xs hover:bg-[#16181d] flex items-center gap-1 min-w-0"
+                  className="px-2.5 py-1.5 bg-[#272b34] text-white text-xs hover:bg-foreground flex items-center gap-1 min-w-0"
                 >
                   <Plus className="w-3.5 h-3.5" /> 添加
                 </Button>
@@ -380,7 +380,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                     key={row.rowId}
                     className={`p-3 rounded-xl border transition ${
                       row.selected
-                        ? 'bg-white border-[#eceef2]'
+                        ? 'bg-surface border-hairline'
                         : 'bg-surface-secondary border-slate-200/60 opacity-60'
                     }`}
                   >
@@ -429,7 +429,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                                 nextValue
                               )
                             }
-                            className="px-1.5 text-xs text-[#363b45] font-semibold"
+                            className="px-1.5 text-xs text-ink-secondary font-semibold"
                             aria-label="切换该地点所属城市"
                           >
                             <Option value="all">全选城</Option>
@@ -451,7 +451,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                               row.targetCity
                             )
                           }
-                          className="p-1.5 text-[#5f6672] hover:text-rose-600 hover:bg-rose-50 min-w-0"
+                          className="p-1.5 text-muted hover:text-rose-600 hover:bg-rose-50 min-w-0"
                         >
                           <Search className="w-3.5 h-3.5" />
                         </Button>
@@ -502,7 +502,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
                       <div className="flex-1 min-w-[80%] sm:min-w-[190px]">
                         {row.searching ? (
-                          <span className="text-xs text-[#9aa1ad] inline-flex items-center gap-1">
+                          <span className="text-xs text-subtle inline-flex items-center gap-1">
                             <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 搜索坐标中...
                           </span>
                         ) : row.options.length > 0 ? (
@@ -549,14 +549,14 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             prev.filter((r) => r.rowId !== row.rowId)
                           )
                         }
-                        className="p-1 text-[#9aa1ad] hover:text-red-500 min-w-0"
+                        className="p-1 text-subtle hover:text-red-500 min-w-0"
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>
 
                     {row.info && (
-                      <p className="mt-1.5 pl-6 text-xs text-[#5f6672]">
+                      <p className="mt-1.5 pl-6 text-xs text-muted">
                         {[
                           row.info.visitMinutes && `停留 ${row.info.visitMinutes} 分钟`,
                           row.info.cost != null && `¥${row.info.cost}`,
@@ -573,14 +573,14 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
             </div>
           </div>
 
-        {error && <p role="alert" className="px-5 py-2 text-xs text-rose-700">{error}</p>}
+        {error && <p role="alert" className="px-5 py-2 text-xs text-danger-soft-foreground">{error}</p>}
         {busy && <p role="status" className="px-5 py-2 text-xs text-accent-soft-foreground">{busy}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
               <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
                 <Button variant="ghost" size="sm"
                   type="button"
                   isDisabled={Boolean(busy)} onPress={onClose}
-                  className="text-[#5f6672] hover:text-[#16181d] mr-2"
+                  className="text-muted hover:text-foreground mr-2"
                 >
                   取消
                 </Button>

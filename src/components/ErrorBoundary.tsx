@@ -34,9 +34,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!error) return this.props.children;
 
     return (
-      <div className="min-h-dvh w-screen flex items-center justify-center p-4 tripmap-ambient-bg text-[#16181d]">
+      <div className="min-h-dvh w-screen flex items-center justify-center p-4 tripmap-ambient-bg text-foreground">
         <div className="tripmap-card max-w-lg w-full p-7 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-danger-soft text-rose-600 flex items-center justify-center mx-auto">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -53,11 +53,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </svg>
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-semibold text-[#16181d]">页面遇到了一点问题</h1>
-            <p className="text-xs text-[#5f6672]">
+            <h1 className="text-lg font-semibold text-foreground">页面遇到了一点问题</h1>
+            <p className="text-xs text-muted">
               已捕获到未处理的渲染错误，你的行程已安全保存，刷新页面即可恢复。
             </p>
-            <pre className="text-left text-[11px] leading-relaxed text-rose-700 bg-rose-500/8 rounded-xl px-3 py-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">
+            <pre className="text-left text-[11px] leading-relaxed text-danger-soft-foreground bg-danger-soft rounded-xl px-3 py-2 max-h-40 overflow-auto whitespace-pre-wrap break-words">
               {error.message || String(error)}
             </pre>
           </div>

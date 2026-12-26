@@ -15,6 +15,7 @@ import {
   saveTripShare,
   type TripShareMeta,
 } from '../services/shareService';
+import { copyTextToClipboard } from '../utils/clipboard';
 
 interface TripSharePanelProps {
   tripId: string;
@@ -100,19 +101,19 @@ export function TripSharePanel({
 
   const handleCopyUrl = async () => {
     if (!share?.shareUrl) return;
-    try {
-      await navigator.clipboard.writeText(share.shareUrl);
+    const ok = await copyTextToClipboard(share.shareUrl);
+    if (ok) {
       setCopied(true);
       toast.success('已复制公开分享链接');
       setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       toast.danger('复制失败，请手动选中链接复制');
     }
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-[#5f6672] gap-2 text-sm">
+      <div className="flex items-center justify-center py-16 text-muted gap-2 text-sm">
         <Spinner aria-label="加载中" className="w-4 h-4 text-accent" />
         正在读取公开分享状态...
       </div>
@@ -127,7 +128,7 @@ export function TripSharePanel({
             <div
               className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                 share
-                  ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/25'
+                  ? 'bg-emerald-500/15 text-success-soft-foreground border border-emerald-500/25'
                   : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
               }`}
             >
@@ -135,43 +136,43 @@ export function TripSharePanel({
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-semibold text-[#16181d]">
+                <h3 className="text-base font-semibold text-foreground">
                   脱敏只读公开分享
                 </h3>
                 <span
                   className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                     share
-                      ? 'bg-emerald-500/15 text-emerald-800'
-                      : 'bg-slate-200/80 text-[#5f6672]'
+                      ? 'bg-emerald-500/15 text-success-soft-foreground'
+                      : 'bg-slate-200/80 text-muted'
                   }`}
                 >
                   {share ? '已开启 · 实时同步' : '未开启'}
                 </span>
               </div>
-              <p className="text-xs text-[#5f6672] leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 生成无需登录即可浏览的互动地图与路书链接，方便发给朋友抄作业。实时映射当前行程改动，同站已登录用户可一键复制为自己的行程模板。
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl bg-surface-secondary px-4 py-3 text-xs text-[#363b45] space-y-1.5">
-          <div className="font-semibold text-[#16181d] flex items-center gap-1.5">
+        <div className="rounded-xl bg-surface-secondary px-4 py-3 text-xs text-ink-secondary space-y-1.5">
+          <div className="font-semibold text-foreground flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-accent" />
             自动物理剥离的隐私数据（白名单脱敏）
           </div>
-          <p className="text-[11.5px] text-[#5f6672] leading-relaxed">
+          <p className="text-[11.5px] text-muted leading-relaxed">
             公开页面永不展示：<strong>账单与分账结算、酒店/门票预订确认号与凭证截图、航班/火车车次与座位、出发城市、同行人账号信息、行前清单</strong>。
           </p>
           {share && (
-            <p className="text-[11px] text-amber-800 bg-amber-500/8 rounded-xl px-2.5 py-1.5">
+            <p className="text-[11px] text-warning-soft-foreground bg-warning-soft rounded-xl px-2.5 py-1.5">
               提示：因公开链接实时同步每日路线与备注，请勿在「每日备注 / 站点备注 / 行李备注」中填写门锁密码或个人手机号。
             </p>
           )}
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-500/8 px-3 py-2 text-xs text-rose-700">
+          <div className="rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground">
             {error}
           </div>
         )}
@@ -181,7 +182,7 @@ export function TripSharePanel({
             <div className="space-y-1.5">
               <label
                 htmlFor="tripmap-public-share-url"
-                className="text-xs font-semibold text-[#363b45] block"
+                className="text-xs font-semibold text-ink-secondary block"
               >
                 公开访问链接
               </label>
@@ -192,7 +193,7 @@ export function TripSharePanel({
                   readOnly
                   value={share.shareUrl}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 min-w-[220px] h-9 px-3 rounded-xl bg-white border border-[#dde1e8] text-xs font-mono text-[#16181d] focus:outline-none focus:border-accent"
+                  className="flex-1 min-w-[220px] h-9 px-3 rounded-xl bg-surface border border-separator text-xs font-mono text-foreground focus:outline-none focus:border-accent"
                 />
                 <Button
                   variant="primary"
@@ -208,7 +209,7 @@ export function TripSharePanel({
                   href={share.shareUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white hover:bg-surface-secondary border border-[#e2e5eb] text-xs font-semibold text-[#363b45] transition"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-surface hover:bg-surface-secondary border border-[#e2e5eb] text-xs font-semibold text-ink-secondary transition"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   预览
@@ -225,15 +226,15 @@ export function TripSharePanel({
                     onChange={(selected) =>
                       void handleEnableOrUpdate({ showDate: selected })
                     }
-                    className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
+                    className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-ink-secondary cursor-pointer"
                   >
                     <Checkbox.Content>
                       <Checkbox.Control>
                         <Checkbox.Indicator />
                       </Checkbox.Control>
                       <div>
-                        <div className="font-semibold text-[#16181d]">显示具体出行日期</div>
-                        <div className="text-[11px] text-[#5f6672]">
+                        <div className="font-semibold text-foreground">显示具体出行日期</div>
+                        <div className="text-[11px] text-muted">
                           默认隐藏日期仅展示 Day 1 / Day 2，保护个人出行时段
                         </div>
                       </div>
@@ -246,15 +247,15 @@ export function TripSharePanel({
                     onChange={(selected) =>
                       void handleEnableOrUpdate({ includeImages: selected })
                     }
-                    className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
+                    className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-ink-secondary cursor-pointer"
                   >
                     <Checkbox.Content>
                       <Checkbox.Control>
                         <Checkbox.Indicator />
                       </Checkbox.Control>
                       <div>
-                        <div className="font-semibold text-[#16181d]">包含地点攻略配图</div>
-                        <div className="text-[11px] text-[#5f6672]">
+                        <div className="font-semibold text-foreground">包含地点攻略配图</div>
+                        <div className="text-[11px] text-muted">
                           仅开放地点卡片里的攻略/机位图，预订凭证图永不公开
                         </div>
                       </div>
@@ -262,7 +263,7 @@ export function TripSharePanel({
                   </Checkbox>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-900/[0.06]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-separator">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -285,7 +286,7 @@ export function TripSharePanel({
                     type="button"
                     isDisabled={saving}
                     onPress={() => void handleRevoke()}
-                    className="text-xs text-rose-700 hover:bg-rose-50 flex items-center gap-1.5"
+                    className="text-xs text-danger-soft-foreground hover:bg-rose-50 flex items-center gap-1.5"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     关闭公开分享
@@ -301,15 +302,15 @@ export function TripSharePanel({
                 isDisabled={saving}
                 isSelected={draftShowDate}
                 onChange={(selected) => setDraftShowDate(selected)}
-                className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
+                className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-ink-secondary cursor-pointer"
               >
                 <Checkbox.Content>
                   <Checkbox.Control>
                     <Checkbox.Indicator />
                   </Checkbox.Control>
                   <div>
-                    <div className="font-semibold text-[#16181d]">显示具体出行日期</div>
-                    <div className="text-[11px] text-[#5f6672]">
+                    <div className="font-semibold text-foreground">显示具体出行日期</div>
+                    <div className="text-[11px] text-muted">
                       默认隐藏真实日期，仅显示 Day 1 / Day 2
                     </div>
                   </div>
@@ -320,15 +321,15 @@ export function TripSharePanel({
                 isDisabled={saving}
                 isSelected={draftIncludeImages}
                 onChange={(selected) => setDraftIncludeImages(selected)}
-                className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
+                className="flex-1 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-ink-secondary cursor-pointer"
               >
                 <Checkbox.Content>
                   <Checkbox.Control>
                     <Checkbox.Indicator />
                   </Checkbox.Control>
                   <div>
-                    <div className="font-semibold text-[#16181d]">包含地点攻略配图</div>
-                    <div className="text-[11px] text-[#5f6672]">
+                    <div className="font-semibold text-foreground">包含地点攻略配图</div>
+                    <div className="text-[11px] text-muted">
                       仅开放地点卡片里的参考图，预订凭证永不公开
                     </div>
                   </div>
@@ -360,7 +361,7 @@ export function TripSharePanel({
             </div>
           </div>
         ) : (
-          <p className="text-xs text-[#5f6672]">
+          <p className="text-xs text-muted">
             该行程尚未开启公开分享。仅行程创建者或管理员可开启与管理公开链接。
           </p>
         )}

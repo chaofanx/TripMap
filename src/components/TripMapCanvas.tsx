@@ -20,10 +20,11 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import type { PlaceCategory, PlaceItem, TripDay, TripPlan } from '../types/trip';
 import { CATEGORY_META } from '../constants/ui';
-import { buildCurvedArc, formatDuration } from '../utils/geo';
+import { buildAmapNavUrl, buildCurvedArc, formatDuration } from '../utils/geo';
 import {
   CategoryIcon,
   getCategorySvgString,
@@ -123,7 +124,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       className={mobileLayout ? 'gap-1 shrink-0' : 'flex flex-wrap justify-start gap-1.5'}>
       {MAP_FILTER_CATEGORIES.map(cat => (
         <ToggleButton key={cat} id={cat} variant="ghost"
-          className={`h-7 gap-1 rounded-full bg-surface-secondary font-medium text-[#363b45] hover:bg-surface-tertiary data-[selected=true]:bg-[#16181d] data-[selected=true]:text-white ${
+          className={`h-7 gap-1 rounded-full bg-surface-secondary font-medium text-ink-secondary hover:bg-surface-tertiary data-[selected=true]:bg-foreground data-[selected=true]:text-background ${
             mobileLayout ? 'px-2 text-[11px] font-semibold' : 'px-2.5 text-xs'
           }`}>
           <CategoryIcon category={cat} className="size-3 shrink-0" />
@@ -523,7 +524,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             const tSvg = getTransportSvgString(mode, 11);
             const durText = seg?.durationMinutes ? `${seg.durationMinutes}m` : '';
             const badgeHtml = `
-              <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:#ffffff;border:1.5px solid ${day.color};color:#16181d;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(16,24,40,0.14);">
+              <div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:3px;background:var(--surface);border:1.5px solid ${day.color};color:var(--foreground);padding:2px 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 3px 10px rgba(16,24,40,0.18);">
                 <span style="color:${day.color};display:inline-flex;">${tSvg}</span>
                 <span>${durText}</span>
               </div>
@@ -750,7 +751,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition ${
                   activeCategories.length === 0
                     ? 'bg-accent/10 text-accent-soft-foreground'
-                    : 'text-[#5f6672] hover:text-[#16181d]'
+                    : 'text-muted hover:text-foreground'
                 }`}
               >
                 全部类
@@ -765,7 +766,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               type="button"
               onPress={handleFitAll}
               aria-label="看全图"
-              className="tm-glass w-10 h-10 rounded-xl text-[#16181d] flex items-center justify-center min-w-0"
+              className="tm-glass w-10 h-10 rounded-xl text-foreground flex items-center justify-center min-w-0"
             >
               <LocateFixed className="w-4 h-4" />
             </Button>
@@ -774,8 +775,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               aria-label={satelliteMode ? '切换街道图' : '切换卫星图'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 satelliteMode
-                  ? 'bg-[#16181d] text-white shadow-xs hover:bg-[#272b34]'
-                  : 'tm-glass text-[#16181d]'
+                  ? 'bg-foreground text-background shadow-xs hover:opacity-90'
+                  : 'tm-glass text-foreground'
               }`}
             >
               <Layers className="w-4 h-4" />
@@ -785,8 +786,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               aria-label={hideCandidates ? '显示备选点' : '隐藏备选点'}
               className={`w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer transition ${
                 hideCandidates
-                  ? 'bg-[#16181d] text-white shadow-xs hover:bg-[#272b34]'
-                  : 'tm-glass text-[#16181d]'
+                  ? 'bg-foreground text-background shadow-xs hover:opacity-90'
+                  : 'tm-glass text-foreground'
               }`}
             >
               {hideCandidates ? (
@@ -810,7 +811,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               {onChangeFocusedDay && (
                 <>
                   <MapDayFilter days={trip.days} focusedDayId={focusedDayId} onChange={onChangeFocusedDay} />
-                  <span className="w-px h-4 bg-[#eceef2] mx-0.5 shrink-0" aria-hidden="true" />
+                  <span className="w-px h-4 bg-hairline mx-0.5 shrink-0" aria-hidden="true" />
                 </>
               )}
 
@@ -820,8 +821,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                   aria-label="筛选地图图层与地点类别"
                   className={`h-auto flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-[9px] transition cursor-pointer shrink-0 ${
                     showFilterMenu || activeCategories.length > 0 || satelliteMode || hideCandidates || pickMode
-                      ? 'bg-[#16181d] text-white'
-                      : 'text-[#5f6672] hover:bg-surface-secondary hover:text-[#16181d]'
+                      ? 'bg-foreground text-background'
+                      : 'text-muted hover:bg-surface-secondary hover:text-foreground'
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -835,13 +836,13 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 <Popover.Content placement="bottom end" offset={10} className="z-[2400] rounded-2xl">
                   <Popover.Dialog aria-label="筛选地图图层与地点类别" className="w-[264px] p-3 space-y-3">
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6672]">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-muted">
                         <span>地点类别</span>
                         {activeCategories.length > 0 && (
                           <Button variant="ghost"
                             type="button"
                             onPress={() => setActiveCategories([])}
-                            className="h-auto px-0 text-[length:inherit] [font-weight:inherit] text-[#1a6dff] hover:underline cursor-pointer"
+                            className="h-auto px-0 text-[length:inherit] [font-weight:inherit] text-accent hover:underline cursor-pointer"
                           >
                             清空
                           </Button>
@@ -850,13 +851,13 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                       {categoryFilters}
                     </div>
 
-                    <div className="pt-2.5 border-t border-[#eceef2] grid grid-cols-2 gap-1.5">
+                    <div className="pt-2.5 border-t border-hairline grid grid-cols-2 gap-1.5">
                       <ToggleButton variant="ghost" isSelected={satelliteMode}
                         onChange={setSatelliteMode}
                         className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                           satelliteMode
-                            ? 'bg-[#16181d] text-white'
-                            : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
+                            ? 'bg-foreground text-background'
+                            : 'bg-surface-secondary text-ink-secondary hover:bg-surface-tertiary'
                         }`}
                       >
                         <Layers className="w-3.5 h-3.5 shrink-0" />
@@ -866,8 +867,8 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                         onChange={setHideCandidates}
                         className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                           hideCandidates
-                            ? 'bg-[#16181d] text-white'
-                            : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
+                            ? 'bg-foreground text-background'
+                            : 'bg-surface-secondary text-ink-secondary hover:bg-surface-tertiary'
                         }`}
                       >
                         {hideCandidates ? (
@@ -887,7 +888,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                           className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                             pickMode
                               ? 'bg-accent/10 text-accent-soft-foreground'
-                              : 'bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary'
+                              : 'bg-surface-secondary text-ink-secondary hover:bg-surface-tertiary'
                           }`}
                         >
                           <MapPinPlus className="w-3.5 h-3.5 shrink-0" />
@@ -900,7 +901,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                           handleFitAll();
                           setShowFilterMenu(false);
                         }}
-                        className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-[#363b45] hover:bg-surface-tertiary transition cursor-pointer ${
+                        className={`w-full min-w-0 h-8 px-2.5 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 bg-surface-secondary text-ink-secondary hover:bg-surface-tertiary transition cursor-pointer ${
                           !onTogglePickMode ? 'col-span-2' : ''
                         }`}
                       >
@@ -925,7 +926,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               <Button variant="ghost"
                 type="button"
                 onPress={onTogglePickMode}
-                className="h-auto tm-glass px-3.5 py-2 rounded-full text-xs font-semibold text-[#16181d] flex items-center gap-1.5 cursor-pointer"
+                className="h-auto tm-glass px-3.5 py-2 rounded-full text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer"
               >
                 <MapPinPlus className="w-3.5 h-3.5 text-accent" />
                 点击落点 · 退出
@@ -936,7 +937,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               type="button"
               onPress={handleFitAll}
               aria-label="看全图"
-              className="px-0 text-[length:inherit] [font-weight:inherit] tm-glass w-10 h-10 rounded-xl text-[#16181d] hover:bg-white flex items-center justify-center transition cursor-pointer"
+              className="px-0 text-[length:inherit] [font-weight:inherit] tm-glass w-10 h-10 rounded-xl text-foreground hover:bg-surface-hover flex items-center justify-center transition cursor-pointer"
             >
               <LocateFixed className="w-4 h-4" />
             </Button>
@@ -946,16 +947,16 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 type="button"
                 onPress={() => mapRef.current?.zoomIn()}
                 aria-label="放大地图"
-                className="px-0 text-[length:inherit] [font-weight:inherit] rounded-none w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-white transition cursor-pointer"
+                className="px-0 text-[length:inherit] [font-weight:inherit] rounded-none w-10 h-10 flex items-center justify-center text-foreground hover:bg-surface-hover transition cursor-pointer"
               >
                 <Plus className="w-[18px] h-[18px]" />
               </Button>
-              <div className="h-px bg-[#eceef2]" />
+              <div className="h-px bg-hairline" />
               <Button variant="ghost" isIconOnly
                 type="button"
                 onPress={() => mapRef.current?.zoomOut()}
                 aria-label="缩小地图"
-                className="px-0 text-[length:inherit] [font-weight:inherit] rounded-none w-10 h-10 flex items-center justify-center text-[#16181d] hover:bg-white transition cursor-pointer"
+                className="px-0 text-[length:inherit] [font-weight:inherit] rounded-none w-10 h-10 flex items-center justify-center text-foreground hover:bg-surface-hover transition cursor-pointer"
               >
                 <Minus className="w-[18px] h-[18px]" />
               </Button>
@@ -966,7 +967,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
       {!mobileLayout && pickMode && (
         <div
-          className="tm-glass absolute z-[500] inline-flex items-center gap-1.5 text-[#16181d] text-xs font-semibold px-4 py-2 rounded-full pointer-events-none"
+          className="tm-glass absolute z-[500] inline-flex items-center gap-1.5 text-foreground text-xs font-semibold px-4 py-2 rounded-full pointer-events-none"
           style={{
             top: `${topInsetPx > 0 ? topInsetPx + 84 : 96}px`,
             left: `calc(${(leftInsetPx - rightInsetPx) / 2}px + 50%)`,
@@ -1016,51 +1017,51 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                     : CATEGORY_META[selectedPlace.category].shortLabel}
                 </span>
                 {selectedPlace.bookingRequired && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#e11d48]/10 text-[#be123c] inline-flex items-center gap-1">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-danger-soft text-danger-soft-foreground inline-flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> 需预约
                   </span>
                 )}
               </div>
-              <h3 className="text-[18px] font-semibold tracking-tight text-[#16181d] mt-1 truncate">
+              <h3 className="text-[18px] font-semibold tracking-tight text-foreground mt-1 truncate">
                 {selectedPlace.name}
               </h3>
               {selectedPlace.address && (
-                <p className="text-xs text-[#5f6672] mt-0.5 line-clamp-1">
+                <p className="text-xs text-muted mt-0.5 line-clamp-1">
                   {selectedPlace.address}
                 </p>
               )}
             </div>
 
-            <Button variant="ghost" size="sm"
+            <Button variant="ghost" isIconOnly size="sm"
               type="button"
               onPress={() => onSelectPlace(null)}
-              className="text-xs text-[#9aa1ad] hover:text-[#16181d] w-7 h-7 p-0 rounded-full shrink-0 min-w-0"
+              className="text-muted hover:text-foreground w-7 h-7 p-0 rounded-full shrink-0 min-w-0"
               aria-label="关闭"
             >
-              ✕
+              <X className="w-4 h-4" />
             </Button>
           </div>
 
           {(selectedPlace.visitMinutes > 0 ||
             selectedPlace.cost > 0 ||
             selectedPlace.openingHours) && (
-            <div className="flex flex-wrap gap-3 text-[11px] text-[#5f6672] bg-surface-secondary px-2.5 py-1.5 rounded-xl">
+            <div className="flex flex-wrap gap-3 text-[11px] text-muted bg-surface-secondary px-2.5 py-1.5 rounded-xl">
               {selectedPlace.visitMinutes > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-[#9aa1ad]" />
+                  <Clock className="w-3 h-3 text-subtle" />
                   建议玩 {formatDuration(selectedPlace.visitMinutes)}
                 </span>
               )}
               {selectedPlace.cost > 0 && (
                 <span className="inline-flex items-center gap-1 tabular-nums">
-                  <Banknote className="w-3 h-3 text-[#9aa1ad]" />
+                  <Banknote className="w-3 h-3 text-subtle" />
                   ¥{selectedPlace.cost}
                   {selectedPlace.category === 'hotel' ? '/晚' : '/人'}
                 </span>
               )}
               {selectedPlace.openingHours && (
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-[#9aa1ad]" />
+                  <Clock className="w-3 h-3 text-subtle" />
                   {selectedPlace.openingHours}
                 </span>
               )}
@@ -1068,14 +1069,14 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
           )}
 
           {selectedPlace.bookingNote && (
-            <div className="text-xs text-rose-800 bg-rose-500/8 px-2.5 py-1.5 rounded-xl line-clamp-2 flex items-start gap-1.5">
+            <div className="text-xs text-danger-soft-foreground bg-danger-soft px-2.5 py-1.5 rounded-xl line-clamp-2 flex items-start gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
               <span>预约提示：{selectedPlace.bookingNote}</span>
             </div>
           )}
 
           {selectedPlace.notes && (
-            <p className="text-xs text-[#5f6672] leading-relaxed line-clamp-2 sm:line-clamp-3 flex items-start gap-1.5">
+            <p className="text-xs text-muted leading-relaxed line-clamp-2 sm:line-clamp-3 flex items-start gap-1.5">
               <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
               <span>{selectedPlace.notes}</span>
             </p>
@@ -1083,7 +1084,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
 
           {!mobileLayout && selectedPlace.category === 'hotel' && onToggleHotelCircle && (
             <div className="flex items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] font-medium text-[#5f6672]">
+              <span className="text-[11px] font-medium text-muted">
                 距离参考圈
               </span>
               {[1, 3, 5].map((km) => {
@@ -1102,13 +1103,11 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-900/[0.06]">
+          <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-separator">
             {mobileLayout ? (
               <>
                 <a
-                  href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
-                    selectedPlace.lat
-                  }&name=${encodeURIComponent(selectedPlace.name)}`}
+                  href={buildAmapNavUrl(selectedPlace)}
                   target="_blank"
                   rel="noreferrer"
                   className="flex-1 px-3 py-2.5 rounded-full text-xs font-semibold bg-accent hover:bg-accent-hover text-accent-foreground flex items-center justify-center gap-1.5"
@@ -1153,12 +1152,10 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
                 )}
 
                 <a
-                  href={`https://uri.amap.com/marker?position=${selectedPlace.lng},${
-                    selectedPlace.lat
-                  }&name=${encodeURIComponent(selectedPlace.name)}`}
+                  href={buildAmapNavUrl(selectedPlace)}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-surface-secondary hover:bg-surface-tertiary text-[#16181d] flex items-center gap-1 transition"
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-surface-secondary hover:bg-surface-tertiary text-foreground flex items-center gap-1 transition"
                   title="唤起高德地图查看详情或导航"
                 >
                   <Navigation className="w-3.5 h-3.5 text-accent" /> 导航
@@ -1172,7 +1169,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       {/* Subtle Place Count Pill on mobile only */}
       {mobileLayout && !selectedPlace && (
         <Surface
-          className="tm-glass absolute z-[400] text-[11px] text-[#363b45] px-3 py-1 rounded-xl pointer-events-none bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-32 w-fit"
+          className="tm-glass absolute z-[400] text-[11px] text-ink-secondary px-3 py-1 rounded-xl pointer-events-none bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-32 w-fit"
         >
           {`共 ${trip.places.length} 个收藏点`}
         </Surface>

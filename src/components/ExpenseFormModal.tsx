@@ -1,4 +1,4 @@
-import { Button, Input, Surface, ToggleButton, ToggleButtonGroup } from '@heroui/react';
+import { Button, Input, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { TripDateField, TripTimeField } from '@/components/ui/ScheduleFields';
 import { ChoiceGroup, Segments } from '@/components/ui/ChoiceGroup';
 import { CurrencySelect } from './CurrencySelect';
@@ -14,7 +14,6 @@ import {
   MapPin,
   StickyNote,
   Trash2,
-  X,
 } from 'lucide-react';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
@@ -142,10 +141,10 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
     onChange({ shares: { ...draft.shares, [id]: value } });
 
   return (
-    <section className="space-y-2.5 rounded-xl bg-surface-secondary p-3 text-xs text-[#363b45]">
+    <section className="space-y-2.5 rounded-xl bg-surface-secondary p-3 text-xs text-ink-secondary">
       <h2 className="font-semibold">付款人与分摊</h2>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[#5f6672]">付款人</span>
+        <span className="text-muted">付款人</span>
         <ChoiceGroup label="付款人" value={`:${paidBy}`} onChange={key => onChange({ payer: key.slice(1) })}
           className="tm-choices tm-choices-dark">
           {legacy && <ToggleButton id=":">不指定</ToggleButton>}
@@ -159,7 +158,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
         </ChoiceGroup>
       </div>
       {!paidBy ? (
-        <p className="text-[11px] text-[#5f6672]">未指定付款人的账单不计入智能分账。</p>
+        <p className="text-[11px] text-muted">未指定付款人的账单不计入智能分账。</p>
       ) : (
         <>
           <Segments label="分摊方式" value={mode} onChange={value => onChange({ mode: value })}
@@ -172,7 +171,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
           </Segments>
           {mode === 'equal' || mode === 'personal' ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[#5f6672]">{mode === 'equal' ? '参与人' : '受益人'}</span>
+              <span className="text-muted">{mode === 'equal' ? '参与人' : '受益人'}</span>
               <ToggleButtonGroup isDetached className="tm-choices tm-choices-dark"
                 aria-label={mode === 'equal' ? '参与人' : '受益人'}
                 selectionMode={mode === 'equal' ? 'multiple' : 'single'}
@@ -233,7 +232,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
               })}
             </div>
           )}
-          <p aria-live="polite" className={error ? 'text-danger' : 'text-emerald-700'}>
+          <p aria-live="polite" className={error ? 'text-danger' : 'text-success-soft-foreground'}>
             {error || (mode === 'exact' && '金额已分配完毕')}
           </p>
         </>
@@ -540,423 +539,396 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       if (!file) return;
       event.preventDefault();
       void readReceipt(file);
-    }} title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="max-w-md">
-      <Surface
-        variant="transparent"
-        className="rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 w-full min-h-0 overflow-hidden flex flex-col max-sm:max-h-[92dvh]"
-      >
-        {/* Mobile sheet handle */}
-        <div className="sm:hidden pt-2.5 flex justify-center shrink-0">
-          <div className="w-10 h-1 rounded-full bg-slate-400/50" />
-        </div>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-900/[0.08] shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: activeCatMeta.softBg,
-                color: activeCatMeta.color,
-              }}
-            >
-              <ExpenseCategoryIcon
-                category={category}
-                customIcon={customIcon}
-                className="w-4 h-4"
-              />
-            </span>
-            <div>
-              <h1
-                id={titleId}
-                className="text-base font-semibold text-[#16181d] leading-tight"
-              >
-                {isEditing ? '编辑账单' : '记一笔'}
-              </h1>
-              <p className="text-[11px] text-[#5f6672]">
-                按 {settlement} 结算 · 分摊金额按支出币种填写
-              </p>
-            </div>
-          </div>
-
-          <Button variant="ghost" isIconOnly size="sm"
-            type="button"
-            onPress={onClose}
-            isDisabled={saving}
-            aria-label="关闭记账窗口"
-            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
+    }} title={expense ? "编辑支出" : "新增支出"} onDismiss={onClose} locked={saving} closeOnBackdrop className="w-full max-w-md">
+      <Modal.Header
+        icon={
+          <span
+            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: activeCatMeta.softBg,
+              color: activeCatMeta.color,
+            }}
           >
-            <X className="w-4 h-4" />
-          </Button>
-        </div>
+            <ExpenseCategoryIcon
+              category={category}
+              customIcon={customIcon}
+              className="w-4 h-4"
+            />
+          </span>
+        }
+        title={<span id={titleId}>{isEditing ? '编辑账单' : '记一笔'}</span>}
+        subtitle={`按 ${settlement} 结算 · 分摊金额按支出币种填写`}
+        onClose={onClose}
+        closeLabel="关闭记账窗口"
+        closeDisabled={saving}
+      />
 
-        {/* Form Body */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col flex-1 min-h-0"
-        >
-          <div inert={saving || reading} className="p-5 space-y-4 overflow-y-auto flex-1">
-            {llmConfigured && (
-              <div className="flex items-center gap-2 rounded-xl bg-surface-secondary p-2">
-                <input hidden type="file" ref={receiptInput} accept="image/*" onChange={event => {
-                  const file = event.target.files?.[0];
-                  if (file) void readReceipt(file);
-                  event.target.value = '';
-                }} />
-                <Button type="button" size="sm" variant="secondary" className="text-accent-soft-foreground"
-                  onPress={() => receiptInput.current?.click()}>
-                  <ScanLine className="size-4 shrink-0" />{reading ? '识别中…' : '识图填单'}
-                </Button>
-                <span className="text-xs text-[#5f6672]">选图或粘贴小票交给 AI 识别，核对后保存</span>
-              </div>
-            )}
-            {/* Amount Input */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor={`${titleId}-amount`}
-                className="block text-xs font-semibold text-[#363b45]"
-              >
-                支出金额
-              </label>
-              <div className="flex items-center gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-field border border-[var(--field-border)] shadow-field focus-within:bg-white focus-within:border-accent/50 focus-within:ring-3 focus-within:ring-accent/15 transition">
-                <CurrencySelect compact label="支出币种" value={currency} onChange={code => {
-                  setCurrency(code);
-                  setRateError(false);
-                }} />
-                <span className="h-6 w-px bg-slate-900/10 shrink-0" aria-hidden="true" />
-                <Input
-                  id={`${titleId}-amount`}
-                  ref={amountInputRef}
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="0.00"
-                  value={amountText}
-                  onChange={(e) => handleAmountChange(e.target.value)}
-                  className="min-w-0 flex-1 border-0 bg-transparent shadow-none ring-0 p-0 rounded-none outline-none focus:outline-none hover:bg-transparent data-[hovered=true]:bg-transparent data-[focused=true]:bg-transparent data-[focused=true]:shadow-none data-[focused=true]:ring-0 text-2xl font-bold tracking-tight tabular-nums"
-                />
-              </div>
-              {currency !== settlement && (
-                <div className="space-y-2 rounded-xl bg-surface-secondary p-3 text-xs text-[#5f6672]">
-                  <div aria-live="polite">
-                    {needsRate ? rateError ? (
-                      <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
-                        获取汇率失败，点击重试
-                      </Button>
-                    ) : '正在获取参考汇率…' : (
-                      <>参考汇率：1 {currency} ≈ {Number(rate.toPrecision(6))} {settlement} · 约 {unit(settlement)}{converted(Number(amountText) || 0, rate).toFixed(2)}</>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <label htmlFor={`${titleId}-settled`} className="font-semibold text-[#363b45]">
-                        实际结算金额（{settlement}，选填）
-                      </label>
-                      {hasSettledInput && (
-                        <Button variant="ghost" size="sm" type="button"
-                          className="h-auto px-1.5 py-0.5 text-[11px] text-[#5f6672] hover:text-[#16181d]"
-                          onPress={() => setSettledText('')}>
-                          清除
+      {/* Form Body */}
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-col flex-1 min-h-0"
+      >
+        <div inert={saving || reading} className="p-5 space-y-4 overflow-y-auto overscroll-contain flex-1">
+              {llmConfigured && (
+                <div className="flex items-center gap-2 rounded-xl bg-surface-secondary p-2">
+                  <input hidden type="file" ref={receiptInput} accept="image/*" onChange={event => {
+                    const file = event.target.files?.[0];
+                    if (file) void readReceipt(file);
+                    event.target.value = '';
+                  }} />
+                  <Button type="button" size="sm" variant="secondary" className="text-accent-soft-foreground"
+                    onPress={() => receiptInput.current?.click()}>
+                    <ScanLine className="size-4 shrink-0" />{reading ? '识别中…' : '识图填单'}
+                  </Button>
+                  <span className="text-xs text-muted">选图或粘贴小票交给 AI 识别，核对后保存</span>
+                </div>
+              )}
+              {/* Amount Input */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${titleId}-amount`}
+                  className="block text-xs font-semibold text-ink-secondary"
+                >
+                  支出金额
+                </label>
+                <div className="flex items-center gap-2 px-3 py-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-field border border-[var(--field-border)] shadow-field focus-within:bg-field-focus focus-within:border-accent/50 focus-within:ring-3 focus-within:ring-accent/15 transition">
+                  <CurrencySelect compact label="支出币种" value={currency} onChange={code => {
+                    setCurrency(code);
+                    setRateError(false);
+                  }} />
+                  <span className="h-6 w-px bg-slate-900/10 shrink-0" aria-hidden="true" />
+                  <Input
+                    id={`${titleId}-amount`}
+                    ref={amountInputRef}
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="0.00"
+                    value={amountText}
+                    onChange={(e) => handleAmountChange(e.target.value)}
+                    className="min-w-0 flex-1 border-0 bg-transparent shadow-none ring-0 p-0 rounded-none outline-none focus:outline-none hover:bg-transparent data-[hovered=true]:bg-transparent data-[focused=true]:bg-transparent data-[focused=true]:shadow-none data-[focused=true]:ring-0 text-2xl font-bold tracking-tight tabular-nums"
+                  />
+                </div>
+                {currency !== settlement && (
+                  <div className="space-y-2 rounded-xl bg-surface-secondary p-3 text-xs text-muted">
+                    <div aria-live="polite">
+                      {needsRate ? rateError ? (
+                        <Button size="sm" type="button" variant="secondary" onPress={() => setRateError(false)}>
+                          获取汇率失败，点击重试
                         </Button>
+                      ) : '正在获取参考汇率…' : (
+                        <>参考汇率：1 {currency} ≈ {Number(rate.toPrecision(6))} {settlement} · 约 {unit(settlement)}{converted(Number(amountText) || 0, rate).toFixed(2)}</>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 border border-transparent focus-within:border-accent/50 focus-within:ring-3 focus-within:ring-accent/15 transition">
-                      <span className="text-xs font-semibold text-[#5f6672] select-none shrink-0">
-                        {unit(settlement).trim()}
-                      </span>
-                      <Input
-                        id={`${titleId}-settled`}
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        placeholder={needsRate ? '可直接填银行实际扣款金额' : `留空按参考汇率 ≈ ${converted(Number(amountText) || 0, rate).toFixed(2)}`}
-                        value={settledText}
-                        onChange={(e) => handleSettledChange(e.target.value)}
-                        className="min-w-0 flex-1 border-0 bg-transparent shadow-none ring-0 p-0 rounded-none outline-none focus:outline-none hover:bg-transparent data-[hovered=true]:bg-transparent data-[focused=true]:bg-transparent data-[focused=true]:shadow-none data-[focused=true]:ring-0 text-sm font-semibold tabular-nums"
-                      />
-                    </div>
-                    {hasSettledInput && Number.isFinite(settledNumeric) && settledNumeric > 0 && (
-                      <p className="text-[11px] text-accent-soft-foreground">
-                        已锁定按 {unit(settlement)}{roundMoney(settledNumeric).toFixed(2)} 入账
-                        {Number.isFinite(amountNumeric) && amountNumeric > 0
-                          ? `（折算 1 ${currency} ≈ ${Number((settledNumeric / amountNumeric).toPrecision(6))} ${settlement}）`
-                          : ''}
-                        ，刷新汇率不变。
-                      </p>
-                    )}
-                    {!hasSettledInput && preserveForeignLock && expense?.settled && (
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-accent-soft-foreground">
-                        <span>
-                          当前保留原实付锁定 {unit(expense.settled.currency)}{expense.settled.amount.toFixed(2)}；填写将改按 {settlement} 锁定
-                        </span>
-                        <Button variant="ghost" size="sm" type="button"
-                          className="h-auto px-1.5 py-0.5 text-[11px] text-danger"
-                          onPress={() => setPreserveForeignLock(false)}>
-                          解除锁定
-                        </Button>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={`${titleId}-settled`} className="font-semibold text-ink-secondary">
+                          实际结算金额（{settlement}，选填）
+                        </label>
+                        {hasSettledInput && (
+                          <Button variant="ghost" size="sm" type="button"
+                            className="h-auto px-1.5 py-0.5 text-[11px] text-muted hover:text-foreground"
+                            onPress={() => setSettledText('')}>
+                            清除
+                          </Button>
+                        )}
                       </div>
+                      <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-1.5 border border-transparent focus-within:border-accent/50 focus-within:ring-3 focus-within:ring-accent/15 transition">
+                        <span className="text-xs font-semibold text-muted select-none shrink-0">
+                          {unit(settlement).trim()}
+                        </span>
+                        <Input
+                          id={`${titleId}-settled`}
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder={needsRate ? '可直接填银行实际扣款金额' : `留空按参考汇率 ≈ ${converted(Number(amountText) || 0, rate).toFixed(2)}`}
+                          value={settledText}
+                          onChange={(e) => handleSettledChange(e.target.value)}
+                          className="min-w-0 flex-1 border-0 bg-transparent shadow-none ring-0 p-0 rounded-none outline-none focus:outline-none hover:bg-transparent data-[hovered=true]:bg-transparent data-[focused=true]:bg-transparent data-[focused=true]:shadow-none data-[focused=true]:ring-0 text-sm font-semibold tabular-nums"
+                        />
+                      </div>
+                      {hasSettledInput && Number.isFinite(settledNumeric) && settledNumeric > 0 && (
+                        <p className="text-[11px] text-accent-soft-foreground">
+                          已锁定按 {unit(settlement)}{roundMoney(settledNumeric).toFixed(2)} 入账
+                          {Number.isFinite(amountNumeric) && amountNumeric > 0
+                            ? `（折算 1 ${currency} ≈ ${Number((settledNumeric / amountNumeric).toPrecision(6))} ${settlement}）`
+                            : ''}
+                          ，刷新汇率不变。
+                        </p>
+                      )}
+                      {!hasSettledInput && preserveForeignLock && expense?.settled && (
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-accent-soft-foreground">
+                          <span>
+                            当前保留原实付锁定 {unit(expense.settled.currency)}{expense.settled.amount.toFixed(2)}；填写将改按 {settlement} 锁定
+                          </span>
+                          <Button variant="ghost" size="sm" type="button"
+                            className="h-auto px-1.5 py-0.5 text-[11px] text-danger"
+                            onPress={() => setPreserveForeignLock(false)}>
+                            解除锁定
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Category Grid */}
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-ink-secondary">
+                  消费分类
+                </span>
+                <ChoiceGroup label="消费分类" value={category} className="grid w-full grid-cols-4 gap-2"
+                  onChange={next => {
+                    setCategory(next);
+                    if (next !== 'other') setCustomIcon('');
+                  }}>
+                  {EXPENSE_CATEGORIES.map((cat) => {
+                    const selected = category === cat.id;
+                    return (
+                      <ToggleButton key={cat.id} id={cat.id} variant="ghost"
+                        className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          selected
+                            ? ''
+                            : 'bg-surface-secondary border-transparent text-muted hover:bg-surface-tertiary'
+                        }`}
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: cat.softBg,
+                                borderColor: `${cat.color}66`,
+                                color: cat.softText,
+                              }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center"
+                          style={{
+                            backgroundColor: selected
+                              ? cat.color
+                              : '#ffffff',
+                            color: selected ? '#ffffff' : cat.color,
+                          }}
+                        >
+                          <ExpenseCategoryIcon
+                            category={cat.id}
+                            customIcon={
+                              cat.id === 'other' && selected
+                                ? customIcon
+                                : undefined
+                            }
+                            className="w-4 h-4"
+                          />
+                        </span>
+                        <span>{cat.label}</span>
+                      </ToggleButton>
+                    );
+                  })}
+                </ChoiceGroup>
+              </div>
+
+              {/* Custom Emoji Picker for 'other' category */}
+              {category === 'other' && (
+                <div className="space-y-1.5 bg-surface-secondary rounded-xl p-3">
+                  <div className="flex items-center justify-between text-[11px] text-muted font-medium">
+                    <span>可选自定义图标（仅「其他」分类）</span>
+                    {customIcon && (
+                      <Button variant="ghost" size="sm"
+                        type="button"
+                        onPress={() => setCustomIcon('')}
+                        className="text-subtle hover:text-ink-secondary"
+                      >
+                        恢复默认
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {OTHER_EXPENSE_EMOJIS.map((emoji) => {
+                      const active = customIcon === emoji;
+                      return (
+                        <Button variant="ghost"
+                          key={emoji}
+                          type="button"
+                          onPress={() => setCustomIcon(active ? '' : emoji)}
+                          className={`w-full min-w-0 h-8 px-0 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
+                            active
+                              ? 'bg-surface shadow-xs ring-1 ring-accent/40'
+                              : 'hover:bg-surface-hover'
+                          }`}
+                        >
+                          {emoji}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {travelers.length > 0 && (
+                <SplitFields
+                  draft={split}
+                  allocation={allocation}
+                  legacy={Boolean(expense && !expense.paidBy)}
+                  currentUserId={currentUserId}
+                  onChange={(patch) => setSplit((prev) => ({ ...prev, ...patch }))}
+                />
+              )}
+
+              {/* Date & Time */}
+              <div className="space-y-2">
+                <span className="block text-xs font-semibold text-ink-secondary">
+                  日期与时间
+                </span>
+                <ChoiceGroup label="快捷日期" value={date} onChange={handleDateChange} className="tm-choices tm-choices-dark">
+                  <ToggleButton id={todayStr}>今天</ToggleButton>
+                  <ToggleButton id={yesterdayStr}>昨天</ToggleButton>
+                  {firstTripDate && firstTripDate !== todayStr && firstTripDate !== yesterdayStr && (
+                    <ToggleButton id={firstTripDate}>出发日 ({firstTripDate.slice(5)})</ToggleButton>
+                  )}
+                </ChoiceGroup>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <TripDateField label="支出日期" value={date} onChange={handleDateChange} className="w-full" />
+                  <TripTimeField label="支出时间" value={time} onChange={setTime} className="w-full text-xs font-medium" />
+                </div>
+              </div>
+
+              {/* Optional Day & Place Links */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="min-w-0 space-y-1">
+                  <label
+                    htmlFor={`${titleId}-day`}
+                    className="block text-[11px] font-semibold text-muted"
+                  >
+                    归属行程天（选填）
+                  </label>
+                  <TripSelect aria-label="关联日期"
+                    id={`${titleId}-day`}
+                    value={dayId}
+                    onValueChange={(nextValue) => handleDaySelect(nextValue)}
+                    className="w-full min-w-0 px-2.5 text-xs font-medium"
+                  >
+                    <Option value="">不指定 / 行前准备</Option>
+                    {days.map((d) => (
+                      <Option key={d.id} value={d.id}>
+                        Day {d.dayNumber}
+                        {d.date ? ` (${d.date.slice(5)})` : ''}
+                        {d.title ? ` · ${d.title.slice(0, 8)}` : ''}
+                      </Option>
+                    ))}
+                  </TripSelect>
+                </div>
+
+                <div className="min-w-0 space-y-1">
+                  <label
+                    htmlFor={`${titleId}-place`}
+                    className="text-[11px] font-semibold text-muted inline-flex items-center gap-1"
+                  >
+                    <MapPin className="w-3 h-3 text-subtle" />
+                    关联地点（选填）
+                  </label>
+                  <TripSelect aria-label="关联地点"
+                    id={`${titleId}-place`}
+                    value={placeId}
+                    onValueChange={(nextValue) => setPlaceId(nextValue)}
+                    className="w-full min-w-0 px-2.5 text-xs font-medium"
+                  >
+                    <Option value="">不关联地点</Option>
+                    {places.map((p) => (
+                      <Option key={p.id} value={p.id}>
+                        {p.name}
+                      </Option>
+                    ))}
+                  </TripSelect>
+                </div>
+              </div>
+
+              {/* Remark */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${titleId}-note`}
+                  className="text-xs font-semibold text-ink-secondary inline-flex items-center gap-1"
+                >
+                  <StickyNote className="w-3.5 h-3.5 text-subtle" />
+                  备注说明（选填）
+                </label>
+                <Input
+                  id={`${titleId}-note`}
+                  type="text"
+                  maxLength={120}
+                  placeholder="如：西街姜母鸭、机场快线打车、伴手礼..."
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full px-3.5 text-xs"
+                />
+              </div>
+
+              {/* Delete section (editing mode only, inline confirm without shifting buttons) */}
+              {isEditing && expense && (
+                <div className="pt-2 border-t border-separator flex items-center justify-between gap-2">
+                  <span
+                    className={`text-xs font-medium text-danger transition-opacity ${
+                      confirmingDelete ? 'opacity-100' : 'opacity-0 select-none'
+                    }`}
+                    aria-hidden={!confirmingDelete}
+                  >
+                    确定删除这笔账单吗？
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {confirmingDelete ? (
+                      <>
+                        <Button variant="danger" size="sm"
+                          type="button"
+                          onPress={() => void commit(null)}
+                          className="px-3 py-1.5 text-xs font-semibold min-w-0"
+                        >
+                          确认删除
+                        </Button>
+                        <Button variant="secondary" size="sm"
+                          type="button"
+                          onPress={() => setConfirmingDelete(false)}
+                          className="text-xs"
+                        >
+                          取消
+                        </Button>
+                      </>
+                    ) : (
+                      <Button variant="danger-soft" size="sm"
+                        type="button"
+                        onPress={() => setConfirmingDelete(true)}
+                        className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 min-w-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        删除此账单
+                      </Button>
                     )}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Category Grid */}
-            <div className="space-y-1.5">
-              <span className="block text-xs font-semibold text-[#363b45]">
-                消费分类
-              </span>
-              <ChoiceGroup label="消费分类" value={category} className="grid w-full grid-cols-4 gap-2"
-                onChange={next => {
-                  setCategory(next);
-                  if (next !== 'other') setCustomIcon('');
-                }}>
-                {EXPENSE_CATEGORIES.map((cat) => {
-                  const selected = category === cat.id;
-                  return (
-                    <ToggleButton key={cat.id} id={cat.id} variant="ghost"
-                      className={`w-full h-auto min-w-0 flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-xl border text-xs font-semibold transition cursor-pointer ${
-                        selected
-                          ? ''
-                          : 'bg-surface-secondary border-transparent text-[#5f6672] hover:bg-surface-tertiary'
-                      }`}
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: cat.softBg,
-                              borderColor: `${cat.color}66`,
-                              color: cat.softText,
-                            }
-                          : undefined
-                      }
-                    >
-                      <span
-                        className="w-7 h-7 shrink-0 rounded-xl flex items-center justify-center"
-                        style={{
-                          backgroundColor: selected
-                            ? cat.color
-                            : '#ffffff',
-                          color: selected ? '#ffffff' : cat.color,
-                        }}
-                      >
-                        <ExpenseCategoryIcon
-                          category={cat.id}
-                          customIcon={
-                            cat.id === 'other' && selected
-                              ? customIcon
-                              : undefined
-                          }
-                          className="w-4 h-4"
-                        />
-                      </span>
-                      <span>{cat.label}</span>
-                    </ToggleButton>
-                  );
-                })}
-              </ChoiceGroup>
-            </div>
-
-            {/* Custom Emoji Picker for 'other' category */}
-            {category === 'other' && (
-              <div className="space-y-1.5 bg-surface-secondary rounded-xl p-3">
-                <div className="flex items-center justify-between text-[11px] text-[#5f6672] font-medium">
-                  <span>可选自定义图标（仅「其他」分类）</span>
-                  {customIcon && (
-                    <Button variant="ghost" size="sm"
-                      type="button"
-                      onPress={() => setCustomIcon('')}
-                      className="text-[#9aa1ad] hover:text-[#363b45]"
-                    >
-                      恢复默认
-                    </Button>
-                  )}
-                </div>
-                <div className="grid grid-cols-6 gap-1.5">
-                  {OTHER_EXPENSE_EMOJIS.map((emoji) => {
-                    const active = customIcon === emoji;
-                    return (
-                      <Button variant="ghost"
-                        key={emoji}
-                        type="button"
-                        onPress={() => setCustomIcon(active ? '' : emoji)}
-                        className={`w-full min-w-0 h-8 px-0 rounded-xl text-base flex items-center justify-center transition cursor-pointer ${
-                          active
-                            ? 'bg-white shadow-xs ring-1 ring-accent/40'
-                            : 'hover:bg-white'
-                        }`}
-                      >
-                        {emoji}
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {travelers.length > 0 && (
-              <SplitFields
-                draft={split}
-                allocation={allocation}
-                legacy={Boolean(expense && !expense.paidBy)}
-                currentUserId={currentUserId}
-                onChange={(patch) => setSplit((prev) => ({ ...prev, ...patch }))}
-              />
-            )}
-
-            {/* Date & Time */}
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-[#363b45]">
-                日期与时间
-              </span>
-              <ChoiceGroup label="快捷日期" value={date} onChange={handleDateChange} className="tm-choices tm-choices-dark">
-                <ToggleButton id={todayStr}>今天</ToggleButton>
-                <ToggleButton id={yesterdayStr}>昨天</ToggleButton>
-                {firstTripDate && firstTripDate !== todayStr && firstTripDate !== yesterdayStr && (
-                  <ToggleButton id={firstTripDate}>出发日 ({firstTripDate.slice(5)})</ToggleButton>
-                )}
-              </ChoiceGroup>
-
-              <div className="grid grid-cols-2 gap-2">
-                <TripDateField label="支出日期" value={date} onChange={handleDateChange} className="w-full" />
-                <TripTimeField label="支出时间" value={time} onChange={setTime} className="w-full text-xs font-medium" />
-              </div>
-            </div>
-
-            {/* Optional Day & Place Links */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div className="min-w-0 space-y-1">
-                <label
-                  htmlFor={`${titleId}-day`}
-                  className="block text-[11px] font-semibold text-[#5f6672]"
-                >
-                  归属行程天（选填）
-                </label>
-                <TripSelect aria-label="关联日期"
-                  id={`${titleId}-day`}
-                  value={dayId}
-                  onValueChange={(nextValue) => handleDaySelect(nextValue)}
-                  className="w-full min-w-0 px-2.5 text-xs font-medium"
-                >
-                  <Option value="">不指定 / 行前准备</Option>
-                  {days.map((d) => (
-                    <Option key={d.id} value={d.id}>
-                      Day {d.dayNumber}
-                      {d.date ? ` (${d.date.slice(5)})` : ''}
-                      {d.title ? ` · ${d.title.slice(0, 8)}` : ''}
-                    </Option>
-                  ))}
-                </TripSelect>
-              </div>
-
-              <div className="min-w-0 space-y-1">
-                <label
-                  htmlFor={`${titleId}-place`}
-                  className="text-[11px] font-semibold text-[#5f6672] inline-flex items-center gap-1"
-                >
-                  <MapPin className="w-3 h-3 text-[#9aa1ad]" />
-                  关联地点（选填）
-                </label>
-                <TripSelect aria-label="关联地点"
-                  id={`${titleId}-place`}
-                  value={placeId}
-                  onValueChange={(nextValue) => setPlaceId(nextValue)}
-                  className="w-full min-w-0 px-2.5 text-xs font-medium"
-                >
-                  <Option value="">不关联地点</Option>
-                  {places.map((p) => (
-                    <Option key={p.id} value={p.id}>
-                      {p.name}
-                    </Option>
-                  ))}
-                </TripSelect>
-              </div>
-            </div>
-
-            {/* Remark */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor={`${titleId}-note`}
-                className="text-xs font-semibold text-[#363b45] inline-flex items-center gap-1"
+            {/* Footer Actions */}
+            {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-danger font-medium">{errorMsg}</p>}
+            <Modal.Footer className="flex items-center gap-2.5">
+              <Button variant="secondary" size="sm"
+                type="button"
+                isDisabled={saving}
+                onPress={onClose}
+                className="flex-1 text-xs"
               >
-                <StickyNote className="w-3.5 h-3.5 text-[#9aa1ad]" />
-                备注说明（选填）
-              </label>
-              <Input
-                id={`${titleId}-note`}
-                type="text"
-                maxLength={120}
-                placeholder="如：西街姜母鸭、机场快线打车、伴手礼..."
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full px-3.5 text-xs"
-              />
-            </div>
-
-            {/* Delete section (editing mode only, inline confirm without shifting buttons) */}
-            {isEditing && expense && (
-              <div className="pt-2 border-t border-slate-900/[0.06] flex items-center justify-between gap-2">
-                <span
-                  className={`text-xs font-medium text-danger transition-opacity ${
-                    confirmingDelete ? 'opacity-100' : 'opacity-0 select-none'
-                  }`}
-                  aria-hidden={!confirmingDelete}
-                >
-                  确定删除这笔账单吗？
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  {confirmingDelete ? (
-                    <>
-                      <Button variant="danger" size="sm"
-                        type="button"
-                        onPress={() => void commit(null)}
-                        className="px-3 py-1.5 text-xs font-semibold min-w-0"
-                      >
-                        确认删除
-                      </Button>
-                      <Button variant="secondary" size="sm"
-                        type="button"
-                        onPress={() => setConfirmingDelete(false)}
-                        className="text-xs"
-                      >
-                        取消
-                      </Button>
-                    </>
-                  ) : (
-                    <Button variant="danger-soft" size="sm"
-                      type="button"
-                      onPress={() => setConfirmingDelete(true)}
-                      className="px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 min-w-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      删除此账单
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Footer Actions */}
-          {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-danger font-medium">{errorMsg}</p>}
-          <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] flex items-center gap-2.5 shrink-0">
-            <Button variant="secondary" size="sm"
-              type="button"
-              isDisabled={saving}
-              onPress={onClose}
-              className="flex-1 text-xs"
-            >
-              取消
-            </Button>
-            <Button variant="primary" size="sm"
-              type="submit"
-              isDisabled={saving || reading || needsRate || Boolean(allocation.error)}
-              className="flex-[1.6] text-xs"
-            >
-              {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}
-            </Button>
-          </div>
-        </form>
-      </Surface>
+                取消
+              </Button>
+              <Button variant="primary" size="sm"
+                type="submit"
+                isDisabled={saving || reading || needsRate || Boolean(allocation.error)}
+                className="flex-[1.6] text-xs"
+              >
+                {saving ? '保存中…' : isEditing ? '保存修改' : '记一笔'}
+              </Button>
+            </Modal.Footer>
+          </form>
     </Modal>
   );
 };

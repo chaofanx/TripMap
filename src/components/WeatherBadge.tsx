@@ -20,8 +20,8 @@ export function WeatherBadge({ weather }: { weather?: DayWeatherSummary }) {
       title={`白天${dayWeather} · 夜间${nightWeather}`}
       className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
         alert
-          ? 'bg-amber-500/12 text-amber-800'
-          : 'bg-surface-secondary text-[#363b45]'
+          ? 'bg-warning-soft text-warning-soft-foreground'
+          : 'bg-surface-secondary text-ink-secondary'
       }`}
     >
       <Icon className="size-3.5 shrink-0" />

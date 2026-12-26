@@ -66,7 +66,7 @@ function BoardingPass({
       <Button variant="ghost" size="sm"
         type="button"
         onPress={open}
-        className="flex w-full min-w-0 h-auto min-h-16 md:min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-400/50 text-accent hover:bg-white"
+        className="flex w-full min-w-0 h-auto min-h-16 md:min-h-36 items-center justify-center gap-2 rounded-3xl border border-dashed border-border text-accent hover:bg-surface-hover"
       >
         <Plus className="size-[18px] shrink-0" /> 添加{direction}航班或火车
       </Button>
@@ -76,7 +76,7 @@ function BoardingPass({
   const date = flight.date || day?.date;
   return (
     <Surface className="shadow-surface flex min-w-0 flex-col overflow-hidden rounded-3xl wrap-anywhere">
-      <div className="flex flex-wrap items-center gap-2 bg-surface-secondary px-5 py-3 text-[#16181d] [&>svg]:text-accent">
+      <div className="flex flex-wrap items-center gap-2 bg-surface-secondary px-5 py-3 text-foreground [&>svg]:text-accent">
         <TransportIcon mode={flight.kind ?? 'flight'} className="size-5" />
         <strong>
           {direction} · {label}
@@ -88,11 +88,11 @@ function BoardingPass({
         <div>
           <strong className="text-2xl tabular-nums">{flight.depTime || '--:--'}</strong>
           <p>{flight.depAirport || flight.depCity || '出发地待定'}</p>
-          <p className="text-xs text-[#5f6672]">
+          <p className="text-xs text-muted">
             {flight.depIata} {flight.depTerminal}
           </p>
         </div>
-        <div className="pt-1 text-center text-xs text-[#5f6672]">
+        <div className="pt-1 text-center text-xs text-muted">
           {flight.durationMinutes ? formatDuration(flight.durationMinutes) : '时长待定'}
           <ArrowRight className="mx-auto mt-1 text-accent" size={18} />
         </div>
@@ -100,15 +100,15 @@ function BoardingPass({
           <strong className="text-2xl tabular-nums">{flight.arrTime || '--:--'}</strong>
           {arrivalOffset(flight.arriveDayDiff)}
           <p>{flight.arrAirport || flight.arrCity || '到达地待定'}</p>
-          <p className="text-xs text-[#5f6672]">
+          <p className="text-xs text-muted">
             {flight.arrIata} {flight.arrTerminal}
           </p>
         </div>
       </div>
       {flight.isReferenceSchedule && (
-        <p className="px-5 pb-2 text-xs text-amber-800">参考时刻，以实际出票为准</p>
+        <p className="px-5 pb-2 text-xs text-warning-soft-foreground">参考时刻，以实际出票为准</p>
       )}
-      <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-slate-400/40 px-5 py-3 text-xs">
+      <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-separator px-5 py-3 text-xs">
         <span>{flight.seatInfo || '座位待定'}</span>
         <strong className="ml-auto">
           {amount == null ? '费用待定' : `¥${formatMoney(amount)} / ${count}人`}
@@ -179,38 +179,47 @@ function LegEditor({
     </label>
   );
   return (
-    <Modal title="交通段详情" onDismiss={close} className="max-w-[38rem]">
-      <Surface variant="transparent" className="max-h-[90dvh] overflow-y-auto rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0">
-        <form
-          className="space-y-4 p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-xs text-[#363b45]"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const value = (key: keyof TripTransportLeg) => String(data.get(key) ?? '').trim();
-            const number = (key: keyof TripTransportLeg) =>
-              value(key) ? Number(value(key)) : undefined;
-            save({
-              ...leg,
-              kind: value('kind') as ExtraTransportKind,
-              title: value('title'),
-              carrier: value('carrier'),
-              code: value('code'),
-              date,
-              depLocation: value('depLocation'),
-              arrLocation: value('arrLocation'),
-              depTime,
-              arrTime,
-              arriveDayDiff: number('arriveDayDiff'),
-              durationMinutes: number('durationMinutes'),
-              cost: number('cost'),
-              bookingRef: value('bookingRef'),
-              seatInfo: value('seatInfo'),
-              dayId: value('dayId') || undefined,
-              note: value('note'),
-            });
-          }}
-        >
-          <h2 className="text-base font-semibold">{leg.id ? '编辑交通段' : '添加城际/补充交通'}</h2>
+    <Modal title={leg.id ? '编辑交通段' : '添加城际/补充交通'} onDismiss={close} className="w-full max-w-[38rem]">
+      <form
+        className="flex flex-col flex-1 min-h-0"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const value = (key: keyof TripTransportLeg) => String(data.get(key) ?? '').trim();
+          const number = (key: keyof TripTransportLeg) =>
+            value(key) ? Number(value(key)) : undefined;
+          save({
+            ...leg,
+            kind: value('kind') as ExtraTransportKind,
+            title: value('title'),
+            carrier: value('carrier'),
+            code: value('code'),
+            date,
+            depLocation: value('depLocation'),
+            arrLocation: value('arrLocation'),
+            depTime,
+            arrTime,
+            arriveDayDiff: number('arriveDayDiff'),
+            durationMinutes: number('durationMinutes'),
+            cost: number('cost'),
+            bookingRef: value('bookingRef'),
+            seatInfo: value('seatInfo'),
+            dayId: value('dayId') || undefined,
+            note: value('note'),
+          });
+        }}
+      >
+        <Modal.Header
+          icon={
+            <span className="size-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center">
+              <Route className="size-4" />
+            </span>
+          }
+          title={leg.id ? '编辑交通段' : '添加城际/补充交通'}
+          onClose={close}
+          closeLabel="关闭交通段编辑"
+        />
+        <Modal.Body className="space-y-4 p-5 text-xs text-ink-secondary">
           <div className="grid grid-cols-2 gap-3">
             {field('title', '标题（必填）', 'text', 300)}
             <label className="space-y-1">
@@ -272,16 +281,16 @@ function LegEditor({
             {field('cost', '总费用（元）', 'number')}
             {field('note', '备注', 'text', 2000)}
           </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" size="sm" onPress={close}>
-              取消
-            </Button>
-            <Button type="submit" variant="primary" size="sm">
-              保存交通段
-            </Button>
-          </div>
-        </form>
-      </Surface>
+        </Modal.Body>
+        <Modal.Footer className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" size="sm" onPress={close}>
+            取消
+          </Button>
+          <Button type="submit" variant="primary" size="sm">
+            保存交通段
+          </Button>
+        </Modal.Footer>
+      </form>
     </Modal>
   );
 }
@@ -346,7 +355,7 @@ export const TransportsView = ({
       createdAt: Date.now(),
     });
   return (
-    <div className="h-full min-h-0 overflow-y-auto text-sm text-[#16181d]">
+    <div className="h-full min-h-0 overflow-y-auto text-sm text-foreground">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold">
@@ -375,8 +384,8 @@ export const TransportsView = ({
         <Surface className="shadow-surface grid grid-cols-2 gap-4 rounded-3xl p-5 sm:grid-cols-4">
           {metrics.map(([label, value]) => (
             <div key={label}>
-              <p className="text-xs text-[#5f6672]">{label}</p>
-              <p className="mt-1 text-lg font-semibold text-[#16181d] tabular-nums">{value}</p>
+              <p className="text-xs text-muted">{label}</p>
+              <p className="mt-1 text-lg font-semibold text-foreground tabular-nums">{value}</p>
             </div>
           ))}
         </Surface>
@@ -405,7 +414,7 @@ export const TransportsView = ({
           <h2 className="text-base font-semibold">城际 / 补充交通段</h2>
           {!legs.length && (
             <Button variant="ghost" size="sm"
-              className="w-full rounded-2xl border border-dashed border-slate-400/50 p-5 text-accent hover:bg-white min-w-0"
+              className="w-full rounded-2xl border border-dashed border-border p-5 text-accent hover:bg-surface-hover min-w-0"
               type="button"
               onPress={add}
             >
@@ -434,7 +443,7 @@ export const TransportsView = ({
                     {arrivalOffset(leg.arriveDayDiff)}
                     {leg.durationMinutes ? ` · ${formatDuration(leg.durationMinutes)}` : ''}
                   </p>
-                  <p className="text-xs text-[#5f6672]">
+                  <p className="text-xs text-muted">
                     {[leg.seatInfo, leg.bookingRef && `预订号 ${leg.bookingRef}`, leg.note]
                       .filter(Boolean)
                       .join(' · ')}
@@ -473,14 +482,14 @@ export const TransportsView = ({
         </section>
         <section className="space-y-3">
           <h2 className="text-base font-semibold">每日市内交通汇总</h2>
-          {!days.length && <p className="text-[#5f6672]">请先添加行程日。</p>}
+          {!days.length && <p className="text-muted">请先添加行程日。</p>}
           {days.map(({ day, pairs, distance, minutes, cost }) => (
-            <Surface key={day.id} className="shadow-surface divide-y divide-slate-900/5 rounded-2xl px-4">
+            <Surface key={day.id} className="shadow-surface divide-y divide-separator rounded-2xl px-4">
               <div className="flex flex-wrap items-center gap-3 py-3">
                 <strong style={{ borderColor: day.color }} className="border-l-4 pl-2">
                   第 {day.dayNumber} 天 {day.title}
                 </strong>
-                <span className="text-xs text-[#5f6672]">
+                <span className="text-xs text-muted">
                   {day.date} · {formatDistance(distance)} · {formatDuration(minutes)} · ¥
                   {formatMoney(cost)}
                 </span>
@@ -495,7 +504,7 @@ export const TransportsView = ({
                 )}
               </div>
               {!pairs.length && (
-                <p className="py-3 text-xs text-[#5f6672]">
+                <p className="py-3 text-xs text-muted">
                   当天安排两个以上地点即可查看路线。
                 </p>
               )}
@@ -514,7 +523,7 @@ export const TransportsView = ({
                       <p className="font-semibold">
                         {from || '未知地点'} → {to || '未知地点'}
                       </p>
-                      <p className="text-xs text-[#5f6672]">
+                      <p className="text-xs text-muted">
                         {segment
                           ? [
                               TRANSPORT_META[segment.mode].short,
@@ -529,7 +538,7 @@ export const TransportsView = ({
                     </div>
                   </div>
                   {segment && (
-                    <div className="flex items-end gap-2 text-xs text-[#5f6672]">
+                    <div className="flex items-end gap-2 text-xs text-muted">
                       <label className="w-24 shrink-0">
                         {segment.mode === 'taxi' ? '整车（元）' : '票价（元/人）'}
                         <Input

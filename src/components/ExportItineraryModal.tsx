@@ -74,6 +74,7 @@ import {
   downloadTripJson,
   readTripFile,
 } from '../utils/tripFiles';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { TripSharePanel } from './TripSharePanel';
 
 interface ExportItineraryModalProps {
@@ -1270,9 +1271,13 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   };
 
   const handleCopyMarkdown = async () => {
-    await navigator.clipboard.writeText(markdownText);
-    setCopiedMd(true);
-    setTimeout(() => setCopiedMd(false), 2200);
+    const ok = await copyTextToClipboard(markdownText);
+    if (ok) {
+      setCopiedMd(true);
+      setTimeout(() => setCopiedMd(false), 2200);
+    } else {
+      toast.danger('复制失败，请检查剪贴板权限');
+    }
   };
 
   const handleDownloadJson = () => {
@@ -1307,14 +1312,14 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       <Modal
         title="导出行程"
         onDismiss={() => { if (!exportingImg) onClose(); }}
-        className="rounded-3xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[94vh]"
+        className="w-full max-w-5xl max-h-[94dvh]"
       >
           {/* Top Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 border-b border-slate-900/[0.08] shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 border-b border-separator shrink-0">
             <div className="flex items-center gap-3">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">导出便携行程单</h2>
-                <p className="text-[11px] text-slate-500">
+                <h2 className="text-base font-semibold text-foreground">导出便携行程单</h2>
+                <p className="text-[11px] text-muted">
                   A4 四等分裁切卡方便打印随身带，或切至手机长图存相册
                 </p>
               </div>
@@ -1344,10 +1349,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   <Button variant="secondary" size="sm"
                     type="button"
                     onPress={handlePrintA4}
-                    className="px-3.5 py-2 text-xs font-semibold text-slate-800 flex items-center gap-1.5 min-w-0"
+                    className="px-3.5 py-2 text-xs font-semibold text-foreground flex items-center gap-1.5 min-w-0"
                     aria-label="直接调用系统打印或另存为精确 A4 分页 PDF"
                   >
-                    <Printer className="w-4 h-4 text-slate-600" />
+                    <Printer className="w-4 h-4 text-muted" />
                     打印 / 存 PDF
                   </Button>
                 </>
@@ -1575,7 +1580,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
           </div>
 
           {/* Scrollable Preview Area */}
-          <div className="flex-1 overflow-auto p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] bg-surface-tertiary">
+          <div className="flex-1 overflow-auto p-5 max-md:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] bg-surface-tertiary">
             {viewMode === 'share' ? (
               <TripSharePanel
                 tripId={trip.id}

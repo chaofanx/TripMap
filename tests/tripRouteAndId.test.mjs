@@ -63,7 +63,7 @@ test('parseTripRoute, buildTripPath, toDesktopTab, and toMobileView handle all t
   assert.equal(toDesktopTab('transports'), 'transports');
   assert.equal(toDesktopTab('map'), 'plan');
   assert.equal(toDesktopTab('pool'), 'plan');
-  assert.equal(toDesktopTab('hotels'), 'plan');
+  assert.equal(toDesktopTab('hotels'), 'bookings');
 
   assert.deepEqual(toMobileView('plan'), { tab: 'schedule', moreSection: null });
   assert.deepEqual(toMobileView('map'), { tab: 'map', moreSection: null });
@@ -72,7 +72,7 @@ test('parseTripRoute, buildTripPath, toDesktopTab, and toMobileView handle all t
   assert.deepEqual(toMobileView('transports'), { tab: 'more', moreSection: 'transports' });
   assert.deepEqual(toMobileView('bookings'), { tab: 'more', moreSection: 'bookings' });
   assert.deepEqual(toMobileView('lists'), { tab: 'more', moreSection: 'lists' });
-  assert.deepEqual(toMobileView('hotels'), { tab: 'more', moreSection: 'hotels' });
+  assert.deepEqual(toMobileView('hotels'), { tab: 'more', moreSection: 'bookings' });
 });
 
 test('parseImportedTripsJson generates short random id on collision', () => {

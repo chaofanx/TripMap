@@ -3,18 +3,42 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Z-index layers:
+ *   400-600   Map overlays (count pill, day legend, zoom rail, selected callout)
+ *   800-1200  Floating panels, bottom scrim, mobile bottom nav, top bar
+ *   1400      Minimized floating AI planner window
+ *   1500      Top bar dropdown menus
+ *   2100      Modal backdrop & dialog
+ *   2400      Popover / Select / ComboBox / Dropdown inside overlays
+ *   2500      ConfirmAction (AlertDialog)
+ *   2600      DatePicker / TimeField popovers
+ *   3000      Global route-updating blocker
+ */
+
+@theme inline {
+  --color-subtle: var(--subtle);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-hairline: var(--hairline);
+}
+
 @layer base {
-  /* TripMap Fusion Theme (Apple-grade clarity & typography + Trip.com editorial warmth + Day color system) */
+  /* TripMap Fusion Theme (Light) */
   :root,
   :host,
   .light,
   .default,
   [data-theme="light"],
   [data-theme="default"] {
+    color-scheme: light;
+
     /* Core Neutrals */
     --background: #eef3f9;
     --foreground: #16181d;
+    --ink-secondary: #363b45;
     --muted: #5f6672;
+    --subtle: #9aa1ad;
+    --hairline: #eceef2;
 
     /* Primary Accent: Electric Cobalt #1A6DFF */
     --accent: #1a6dff;
@@ -56,7 +80,7 @@
     --surface-tertiary-foreground: var(--foreground);
     --surface-hover: #ffffff;
 
-    /* Overlays (modal / popover / select) are frosted glass, see .modal__dialog below */
+    /* Overlays (modal / popover / select) are frosted glass */
     --overlay: var(--glass-bg-thick);
     --overlay-foreground: var(--foreground);
     --backdrop: rgba(19, 34, 61, 0.26);
@@ -89,7 +113,7 @@
     --separator: rgba(16, 24, 40, 0.07);
     --link: var(--accent);
 
-    /* Use a solid backing until the browser can blur content underneath. */
+    /* Glass & Surface Shadows (Light) */
     --glass-filter: none;
     --scrim-filter: none;
     --media-bg: #25354e;
@@ -98,9 +122,14 @@
     --glass-bg-thick: #fbfcff;
     --card-bg: #ffffff;
     --glass-sheen: linear-gradient(145deg, rgb(255 255 255 / 38%), transparent 52%, rgb(221 235 255 / 14%));
+    --glass-bar-bg: linear-gradient(110deg, rgb(255 255 255 / 48%), rgb(245 249 255 / 30%));
     --glass-border: rgb(255 255 255 / 76%);
     --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 85%);
     --glass-rim: 0 0 0 1px rgb(32 58 98 / 6%);
+    --pill-cta-bg: linear-gradient(#303a4e, #171e2b);
+    --pill-cta-bg-hover: linear-gradient(#3a465e, #252e40);
+    --pill-cta-fg: #ffffff;
+    --pill-cta-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 3px 8px -3px rgb(24 48 85 / 32%);
     --surface-shadow:
       var(--glass-highlight), var(--glass-rim),
       0 2px 4px -2px rgb(24 48 85 / 8%),
@@ -125,6 +154,135 @@
         --glass-bg: rgb(249 252 255 / 72%);
         --glass-bg-thick: rgb(252 253 255 / 84%);
         --card-bg: rgb(255 255 255 / 64%);
+      }
+    }
+  }
+
+  /* TripMap Fusion Theme (Dark) */
+  .dark,
+  [data-theme="dark"],
+  :host(.dark),
+  :host([data-theme="dark"]) {
+    color-scheme: dark;
+
+    /* Core Neutrals */
+    --background: #0b111b;
+    --foreground: #f1f5f9;
+    --ink-secondary: #cbd5e1;
+    --muted: #94a3b8;
+    --subtle: #64748b;
+    --hairline: rgba(255, 255, 255, 0.08);
+
+    /* Primary Accent: Luminous Cobalt */
+    --accent: #4c8dff;
+    --accent-foreground: #ffffff;
+    --accent-hover: #6ba1ff;
+    --accent-soft: rgba(76, 141, 255, 0.16);
+    --accent-soft-foreground: #93bcff;
+    --accent-soft-hover: rgba(76, 141, 255, 0.24);
+    --focus: var(--accent);
+
+    /* Semantic Status Colors */
+    --success: #22c55e;
+    --success-foreground: #052e16;
+    --success-hover: #4ade80;
+    --success-soft: rgba(34, 197, 94, 0.15);
+    --success-soft-foreground: #86efac;
+    --success-soft-hover: rgba(34, 197, 94, 0.22);
+
+    --warning: #f59e0b;
+    --warning-foreground: #1c1917;
+    --warning-hover: #fbbf24;
+    --warning-soft: rgba(245, 158, 11, 0.16);
+    --warning-soft-foreground: #fcd34d;
+    --warning-soft-hover: rgba(245, 158, 11, 0.24);
+
+    --danger: #f43f5e;
+    --danger-foreground: #ffffff;
+    --danger-hover: #fb7185;
+    --danger-soft: rgba(244, 63, 94, 0.16);
+    --danger-soft-foreground: #fda4af;
+    --danger-soft-hover: rgba(244, 63, 94, 0.24);
+
+    /* Surfaces */
+    --surface: #131b29;
+    --surface-foreground: var(--foreground);
+    --surface-secondary: rgba(148, 163, 184, 0.10);
+    --surface-secondary-foreground: var(--foreground);
+    --surface-tertiary: rgba(148, 163, 184, 0.16);
+    --surface-tertiary-foreground: var(--foreground);
+    --surface-hover: #182336;
+
+    /* Overlays */
+    --overlay: var(--glass-bg-thick);
+    --overlay-foreground: var(--foreground);
+    --backdrop: rgba(2, 6, 16, 0.62);
+
+    /* Controls & Form Fields */
+    --default: #1a2436;
+    --default-foreground: #f1f5f9;
+    --default-hover: #222f46;
+    --default-soft: rgba(148, 163, 184, 0.12);
+    --default-soft-foreground: #f1f5f9;
+    --default-soft-hover: rgba(148, 163, 184, 0.18);
+
+    --fill: rgba(76, 141, 255, 0.14);
+    --fill-hover: rgba(76, 141, 255, 0.22);
+
+    --segment: #1f2b40;
+    --segment-foreground: #f1f5f9;
+
+    --field-background: rgba(15, 23, 36, 0.85);
+    --field-foreground: #f1f5f9;
+    --field-placeholder: #64748b;
+    --field-hover: #182336;
+    --field-focus: #182336;
+    --field-border: rgba(148, 163, 184, 0.22);
+    --field-border-width: 1px;
+    --field-border-hover: rgba(76, 141, 255, 0.52);
+    --field-border-focus: rgba(76, 141, 255, 0.8);
+
+    --border: rgba(255, 255, 255, 0.1);
+    --separator: rgba(255, 255, 255, 0.08);
+    --link: var(--accent);
+
+    /* Glass & Surface Shadows (Dark) */
+    --glass-bg: #101826;
+    --glass-bg-thick: #141e30;
+    --card-bg: #131b29;
+    --glass-sheen: linear-gradient(145deg, rgb(255 255 255 / 7%), transparent 52%, rgb(76 141 255 / 6%));
+    --glass-bar-bg: linear-gradient(110deg, rgb(255 255 255 / 5%), rgb(15 23 36 / 35%));
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 8%);
+    --glass-rim: 0 0 0 1px rgb(0 0 0 / 35%);
+    --pill-cta-bg: linear-gradient(#f8fafc, #e2e8f0);
+    --pill-cta-bg-hover: linear-gradient(#ffffff, #edf2f7);
+    --pill-cta-fg: #0b111b;
+    --pill-cta-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), 0 4px 12px -4px rgb(0 0 0 / 55%);
+    --surface-shadow:
+      var(--glass-highlight), var(--glass-rim),
+      0 2px 6px -2px rgb(0 0 0 / 36%),
+      0 14px 32px -18px rgb(0 0 0 / 52%);
+    --glass-shadow:
+      var(--glass-highlight), var(--glass-rim),
+      0 4px 12px -4px rgb(0 0 0 / 48%),
+      0 18px 44px -16px rgb(0 0 0 / 62%);
+    --overlay-shadow:
+      var(--glass-highlight), var(--glass-rim),
+      0 8px 24px -8px rgb(0 0 0 / 55%),
+      0 28px 72px -24px rgb(0 0 0 / 72%);
+    --control-shadow: var(--glass-highlight), 0 1px 3px rgb(0 0 0 / 32%);
+    --field-shadow: inset 0 1px 2px rgb(0 0 0 / 28%);
+
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+      @media not all and (prefers-reduced-transparency: reduce) {
+        --glass-filter: blur(22px) saturate(155%);
+        --scrim-filter: blur(8px);
+        --media-bg: rgb(10 18 32 / 72%);
+        --media-filter: blur(12px) saturate(135%);
+        --glass-bg: rgba(15, 23, 36, 0.78);
+        --glass-bg-thick: rgba(19, 28, 44, 0.88);
+        --card-bg: rgba(19, 27, 41, 0.78);
       }
     }
   }
@@ -157,7 +315,7 @@
 
   /* Inset sections and toolbars share their panel's blur. */
   .tm-glass-bar {
-    background: linear-gradient(110deg, rgb(255 255 255 / 48%), rgb(245 249 255 / 30%));
+    background: var(--glass-bar-bg);
     border-color: var(--separator);
   }
   .tm-inset {
@@ -209,14 +367,14 @@
     transition: box-shadow 200ms ease, border-color 200ms ease;
   }
   .tripmap-card-interactive:hover {
-    border-color: #fff;
+    border-color: var(--glass-border);
     box-shadow: var(--glass-shadow);
   }
 
   /* Segmented Control Track & Active Pill */
   .tm-segments {
     background: var(--surface-tertiary);
-    box-shadow: inset 0 1px 2px rgb(24 48 85 / 7%), 0 1px 0 rgb(255 255 255 / 70%);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 8%);
     border-radius: 12px;
     padding: 3px;
     justify-content: flex-start;
@@ -225,7 +383,7 @@
     --toggle-button-bg: transparent;
     --toggle-button-bg-hover: transparent;
     --toggle-button-bg-pressed: transparent;
-    color: #5f6672;
+    color: var(--muted);
     border-radius: 9px;
     min-width: 0;
     font-size: 12px;
@@ -235,7 +393,7 @@
     padding-inline: 12px;
   }
   .tm-segments .toggle-button:hover {
-    color: #16181d;
+    color: var(--foreground);
   }
   .tm-segments .toggle-button svg {
     width: 14px;
@@ -244,7 +402,7 @@
   }
   .tm-segments .toggle-button[data-selected="true"] {
     background: var(--glass-sheen), var(--glass-bg-thick);
-    color: #16181d;
+    color: var(--foreground);
     font-weight: 600;
     box-shadow: var(--control-shadow), var(--glass-rim);
   }
@@ -258,7 +416,7 @@
   }
   .tm-choices .toggle-button {
     --toggle-button-bg: var(--card-bg);
-    --toggle-button-bg-hover: white;
+    --toggle-button-bg-hover: var(--surface-hover);
     --toggle-button-bg-selected: var(--accent);
     --toggle-button-bg-selected-hover: var(--accent-hover);
     --toggle-button-bg-selected-pressed: var(--accent);
@@ -273,9 +431,10 @@
     border-color: transparent;
   }
   .tm-choices-dark .toggle-button {
-    --toggle-button-bg-selected: #16181d;
-    --toggle-button-bg-selected-hover: #272b34;
-    --toggle-button-bg-selected-pressed: #16181d;
+    --toggle-button-bg-selected: var(--foreground);
+    --toggle-button-bg-selected-hover: color-mix(in oklab, var(--foreground) 88%, var(--background));
+    --toggle-button-bg-selected-pressed: var(--foreground);
+    --toggle-button-fg-selected: var(--background);
   }
   .tm-segments.tm-glass {
     background: var(--glass-sheen), var(--glass-bg);
@@ -287,28 +446,28 @@
     box-shadow: none;
   }
 
-  /* Dark pill: the one high-emphasis CTA per bar */
+  /* High-emphasis CTA pill per bar (dark ink in light mode, luminous light in dark mode) */
   .tripmap-dark-pill {
-    background: linear-gradient(#303a4e, #171e2b) !important;
-    color: #ffffff !important;
+    background: var(--pill-cta-bg) !important;
+    color: var(--pill-cta-fg) !important;
     border: none !important;
     border-radius: 9999px !important;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 3px 8px -3px rgb(24 48 85 / 32%);
+    box-shadow: var(--pill-cta-shadow);
   }
   .tripmap-dark-pill:hover {
-    background: linear-gradient(#3a465e, #252e40) !important;
+    background: var(--pill-cta-bg-hover) !important;
   }
 
   /* AI entry: neutral pill, the sparkle icon carries the accent */
   .tripmap-ai-pill {
-    color: #16181d !important;
+    color: var(--foreground) !important;
     background: var(--card-bg) !important;
     border: 1px solid var(--field-border) !important;
     border-radius: 9999px !important;
     box-shadow: var(--control-shadow);
   }
   .tripmap-ai-pill:hover {
-    background: #ffffff !important;
+    background: var(--surface-hover) !important;
   }
 
   /* AI action inside panels: soft accent tint instead of a gradient block */
@@ -329,23 +488,23 @@
   .tm-markdown li + li { margin-top: 0.2em; }
   .tm-markdown h1, .tm-markdown h2, .tm-markdown h3 { font-weight: 600; }
   .tm-markdown a { color: var(--accent); text-decoration: underline; }
-  .tm-markdown code { border-radius: 4px; background: #f1f3f6; padding: 0 0.25em; font-size: 0.92em; }
-  .tm-markdown pre { overflow-x: auto; border-radius: 8px; background: #f1f3f6; padding: 0.5em 0.75em; }
+  .tm-markdown code { border-radius: 4px; background: var(--surface-tertiary); padding: 0 0.25em; font-size: 0.92em; }
+  .tm-markdown pre { overflow-x: auto; border-radius: 8px; background: var(--surface-tertiary); padding: 0.5em 0.75em; }
   .tm-markdown table { display: block; overflow-x: auto; border-collapse: collapse; }
-  .tm-markdown th, .tm-markdown td { border: 1px solid #e2e5eb; padding: 0.2em 0.5em; }
+  .tm-markdown th, .tm-markdown td { border: 1px solid var(--border); padding: 0.2em 0.5em; }
 
   .button--secondary {
     --button-bg: var(--card-bg);
-    --button-bg-hover: #ffffff;
-    --button-bg-pressed: #f1f3f6;
-    --button-fg: #16181d;
+    --button-bg-hover: var(--surface-hover);
+    --button-bg-pressed: var(--surface-tertiary);
+    --button-fg: var(--foreground);
     border: 1px solid var(--field-border);
     box-shadow: var(--control-shadow);
   }
 
   .button--ghost {
-    --button-bg-hover: rgba(16, 24, 40, 0.045);
-    --button-bg-pressed: rgba(16, 24, 40, 0.08);
+    --button-bg-hover: var(--surface-secondary);
+    --button-bg-pressed: var(--surface-tertiary);
   }
 
   /* Reset HeroUI default icon offsets (-mx-0.5 my-0.5 sm:my-1) so button gap-* spacing stays exact */
@@ -360,7 +519,7 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--background);
-  color: #16181d;
+  color: var(--foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -402,6 +561,10 @@ body {
   filter: saturate(0.55) brightness(1.04) contrast(0.95);
 }
 
+.dark .tripmap-map-muted-tiles .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.92) saturate(0.75);
+}
+
 .tripmap-readonly-map .leaflet-control-zoom {
   display: none !important;
 }
@@ -418,8 +581,8 @@ body {
 }
 .leaflet-control-zoom a {
   background: transparent !important;
-  color: #16181d !important;
-  border-bottom-color: #eceef2 !important;
+  color: var(--foreground) !important;
+  border-bottom-color: var(--hairline) !important;
   width: 38px !important;
   height: 38px !important;
   line-height: 38px !important;
@@ -427,8 +590,8 @@ body {
   transition: background-color 180ms ease, color 180ms ease;
 }
 .leaflet-control-zoom a:hover {
-  background: rgba(16, 24, 40, 0.04) !important;
-  color: #1a6dff !important;
+  background: var(--surface-secondary) !important;
+  color: var(--accent) !important;
 }
 
 /* Cool skylight behind cards, with a warmer edge near the bottom. */
@@ -439,6 +602,15 @@ body {
     radial-gradient(ellipse 55% 64% at 100% 18%, rgb(135 219 215 / 23%), transparent 86%),
     radial-gradient(ellipse 66% 60% at 80% 105%, rgb(255 216 176 / 22%), transparent 94%),
     linear-gradient(145deg, #f6f9ff, var(--background) 55%, #e9effa);
+}
+
+.dark .tripmap-ambient-bg {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 65% 70% at 0% 0%, rgb(56 112 220 / 18%), transparent 82%),
+    radial-gradient(ellipse 55% 64% at 100% 18%, rgb(38 148 148 / 12%), transparent 80%),
+    radial-gradient(ellipse 66% 60% at 80% 105%, rgb(124 88 180 / 10%), transparent 88%),
+    linear-gradient(145deg, #0d1422, var(--background) 55%, #090e17);
 }
 
 @media (pointer: fine) {
@@ -456,14 +628,14 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(154, 161, 173, 0.42);
+  background: color-mix(in oklab, var(--subtle) 48%, transparent);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(95, 102, 114, 0.65);
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
 }
 
-/* Dedicated A4 Portrait Print Support */
+/* Dedicated A4 Portrait Print Support (always light paper) */
 #tripmap-a4-print-root {
   display: none;
 }
@@ -474,14 +646,22 @@ body {
 }
 
 @media print {
+  :root,
   html,
-  body {
+  body,
+  .dark {
+    color-scheme: light !important;
+    --background: #ffffff !important;
+    --foreground: #16181d !important;
+    --muted: #5f6672 !important;
+    --surface: #ffffff !important;
     height: auto !important;
     width: auto !important;
     overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
+    color: #16181d !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }

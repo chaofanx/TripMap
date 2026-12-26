@@ -1,12 +1,16 @@
-import { Button, Checkbox, Chip, Input, Surface, TextArea } from '@heroui/react';
+import { Button, Checkbox, Chip, Input, Surface, TextArea, ToggleButton } from '@heroui/react';
 import { Modal } from './ui/Modal';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { TripDateField, TripDateTimeField, TripTimeField } from '@/components/ui/ScheduleFields';
-import { CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
+import { ImagePreview } from '@/components/ImagePreview';
+import { HotelComparisonView } from '@/components/HotelComparisonView';
+import { BedDouble, CalendarCheck, Check, Copy, ExternalLink, ImagePlus, Wallet, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { downloadBookingIcs, formatRemindCountdown, inferBookingRemindAt } from '@/utils/ics';
-import { api } from '@/services/http';
+import { uploadGuideImage } from '@/services/mapService';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import type {
   BookingCategory,
   BookingStatus,
@@ -26,7 +30,11 @@ import {
 
 export interface BookingsViewProps {
   trip: TripPlan;
+  initialSubView?: 'bookings' | 'hotels';
+  onChangeSubView?: (sub: 'bookings' | 'hotels') => void;
   onSaveBookings: (bookings: TripBookingItem[]) => void;
+  onUpdateDayMeta?: (dayId: string, patch: Partial<Pick<TripDay, 'stayHotelId'>>) => void;
+  onToggleHotelCircle?: (placeId: string, km: number) => void;
   onEditPlace: (place: PlaceItem) => void;
   onOpenFlightManager: () => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
@@ -43,9 +51,9 @@ const categories: Record<BookingCategory, string> = {
   other: '其他',
 };
 const statuses = {
-  pending: { label: '待预订', style: 'bg-amber-500/12 text-amber-800', next: 'booked' },
-  booked: { label: '已预订', style: 'bg-emerald-500/10 text-emerald-700', next: 'cancelled' },
-  cancelled: { label: '已取消', style: 'bg-slate-500/10 text-[#5f6672]', next: 'pending' },
+  pending: { label: '待预订', style: 'bg-warning-soft text-warning-soft-foreground', next: 'booked' },
+  booked: { label: '已预订', style: 'bg-success-soft text-success-soft-foreground', next: 'cancelled' },
+  cancelled: { label: '已取消', style: 'bg-surface-tertiary text-muted', next: 'pending' },
 } as const;
 const statusKeys = Object.keys(statuses) as BookingStatus[];
 const input = 'w-full min-w-0 text-sm';
@@ -178,27 +186,6 @@ function getReminders(trip: TripPlan): Reminder[] {
   return reminders;
 }
 
-async function uploadVoucher(file: File) {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('无法读取图片，请重新选择'));
-    reader.readAsDataURL(file);
-  });
-  if (dataUrl.length > 6 * 1024 * 1024) throw new Error('图片过大，请压缩后重试');
-  const result = await api.post<{
-    ok?: boolean;
-    url?: string;
-    error?: string;
-    message?: string;
-  }>('/api/upload', { dataUrl });
-  if (!result.ok || !result.data.ok || !result.data.url) {
-    throw new Error(result.data.message || result.data.error || '凭证上传失败，请重试');
-  }
-  return result.data.url;
-}
-
-
 function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string) => void }) {
   const [preview, setPreview] = useState('');
   if (!images?.length) return null;
@@ -215,7 +202,7 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
               src={url}
               alt="预订凭证"
               loading="lazy"
-              className="size-16 rounded-xl border border-slate-900/6 object-cover"
+              className="size-16 rounded-xl border border-separator object-cover"
             />
           </Button>
           {remove && (
@@ -223,29 +210,14 @@ function Vouchers({ images, remove }: { images?: string[]; remove?: (url: string
               type="button"
               aria-label="移除凭证"
               onPress={() => remove(url)}
-              className="absolute -right-1 -top-1 bg-slate-800/80 p-1 text-white min-w-0"
+              className="absolute -right-1 -top-1 bg-black/70 p-1 text-white min-w-0"
             >
               <X className="size-[13px] shrink-0" />
             </Button>
           )}
         </div>
       ))}
-      {preview && (
-        <Modal title="预览凭证" placement="center" onDismiss={() => setPreview('')} className="max-w-full">
-          <Button variant="ghost" size="sm"
-            type="button"
-            className="block h-auto min-w-0 p-0 rounded-xl cursor-zoom-out"
-            aria-label="关闭预览"
-            onPress={() => setPreview('')}
-          >
-            <img
-              src={preview}
-              alt="预订凭证大图"
-              className="max-h-[88dvh] max-w-[90vw] rounded-xl object-contain"
-            />
-          </Button>
-        </Modal>
-      )}
+      {preview && <ImagePreview src={preview} onDismiss={() => setPreview('')} />}
     </div>
   );
 }
@@ -298,7 +270,7 @@ function BookingEditor({
     setUploading(true);
     try {
       for (const file of files) {
-        const url = await uploadVoucher(file);
+        const url = await uploadGuideImage(file);
         setDraft((prev) => ({ ...prev, images: [...(prev.images ?? []), url] }));
       }
     } catch (err) {
@@ -327,29 +299,38 @@ function BookingEditor({
     </label>
   );
   return (
-    <Modal title="预订详情" onDismiss={close} className="max-w-[38rem]">
-      <Surface variant="transparent" className="max-h-[90dvh] overflow-y-auto rounded-3xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0">
-        <form
-          className="space-y-4 p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-xs text-[#363b45]"
-          onPaste={(e) => {
-            const files = Array.from(e.clipboardData.files).filter((file) =>
-              file.type.startsWith('image/')
-            );
-            if (files.length) {
-              e.preventDefault();
-              void upload(files);
-            }
-          }}
-          onSubmit={(e) => {
+    <Modal title={initial.id ? '编辑预订' : '新建预订'} onDismiss={close} className="w-full max-w-[38rem]">
+      <form
+        className="flex flex-col flex-1 min-h-0"
+        onPaste={(e) => {
+          const files = Array.from(e.clipboardData.files).filter((file) =>
+            file.type.startsWith('image/')
+          );
+          if (files.length) {
             e.preventDefault();
-            if (!uploading && validLink && draft.title.trim())
-              save(
-                { ...draft, title: draft.title.trim(), url: draft.url?.trim() },
-                canAutoRecord && syncExpense
-              );
-          }}
-        >
-          <h2 className="text-base font-semibold">{initial.id ? '编辑预订' : '新建预订'}</h2>
+            void upload(files);
+          }
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!uploading && validLink && draft.title.trim())
+            save(
+              { ...draft, title: draft.title.trim(), url: draft.url?.trim() },
+              canAutoRecord && syncExpense
+            );
+        }}
+      >
+        <Modal.Header
+          icon={
+            <span className="size-8 rounded-xl bg-accent-soft text-accent flex items-center justify-center">
+              <CalendarCheck className="size-4" />
+            </span>
+          }
+          title={initial.id ? '编辑预订' : '新建预订'}
+          onClose={close}
+          closeLabel="关闭预订编辑"
+        />
+        <Modal.Body className="space-y-4 p-5 text-xs text-ink-secondary">
           <div className="grid gap-3">
             {field('title', '预订名称（必填）')}
             <div className="grid grid-cols-2 gap-3">
@@ -514,7 +495,7 @@ function BookingEditor({
             remove={(url) => update({ images: draft.images?.filter((image) => image !== url) })}
           />
           {canAutoRecord && (
-            <Checkbox className="flex items-center gap-2 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-[#363b45] cursor-pointer"
+            <Checkbox className="flex items-center gap-2 rounded-xl bg-surface-secondary px-3.5 py-2.5 text-xs text-ink-secondary cursor-pointer"
               isSelected={syncExpense}
               onChange={selected => setSyncExpense(selected)}
             >
@@ -527,20 +508,20 @@ function BookingEditor({
               </Checkbox.Content>
             </Checkbox>
           )}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" type="button" onPress={close}>
-              取消
-            </Button>
-            <Button
-              variant="primary" size="sm"
-              type="submit"
-              isDisabled={uploading || !draft.title.trim() || !validLink}
-            >
-              保存预订
-            </Button>
-          </div>
-        </form>
-      </Surface>
+        </Modal.Body>
+        <Modal.Footer className="flex justify-end gap-2">
+          <Button variant="secondary" size="sm" type="button" onPress={close}>
+            取消
+          </Button>
+          <Button
+            variant="primary" size="sm"
+            type="submit"
+            isDisabled={uploading || !draft.title.trim() || !validLink}
+          >
+            保存预订
+          </Button>
+        </Modal.Footer>
+      </form>
     </Modal>
   );
 }
@@ -554,12 +535,8 @@ function Confirmation({ number }: { number: string }) {
         type="button"
         className={action}
         onPress={async () => {
-          try {
-            await navigator.clipboard.writeText(number);
-            setFeedback('已复制');
-          } catch {
-            setFeedback('请手动复制');
-          }
+          const ok = await copyTextToClipboard(number);
+          setFeedback(ok ? '已复制' : '请手动复制');
         }}
       >
         <Copy className="size-[13px] shrink-0" />
@@ -577,13 +554,21 @@ function schedule(item: Reminder) {
 
 export const BookingsView = ({
   trip,
+  initialSubView = 'bookings',
+  onChangeSubView,
   onSaveBookings,
+  onUpdateDayMeta,
+  onToggleHotelCircle,
   onEditPlace,
   onOpenFlightManager,
   onOpenAddExpense,
   onQuickRecordBookings,
   onSelectPlaceOnMap,
 }: BookingsViewProps) => {
+  const [subView, setSubView] = useState<'bookings' | 'hotels'>(initialSubView);
+  useEffect(() => {
+    setSubView(initialSubView);
+  }, [initialSubView]);
   const [status, setStatus] = useState<BookingStatus | 'all'>('all');
   const [category, setCategory] = useState<BookingCategory | 'all'>('all');
   const [editing, setEditing] = useState<TripBookingItem | null>(null);
@@ -595,6 +580,11 @@ export const BookingsView = ({
   const [syncingBookings, setSyncingBookings] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
   const bookings = trip.bookings ?? [];
+  const hotelsCount = trip.places.filter((p) => p.category === 'hotel').length;
+  const switchSubView = (next: 'bookings' | 'hotels') => {
+    setSubView(next);
+    onChangeSubView?.(next);
+  };
   const recorded = recordedBookingIds(trip);
   const reminders = getReminders(trip);
   const unrecordedBooked = findUnrecordedBookedItems(trip, recorded);
@@ -648,29 +638,74 @@ export const BookingsView = ({
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto text-sm text-[#16181d]">
+    <div className="h-full min-h-0 overflow-y-auto text-sm text-foreground">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="flex items-center gap-2 text-xl font-bold">
-            <CalendarCheck className="text-accent" />
-            行程预订
-          </h1>
-          <Button
-            variant="primary" size="sm"
-            type="button"
-            onPress={() =>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="flex items-center gap-2 text-xl font-bold">
+              <CalendarCheck className="text-accent" />
+              行程预订
+            </h1>
+            <Segments
+              label="预订页子视图"
+              value={subView}
+              onChange={switchSubView}
+            >
+              <ToggleButton id="bookings" className="h-8 px-3 text-xs">
+                <CalendarCheck className="size-3.5" />
+                <span>预订清单 ({bookings.length})</span>
+              </ToggleButton>
+              <ToggleButton id="hotels" className="h-8 px-3 text-xs">
+                <BedDouble className="size-3.5" />
+                <span>住宿选址 ({hotelsCount})</span>
+              </ToggleButton>
+            </Segments>
+          </div>
+          {subView === 'bookings' && (
+            <Button
+              variant="primary" size="sm"
+              type="button"
+              onPress={() =>
+                setEditing({
+                  id: '',
+                  title: '',
+                  category: category === 'all' ? 'hotel' : category,
+                  status: 'pending',
+                  createdAt: Date.now(),
+                })
+              }
+            >
+              + 新建预订
+            </Button>
+          )}
+        </div>
+        {subView === 'hotels' ? (
+          <HotelComparisonView
+            trip={trip}
+            onUpdateDayMeta={onUpdateDayMeta}
+            onToggleHotelCircle={onToggleHotelCircle}
+            onEditPlace={onEditPlace}
+            onSelectPlaceOnMap={onSelectPlaceOnMap}
+            onCreateBookingForHotel={(hotel, assignedDays) => {
+              const firstDay = assignedDays[0];
+              const lastDay = assignedDays.at(-1);
               setEditing({
                 id: '',
-                title: '',
-                category: category === 'all' ? 'hotel' : category,
+                title: hotel.name,
+                category: 'hotel',
                 status: 'pending',
+                placeId: hotel.id,
+                dayId: firstDay?.id,
+                date: firstDay?.date,
+                endDate: lastDay?.date ? nextDate(lastDay.date) : undefined,
+                cost: hotel.cost > 0 ? roundMoney(hotel.cost * Math.max(1, assignedDays.length)) : undefined,
+                note: hotel.bookingNote || undefined,
                 createdAt: Date.now(),
-              })
-            }
-          >
-            + 新建预订
-          </Button>
-        </div>
+              });
+            }}
+          />
+        ) : (
+        <>
         <Surface className="shadow-surface flex flex-wrap items-center gap-3 rounded-3xl p-4">
           {statusKeys.map((key) => (
             <span
@@ -694,9 +729,9 @@ export const BookingsView = ({
                   : `同步 ${unrecordedBooked.length} 笔已订费用入账 (¥${formatMoney(unrecordedTotal)})`}
               </Button>
             )}
-            <div className="text-xs text-[#5f6672]">
+            <div className="text-xs text-muted">
               预订总额（不含已取消）{' '}
-              <strong className="text-lg text-[#16181d]">¥{formatMoney(total)}</strong>
+              <strong className="text-lg text-foreground">¥{formatMoney(total)}</strong>
             </div>
           </div>
           {syncMessage && (
@@ -707,7 +742,7 @@ export const BookingsView = ({
         </Surface>
         {reminders.length > 0 && (
           <Surface className="shadow-surface space-y-3 rounded-3xl p-4">
-            <h2 className="font-semibold text-[#16181d]">行程待跟进预订 · {reminders.length}</h2>
+            <h2 className="font-semibold text-foreground">行程待跟进预订 · {reminders.length}</h2>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {reminders.map((item) => {
                 const place = item.placeId && places.get(item.placeId);
@@ -719,11 +754,11 @@ export const BookingsView = ({
                     <strong>
                       {categories[item.category]} · {item.title}
                     </strong>
-                    <p className="text-xs text-[#5f6672]">
+                    <p className="text-xs text-muted">
                       {schedule(item)} {item.cost != null && ` · ¥${formatMoney(item.cost)}`}
                     </p>
                     {item.note && (
-                      <p className="line-clamp-2 text-xs text-[#5f6672]">{item.note}</p>
+                      <p className="line-clamp-2 text-xs text-muted">{item.note}</p>
                     )}
                     <div className="mt-auto flex flex-wrap items-center gap-3">
                       <Button variant="primary" size="sm"
@@ -804,7 +839,7 @@ export const BookingsView = ({
             </TripSelect>
           </div>
           {!visible.length && (
-            <p className="rounded-2xl border border-dashed border-slate-400/50 p-8 text-center text-[#5f6672]">
+            <p className="rounded-2xl border border-dashed border-border p-8 text-center text-muted">
               {bookings.length
                 ? '没有符合筛选条件的预订'
                 : '暂无预订，可新建预订或从行程中转入。'}
@@ -838,7 +873,7 @@ export const BookingsView = ({
                   </div>
                   {countdown && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-amber-500/12 px-2.5 py-1 text-xs font-semibold text-amber-800"
+                      <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning-soft-foreground"
                         title={`北京时间 ${item.remindAt?.replace('T', ' ')}`}>
                         {countdown}
                       </span>
@@ -848,7 +883,7 @@ export const BookingsView = ({
                       </Button>
                     </div>
                   )}
-                  <div className="space-y-1 text-xs text-[#5f6672]">
+                  <div className="space-y-1 text-xs text-muted">
                     <p>
                       {schedule(item)} {day && ` · 第 ${day.dayNumber} 天`}
                     </p>
@@ -869,10 +904,10 @@ export const BookingsView = ({
                     )}
                   </div>
                   {item.note && (
-                    <p className="whitespace-pre-wrap text-xs text-[#5f6672]">{item.note}</p>
+                    <p className="whitespace-pre-wrap text-xs text-muted">{item.note}</p>
                   )}
                   <Vouchers images={item.images} />
-                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-slate-900/5 pt-3">
+                  <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-separator pt-3">
                     <strong className="mr-auto">
                       {item.cost == null ? '费用待定' : `¥${formatMoney(item.cost)}`}
                     </strong>
@@ -888,7 +923,7 @@ export const BookingsView = ({
                       <Button variant="danger-soft" size="sm" type="button" className="py-1 text-xs">删除</Button>
                     </ConfirmAction>
                     {recorded.has(item.id) ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-1.5 text-xs font-semibold text-success-soft-foreground">
                         <Check size={13} /> 已计入账单
                       </span>
                     ) : (
@@ -908,6 +943,8 @@ export const BookingsView = ({
             })}
           </div>
         </section>
+        </>
+        )}
         {editing && (
           <BookingEditor
             trip={trip}

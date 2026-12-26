@@ -39,10 +39,10 @@ export function DayTabs({
 
   const tabClass = shared
     ? mobile
-      ? 'h-auto rounded-full px-3 py-1.5 text-xs border border-(--glass-border) bg-(--card-bg) text-[#363b45] data-[selected=true]:border-[#16181d]'
-      : 'h-auto rounded-xl px-2.5 py-1 text-xs text-[#5f6672] hover:bg-[#16181d]/5'
-    : 'h-[38px] rounded-xl px-2.5 text-[13px] bg-surface-secondary text-[#16181d] hover:bg-surface-tertiary data-[selected=true]:shadow-xs';
-  const base = `w-auto shrink-0 gap-1.5 whitespace-nowrap font-semibold tabular-nums opacity-100 data-[selected=true]:bg-[#16181d] data-[selected=true]:text-white ${tabClass}`;
+      ? 'h-auto rounded-full px-3 py-1.5 text-xs border border-(--glass-border) bg-(--card-bg) text-ink-secondary data-[selected=true]:border-foreground'
+      : 'h-auto rounded-xl px-2.5 py-1 text-xs text-muted hover:bg-foreground/5'
+    : 'h-[38px] rounded-xl px-2.5 text-[13px] bg-surface-secondary text-foreground hover:bg-surface-tertiary data-[selected=true]:shadow-xs';
+  const base = `w-auto shrink-0 gap-1.5 whitespace-nowrap font-semibold tabular-nums opacity-100 data-[selected=true]:bg-foreground data-[selected=true]:text-background ${tabClass}`;
 
   return (
     // Rebuild the keyboard focus order when a newly selected tab joins the collection.
@@ -70,7 +70,7 @@ export function DayTabs({
                 <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: day.color || '#1977DA' }} />
                 <span>D{day.dayNumber}</span>
                 {!shared && date && (
-                  <span className={`text-xs font-medium ${selected === day.id ? 'text-white/80' : 'text-[#9aa1ad]'}`}>
+                  <span className={`text-xs font-medium ${selected === day.id ? 'text-white/80' : 'text-subtle'}`}>
                     {date}
                   </span>
                 )}
@@ -105,7 +105,7 @@ export function MapDayFilter({ days, focusedDayId, onChange, mobile }: DaySelect
             id="all"
             ref={all ? revealDay : undefined}
             variant="ghost"
-            className="h-7 rounded-xl px-2.5 text-[11px] font-semibold bg-surface-secondary data-[selected=true]:bg-[#16181d] data-[selected=true]:text-white"
+            className="h-7 rounded-xl px-2.5 text-[11px] font-semibold bg-surface-secondary data-[selected=true]:bg-foreground data-[selected=true]:text-background"
           >
             全部
           </ToggleButton>
@@ -119,8 +119,8 @@ export function MapDayFilter({ days, focusedDayId, onChange, mobile }: DaySelect
               ref={active ? revealDay : undefined}
               variant="ghost"
               className={`gap-1.5 px-2.5 font-semibold tabular-nums ${mobile
-                ? 'h-9 rounded-xl bg-surface-secondary text-[11px] text-[#16181d] data-[selected=true]:bg-[#16181d] data-[selected=true]:text-white'
-                : 'h-7 rounded-[9px] text-xs text-[#5f6672] hover:bg-surface-secondary data-[selected=true]:bg-surface-secondary data-[selected=true]:text-[#16181d]'
+                ? 'h-9 rounded-xl bg-surface-secondary text-[11px] text-foreground data-[selected=true]:bg-foreground data-[selected=true]:text-background'
+                : 'h-7 rounded-[9px] text-xs text-muted hover:bg-surface-secondary data-[selected=true]:bg-surface-secondary data-[selected=true]:text-foreground'
               } ${!all && !active ? 'opacity-70' : ''}`}
             >
               <span className={`shrink-0 rounded-full ${mobile ? 'size-2' : 'w-3.5 h-1'}`} style={{ backgroundColor: day.color }} />

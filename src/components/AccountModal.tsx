@@ -4,6 +4,8 @@ import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { Modal } from '@/components/ui/Modal';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -175,11 +177,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   }, [initialTab, isAdmin, user.displayName, user.username, loadPasskeys, loadAdminData]);
 
   const copyText = async (text: string, key: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 2000);
-    } catch {
+    } else {
       setNotice({ ok: false, text: '复制失败，请手动选中链接复制' });
     }
   };
@@ -364,21 +366,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     <Modal
       title="账户管理"
       onDismiss={onClose} closeOnBackdrop
-      className="rounded-3xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+      className="w-full max-w-2xl"
     >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-separator shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <PersonAvatar name={user.displayName} src={user.avatarUrl} className="size-10 rounded-2xl text-sm shadow-sm" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-[#16181d] truncate">
+                <h2 className="text-base font-semibold text-foreground truncate">
                   {user.displayName}
                 </h2>
                 <Chip size="sm"
                   className={`h-auto leading-normal inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                     isAdmin
-                      ? 'bg-amber-500/15 text-amber-800 border border-amber-500/25'
+                      ? 'bg-amber-500/15 text-warning-soft-foreground border border-amber-500/25'
                       : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
                   }`}
                 >
@@ -386,7 +388,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   {isAdmin ? '管理员' : '受邀成员'}
                 </Chip>
               </div>
-              <p className="text-xs text-[#5f6672] truncate">@{user.username}</p>
+              <p className="text-xs text-muted truncate">@{user.username}</p>
             </div>
           </div>
 
@@ -394,7 +396,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             type="button"
             onPress={onClose}
             aria-label="关闭账号设置"
-            className="hover:text-[#16181d]"
+            className="hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -402,7 +404,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
         {/* Tabs */}
         {isAdmin && (
-          <div className="px-6 pt-3 pb-2 border-b border-slate-900/[0.06] flex items-center gap-2 shrink-0">
+          <div className="px-6 pt-3 pb-2 border-b border-separator flex items-center gap-2 shrink-0">
             <ChoiceGroup label="账号设置" value={tab} className="tm-choices" onChange={next => {
               setTab(next);
               if (next === 'admin') void loadAdminData();
@@ -429,15 +431,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             <div
               className={`rounded-2xl px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 ${
                 notice.ok
-                  ? 'bg-emerald-500/8 text-emerald-900'
-                  : 'bg-rose-500/8 text-rose-800'
+                  ? 'bg-success-soft text-success-soft-foreground'
+                  : 'bg-danger-soft text-danger-soft-foreground'
               }`}
             >
               <span>{notice.text}</span>
               <Button variant="ghost" size="sm"
                 type="button"
                 onPress={() => setNotice(null)}
-                className="text-[#5f6672] hover:text-[#16181d]"
+                className="text-muted hover:text-foreground"
               >
                 <X className="w-3.5 h-3.5" />
               </Button>
@@ -446,15 +448,26 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {tab === 'profile' ? (
             <>
+              {/* Appearance Theme */}
+              <section className="rounded-2xl bg-surface-secondary p-4 space-y-2.5">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">外观主题</h3>
+                  <p className="text-[11px] text-muted mt-0.5">
+                    默认跟随系统设置，可手动切换为浅色或深色模式。
+                  </p>
+                </div>
+                <ThemeToggle variant="segmented" />
+              </section>
+
               {/* Passkeys Management */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#16181d] flex items-center gap-1.5">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                       <Fingerprint className="w-4 h-4 text-accent" />
                       通行密钥（Passkey）
                     </h3>
-                    <p className="text-[11px] text-[#5f6672] mt-0.5">
+                    <p className="text-[11px] text-muted mt-0.5">
                       使用本机面容 ID、指纹或密码管理器一键免密登录，国内直连无需等待验证码。
                     </p>
                   </div>
@@ -476,12 +489,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </div>
 
                 {loadingPasskeys ? (
-                  <div className="py-4 text-center text-xs text-[#5f6672] flex items-center justify-center gap-2">
+                  <div className="py-4 text-center text-xs text-muted flex items-center justify-center gap-2">
                     <Spinner aria-label="加载中" className="w-4 h-4" />
                     加载通行密钥列表...
                   </div>
                 ) : passkeys.length === 0 ? (
-                  <div className="rounded-xl bg-white border border-dashed border-[#dde1e8] px-4 py-3 text-xs text-[#5f6672]">
+                  <div className="rounded-xl bg-surface border border-dashed border-separator px-4 py-3 text-xs text-muted">
                     {caps.platformAuthenticator
                       ? '还没有绑定通行密钥，点击右上角「添加通行密钥」即可开启刷脸/指纹登录。'
                       : '当前浏览器或访问地址暂不支持本机通行密钥（请使用 HTTPS 域名或支持 Passkey 的现代浏览器）。'}
@@ -511,29 +524,29 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               />
                               <Button variant="primary" size="sm"
                                 type="submit"
-                                className="px-2.5 py-1 bg-[#16181d] text-white text-[11px] font-semibold min-w-0"
+                                className="px-2.5 py-1 bg-foreground text-background text-[11px] font-semibold min-w-0"
                               >
                                 保存
                               </Button>
                               <Button variant="ghost" size="sm"
                                 type="button"
                                 onPress={() => setRenamingCredId(null)}
-                                className="px-2 py-1 bg-surface-tertiary text-[#5f6672] text-[11px] min-w-0"
+                                className="px-2 py-1 bg-surface-tertiary text-muted text-[11px] min-w-0"
                               >
                                 取消
                               </Button>
                             </form>
                           ) : (
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-[#16181d] truncate">
+                              <span className="text-xs font-semibold text-foreground truncate">
                                 {pk.name}
                               </span>
                               {pk.backedUp && (
-                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 text-[10px] font-semibold">云端同步</Chip>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-success-soft text-success-soft-foreground text-[10px] font-semibold">云端同步</Chip>
                               )}
                             </div>
                           )}
-                          <div className="text-[11px] text-[#5f6672] mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                          <div className="text-[11px] text-muted mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
                             <span>创建于 {formatDateTime(pk.registeredAt)}</span>
                             <span>最近使用：{formatDateTime(pk.lastUsedAt)}</span>
                           </div>
@@ -548,7 +561,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 setRenameCredDraft(pk.name);
                               }}
                               aria-label="重命名通行密钥"
-                              className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
+                              className="p-1.5 text-muted hover:text-foreground hover:bg-surface-secondary min-w-0"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
@@ -556,7 +569,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               type="button"
                               onPress={() => void handleDeletePasskey(pk.id)}
                               aria-label="删除通行密钥"
-                              className="p-1.5 text-[#9aa1ad] hover:text-rose-600 hover:bg-rose-50 min-w-0"
+                              className="p-1.5 text-subtle hover:text-danger hover:bg-danger-soft min-w-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -572,11 +585,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {showOAuthSection && (
                 <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#16181d] flex items-center gap-1.5">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                       <Link2 className="w-4 h-4 text-accent" />
                       第三方账号绑定
                     </h3>
-                    <p className="text-[11px] text-[#5f6672] mt-0.5">
+                    <p className="text-[11px] text-muted mt-0.5">
                       绑定后可直接点击第三方按钮一键登录你的行程空间。
                     </p>
                   </div>
@@ -592,8 +605,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                             className="rounded-xl tm-inset px-3.5 py-2.5 flex items-center justify-between gap-3"
                           >
                             <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#16181d]">{label}</div>
-                              <div className="text-[11px] text-[#5f6672] truncate">
+                              <div className="text-xs font-semibold text-foreground">{label}</div>
+                              <div className="text-[11px] text-muted truncate">
                                 {account
                                   ? '已绑定'
                                   : '尚未绑定'}
@@ -624,12 +637,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
               {/* Profile Rename */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-[#16181d]">基本资料</h3>
+                <h3 className="text-sm font-semibold text-foreground">基本资料</h3>
                 <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label
                       htmlFor="acct-display-name"
-                      className="block text-[11px] font-semibold text-[#5f6672]"
+                      className="block text-[11px] font-semibold text-muted"
                     >
                       显示昵称
                     </label>
@@ -646,7 +659,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <div className="space-y-1">
                     <label
                       htmlFor="acct-username"
-                      className="block text-[11px] font-semibold text-[#5f6672]"
+                      className="block text-[11px] font-semibold text-muted"
                     >
                       登录名
                     </label>
@@ -679,11 +692,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {/* Password Management */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#16181d] flex items-center gap-1.5">
-                    <KeyRound className="w-4 h-4 text-[#5f6672]" />
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4 text-muted" />
                     {user.hasPassword ? '修改登录密码' : '设置兜底密码（可选）'}
                   </h3>
-                  <p className="text-[11px] text-[#5f6672] mt-0.5">
+                  <p className="text-[11px] text-muted mt-0.5">
                     {user.hasPassword
                       ? '用于不支持通行密钥的设备上登录。'
                       : '你当前是免密账号，也可以设置一个兜底密码方便在公用设备登录。'}
@@ -694,7 +707,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     <div className="space-y-1">
                       <label
                         htmlFor="acct-cur-pwd"
-                        className="block text-[11px] font-semibold text-[#5f6672]"
+                        className="block text-[11px] font-semibold text-muted"
                       >
                         当前密码
                       </label>
@@ -712,7 +725,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <div className="space-y-1">
                     <label
                       htmlFor="acct-new-pwd"
-                      className="block text-[11px] font-semibold text-[#5f6672]"
+                      className="block text-[11px] font-semibold text-muted"
                     >
                       新密码（至少 6 位）
                     </label>
@@ -732,7 +745,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         type="button"
                         onPress={() => setShowPwd((v) => !v)}
                         aria-label={showPwd ? '隐藏密码' : '显示密码'}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#9aa1ad] hover:text-[#363b45] min-w-0"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-subtle hover:text-ink-secondary min-w-0"
                       >
                         {showPwd ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </Button>
@@ -757,11 +770,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {/* Create New Invite */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-[#16181d] flex items-center gap-1.5">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <UserPlus className="w-4 h-4 text-accent" />
                     邀请熟人加入
                   </h3>
-                  <p className="text-[11px] text-[#5f6672] mt-0.5">
+                  <p className="text-[11px] text-muted mt-0.5">
                     生成一次性专属链接发给微信好友，对方点开可直接刷脸/指纹、第三方或密码加入，各自拥有独立行程空间并共享你配置的地图与 AI 服务。
                   </p>
                 </div>
@@ -807,18 +820,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
                 {latestCreatedUrl && (
                   <div className="rounded-xl tm-inset p-3 space-y-2">
-                    <div className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
+                    <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                       <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       已生成：{latestCreatedUrl.label}
                     </div>
                     <div className="flex items-center gap-2">
-                      <code className="flex-1 text-[11px] bg-surface-secondary rounded-lg px-2.5 py-1.5 text-[#363b45] truncate select-all">
+                      <code className="flex-1 text-[11px] bg-surface-secondary rounded-lg px-2.5 py-1.5 text-ink-secondary truncate select-all">
                         {latestCreatedUrl.url}
                       </code>
                       <Button variant="primary" size="sm"
                         type="button"
                         onPress={() => void copyText(latestCreatedUrl.url, 'latest_url')}
-                        className="px-3 py-1.5 bg-[#16181d] text-white text-xs font-semibold inline-flex items-center gap-1 shrink-0 min-w-0"
+                        className="px-3 py-1.5 bg-foreground text-background text-xs font-semibold inline-flex items-center gap-1 shrink-0 min-w-0"
                       >
                         {copiedKey === 'latest_url' ? (
                           <Check className="w-3.5 h-3.5" />
@@ -850,7 +863,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {activeInvites.length > 0 && (
                 <section className="rounded-2xl bg-surface-secondary p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold text-[#363b45]">
+                    <h3 className="text-xs font-semibold text-ink-secondary">
                       待使用的链接 ({activeInvites.length})
                     </h3>
                   </div>
@@ -862,10 +875,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-[#16181d] truncate">
+                            <span className="font-semibold text-foreground truncate">
                               {inv.label || (inv.kind === 'recovery' ? '快捷登录链接' : inv.kind === 'trip' ? inv.tripName || '行程邀请' : '新成员邀请')}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-muted text-[10px]">
                               {inv.kind === 'recovery'
                                 ? '找回登录'
                                 : inv.kind === 'trip'
@@ -877,7 +890,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                 : '成员'}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#5f6672]">
+                          <div className="text-[11px] text-muted">
                             到期：{formatDateTime(inv.expiresAt)}
                           </div>
                         </div>
@@ -911,7 +924,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               {/* Members List */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[#16181d]">
+                  <h3 className="text-sm font-semibold text-foreground">
                     已加入成员 ({adminUsers.length})
                   </h3>
                   <Button variant="secondary" size="sm"
@@ -924,7 +937,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </div>
 
                 {loadingAdmin && adminUsers.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#5f6672]">加载中...</div>
+                  <div className="py-6 text-center text-xs text-muted">加载中...</div>
                 ) : (
                   <div className="space-y-2">
                     {adminUsers.map((m) => {
@@ -934,27 +947,27 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           key={m.id}
                           className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
                             m.disabled
-                              ? 'bg-slate-100/70 border-[#eceef2] opacity-70'
-                              : 'bg-white border-[#eceef2]'
+                              ? 'bg-slate-100/70 border-hairline opacity-70'
+                              : 'bg-surface border-hairline'
                           }`}
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-semibold text-[#16181d]">
+                              <span className="text-xs font-semibold text-foreground">
                                 {m.displayName}
                               </span>
-                              <span className="text-[11px] text-[#5f6672]">@{m.username}</span>
+                              <span className="text-[11px] text-muted">@{m.username}</span>
                               {m.role === 'admin' && (
-                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 text-[10px] font-semibold">管理员</Chip>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-amber-500/15 text-warning-soft-foreground text-[10px] font-semibold">管理员</Chip>
                               )}
                               {isSelf && (
                                 <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-semibold">我</Chip>
                               )}
                               {m.disabled && (
-                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 text-[10px] font-semibold">已停用</Chip>
+                                <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-rose-500/15 text-danger-soft-foreground text-[10px] font-semibold">已停用</Chip>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#5f6672] mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                            <div className="text-[11px] text-muted mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5">
                               <span>{m.tripCount} 个行程</span>
                               {m.passkeyCount > 0 && <span>通行密钥 ×{m.passkeyCount}</span>}
                               {m.oauthProviders.map((p) => (
@@ -998,7 +1011,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                                   className={`p-1.5 rounded-lg cursor-pointer ${
                                     m.disabled
                                       ? 'text-emerald-600 hover:bg-emerald-50'
-                                      : 'text-[#9aa1ad] hover:text-rose-600 hover:bg-rose-50'
+                                      : 'text-subtle hover:text-rose-600 hover:bg-rose-50'
                                   }`}
                                 >
                                   {m.disabled ? (
@@ -1030,7 +1043,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         />
 
         {/* Footer */}
-        <div className="px-6 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] flex items-center justify-between shrink-0">
+        <div className="px-6 py-3.5 max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-separator flex items-center justify-between shrink-0">
           <Button variant="secondary" size="sm"
             type="button"
             onPress={async () => {

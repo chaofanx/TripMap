@@ -18,7 +18,7 @@ function PreferenceSelect<T extends string>({ label, value, options, onChange }:
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5f6672]">
+    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
       <span className="w-14 shrink-0">{label}</span>
       <TripSelect aria-label={label} className={`${inputCls} flex-1`} value={value} onValueChange={(next) => onChange(next as T)}>
         {(Object.keys(options) as T[]).map((key) => (
@@ -37,12 +37,12 @@ const TimeRange: React.FC<{
   onChange: (next: PlanPrefs) => void;
 }> = ({ label, a, b, value, onChange }) => (
   <div className="flex items-center gap-1.5">
-    <span className="w-14 shrink-0 text-[11px] font-semibold text-[#5f6672]">
+    <span className="w-14 shrink-0 text-[11px] font-semibold text-muted">
       {label}
     </span>
     <TripTimeField label={`${label}开始时间`} value={value[a]} className={`${inputCls} flex-1`}
       onChange={time => onChange({ ...value, [a]: time })} />
-    <span className="text-[#9aa1ad] text-xs">至</span>
+    <span className="text-subtle text-xs">至</span>
     <TripTimeField label={`${label}结束时间`} value={value[b]} className={`${inputCls} flex-1`}
       onChange={time => onChange({ ...value, [b]: time })} />
   </div>
@@ -71,7 +71,7 @@ export const PlanPrefsForm: React.FC<PlanPrefsFormProps> = ({ value, onChange })
         onChange={(pref) => set('transportPref', pref)}
       />
 
-      <label className="flex items-start gap-1.5 text-[11px] font-semibold text-[#5f6672]">
+      <label className="flex items-start gap-1.5 text-[11px] font-semibold text-muted">
         <span className="w-14 shrink-0 pt-1">其他说明</span>
         <TextArea
           rows={2}

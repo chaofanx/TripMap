@@ -9,7 +9,7 @@ export interface QuestionAnswers {
 }
 
 const chip = (on: boolean) => `px-3 py-1 h-auto min-w-0 rounded-full text-xs border ${
-  on ? 'bg-[#16181d] text-white border-[#16181d] font-semibold' : 'bg-surface-secondary text-[#363b45] border-[#eceef2]'
+  on ? 'bg-foreground text-background border-foreground font-semibold' : 'bg-surface-secondary text-ink-secondary border-hairline'
 }`;
 
 export function QuestionsCard({ args, result, status, addResult }: ToolCallMessagePartProps<AskUserArgs, QuestionAnswers>) {
@@ -21,7 +21,7 @@ export function QuestionsCard({ args, result, status, addResult }: ToolCallMessa
     return (
       <div className="tm-inset rounded-xl p-2.5 text-xs space-y-1">
         {result.answers.map(a => (
-          <p key={a.question}><span className="text-[#5f6672]">{a.question}</span> {a.answer || '（跳过）'}</p>
+          <p key={a.question}><span className="text-muted">{a.question}</span> {a.answer || '（跳过）'}</p>
         ))}
       </div>
     );
@@ -33,8 +33,8 @@ export function QuestionsCard({ args, result, status, addResult }: ToolCallMessa
   }));
 
   return (
-    <div className="rounded-2xl border border-[#eceef2] bg-white p-3 space-y-3 text-xs">
-      <div className="flex items-start gap-1.5 text-[#363b45]">
+    <div className="rounded-2xl border border-hairline bg-surface p-3 space-y-3 text-xs">
+      <div className="flex items-start gap-1.5 text-ink-secondary">
         <MessageCircleQuestion className="w-4 h-4 shrink-0 text-accent" />
         这些信息会影响安排，不想回答的可以留空。
       </div>
@@ -42,7 +42,7 @@ export function QuestionsCard({ args, result, status, addResult }: ToolCallMessa
         const chosen = picked[q.id] ?? [];
         return (
           <div key={q.id} className="space-y-1.5">
-            <div className="text-[13px] font-semibold text-[#16181d]"><span className="text-accent mr-1">Q{idx + 1}</span>{q.question}</div>
+            <div className="text-[13px] font-semibold text-foreground"><span className="text-accent mr-1">Q{idx + 1}</span>{q.question}</div>
             {!!q.options?.length && (
               <div className="flex flex-wrap gap-1.5">
                 {q.options.map(o => {

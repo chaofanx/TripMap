@@ -21,6 +21,7 @@ import {
 import { ImagePreview } from '@/components/ImagePreview';
 import { TripMapCanvas } from '@/components/TripMapCanvas';
 import { CityCover } from '@/components/ui/CityCover';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import {
   assessDayWorkload,
   CATEGORY_META,
@@ -41,23 +42,19 @@ import {
 } from '@/types/trip';
 import { alternativeNames } from '@/utils/alternatives';
 import {
+  buildAmapNavUrl,
   formatDistance,
   formatDuration,
   formatTripCitiesLabel,
   getTripCities,
 } from '@/utils/geo';
+import { summarizeDay } from '@/utils/dayFormat';
 
 interface PublicSharePageProps {
   token: string;
   currentUser: AuthUser | null;
   onBackHome: () => void;
   onClonedTrip: (tripId: string) => Promise<void>;
-}
-
-function buildAmapNavUrl(place: PlaceItem): string {
-  return `https://uri.amap.com/marker?position=${place.lng},${
-    place.lat
-  }&name=${encodeURIComponent(place.name)}&coordinate=gaode&callnative=1`;
 }
 
 export function PublicSharePage({
@@ -146,7 +143,7 @@ export function PublicSharePage({
 
   if (loading) {
     return (
-      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-[#5f6672] gap-2">
+      <div className="h-dvh w-screen flex items-center justify-center tripmap-ambient-bg text-muted gap-2">
         <Spinner aria-label="加载中" className="w-5 h-5 text-accent" />
         <span className="text-sm font-semibold">正在加载分享行程...</span>
       </div>
@@ -161,10 +158,10 @@ export function PublicSharePage({
             <AlertCircle className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-semibold text-[#16181d]">
+            <h1 className="text-lg font-semibold text-foreground">
               {notFound ? '分享链接不存在或已关闭' : '加载分享行程失败'}
             </h1>
-            <p className="text-xs text-[#5f6672]">
+            <p className="text-xs text-muted">
               {error || '作者可能已重置链接或关闭公开分享。'}
             </p>
           </div>
@@ -183,16 +180,11 @@ export function PublicSharePage({
 
   const renderDayCard = (day: TripDay) => {
     const stayHotel = day.stayHotelId ? placeById[day.stayHotelId] : null;
-    const totalVisitMins = day.stops.reduce(
-      (sum, stop) => sum + getStopMinutes(stop, placeById[stop.placeId]),
-      0
+    const { visitMins: totalVisitMins, transitMins: totalTransitMins } = summarizeDay(
+      day,
+      placeById,
+      Math.max(1, trip.travelersCount || 1)
     );
-    const totalTransitMins = day.stops.reduce((sum, stop, idx) => {
-      if (idx === 0) return sum;
-      const prev = day.stops[idx - 1];
-      const seg = day.segments[`${prev.id}__${stop.id}`];
-      return sum + (seg?.durationMinutes || 0);
-    }, 0);
     const workload = assessDayWorkload(totalVisitMins, totalTransitMins, day.stops.length);
     const altText = alternativeNames(day, placeById);
 
@@ -216,7 +208,7 @@ export function PublicSharePage({
                 Day {day.dayNumber}
               </span>
               {shareMeta?.showDate && day.date && (
-                <span className="text-[11px] font-semibold text-[#5f6672]">
+                <span className="text-[11px] font-semibold text-muted">
                   {day.date}
                 </span>
               )}
@@ -227,18 +219,18 @@ export function PublicSharePage({
               </span>
             </div>
             {day.title && (
-              <h3 className="text-sm font-semibold text-[#16181d] mt-1 leading-snug">
+              <h3 className="text-sm font-semibold text-foreground mt-1 leading-snug">
                 {day.title}
               </h3>
             )}
           </div>
-          <span className="text-[11px] text-[#5f6672] shrink-0">
+          <span className="text-[11px] text-muted shrink-0">
             {day.stops.length} 站
           </span>
         </div>
 
         {(stayHotel || day.luggageNote) && (
-          <div className="rounded-xl bg-surface-secondary px-3 py-2 text-[11.5px] text-[#363b45] space-y-1">
+          <div className="rounded-xl bg-surface-secondary px-3 py-2 text-[11.5px] text-ink-secondary space-y-1">
             {stayHotel && (
               <div className="flex items-center justify-between gap-2">
                 <Button variant="ghost"
@@ -260,8 +252,8 @@ export function PublicSharePage({
               </div>
             )}
             {day.luggageNote && (
-              <div className="flex items-start gap-1.5 text-[#5f6672]">
-                <Luggage className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#9aa1ad]" />
+              <div className="flex items-start gap-1.5 text-muted">
+                <Luggage className="w-3.5 h-3.5 shrink-0 mt-0.5 text-subtle" />
                 <span>{day.luggageNote}</span>
               </div>
             )}
@@ -269,7 +261,7 @@ export function PublicSharePage({
         )}
 
         {day.stops.length === 0 ? (
-          <p className="text-xs text-[#5f6672] py-2">当天暂无安排站点</p>
+          <p className="text-xs text-muted py-2">当天暂无安排站点</p>
         ) : (
           <div className="space-y-2">
             {day.stops.map((stop, idx) => {
@@ -286,7 +278,7 @@ export function PublicSharePage({
                   <div
                     className={`rounded-xl p-3 transition ${
                       isSelected
-                        ? 'bg-white ring-[1.5px] ring-accent'
+                        ? 'bg-surface ring-[1.5px] ring-accent'
                         : 'bg-surface-secondary hover:bg-surface-tertiary'
                     }`}
                   >
@@ -307,11 +299,11 @@ export function PublicSharePage({
                             {stop.timeSlot && (
                               <Chip size="sm" className="h-auto leading-normal text-[11px] font-semibold text-accent-soft-foreground bg-accent/10 px-1.5 py-0.5 rounded-md">{stop.timeSlot}</Chip>
                             )}
-                            <span className="text-sm font-semibold text-[#16181d] break-words">
+                            <span className="text-sm font-semibold text-foreground break-words">
                               {place.name}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[#5f6672]">
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-muted">
                             <span className="inline-flex items-center gap-1">
                               <CategoryIcon category={place.category} className="w-3 h-3" />
                               {cat.label}
@@ -331,7 +323,7 @@ export function PublicSharePage({
                         href={buildAmapNavUrl(place)}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white shadow-xs text-[11px] font-semibold text-accent-soft-foreground shrink-0 transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface shadow-xs text-[11px] font-semibold text-accent-soft-foreground shrink-0 transition"
                       >
                         <Navigation className="w-3 h-3" />
                         导航
@@ -339,25 +331,25 @@ export function PublicSharePage({
                     </div>
 
                     {place.openingHours && (
-                      <p className="text-[11px] text-[#5f6672] mt-1.5">
+                      <p className="text-[11px] text-muted mt-1.5">
                         营业：{place.openingHours}
                       </p>
                     )}
 
                     {(place.bookingRequired || place.bookingNote) && (
-                      <p className="mt-1.5 rounded-xl bg-amber-500/8 px-2.5 py-1.5 text-[11px] text-amber-800">
+                      <p className="mt-1.5 rounded-xl bg-warning-soft px-2.5 py-1.5 text-[11px] text-warning-soft-foreground">
                         预约提醒：{place.bookingNote || '需提前预约'}
                       </p>
                     )}
 
                     {stop.stopMemo && (
-                      <p className="mt-1.5 text-[11.5px] text-[#363b45] bg-(--card-bg) rounded-xl px-2.5 py-1.5">
+                      <p className="mt-1.5 text-[11.5px] text-ink-secondary bg-(--card-bg) rounded-xl px-2.5 py-1.5">
                         {stop.stopMemo}
                       </p>
                     )}
 
                     {place.notes && (
-                      <p className="mt-1.5 text-[11.5px] text-[#5f6672] leading-relaxed whitespace-pre-wrap">
+                      <p className="mt-1.5 text-[11.5px] text-muted leading-relaxed whitespace-pre-wrap">
                         {place.notes}
                       </p>
                     )}
@@ -395,15 +387,15 @@ export function PublicSharePage({
                   </div>
 
                   {seg && (
-                    <div className="flex items-center gap-1.5 pl-6 text-[11px] text-[#5f6672]">
-                      <TransportIcon mode={seg.mode} className="w-3 h-3 text-[#9aa1ad]" />
+                    <div className="flex items-center gap-1.5 pl-6 text-[11px] text-muted">
+                      <TransportIcon mode={seg.mode} className="w-3 h-3 text-subtle" />
                       <span>
                         {TRANSPORT_META[seg.mode].short} · {formatDistance(seg.distanceMeters)} · 约{' '}
                         {formatDuration(seg.durationMinutes)}
                         {seg.cost > 0 ? ` · ¥${seg.cost}` : ''}
                       </span>
                       {seg.transportNote && (
-                        <span className="truncate text-[#9aa1ad]">
+                        <span className="truncate text-subtle">
                           （{seg.transportNote}）
                         </span>
                       )}
@@ -416,14 +408,14 @@ export function PublicSharePage({
         )}
 
         {altText && (
-          <p className="text-[11px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-1.5">
+          <p className="text-[11px] text-muted bg-surface-secondary rounded-xl px-3 py-1.5">
             当天备选：{altText}
           </p>
         )}
 
         {day.dayNote && (
-          <div className="flex items-start gap-1.5 text-[11.5px] text-[#5f6672] bg-surface-secondary rounded-xl px-3 py-2">
-            <StickyNote className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#9aa1ad]" />
+          <div className="flex items-start gap-1.5 text-[11.5px] text-muted bg-surface-secondary rounded-xl px-3 py-2">
+            <StickyNote className="w-3.5 h-3.5 shrink-0 mt-0.5 text-subtle" />
             <span className="whitespace-pre-wrap">{day.dayNote}</span>
           </div>
         )}
@@ -440,15 +432,16 @@ export function PublicSharePage({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <img src="/tripmap.svg" alt="TripMap" className="w-5 h-5 rounded-md shrink-0" />
-                <h1 className="text-sm font-semibold text-[#16181d] truncate">
+                <h1 className="text-sm font-semibold text-foreground truncate">
                   {trip.name}
                 </h1>
               </div>
-              <p className="text-[11px] text-[#5f6672] truncate mt-0.5">
+              <p className="text-[11px] text-muted truncate mt-0.5">
                 {citiesLabel} · {trip.days.length} 天 · 只读脱敏攻略
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              <ThemeToggle />
               {currentUser && (
                 <Button
                   variant="primary"
@@ -479,7 +472,7 @@ export function PublicSharePage({
           className="min-w-0 px-3 gap-3 pb-8"
           headerClassName="space-y-3"
           headerExtra={(
-            <div className="h-[36vh] min-h-[240px] rounded-3xl overflow-hidden border border-[#eceef2] shadow-surface tripmap-readonly-map">
+            <div className="h-[36vh] min-h-[240px] rounded-3xl overflow-hidden border border-hairline shadow-surface tripmap-readonly-map">
               <TripMapCanvas
                 trip={trip}
                 focusedDayId={focusedDayId}
@@ -526,15 +519,15 @@ export function PublicSharePage({
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold text-[#16181d] truncate">
+              <h1 className="text-sm font-semibold text-foreground truncate">
                 {trip.name}
               </h1>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1a6dff]/10 text-[#1252cc] text-[10.5px] font-semibold shrink-0">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-soft text-accent-soft-foreground text-[10.5px] font-semibold shrink-0">
                 <ShieldCheck className="w-3 h-3" />
                 只读脱敏分享
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-[#5f6672] mt-0.5">
+            <div className="flex items-center gap-2 text-[11px] text-muted mt-0.5">
               <span className="inline-flex items-center gap-1">
                 <MapPin className="w-3 h-3" />
                 {citiesLabel}
@@ -548,6 +541,7 @@ export function PublicSharePage({
         </Surface>
 
         <Surface className="pointer-events-auto tripmap-map-float rounded-2xl px-2.5 py-2 flex items-center gap-2 shrink-0">
+          <ThemeToggle />
           {currentUser ? (
             <>
               <Button
@@ -577,7 +571,7 @@ export function PublicSharePage({
               </Button>
             </>
           ) : (
-            <span className="px-2 text-xs text-[#5f6672] font-medium">
+            <span className="px-2 text-xs text-muted font-medium">
               隐私账单与预订凭证已自动隐藏
             </span>
           )}

@@ -231,30 +231,30 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
     <Modal
       title="新建旅行行程"
       onDismiss={() => { if (!creating) onClose(); }}
-      className="rounded-3xl w-full max-w-2xl overflow-hidden max-h-[95dvh] flex flex-col"
+      className="w-full max-w-2xl max-h-[95dvh]"
     >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-900/[0.08]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-separator">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-[#363b45]">
+            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-ink-secondary">
               <Compass className="w-4 h-4" />
             </span>
-            <h2 className="text-base font-semibold text-[#16181d]">新建旅行行程</h2>
+            <h2 className="text-base font-semibold text-foreground">新建旅行行程</h2>
           </div>
           <Button variant="ghost" isIconOnly size="sm"
             type="button"
             aria-label="关闭"
             onPress={onClose}
-            className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
+            className="p-1.5 text-muted hover:text-foreground hover:bg-surface-secondary min-w-0"
           >
             <X className="w-4 h-4" />
           </Button>
         </div>
 
-        <div className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Departure City Picker */}
           <div className="space-y-2 bg-surface-secondary rounded-xl p-3.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
+              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <PlaneTakeoff className="w-3.5 h-3.5 text-sky-600" />
                 行程出发城市（用于识别往返机票/火车票与站点）
               </label>
@@ -274,7 +274,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           {/* 1-5 Destination Cities Picker */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
+              <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-accent" />
                 选择目的地城市（支持选 1～5 个，适合单城深度游或多城联游）
               </label>
@@ -282,7 +282,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
                 className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                   cities.length >= 5
                     ? 'bg-accent-soft text-accent-soft-foreground'
-                    : 'bg-surface-tertiary text-[#5f6672]'
+                    : 'bg-surface-tertiary text-muted'
                 }`}
               >
                 已选 {cities.length} / 5 个
@@ -290,7 +290,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             </div>
 
             {/* Selected Cities Chips + Custom Add Input */}
-            <div className="p-2.5 rounded-xl border border-[#dde1e8] bg-surface-secondary focus-within:bg-white focus-within:ring-2 focus-within:ring-accent transition space-y-2">
+            <div className="p-2.5 rounded-xl border border-separator bg-surface-secondary focus-within:bg-field-focus focus-within:ring-2 focus-within:ring-accent transition space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {cities.map((c, idx) => (
                   <span
@@ -348,14 +348,14 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             </div>
 
             {limitHint && (
-              <div className="text-xs text-amber-700 bg-amber-500/8 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+              <div className="text-xs text-amber-700 bg-warning-soft px-3 py-1.5 rounded-lg flex items-center gap-1.5">
                 <Lightbulb className="w-3.5 h-3.5 shrink-0" /> {limitHint}
               </div>
             )}
 
             {/* Quick Multi-City Route Combos */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] text-[#9aa1ad] font-medium">
+              <span className="text-[11px] text-subtle font-medium">
                 热门联游路线：
               </span>
               {POPULAR_MULTI_COMBOS.map((combo) => (
@@ -372,7 +372,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
 
             {/* Multi-toggle Hot Cities */}
             <div>
-              <div className="text-[11px] text-[#9aa1ad] mb-1.5">
+              <div className="text-[11px] text-subtle mb-1.5">
                 点击点亮/取消热门城市（可多选 1～5 个）：
               </div>
               <ToggleButtonGroup isDetached selectionMode="multiple" aria-label="热门目的地城市"
@@ -391,7 +391,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#363b45] mb-1">
+            <label className="block text-xs font-semibold text-ink-secondary mb-1">
               行程方案名称
             </label>
             <Input
@@ -407,19 +407,19 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#363b45] mb-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-[#9aa1ad]" /> 出发日期
+              <label className="block text-xs font-semibold text-ink-secondary mb-1 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-subtle" /> 出发日期
               </label>
               <TripDateField label="出发日期" value={startDate} onChange={setStartDate} className="w-full" />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#363b45] mb-1">
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
                 计划天数
               </label>
               <NumberField aria-label="计划天数" minValue={1} maxValue={12} step={1} value={daysCount}
                 onChange={n => handleDaysChange(Number.isFinite(n) ? n : 1)} className="w-full">
-                <NumberField.Group className="h-9 rounded-xl border-[#dde1e8]">
+                <NumberField.Group className="h-9 rounded-xl border-separator">
                   <NumberField.DecrementButton className="bg-surface-secondary hover:bg-surface-tertiary" />
                   <div className="flex min-w-0 items-center justify-center gap-1">
                     <NumberField.Input className="w-6 min-w-0 px-0 text-right text-sm font-semibold" />
@@ -431,7 +431,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#363b45] mb-1">
+              <label className="block text-xs font-semibold text-ink-secondary mb-1">
                 同行人数
               </label>
               <NumberField aria-label="同行人数" minValue={1} maxValue={20} value={travelers}
@@ -442,15 +442,15 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08]">
-          <span className="text-xs text-[#5f6672] flex items-center gap-1">
+        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
+          <span className="text-xs text-muted flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-accent" /> 支持跨城搜点、分段高铁/打车与按城切换视野
           </span>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onClose}
-              className="px-4 py-2 text-sm text-[#363b45] hover:bg-surface-secondary min-w-0"
+              className="px-4 py-2 text-sm text-ink-secondary hover:bg-surface-secondary min-w-0"
             >
               取消
             </Button>

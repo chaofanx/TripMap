@@ -193,9 +193,12 @@ export async function uploadGuideImage(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = reject;
+    reader.onerror = () => reject(new Error('无法读取图片，请重新选择'));
     reader.readAsDataURL(file);
   });
+  if (dataUrl.length > 6 * 1024 * 1024) {
+    throw new Error('图片过大，请压缩后重试');
+  }
 
   return uploadImageDataUrl(dataUrl);
 }

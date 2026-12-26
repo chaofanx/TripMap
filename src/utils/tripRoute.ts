@@ -5,7 +5,6 @@ export const MOBILE_MORE_SECTIONS = [
   'transports',
   'bookings',
   'lists',
-  'hotels',
 ] as const;
 
 export type MobileMoreSection = (typeof MOBILE_MORE_SECTIONS)[number];
@@ -73,6 +72,7 @@ export function parseTripRoute(pathname: string): ParsedTripRoute | null {
 }
 
 export function toDesktopTab(section: TripRouteSection): TripWorkspaceTab {
+  if (section === 'hotels') return 'bookings';
   return DESKTOP_WORKSPACE_TABS.has(section as TripWorkspaceTab)
     ? (section as TripWorkspaceTab)
     : 'plan';
@@ -86,6 +86,7 @@ export function toMobileView(section: TripRouteSection): {
   if (section === 'map') return { tab: 'map', moreSection: null };
   if (section === 'pool') return { tab: 'pool', moreSection: null };
   if (section === 'costs') return { tab: 'costs', moreSection: null };
+  if (section === 'hotels') return { tab: 'more', moreSection: 'bookings' };
   if (MOBILE_MORE_SET.has(section)) {
     return { tab: 'more', moreSection: section as MobileMoreSection };
   }

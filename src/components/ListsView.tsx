@@ -20,7 +20,7 @@ export interface ListsViewProps {
 
 const input = 'min-w-0 text-sm';
 const remove =
-  'shrink-0 rounded-full p-1.5 text-[#5f6672] hover:bg-danger-soft hover:text-danger';
+  'shrink-0 rounded-full p-1.5 text-muted hover:bg-danger-soft hover:text-danger';
 
 function newItem(text: string, quantity?: string, assigneeId?: string): TripChecklistItem {
   return {
@@ -51,7 +51,7 @@ function EditableText({
         aria-label={`${label} ${value}`}
         className={
           'min-w-0 h-auto flex-1 justify-start rounded-lg px-1 py-1.5 whitespace-normal text-left wrap-anywhere hover:bg-surface-secondary ' +
-          (done ? 'text-[#5f6672] line-through' : '')
+          (done ? 'text-muted line-through' : '')
         }
         onPress={() => setEditing(true)}
       >
@@ -131,7 +131,7 @@ function GroupCard({
           className={
             'rounded-full px-2 py-1 text-xs tabular-nums ' +
             (done && done === scopedItems.length
-              ? 'bg-emerald-500/10 text-emerald-700'
+              ? 'bg-success-soft text-success-soft-foreground'
               : 'bg-accent/10 text-accent-soft-foreground')
           }
         >
@@ -151,7 +151,7 @@ function GroupCard({
           <span className="mr-auto">删除分组及全部条目？</span>
           <Button variant="ghost" size="sm"
             type="button"
-            className="p-1 text-[#5f6672] min-w-0"
+            className="p-1 text-muted min-w-0"
             onPress={() => setConfirm(false)}
           >
             取消
@@ -165,7 +165,7 @@ function GroupCard({
           </Button>
         </div>
       )}
-      <ul className="divide-y divide-slate-900/5">
+      <ul className="divide-y divide-separator">
         {visible.map((item) => {
           const assignee = travelers.find((t) => t.id === item.assigneeId);
           return (
@@ -188,7 +188,7 @@ function GroupCard({
               {item.quantity && (
                 <span
                   title={item.quantity}
-                  className="max-w-14 truncate rounded-md bg-surface-secondary px-1 text-xs text-[#5f6672]"
+                  className="max-w-14 truncate rounded-md bg-surface-secondary px-1 text-xs text-muted"
                 >
                   ×{item.quantity}
                 </span>
@@ -224,7 +224,7 @@ function GroupCard({
         })}
       </ul>
       {!visible.length && (
-        <p className="py-2 text-center text-xs text-[#5f6672]">
+        <p className="py-2 text-center text-xs text-muted">
           {onlyMine
             ? done
               ? '本组指派给我的条目已全部完成'
@@ -235,7 +235,7 @@ function GroupCard({
         </p>
       )}
       {full ? (
-        <p className="text-xs text-[#5f6672]">本组已达 500 项上限</p>
+        <p className="text-xs text-muted">本组已达 500 项上限</p>
       ) : (
         <form
           className="flex items-center gap-2"
@@ -307,7 +307,7 @@ function Checklist({ trip, currentUserId, onSaveChecklists, onToggleChecklistIte
   const full = groups.length >= 100;
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto text-sm text-[#16181d]">
+    <div className="h-full min-h-0 overflow-y-auto text-sm text-foreground">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="mr-auto flex items-center gap-2 text-xl font-bold">
@@ -333,8 +333,8 @@ function Checklist({ trip, currentUserId, onSaveChecklists, onToggleChecklistIte
         </div>
         <Surface className="shadow-surface space-y-3 rounded-3xl p-5">
           <div className="flex flex-wrap items-center gap-3">
-            <strong className="text-xl text-[#16181d] tabular-nums">{percent}%</strong>
-            <span className="text-xs text-[#5f6672]">
+            <strong className="text-xl text-foreground tabular-nums">{percent}%</strong>
+            <span className="text-xs text-muted">
               {effectiveOnlyMine ? '指派给我：' : ''}已完成 {done} / {items.length} 项
             </span>
             <div className="ml-auto flex flex-wrap items-center gap-3">
@@ -414,11 +414,11 @@ function Checklist({ trip, currentUserId, onSaveChecklists, onToggleChecklistIte
             </form>
           </Surface>
         )}
-        {full && <p className="text-xs text-[#5f6672]">已达 100 个分组上限</p>}
+        {full && <p className="text-xs text-muted">已达 100 个分组上限</p>}
         {!groups.length && !creating && (
-          <div className="rounded-3xl border border-dashed border-slate-400/50 px-4 py-10 text-center">
+          <div className="rounded-3xl border border-dashed border-border px-4 py-10 text-center">
             <h2 className="font-semibold">从第一份旅行清单开始</h2>
-            <p className="mt-2 text-sm text-[#5f6672]">
+            <p className="mt-2 text-sm text-muted">
               让 AI 助手根据行程生成推荐清单，预览后添加，或新建自己的分组。
             </p>
           </div>

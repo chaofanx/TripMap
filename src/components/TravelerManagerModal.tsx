@@ -2,6 +2,7 @@ import { Button, Chip, Input, Spinner } from '@heroui/react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { Modal } from '@/components/ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -213,11 +214,11 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
   }
 
   const copyText = async (text: string, key: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
       setCopiedKey(key);
       setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 2000);
-    } catch {
+    } else {
       setErrorMsg('复制失败，请手动复制链接');
     }
   };
@@ -464,17 +465,17 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       title="同行人与协作"
       onDismiss={onClose}
       closeOnBackdrop
-      className="w-full max-w-2xl rounded-3xl overflow-hidden flex flex-col max-h-[90dvh]"
+      className="w-full max-w-2xl"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-900/[0.08] shrink-0">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-separator shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-xl bg-accent/12 text-accent flex items-center justify-center shrink-0">
             <Users className="w-4 h-4" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-semibold text-[#16181d] leading-tight">
+              <h2 className="text-base font-semibold text-foreground leading-tight">
                 同行人与协作
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent/12 text-accent-soft-foreground">
@@ -485,7 +486,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                   : '协作成员'}
               </span>
             </div>
-            <p className="text-[11px] text-[#5f6672]">
+            <p className="text-[11px] text-muted">
               管理同行人昵称、绑定熟人账号或生成邀请链接，同步用于协作规划与智能分账
             </p>
           </div>
@@ -494,7 +495,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           type="button"
           onPress={onClose}
           aria-label="关闭同行人与协作"
-          className="p-1.5 text-[#5f6672] hover:text-[#16181d] hover:bg-surface-secondary min-w-0"
+          className="p-1.5 text-muted hover:text-foreground hover:bg-surface-secondary min-w-0"
         >
           <X className="w-4 h-4" />
         </Button>
@@ -505,14 +506,14 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
         {noticeMsg && (
           <div className="rounded-2xl bg-emerald-500/8 px-3.5 py-2 text-xs font-medium text-emerald-900 flex items-center justify-between gap-2">
             <span>{noticeMsg}</span>
-            <Button variant="ghost" isIconOnly size="sm" type="button" onPress={() => setNoticeMsg('')} className="min-w-0 p-0.5 text-emerald-700">
+            <Button variant="ghost" isIconOnly size="sm" type="button" onPress={() => setNoticeMsg('')} className="min-w-0 p-0.5 text-success-soft-foreground">
               <X className="w-3.5 h-3.5" />
             </Button>
           </div>
         )}
 
         {errorMsg && (
-          <p role="alert" className="rounded-2xl bg-rose-500/8 px-3.5 py-2 text-xs font-medium text-rose-700">
+          <p role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2 text-xs font-medium text-danger-soft-foreground">
             {errorMsg}
           </p>
         )}
@@ -522,11 +523,11 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           <section className="rounded-2xl bg-surface-secondary p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-xs font-semibold text-[#16181d] flex items-center gap-1.5">
+                <h3 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5 text-accent" />
                   邀请熟人加入本行程
                 </h3>
-                <p className="text-[11px] text-[#5f6672] mt-0.5">
+                <p className="text-[11px] text-muted mt-0.5">
                   {canInviteNewUsers
                     ? '多人可用链接：发到群里，新老熟人点开同意后均会自动加入为本行程同行人。'
                     : '多人可用链接：仅限站内已注册熟人登录后一键加入为本行程同行人。'}
@@ -558,15 +559,15 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold text-[#16181d]">
+                        <span className="font-semibold text-foreground">
                           行程通用邀请
                         </span>
                         <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-accent/12 text-accent-soft-foreground text-[10px] font-medium">多人可用 · 已加入 {inv.useCount} 次</Chip>
                         {!inv.allowSignup && (
-                          <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-surface-tertiary text-[#5f6672] text-[10px]">仅限已有账号</Chip>
+                          <Chip size="sm" className="h-auto leading-normal px-1.5 py-0.5 rounded bg-surface-tertiary text-muted text-[10px]">仅限已有账号</Chip>
                         )}
                       </div>
-                      <div className="text-[10px] text-[#5f6672]">
+                      <div className="text-[10px] text-muted">
                         到期：{formatExpiry(inv.expiresAt)}
                       </div>
                     </div>
@@ -610,8 +611,8 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
         {/* Section 2: Travelers List */}
         {draft.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300/80 bg-surface-secondary p-6 text-center space-y-3">
-            <p className="text-xs text-[#5f6672]">
+          <div className="rounded-2xl border border-dashed border-border/80 bg-surface-secondary p-6 text-center space-y-3">
+            <p className="text-xs text-muted">
               当前行程尚未配置具名同行人（默认按 {trip.travelersCount} 人计算人均）。
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -702,7 +703,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                           ? `${member.name}已绑定账号，请先解绑再移除`
                           : `移除${member.name || '同行人'}`
                       }
-                      className="p-1.5 text-[#9aa1ad] hover:text-rose-600 hover:bg-rose-500/10 shrink-0 min-w-0 disabled:opacity-35"
+                      className="p-1.5 text-subtle hover:text-rose-600 hover:bg-danger-soft shrink-0 min-w-0 disabled:opacity-35"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -737,10 +738,10 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
 
                   {/* Account Binding & Invite Controls */}
                   <div className="pl-10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[#5f6672]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-muted">
                       {member.userId ? (
                         <>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-800 font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground font-semibold">
                             {isOwnerTraveler && <Crown className="w-3 h-3 text-amber-600" />}
                             {boundRole === 'admin' && <Shield className="w-3 h-3 text-accent" />}
                             @{boundAccount?.username || '已绑定账号'}
@@ -754,14 +755,14 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                           )}
                         </>
                       ) : pendingInvite ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-800 font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground font-medium">
                           待认领 · 有效期至 {formatExpiry(pendingInvite.expiresAt)}
                         </span>
                       ) : (
-                        <span className="text-[#9aa1ad]">未绑定账号（虚拟同行人）</span>
+                        <span className="text-subtle">未绑定账号（虚拟同行人）</span>
                       )}
                       {linkedCount > 0 && (
-                        <span className="text-[10px] text-[#9aa1ad]">
+                        <span className="text-[10px] text-subtle">
                           · 已参与 {linkedCount} 笔账单
                         </span>
                       )}
@@ -924,7 +925,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           className="rounded-2xl bg-surface-secondary p-3.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#16181d]">
+            <span className="text-xs font-semibold text-foreground">
               添加新同行人
             </span>
             {currentUser && !draft.some((t) => t.userId === currentUser.id) && (
@@ -981,8 +982,8 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
           </div>
 
           {isTripAdmin && availableSiteMembers.length > 0 && (
-            <div className="pt-2 border-t border-slate-900/[0.06] flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#5f6672]">直接拉站内熟人：</span>
+            <div className="pt-2 border-t border-separator flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted">直接拉站内熟人：</span>
               {availableSiteMembers.map((u) => (
                 <Button
                   key={u.id}
@@ -995,7 +996,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
                 >
                   <Plus className="w-3 h-3" />
                   {u.displayName}
-                  <span className="text-[#9aa1ad]">@{u.username}</span>
+                  <span className="text-subtle">@{u.username}</span>
                 </Button>
               ))}
             </div>
@@ -1004,9 +1005,9 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="px-5 py-3.5 max-sm:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-slate-900/[0.08] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className="px-5 py-3.5 max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-separator flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-[#5f6672]">
+          <span className="text-[11px] text-muted">
             共 {draft.length} 位具名成员
             {draft.length === 0 ? `（保留默认 ${trip.travelersCount} 人）` : ''}
           </span>

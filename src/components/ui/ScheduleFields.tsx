@@ -82,13 +82,13 @@ export function TripDateField({ label, value, onChange, min, className }: TripDa
         </DateField.Group>
         <DatePicker.Popover className="z-[2600] rounded-2xl">
           <ScheduleCalendar label={label} />
-          <div className="mt-2 flex items-center justify-between border-t border-slate-900/6 pt-2">
+          <div className="mt-2 flex items-center justify-between border-t border-separator pt-2">
             <Button
               variant="ghost"
               size="sm"
               type="button"
               isDisabled={!value}
-              className="h-7 px-2 text-xs text-[#5f6672]"
+              className="h-7 px-2 text-xs text-muted"
               onPress={() => {
                 onChange('');
                 setOpen(false);
@@ -151,9 +151,9 @@ export function TripDateTimeField({
         </DateField.Group>
         <DatePicker.Popover className="z-[2600] rounded-2xl">
           <ScheduleCalendar label={label} />
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-900/6 pt-2">
-            <span className="inline-flex items-center gap-1 text-xs text-[#5f6672]">
-              <Clock className="size-3.5 text-[#9aa1ad]" />
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-separator pt-2">
+            <span className="inline-flex items-center gap-1 text-xs text-muted">
+              <Clock className="size-3.5 text-subtle" />
               时间
             </span>
             <TimeField
@@ -175,13 +175,13 @@ export function TripDateTimeField({
               </TimeField.Group>
             </TimeField>
           </div>
-          <div className="mt-2 flex items-center justify-between border-t border-slate-900/6 pt-2">
+          <div className="mt-2 flex items-center justify-between border-t border-separator pt-2">
             <Button
               variant="ghost"
               size="sm"
               type="button"
               isDisabled={!value}
-              className="h-7 px-2 text-xs text-[#5f6672]"
+              className="h-7 px-2 text-xs text-muted"
               onPress={() => {
                 onChange('');
                 setOpen(false);

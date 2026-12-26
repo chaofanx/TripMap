@@ -65,7 +65,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
   }
 
   return (
-    <Modal title="路线预览" onDismiss={onClose} className="max-w-[960px] max-h-[90dvh] overflow-auto p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-sm">
+    <Modal title="路线预览" onDismiss={onClose} className="w-full max-w-[960px] p-5 max-md:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] overflow-auto text-sm">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto font-semibold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
         <TripSelect aria-label="选择日期" value={dayId}
@@ -80,7 +80,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
           isDisabled={loading} onPress={compare}>{loading ? '正在复核…' : place ? '比较位置' : '一键优化'}</Button>}
         <Button variant="ghost" size="sm" type="button" className="px-2 py-2 min-w-0" onPress={onClose}>取消</Button>
       </div>
-      {!place && <p className="mb-3 text-xs text-[#5f6672]">固定首尾酒店、机场车站、手填时段、已锁定站点和受保护路段。仅调整站序。
+      {!place && <p className="mb-3 text-xs text-muted">固定首尾酒店、机场车站、手填时段、已锁定站点和受保护路段。仅调整站序。
         {selected && source.stops.some(s => s.aiPlanned && s.timeSlot?.trim()) && '请复核调整后的 AI 时段。'}
       </p>}
       {message && <p role="status">{message}</p>}
@@ -102,7 +102,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
                 </ToggleButton>
               ))}
             </ChoiceGroup>
-            <p className="whitespace-pre-line text-xs text-amber-800 empty:hidden">
+            <p className="whitespace-pre-line text-xs text-warning-soft-foreground empty:hidden">
               {scheduleWarnings(selected.day, places).join('\n')}
             </p>
             <Button variant="ghost" size="sm" type="button" onPress={() => onApply(selected.day)}

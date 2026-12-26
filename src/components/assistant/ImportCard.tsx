@@ -19,19 +19,19 @@ export function ImportCard({ result, isError, status }: ToolCallMessagePartProps
   const { openImport } = useAssistantBridge();
   const images = useThreadImages();
   if (status.type === 'running') {
-    return <div className="text-xs text-[#5f6672] inline-flex items-center gap-1.5"><Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 正在整理识别结果…</div>;
+    return <div className="text-xs text-muted inline-flex items-center gap-1.5"><Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 正在整理识别结果…</div>;
   }
-  if (isError || !result) return <p className="text-xs text-red-700">识别失败：{isError ? String(result) : '已中断'}</p>;
+  if (isError || !result) return <p className="text-xs text-danger-soft-foreground">识别失败：{isError ? String(result) : '已中断'}</p>;
   const parts = [
     result.places.length && `${result.places.length} 个地点`,
     result.transports.length && `${result.transports.length} 段交通`,
     result.bookings.length && `${result.bookings.length} 条预订`,
   ].filter(Boolean);
   return (
-    <div className="rounded-2xl border border-[#eceef2] bg-white p-3 space-y-2 text-xs">
-      <p className="text-[#16181d] font-semibold">识别到 {parts.join('、')}</p>
+    <div className="rounded-2xl border border-hairline bg-surface p-3 space-y-2 text-xs">
+      <p className="text-foreground font-semibold">识别到 {parts.join('、')}</p>
       {result.places.length > 0 && (
-        <p className="text-[#5f6672] wrap-anywhere">{result.places.slice(0, 8).map(p => p.name).join('、')}{result.places.length > 8 ? ' 等' : ''}</p>
+        <p className="text-muted wrap-anywhere">{result.places.slice(0, 8).map(p => p.name).join('、')}{result.places.length > 8 ? ' 等' : ''}</p>
       )}
       <div className="flex justify-end">
         <Button variant="primary" size="sm" className="text-xs gap-1" onPress={() => openImport(result, images)}>

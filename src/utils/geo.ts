@@ -1,4 +1,4 @@
-import type { PlaceCategory, TransportMode } from '../types/trip';
+import type { PlaceCategory, PlaceItem, TransportMode } from '../types/trip';
 
 const PI = Math.PI;
 const AXIS = 6378245.0;
@@ -296,4 +296,13 @@ export function getTripCities(trip: { city: string; cities?: string[] }): string
 
 export function formatTripCitiesLabel(cities: string[]): string {
   return cities.filter(Boolean).join(' · ');
+}
+
+/** Builds a unified AMap marker/navigation link that prefers native app launch on mobile. */
+export function buildAmapNavUrl(
+  place: Pick<PlaceItem, 'lng' | 'lat' | 'name'>
+): string {
+  return `https://uri.amap.com/marker?position=${place.lng},${
+    place.lat
+  }&name=${encodeURIComponent(place.name)}&coordinate=gaode&callnative=1`;
 }
