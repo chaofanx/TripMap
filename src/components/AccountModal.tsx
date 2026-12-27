@@ -768,7 +768,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             /* Admin Tab: Invites & Members */
             <>
               {/* Create New Invite */}
-              <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
+              <section className="@container rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
                     <UserPlus className="w-4 h-4 text-accent" />
@@ -779,18 +779,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   </p>
                 </div>
 
-                <form onSubmit={handleCreateInvite} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <form
+                  onSubmit={handleCreateInvite}
+                  className="grid grid-cols-1 items-center gap-2.5 @xl:grid-cols-[minmax(0,1fr)_7rem_8rem_auto]"
+                >
                   <Input
                     type="text"
                     value={inviteLabel}
                     onChange={(e) => setInviteLabel(e.target.value)}
                     placeholder="备注昵称（如：给小明，可选）"
-                    className="sm:col-span-5 px-3 text-xs"
+                    className="w-full min-w-0 px-3 text-xs"
                   />
                   <TripSelect aria-label="邀请角色"
                     value={inviteRole}
                     onValueChange={(nextValue) => setInviteRole(nextValue as UserRole)}
-                    className="sm:col-span-2 px-2.5 text-xs"
+                    className="w-full text-xs"
                   >
                     <Option value="member">普通成员</Option>
                     <Option value="admin">管理员</Option>
@@ -798,7 +801,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <TripSelect aria-label="邀请有效时间"
                     value={inviteHours}
                     onValueChange={(nextValue) => setInviteHours(Number(nextValue))}
-                    className="sm:col-span-2 px-2.5 text-xs"
+                    className="w-full text-xs"
                   >
                     <Option value={24}>24小时有效</Option>
                     <Option value={24 * 7}>7天有效</Option>
@@ -807,7 +810,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   <Button variant="primary" size="sm"
                     type="submit"
                     isDisabled={creatingInvite}
-                    className="w-full min-w-0 sm:col-span-3 text-xs flex gap-1.5"
+                    className="w-full min-w-0 text-xs flex gap-1.5"
                   >
                     {creatingInvite ? (
                       <Spinner aria-label="加载中" className="size-3.5 m-0" />
