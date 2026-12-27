@@ -515,7 +515,7 @@ export function PublicSharePage({
       <header className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex items-center justify-between gap-3">
         <Surface className="pointer-events-auto tripmap-map-float rounded-2xl px-3.5 py-2 flex items-center gap-3 min-w-0 max-w-2xl">
           <span className="w-9 h-9 rounded-[10px] overflow-hidden shrink-0 shadow-2xs">
-            <CityCover seed={getTripCities(trip)[0] || trip.id} />
+            <CityCover seed={getTripCities(trip)[0] || trip.id} staticOnly />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">

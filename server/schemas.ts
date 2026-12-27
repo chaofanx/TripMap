@@ -155,6 +155,7 @@ export const configSchema = z.object({
   llmModel: z.string().max(300).optional(),
   llmApiKey: z.string().max(512).optional(),
   clearLlmApiKey: z.boolean().optional(),
+  unsplashAccessKey: shortText.optional(),
   planPrefs: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -245,6 +246,18 @@ export const amapRouteQuerySchema = z.object({
 
 export const flightTestQuerySchema = z.object({
   provider: z.enum(['airlabs', 'aviationstack']).default('airlabs'),
+  key: z.string().trim().max(500).default(''),
+});
+
+export const cityCoverQuerySchema = z.object({
+  cities: z.string().trim().max(400).default(''),
+});
+
+export const cityCoverImageQuerySchema = z.object({
+  city: z.string().trim().min(1).max(100),
+});
+
+export const unsplashTestQuerySchema = z.object({
   key: z.string().trim().max(500).default(''),
 });
 

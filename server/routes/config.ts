@@ -1,5 +1,6 @@
 import { configSchema } from '../schemas.js';
 import {
+  clearNegativeCityCoverCache,
   loadStoredConfig,
   loadUserPlanPrefs,
   saveStoredConfig,
@@ -36,7 +37,8 @@ export const configRoutes: RouteDefinition[] = [
         body.llmBaseUrl !== undefined ||
         body.llmModel !== undefined ||
         body.llmApiKey !== undefined ||
-        body.clearLlmApiKey !== undefined;
+        body.clearLlmApiKey !== undefined ||
+        body.unsplashAccessKey !== undefined;
 
       if (!isAdmin) {
         if (touchesSharedKeys && !body.planPrefs) {
@@ -71,6 +73,7 @@ export const configRoutes: RouteDefinition[] = [
         aviationstackKey: String(body.aviationstackKey ?? prev.aviationstackKey ?? '').trim(),
         llmBaseUrl: normalizeBaseUrl(body.llmBaseUrl ?? prev.llmBaseUrl ?? ''),
         llmModel: String(body.llmModel ?? prev.llmModel ?? '').trim(),
+        unsplashAccessKey: String(body.unsplashAccessKey ?? prev.unsplashAccessKey ?? '').trim(),
       };
       if (body.planPrefs) {
         await saveUserPlanPrefs(currentUser.id, body.planPrefs);
@@ -81,6 +84,12 @@ export const configRoutes: RouteDefinition[] = [
         nextConfig.llmApiKey = body.llmApiKey.trim();
       }
       await saveStoredConfig(nextConfig);
+      if (
+        nextConfig.unsplashAccessKey !== prev.unsplashAccessKey ||
+        nextConfig.amapWebServiceKey !== prev.amapWebServiceKey
+      ) {
+        await clearNegativeCityCoverCache();
+      }
       const userPrefs = await loadUserPlanPrefs(currentUser.id);
       sendJson(res, 200, {
         ok: true,

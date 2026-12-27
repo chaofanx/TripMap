@@ -9,6 +9,7 @@ export const fake = {
     llmBaseUrl: '',
     llmApiKey: '',
     llmModel: '',
+    unsplashAccessKey: '',
   },
   prefs: undefined,
   versions: { trip_1: 123 },
@@ -21,6 +22,7 @@ export const fake = {
   expenseResult: null,
   lastExpense: null,
   exchangeRatesCache: null,
+  cityCoverCache: new Map(),
 };
 
 const limits = new Map();
@@ -36,6 +38,7 @@ export function resetFake() {
     llmBaseUrl: '',
     llmApiKey: '',
     llmModel: '',
+    unsplashAccessKey: '',
   };
   fake.prefs = undefined;
   fake.versions = { trip_1: 123 };
@@ -48,6 +51,7 @@ export function resetFake() {
   fake.expenseResult = null;
   fake.lastExpense = null;
   fake.exchangeRatesCache = null;
+  fake.cityCoverCache = new Map();
 }
 
 export async function loadSavedTrips() {
@@ -92,6 +96,29 @@ export async function loadExchangeRatesCache() {
 
 export async function saveExchangeRatesCache(next) {
   fake.exchangeRatesCache = next;
+}
+
+export async function loadCityCoverCache(city) {
+  return fake.cityCoverCache.get(city) ?? null;
+}
+
+export async function loadCityCoverCaches(cities) {
+  const map = new Map();
+  for (const city of cities) {
+    const rec = fake.cityCoverCache.get(city);
+    if (rec) map.set(city, rec);
+  }
+  return map;
+}
+
+export async function saveCityCoverCache(record) {
+  fake.cityCoverCache.set(record.city, record);
+}
+
+export async function clearNegativeCityCoverCache() {
+  for (const [city, rec] of fake.cityCoverCache.entries()) {
+    if (rec.source === 'none') fake.cityCoverCache.delete(city);
+  }
 }
 
 export function getPrisma() {

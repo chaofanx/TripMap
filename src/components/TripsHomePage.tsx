@@ -431,7 +431,9 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   >
                     <CityCover
                       seed={heroPrimaryCity || heroTrip.id}
+                      city={heroCities[0]}
                       scrim
+                      showCredit
                       className="w-full h-full block transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                     />
                     <div className="absolute inset-x-6 bottom-6 z-10 text-white">
@@ -629,6 +631,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                           >
                             <CityCover
                               seed={cities[0] || trip.id}
+                              city={cities[0]}
                               className="w-full h-full block transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                             />
                           </button>

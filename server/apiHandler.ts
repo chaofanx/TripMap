@@ -24,11 +24,12 @@ import { exchangeRoutes } from './routes/exchange.js';
 import { flightRoutes } from './routes/flight.js';
 import { trainRoutes } from './routes/train.js';
 import { amapRoutes } from './routes/amap.js';
+import { cityCoverRoutes } from './routes/cityCover.js';
 import { protectedShareRoutes, publicShareRoutes } from './routes/shares.js';
 import { handleUploadAssetRoute } from './routes/uploads.js';
 
 const coreRoutes = [...stateRoutes, ...tripCollabRoutes, ...protectedShareRoutes, ...configRoutes, ...llmRoutes, ...assistantRoutes, ...uploadRoutes];
-const externalRoutes = [...exchangeRoutes, ...flightRoutes, ...trainRoutes, ...amapRoutes];
+const externalRoutes = [...exchangeRoutes, ...flightRoutes, ...trainRoutes, ...amapRoutes, ...cityCoverRoutes];
 
 function resolveRequestUrl(req: IncomingMessage): URL {
   const parsedUrl = new URL(req.url || '/', 'http://127.0.0.1');

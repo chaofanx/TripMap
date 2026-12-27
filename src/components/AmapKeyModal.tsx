@@ -8,6 +8,7 @@ import {
   Bot,
   CheckCircle2,
   ExternalLink,
+  Image as ImageIcon,
   KeyRound,
   Map as MapIcon,
   Plane,
@@ -18,10 +19,11 @@ import type { AmapConfig, PlanPrefs } from '../types/trip';
 import { DEFAULT_PLAN_PREFS } from '../types/trip';
 import { testAmapWebServiceKey } from '../services/mapService';
 import { testFlightApiKey } from '../services/flightService';
+import { testUnsplashAccessKey } from '../services/cityCoverService';
 import { fetchLlmModels, testLlmConnection } from '../services/llmService';
 import { PlanPrefsForm } from './PlanPrefsForm';
 
-type KeyTab = 'amap' | 'flight' | 'llm';
+type KeyTab = 'amap' | 'flight' | 'llm' | 'cover';
 
 interface AmapKeyModalProps {
   isOpen: boolean;
@@ -44,6 +46,12 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
   const [secCode, setSecCode] = useState(config.amapSecurityCode || '');
   const [airlabsKey, setAirlabsKey] = useState(config.airlabsApiKey || '');
   const [avStackKey, setAvStackKey] = useState(config.aviationstackKey || '');
+  const [unsplashKey, setUnsplashKey] = useState(config.unsplashAccessKey || '');
+  const [testingUnsplash, setTestingUnsplash] = useState(false);
+  const [unsplashTestResult, setUnsplashTestResult] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   // LLM (OpenAI Responses compatible)
   const [llmBaseUrl, setLlmBaseUrl] = useState(config.llmBaseUrl || '');
@@ -79,6 +87,8 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       setSecCode(config.amapSecurityCode || '');
       setAirlabsKey(config.airlabsApiKey || '');
       setAvStackKey(config.aviationstackKey || '');
+      setUnsplashKey(config.unsplashAccessKey || '');
+      setUnsplashTestResult(null);
       setLlmBaseUrl(config.llmBaseUrl || '');
       setLlmKeyInput('');
       setClearLlmKey(false);
@@ -184,6 +194,23 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
     setLlmResult({ ok: res.ok, text: res.message });
   };
 
+  const handleTestUnsplash = async () => {
+    if (!unsplashKey.trim() && !config.unsplashConfigured) {
+      setUnsplashTestResult({ ok: false, text: '请先粘贴 Unsplash Access Key 再点击测试' });
+      return;
+    }
+    setTestingUnsplash(true);
+    setUnsplashTestResult(null);
+    try {
+      const res = await testUnsplashAccessKey(unsplashKey.trim());
+      setUnsplashTestResult({ ok: res.ok, text: res.message });
+    } catch {
+      setUnsplashTestResult({ ok: false, text: '测试请求失败，请检查网络环境' });
+    } finally {
+      setTestingUnsplash(false);
+    }
+  };
+
   const handleSave = async () => {
     try {
       await onSave({
@@ -192,6 +219,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
         amapSecurityCode: secCode.trim(),
         airlabsApiKey: airlabsKey.trim(),
         aviationstackKey: avStackKey.trim(),
+        unsplashAccessKey: unsplashKey.trim(),
         llmBaseUrl: llmBaseUrl.trim(),
         llmModel: llmModel.trim(),
         // Only sent when the user typed a new key; the server keeps the old one otherwise
@@ -230,7 +258,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
         {/* Segmented Tabs */}
         <div className="px-6 pt-3.5 pb-3 border-b border-separator">
-          <Segments label="服务配置" value={tab} onChange={setTab} className="grid w-full grid-cols-3 gap-1">
+          <Segments label="服务配置" value={tab} onChange={setTab} className="grid w-full grid-cols-4 gap-1">
             <ToggleButton id="amap" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
               <MapIcon className="size-3.5" /> 高德地图
             </ToggleButton>
@@ -239,6 +267,9 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             </ToggleButton>
             <ToggleButton id="llm" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
               <Bot className="size-3.5" /> LLM 模型
+            </ToggleButton>
+            <ToggleButton id="cover" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
+              <ImageIcon className="size-3.5" /> 封面图
             </ToggleButton>
           </Segments>
         </div>
@@ -444,6 +475,87 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   <span>{flightTestResult.text}</span>
                 </div>
               )}
+            </>
+          ) : tab === 'cover' ? (
+            <>
+              <div className="bg-surface-secondary rounded-xl p-4 text-xs text-ink-secondary space-y-2 leading-relaxed">
+                <div className="font-semibold text-sm text-foreground flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-emerald-600" />
+                  自动根据目的地获取城市封面图
+                </div>
+                <p>
+                  系统按以下顺序自动匹配并缓存<strong>图片 URL</strong>（不存储图片文件，通过同源代理加速并兼容国内网络）：
+                </p>
+                <ol className="list-decimal list-inside space-y-1 text-foreground">
+                  <li>
+                    <strong>维基百科 / Wikimedia</strong>（默认免 Key，中国小众城市覆盖佳）
+                  </li>
+                  <li>
+                    <strong>Unsplash</strong>（选填下方免费 Key，风景质感更统一）
+                  </li>
+                  <li>
+                    <strong>高德 POI 景点图</strong>（自动复用已配置的高德 Web服务 Key）
+                  </li>
+                  <li>
+                    <strong>内置插画兜底</strong>（全部未命中或加载失败时无缝回退）
+                  </li>
+                </ol>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-foreground">
+                  Unsplash Access Key（选填 · Demo 每小时 50 次 / 正式 5000 次免费）
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    type="text"
+                    value={unsplashKey}
+                    onChange={(e) => setUnsplashKey(e.target.value)}
+                    placeholder="粘贴 Unsplash Application Access Key（非 Secret Key）"
+                    className="flex-1 px-3 text-xs font-mono"
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    type="button"
+                    isDisabled={testingUnsplash}
+                    onPress={() => void handleTestUnsplash()}
+                    className="px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 shrink-0 min-w-0"
+                  >
+                    {testingUnsplash ? <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> : null}
+                    测试连接
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted">
+                  可在{' '}
+                  <a
+                    href="https://unsplash.com/developers"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-accent underline inline-flex items-center gap-0.5"
+                  >
+                    Unsplash Developers <ExternalLink className="w-3 h-3" />
+                  </a>{' '}
+                  免费创建应用后获取 Access Key。留空则直接跳过并回退至高德 POI。
+                </p>
+
+                {unsplashTestResult && (
+                  <div
+                    className={`flex items-start gap-2 p-3 rounded-xl text-xs leading-relaxed border ${
+                      unsplashTestResult.ok
+                        ? 'bg-emerald-500/8 border-transparent text-success-soft-foreground'
+                        : 'bg-red-500/8 border-transparent text-red-800'
+                    }`}
+                  >
+                    {unsplashTestResult.ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
+                    )}
+                    <span>{unsplashTestResult.text}</span>
+                  </div>
+                )}
+              </div>
             </>
           ) : (
             <>

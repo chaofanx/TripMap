@@ -420,7 +420,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
             className="text-[length:inherit] [font-weight:inherit] justify-start whitespace-normal flex-1 min-w-0 h-11 pl-1 pr-2 rounded-xl active:bg-surface-secondary flex items-center gap-2.5 text-left cursor-pointer"
           >
             <span className="w-9 h-9 rounded-[10px] overflow-hidden shrink-0 shadow-2xs">
-              <CityCover seed={tripCities[0] || trip.id} />
+              <CityCover seed={tripCities[0] || trip.id} city={tripCities[0]} />
             </span>
             <span className="min-w-0 flex flex-col leading-tight">
               <span className="flex items-center gap-1 text-[15px] font-semibold text-foreground">
@@ -490,7 +490,7 @@ export const MobileTripViewer: React.FC<MobileTripViewerProps> = ({
                   }`}
                 >
                   <span className="w-10 h-10 rounded-[10px] overflow-hidden shrink-0">
-                    <CityCover seed={cities[0] || t.id} />
+                    <CityCover seed={cities[0] || t.id} city={cities[0]} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground truncate">{t.name}</span>

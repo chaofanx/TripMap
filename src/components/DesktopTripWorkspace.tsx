@@ -433,6 +433,7 @@ export function DesktopTripWorkspace({
                 <span className="w-9 h-9 rounded-[10px] overflow-hidden shrink-0 shadow-2xs">
                   <CityCover
                     seed={getTripCities(activeTrip)[0] || activeTrip.id}
+                    city={getTripCities(activeTrip)[0]}
                   />
                 </span>
                 <span className="min-w-0 text-left flex flex-col leading-tight">

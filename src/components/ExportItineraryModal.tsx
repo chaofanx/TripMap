@@ -1631,7 +1631,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   {/* Poster Hero */}
                   <div className="bg-white rounded-2xl p-5 flex items-center gap-4">
                     <span className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
-                      <CityCover seed={getTripCities(trip)[0] || trip.id} />
+                      <CityCover seed={getTripCities(trip)[0] || trip.id} staticOnly />
                     </span>
                     <div className="min-w-0 space-y-1.5">
                       <div className="text-[11px] font-semibold text-[#9aa1ad] tracking-wide">

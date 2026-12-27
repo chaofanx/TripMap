@@ -438,6 +438,10 @@ export interface AmapConfig {
   clearLlmApiKey?: boolean;
   llmApiKeyConfigured?: boolean;
   llmApiKeyHint?: string;
+  /** Optional Unsplash Access Key fallback for city cover images (hidden from non-admin members) */
+  unsplashAccessKey?: string;
+  /** True when the server has a configured Unsplash Access Key */
+  unsplashConfigured?: boolean;
   planPrefs?: PlanPrefs;
 }
 

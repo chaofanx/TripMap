@@ -28,6 +28,8 @@ export function sanitizeConfigForClient(
       llmModel: cfg.llmModel || '',
       llmApiKeyConfigured: Boolean(key),
       llmApiKeyHint: '',
+      unsplashAccessKey: '',
+      unsplashConfigured: Boolean(cfg.unsplashAccessKey),
       planPrefs: userPlanPrefs,
       sharedByAdmin: true,
     };
@@ -38,6 +40,7 @@ export function sanitizeConfigForClient(
     flightApiConfigured: Boolean(cfg.airlabsApiKey || cfg.aviationstackKey),
     llmApiKeyConfigured: Boolean(key),
     llmApiKeyHint: key ? `••••${key.slice(-4)}` : '',
+    unsplashConfigured: Boolean(cfg.unsplashAccessKey),
     planPrefs: userPlanPrefs,
     sharedByAdmin: false,
   };

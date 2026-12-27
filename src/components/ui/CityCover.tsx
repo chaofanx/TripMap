@@ -1,5 +1,10 @@
 import type React from 'react';
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import {
+  type CityCoverInfo,
+  getCachedCityCover,
+  requestCityCover,
+} from '@/services/cityCoverService';
 
 interface CoverTheme {
   sky: [string, string, string];
@@ -91,69 +96,160 @@ function pickCoverTheme(seed: string): CoverTheme {
   return COVER_THEMES[hash % COVER_THEMES.length];
 }
 
+function formatCreditLabel(cover: CityCoverInfo): string {
+  const name = (cover.creditName || '').trim();
+  if (!name) return '';
+  if (cover.source === 'unsplash') return name === 'Unsplash' ? 'Unsplash' : `Unsplash · ${name}`;
+  if (cover.source === 'wikimedia') {
+    return name === 'Wikimedia Commons' ? 'Wikimedia' : `Wikimedia · ${name}`;
+  }
+  return name;
+}
+
 interface CityCoverProps {
   seed: string;
+  city?: string;
   scrim?: boolean;
+  staticOnly?: boolean;
+  showCredit?: boolean;
   className?: string;
 }
 
 export const CityCover: React.FC<CityCoverProps> = ({
   seed,
+  city,
   scrim = false,
+  staticOnly = false,
+  showCredit = false,
   className = 'w-full h-full block',
 }) => {
   const uid = useId().replace(/:/g, '');
   const theme = pickCoverTheme(seed);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  const [cover, setCover] = useState<CityCoverInfo | null>(() => {
+    if (staticOnly || !city) return null;
+    return getCachedCityCover(city) ?? null;
+  });
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    if (staticOnly || !city) {
+      setCover(null);
+      return;
+    }
+    const cached = getCachedCityCover(city);
+    if (cached !== undefined) {
+      setCover(cached);
+      return;
+    }
+    let cancelled = false;
+    setCover(null);
+    void requestCityCover(city).then((info) => {
+      if (!cancelled) setCover(info);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [city, staticOnly]);
+
+  const activeUrl = !staticOnly && cover?.imageUrl ? cover.imageUrl : '';
+
+  useEffect(() => {
+    setImgFailed(false);
+    setImgLoaded(false);
+    if (!activeUrl) return;
+    const el = imgRef.current;
+    if (el?.complete && el.naturalWidth > 0) {
+      setImgLoaded(true);
+    }
+  }, [activeUrl]);
+
+  const showPhoto = Boolean(activeUrl) && !imgFailed;
+  const photoVisible = showPhoto && imgLoaded;
+  const creditLabel = photoVisible && showCredit && cover ? formatCreditLabel(cover) : '';
 
   return (
-    <svg
-      viewBox="0 0 400 240"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={theme.sky[0]} />
-          <stop offset="60%" stopColor={theme.sky[1]} />
-          <stop offset="100%" stopColor={theme.sky[2]} />
-        </linearGradient>
-        {scrim && (
-          <linearGradient id={`${uid}-scrim`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="35%" stopColor="#000000" stopOpacity="0" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.5" />
+    <span className={`relative block overflow-hidden ${className}`}>
+      <svg
+        viewBox="0 0 400 240"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        className="w-full h-full block"
+      >
+        <defs>
+          <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={theme.sky[0]} />
+            <stop offset="60%" stopColor={theme.sky[1]} />
+            <stop offset="100%" stopColor={theme.sky[2]} />
           </linearGradient>
-        )}
-      </defs>
-      <rect width="400" height="240" fill={`url(#${uid}-sky)`} />
-      <circle cx={theme.sx} cy={theme.sy} r="20" fill={theme.sun} opacity="0.7" />
-      <path
-        d="M0 150 L60 112 L110 136 L170 86 L230 130 L290 96 L350 128 L400 104 V240 H0Z"
-        fill={theme.mountains[0]}
-        opacity="0.55"
-      />
-      <path
-        d="M0 176 L50 150 L120 172 L190 128 L250 166 L320 138 L400 160 V240 H0Z"
-        fill={theme.mountains[1]}
-      />
-      {theme.sea ? (
-        <>
-          <rect y="192" width="400" height="48" fill={theme.mountains[2]} />
-          <path
-            d="M20 206h40M110 216h60M230 206h50M320 224h45"
-            stroke="#ffffff"
-            strokeOpacity="0.22"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </>
-      ) : (
+          {scrim && (
+            <linearGradient id={`${uid}-scrim`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="35%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0.5" />
+            </linearGradient>
+          )}
+        </defs>
+        <rect width="400" height="240" fill={`url(#${uid}-sky)`} />
+        <circle cx={theme.sx} cy={theme.sy} r="20" fill={theme.sun} opacity="0.7" />
         <path
-          d="M0 200 L70 182 L140 198 L210 170 L280 196 L340 180 L400 192 V240 H0Z"
-          fill={theme.mountains[2]}
+          d="M0 150 L60 112 L110 136 L170 86 L230 130 L290 96 L350 128 L400 104 V240 H0Z"
+          fill={theme.mountains[0]}
+          opacity="0.55"
+        />
+        <path
+          d="M0 176 L50 150 L120 172 L190 128 L250 166 L320 138 L400 160 V240 H0Z"
+          fill={theme.mountains[1]}
+        />
+        {theme.sea ? (
+          <>
+            <rect y="192" width="400" height="48" fill={theme.mountains[2]} />
+            <path
+              d="M20 206h40M110 216h60M230 206h50M320 224h45"
+              stroke="#ffffff"
+              strokeOpacity="0.22"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </>
+        ) : (
+          <path
+            d="M0 200 L70 182 L140 198 L210 170 L280 196 L340 180 L400 192 V240 H0Z"
+            fill={theme.mountains[2]}
+          />
+        )}
+        {scrim && <rect width="400" height="240" fill={`url(#${uid}-scrim)`} />}
+      </svg>
+
+      {showPhoto && (
+        <img
+          ref={imgRef}
+          src={activeUrl}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setImgLoaded(true)}
+          onError={() => setImgFailed(true)}
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+            photoVisible ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       )}
-      {scrim && <rect width="400" height="240" fill={`url(#${uid}-scrim)`} />}
-    </svg>
+
+      {scrim && photoVisible && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-black/15 to-black/55"
+        />
+      )}
+
+      {creditLabel && (
+        <span className="pointer-events-none absolute right-3 top-3 px-2 py-0.5 rounded-full text-[10px] font-medium text-white/80 bg-black/30 backdrop-blur-xs max-w-[45%] truncate">
+          {creditLabel}
+        </span>
+      )}
+    </span>
   );
 };

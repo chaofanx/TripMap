@@ -28,6 +28,7 @@ import {
 import { AUTH_REQUIRED_EVENT } from './services/http';
 import type { AssistantBridge } from './components/assistant/bridge';
 import type { AssistantRequest } from './components/assistant/TripAssistant';
+import { clearCityCoverClientCache } from './services/cityCoverService';
 import { isLlmConfigured, type SmartImportResult } from './services/llmService';
 import { fetchTripWeather, saveAmapConfig } from './services/mapService';
 import { leaveSharedTrip } from './services/tripCollabService';
@@ -198,7 +199,7 @@ export function App() {
   // Modals
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [keyModalInitialTab, setKeyModalInitialTab] = useState<
-    'amap' | 'flight' | 'llm'
+    'amap' | 'flight' | 'llm' | 'cover'
   >('amap');
   const [showFlightModal, setShowFlightModal] = useState(false);
   // The assistant stays mounted after its first opening so the conversation survives page switches.
@@ -904,6 +905,7 @@ export function App() {
         onSave={async (nextCfg) => {
           const saved = await saveAmapConfig(nextCfg);
           setConfig(saved);
+          clearCityCoverClientCache();
         }}
       />
 

@@ -23,6 +23,7 @@ export interface StoredConfig {
   llmBaseUrl?: string;
   llmApiKey?: string;
   llmModel?: string;
+  unsplashAccessKey: string;
 }
 
 const DEFAULT_CONFIG: StoredConfig = {
@@ -34,6 +35,7 @@ const DEFAULT_CONFIG: StoredConfig = {
   llmBaseUrl: '',
   llmApiKey: '',
   llmModel: '',
+  unsplashAccessKey: '',
 };
 
 export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPayload | null> {
@@ -141,6 +143,7 @@ export async function loadStoredConfig(): Promise<StoredConfig> {
     llmBaseUrl: row.llmBaseUrl,
     llmApiKey: row.llmApiKey,
     llmModel: row.llmModel,
+    unsplashAccessKey: row.unsplashAccessKey,
   };
 }
 
@@ -158,6 +161,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       llmModel: nextConfig.llmModel || '',
+      unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },
     update: {
       amapWebServiceKey: nextConfig.amapWebServiceKey || '',
@@ -168,6 +172,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       llmModel: nextConfig.llmModel || '',
+      unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },
   });
 }
@@ -263,4 +268,81 @@ export async function saveExchangeRatesCache(next: Rates): Promise<void> {
       fetchedAt: BigInt(next.fetchedAt),
     },
   });
+}
+
+export type CityCoverSource = 'wikimedia' | 'unsplash' | 'amap' | 'none';
+
+export interface CityCoverRecord {
+  city: string;
+  imageUrl: string;
+  source: CityCoverSource;
+  creditName: string;
+  creditUrl: string;
+  fetchedAt: number;
+}
+
+function toCityCoverRecord(row: {
+  city: string;
+  imageUrl: string;
+  source: string;
+  creditName: string;
+  creditUrl: string;
+  fetchedAt: bigint;
+}): CityCoverRecord {
+  const source: CityCoverSource =
+    row.source === 'wikimedia' || row.source === 'unsplash' || row.source === 'amap'
+      ? row.source
+      : 'none';
+  return {
+    city: row.city,
+    imageUrl: row.imageUrl,
+    source,
+    creditName: row.creditName,
+    creditUrl: row.creditUrl,
+    fetchedAt: Number(row.fetchedAt),
+  };
+}
+
+export async function loadCityCoverCache(city: string): Promise<CityCoverRecord | null> {
+  const prisma = getPrisma();
+  const row = await prisma.cityCoverCache.findUnique({ where: { city } });
+  return row ? toCityCoverRecord(row) : null;
+}
+
+export async function loadCityCoverCaches(cities: string[]): Promise<Map<string, CityCoverRecord>> {
+  const map = new Map<string, CityCoverRecord>();
+  if (cities.length === 0) return map;
+  const prisma = getPrisma();
+  const rows = await prisma.cityCoverCache.findMany({ where: { city: { in: cities } } });
+  for (const row of rows) {
+    map.set(row.city, toCityCoverRecord(row));
+  }
+  return map;
+}
+
+export async function saveCityCoverCache(record: CityCoverRecord): Promise<void> {
+  const prisma = getPrisma();
+  await prisma.cityCoverCache.upsert({
+    where: { city: record.city },
+    create: {
+      city: record.city,
+      imageUrl: record.imageUrl,
+      source: record.source,
+      creditName: record.creditName,
+      creditUrl: record.creditUrl,
+      fetchedAt: BigInt(record.fetchedAt),
+    },
+    update: {
+      imageUrl: record.imageUrl,
+      source: record.source,
+      creditName: record.creditName,
+      creditUrl: record.creditUrl,
+      fetchedAt: BigInt(record.fetchedAt),
+    },
+  });
+}
+
+export async function clearNegativeCityCoverCache(): Promise<void> {
+  const prisma = getPrisma();
+  await prisma.cityCoverCache.deleteMany({ where: { source: 'none' } });
 }
