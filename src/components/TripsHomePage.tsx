@@ -104,6 +104,13 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
   onOpenAccountSettings,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const heroSectionRef = useRef<HTMLElement | null>(null);
+  const [previewTripId, setPreviewTripId] = useState<string | null>(null);
+  const [syncedActiveTripId, setSyncedActiveTripId] = useState(activeTripId);
+  if (syncedActiveTripId !== activeTripId) {
+    setSyncedActiveTripId(activeTripId);
+    setPreviewTripId(null);
+  }
   const [searchText, setSearchText] = useState('');
   const [phaseFilter, setPhaseFilter] = useState<PhaseFilter>('all');
   const [importNotice, setImportNotice] = useState<{
@@ -115,16 +122,37 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
 
   const isAdmin = currentUser?.role === 'admin';
 
-  // Pick featured trip for the Hero section (active trip, or first active/upcoming trip)
+  // Pick featured trip for the Hero section (previewed trip, active trip, or first active/upcoming trip)
   const heroTrip = useMemo(() => {
     if (trips.length === 0) return null;
+    if (previewTripId) {
+      const byPreview = trips.find((t) => t.id === previewTripId);
+      if (byPreview) return byPreview;
+    }
     const byActive = trips.find((t) => t.id === activeTripId);
     if (byActive) return byActive;
     const onRoad = trips.find((t) => tripPhase(t.days, today).kind === 'road');
     if (onRoad) return onRoad;
     const upcoming = trips.find((t) => tripPhase(t.days, today).kind === 'plan');
     return upcoming || trips[0];
-  }, [trips, activeTripId, today]);
+  }, [trips, previewTripId, activeTripId, today]);
+
+  const handlePreviewTrip = (tripId: string) => {
+    setPreviewTripId(tripId);
+    const heroEl = heroSectionRef.current;
+    if (!heroEl) return;
+    const rect = heroEl.getBoundingClientRect();
+    // Smoothly scroll back only when the hero section is mostly/fully scrolled out of view.
+    if (rect.bottom < 260) {
+      const prefersReducedMotion = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      heroEl.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  };
 
   const filteredTrips = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -376,7 +404,10 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
           <>
             {/* Editorial Greeting + Featured Hero Trip Card */}
             {heroTrip && heroPhase && (
-              <section className="space-y-5 sm:space-y-6">
+              <section
+                ref={heroSectionRef}
+                className="space-y-5 sm:space-y-6 scroll-mt-20"
+              >
                 <div>
                   <p className="text-sm sm:text-[15px] text-muted">
                     {getGreeting()}
@@ -571,7 +602,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                   {filteredTrips.map((trip) => {
                     const cities = getTripCities(trip);
                     const citiesLabel = formatTripCitiesLabel(cities);
-                    const isActive = trip.id === activeTripId;
+                    const isSelected = heroTrip?.id === trip.id;
                     const scheduledStops = trip.days.reduce(
                       (sum, d) => sum + d.stops.length,
                       0
@@ -584,16 +615,17 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                       <article
                         key={trip.id}
                         className={`tripmap-card tripmap-card-interactive p-2 flex flex-col ${
-                          isActive ? 'outline outline-accent/45' : ''
+                          isSelected ? 'outline outline-accent/55' : ''
                         }`}
                       >
                         {/* Rounded Scenic CityCover */}
                         <div className="relative aspect-[16/10] rounded-[16px] overflow-hidden group">
                           <button
                             type="button"
-                            onClick={() => onOpenTrip(trip.id)}
+                            onClick={() => handlePreviewTrip(trip.id)}
                             className="w-full h-full block cursor-pointer focus:outline-none"
-                            aria-label={`打开行程 ${trip.name}`}
+                            aria-label={`预览行程 ${trip.name}`}
+                            aria-pressed={isSelected}
                           >
                             <CityCover
                               seed={cities[0] || trip.id}
@@ -613,6 +645,12 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                             <MapPin className="w-3 h-3 shrink-0" />
                             {citiesLabel}
                           </span>
+
+                          {isSelected && (
+                            <span className="pointer-events-none absolute right-2.5 bottom-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-accent text-accent-foreground shadow-xs">
+                              当前预览
+                            </span>
+                          )}
 
                           {isShared && (
                             <span className="pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold tm-glass-media">
@@ -665,7 +703,7 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                               <h3 className="text-[17px] font-semibold tracking-tight text-foreground leading-snug line-clamp-2 min-w-0">
                                 <Button variant="ghost"
                                   type="button"
-                                  onPress={() => onOpenTrip(trip.id)}
+                                  onPress={() => handlePreviewTrip(trip.id)}
                                   className="h-auto px-0 text-[length:inherit] [font-weight:inherit] justify-start whitespace-normal text-left cursor-pointer hover:text-accent transition-colors"
                                 >
                                   {trip.name}
@@ -688,47 +726,54 @@ export const TripsHomePage: React.FC<TripsHomePageProps> = ({
                             </div>
                           )}
 
-                          <p className="text-[13px] text-muted flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
-                            <span>{formatTripDateRange(trip.days)}</span>
-                            <span className="text-subtle">·</span>
-                            <span>{trip.days.length} 天</span>
-                            <span className="text-subtle">·</span>
-                            <span>{trip.travelersCount || 2} 人</span>
-                            {trip.departureCity && (
-                              <>
-                                <span className="text-subtle">·</span>
-                                <span>{trip.departureCity}出发</span>
-                              </>
-                            )}
-                          </p>
-
-                          {/* Day Color Progress Segments + Place Count */}
-                          <div className="flex items-center justify-between gap-3 pt-1 mt-auto">
-                            <div
-                              className="flex items-center gap-1"
-                              title={`共 ${trip.days.length} 天`}
-                            >
-                              {trip.days.slice(0, 7).map((d) => (
-                                <span
-                                  key={d.id}
-                                  className="block h-1.5 w-4 rounded-full"
-                                  style={{
-                                    backgroundColor: d.color,
-                                    opacity: d.stops.length > 0 ? 1 : 0.2,
-                                  }}
-                                />
-                              ))}
-                              {trip.days.length > 7 && (
-                                <span className="text-[10px] text-subtle ml-0.5">
-                                  +{trip.days.length - 7}
-                                </span>
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewTrip(trip.id)}
+                            aria-label={`在顶部预览 ${trip.name}`}
+                            className="flex-1 flex flex-col gap-3 text-left cursor-pointer focus:outline-none"
+                          >
+                            <p className="text-[13px] text-muted flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+                              <span>{formatTripDateRange(trip.days)}</span>
+                              <span className="text-subtle">·</span>
+                              <span>{trip.days.length} 天</span>
+                              <span className="text-subtle">·</span>
+                              <span>{trip.travelersCount || 2} 人</span>
+                              {trip.departureCity && (
+                                <>
+                                  <span className="text-subtle">·</span>
+                                  <span>{trip.departureCity}出发</span>
+                                </>
                               )}
-                            </div>
+                            </p>
 
-                            <span className="text-xs text-muted tabular-nums shrink-0">
-                              {trip.places.length} 地点 · {scheduledStops} 站
-                            </span>
-                          </div>
+                            {/* Day Color Progress Segments + Place Count */}
+                            <div className="w-full flex items-center justify-between gap-3 pt-1 mt-auto">
+                              <div
+                                className="flex items-center gap-1"
+                                title={`共 ${trip.days.length} 天`}
+                              >
+                                {trip.days.slice(0, 7).map((d) => (
+                                  <span
+                                    key={d.id}
+                                    className="block h-1.5 w-4 rounded-full"
+                                    style={{
+                                      backgroundColor: d.color,
+                                      opacity: d.stops.length > 0 ? 1 : 0.2,
+                                    }}
+                                  />
+                                ))}
+                                {trip.days.length > 7 && (
+                                  <span className="text-[10px] text-subtle ml-0.5">
+                                    +{trip.days.length - 7}
+                                  </span>
+                                )}
+                              </div>
+
+                              <span className="text-xs text-muted tabular-nums shrink-0">
+                                {trip.places.length} 地点 · {scheduledStops} 站
+                              </span>
+                            </div>
+                          </button>
                         </div>
 
                         {/* Card Footer */}
