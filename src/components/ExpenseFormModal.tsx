@@ -146,7 +146,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-muted">付款人</span>
         <ChoiceGroup label="付款人" value={`:${paidBy}`} onChange={key => onChange({ payer: key.slice(1) })}
-          className="tm-choices tm-choices-dark">
+          className="tm-choices">
           {legacy && <ToggleButton id=":">不指定</ToggleButton>}
           {members.map(({ id, name, color, userId }) => (
             <ToggleButton key={id} id={`:${id}`}>
@@ -172,7 +172,7 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
           {mode === 'equal' || mode === 'personal' ? (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-muted">{mode === 'equal' ? '参与人' : '受益人'}</span>
-              <ToggleButtonGroup isDetached className="tm-choices tm-choices-dark"
+              <ToggleButtonGroup isDetached className="tm-choices"
                 aria-label={mode === 'equal' ? '参与人' : '受益人'}
                 selectionMode={mode === 'equal' ? 'multiple' : 'single'}
                 disallowEmptySelection={mode === 'personal'}
@@ -781,7 +781,7 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 <span className="block text-xs font-semibold text-ink-secondary">
                   日期与时间
                 </span>
-                <ChoiceGroup label="快捷日期" value={date} onChange={handleDateChange} className="tm-choices tm-choices-dark">
+                <ChoiceGroup label="快捷日期" value={date} onChange={handleDateChange} className="tm-choices">
                   <ToggleButton id={todayStr}>今天</ToggleButton>
                   <ToggleButton id={yesterdayStr}>昨天</ToggleButton>
                   {firstTripDate && firstTripDate !== todayStr && firstTripDate !== yesterdayStr && (

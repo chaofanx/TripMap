@@ -912,7 +912,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
               className="w-40 text-sm font-semibold"
             />
           </div>
-          <ChoiceGroup label="热门出发城市" value={depCity} onChange={setDepCity} className="tm-choices tm-choices-dark mt-3">
+          <ChoiceGroup label="热门出发城市" value={depCity} onChange={setDepCity} className="tm-choices mt-3">
             {POPULAR_DEPARTURE_CITIES.map(city => <ToggleButton key={city} id={city}>{city}</ToggleButton>)}
           </ChoiceGroup>
         </section>

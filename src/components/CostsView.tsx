@@ -420,7 +420,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
         <div className="space-y-2">
           <div className={filterRow}>
             <span className="w-10 text-muted">分类</span>
-            <ToggleButtonGroup aria-label="分类" isDetached selectionMode="single" className="tm-choices tm-choices-dark"
+            <ToggleButtonGroup aria-label="分类" isDetached selectionMode="single" className="tm-choices"
               selectedKeys={[filters.category ?? 'all']}
               onSelectionChange={keys => {
                 const [key] = keys;
@@ -437,7 +437,7 @@ function Ledger({ trip, members, myTravelerId, stats, days, filters, onFilter, o
             (key === 'payer' || members.size > 0) && (
               <div key={key} className={filterRow}>
                 <span className="w-10 text-muted">{key === 'payer' ? '付款人' : '参与人'}</span>
-                <ToggleButtonGroup isDetached selectionMode="single" className="tm-choices tm-choices-dark"
+                <ToggleButtonGroup isDetached selectionMode="single" className="tm-choices"
                   aria-label={key === 'payer' ? '付款人' : '参与人'}
                   selectedKeys={[key === 'payer' && filters.unassigned ? 'unassigned' : filters[key] ? `:${filters[key]}` : 'all']}
                   onSelectionChange={keys => {

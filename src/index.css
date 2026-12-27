@@ -429,12 +429,7 @@
   }
   .tm-choices .toggle-button[data-selected="true"] {
     border-color: transparent;
-  }
-  .tm-choices-dark .toggle-button {
-    --toggle-button-bg-selected: var(--foreground);
-    --toggle-button-bg-selected-hover: color-mix(in oklab, var(--foreground) 88%, var(--background));
-    --toggle-button-bg-selected-pressed: var(--foreground);
-    --toggle-button-fg-selected: var(--background);
+    box-shadow: none;
   }
   .tm-segments.tm-glass {
     background: var(--glass-sheen), var(--glass-bg);
