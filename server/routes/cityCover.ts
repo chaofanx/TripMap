@@ -126,8 +126,7 @@ export const cityCoverRoutes: RouteDefinition[] = [
       if (misses.length > 0) {
         const cfg = await loadStoredConfig();
         const keys = {
-          unsplashAccessKey:
-            cfg.unsplashAccessKey || process.env.UNSPLASH_ACCESS_KEY || '',
+          unsplashAccessKey: cfg.unsplashAccessKey || '',
           amapWebServiceKey: cfg.amapWebServiceKey || '',
         };
         const resolved = await resolveWithConcurrency(misses, keys);
@@ -216,11 +215,7 @@ export const cityCoverRoutes: RouteDefinition[] = [
       if (!query) return;
 
       const storedCfg = await loadStoredConfig();
-      const key =
-        query.key ||
-        storedCfg.unsplashAccessKey ||
-        process.env.UNSPLASH_ACCESS_KEY ||
-        '';
+      const key = query.key || storedCfg.unsplashAccessKey || '';
       if (!key) {
         sendJson(res, 400, { ok: false, error: '请先输入 Unsplash Access Key' });
         return;
