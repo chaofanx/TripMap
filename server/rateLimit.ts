@@ -1,9 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-
-interface RateLimitBucket {
-  count: number;
-  resetAt: number;
-}
+import { getPrisma } from './prismaClient.js';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -11,9 +8,6 @@ export interface RateLimitResult {
   remaining: number;
   retryAfterSeconds: number;
 }
-
-const buckets = new Map<string, RateLimitBucket>();
-let lastSweep = 0;
 
 function getClientIp(req: IncomingMessage): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -27,47 +21,37 @@ function getClientIp(req: IncomingMessage): string {
   return req.socket?.remoteAddress || 'unknown';
 }
 
-/**
- * Fixed-window in-memory rate limiter (best effort per server instance).
- * On serverless platforms each instance keeps its own counters; use a shared
- * store (e.g. Upstash Redis) if strict global limits are needed.
- */
-export function checkRateLimit(
+// Each fixed window is shared across function instances. Only a digest of the
+// bucket name and IP is stored. Expired rows are reclaimed in bounded batches.
+export async function checkRateLimit(
   req: IncomingMessage,
   name: string,
   limit: number,
   windowMs: number
-): RateLimitResult {
-  const now = Date.now();
-  if (now - lastSweep > 60_000) {
-    for (const [key, bucket] of buckets) {
-      if (bucket.resetAt <= now) buckets.delete(key);
-    }
-    lastSweep = now;
+): Promise<RateLimitResult> {
+  const key = createHash('sha256').update(name + ':' + getClientIp(req)).digest('hex');
+  const now = BigInt(Date.now());
+  const next = now + BigInt(windowMs);
+  const db = getPrisma();
+  const [bucket] = await db.$queryRaw<{ count: number; resetAt: bigint }[]>`
+    INSERT INTO "RateLimitBucket" AS b ("key", "count", "resetAt") VALUES (${key}, 1, ${next})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN b."resetAt" <= ${now} THEN 1 ELSE b."count" + 1 END,
+      "resetAt" = CASE WHEN b."resetAt" <= ${now} THEN ${next} ELSE b."resetAt" END
+    RETURNING "count", "resetAt"
+  `;
+  if (Math.random() < 0.025) {
+    await db.$executeRaw`
+      DELETE FROM "RateLimitBucket" WHERE "key" IN (
+        SELECT "key" FROM "RateLimitBucket" WHERE "resetAt" <= ${now}
+        ORDER BY "resetAt" LIMIT 100 FOR UPDATE SKIP LOCKED
+      )
+    `;
   }
-
-  const key = `${name}:${getClientIp(req)}`;
-  const existing = buckets.get(key);
-
-  if (!existing || existing.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, limit, remaining: limit - 1, retryAfterSeconds: 0 };
-  }
-
-  existing.count += 1;
-  if (existing.count > limit) {
-    return {
-      allowed: false,
-      limit,
-      remaining: 0,
-      retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-    };
-  }
-
   return {
-    allowed: true,
+    allowed: bucket.count <= limit,
     limit,
-    remaining: limit - existing.count,
-    retryAfterSeconds: 0,
+    remaining: Math.max(0, limit - bucket.count),
+    retryAfterSeconds: Math.max(1, Math.ceil(Number(bucket.resetAt - now) / 1000)),
   };
 }

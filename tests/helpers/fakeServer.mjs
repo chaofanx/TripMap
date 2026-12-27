@@ -23,7 +23,9 @@ export const fake = {
   exchangeRatesCache: null,
 };
 
+const limits = new Map();
 export function resetFake() {
+  limits.clear();
   fake.savedTrips = null;
   fake.config = {
     amapWebServiceKey: '',
@@ -93,5 +95,13 @@ export async function saveExchangeRatesCache(next) {
 }
 
 export function getPrisma() {
-  return { tripRecord: {} };
+  return {
+    tripRecord: {},
+    async $queryRaw(_sql, key, resetAt) {
+      const count = (limits.get(key) ?? 0) + 1;
+      limits.set(key, count);
+      return [{ count, resetAt }];
+    },
+    async $executeRaw() {},
+  };
 }

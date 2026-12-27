@@ -163,7 +163,7 @@ export const tripCollabRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/trips/:tripId/invites',
     handle: async ({ req, res, pathname, currentUser, isAdmin }) => {
-      if (!enforceRateLimit(req, res, 'trip-invite-create', 30, 5 * 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'trip-invite-create', 30, 5 * 60_000)) return;
       const tripId = extractTripId(pathname, /^\/api\/trips\/([^/]+)\/invites$/);
       if (!tripId) {
         sendJson(res, 400, { ok: false, message: '缺少行程 ID' });

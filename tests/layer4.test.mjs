@@ -12,7 +12,7 @@ import { fake } from './helpers/fakeServer.mjs';
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (context.parentURL?.includes('/server/')) {
-      if (specifier === '../storage.js') {
+      if (specifier === '../storage.js' || specifier === './prismaClient.js') {
         return { url: new URL('./helpers/fakeServer.mjs', import.meta.url).href, shortCircuit: true };
       }
       if (specifier.endsWith('.js')) return nextResolve(specifier.replace(/\.js$/, '.ts'), context);
@@ -163,4 +163,24 @@ test('only local, distinct voucher assets warm during a trip or in the seven pre
 
 test('map service has no legacy guide parser', () => {
   assert.equal('extractPlaceNamesFromGuideText' in mapService, false);
+});
+
+test('guide uploads send a 4 MiB file as bytes and convert inline booking images', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (path, init) => {
+    calls.push({ path, ...init });
+    return Response.json({ ok: true, url: '/uploads/a.png' });
+  });
+  const bytes = new Uint8Array(4 * 1024 * 1024);
+  const file = new File([bytes], 'a.png', { type: 'image/png' });
+  assert.equal(await mapService.uploadGuideImage(file), '/uploads/a.png');
+  assert.equal(calls[0].body, file);
+  assert.equal(calls[0].headers['Content-Type'], 'application/octet-stream');
+  assert.equal(calls[0].headers['X-TripMap-Content-Type'], 'image/png');
+  assert.equal(calls[0].path, '/api/upload');
+  await mapService.uploadImageDataUrl('data:image/png;base64,AAEC');
+  assert.equal(calls[1].body.size, 3);
+  assert.equal(calls[1].body.type, 'image/png');
+  await assert.rejects(mapService.uploadGuideImage(new File([bytes, 'x'], 'a.png', { type: 'image/png' })));
+  assert.equal(calls.length, 2);
 });

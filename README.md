@@ -66,7 +66,7 @@ Environment variables:
 ### 3. Initialize database schema
 
 ```bash
-pnpm db:push
+pnpm db:deploy
 ```
 
 ### 4. Start the dev server
@@ -82,12 +82,9 @@ Open `http://127.0.0.1:5173` in your browser.
 1. Fork or import this repository into Vercel.
 2. Bind or fill in the PostgreSQL connection variables (`DATABASE_URL` / `DATABASE_URL_POOLED`) in the Vercel project.
 3. Set `APP_ACCESS_CODE`, `BETTER_AUTH_SECRET` and `APP_ORIGIN`. When upgrading from legacy authentication, back up the database and use transitional release `6f83390` to sign in with passwords and relink social accounts and passkeys. Confirm all users can sign in through Better Auth before deploying this version and syncing the database. This version removes legacy auth tables and the old password field.
-4. `vercel.json` sets the build command to `pnpm build:vercel`: on Vercel production builds it automatically runs `pnpm db:push` before `pnpm build` (`prisma generate && tsc -b && vite build`).
-5. For preview environments or local databases, sync the schema manually with:
-
-   ```bash
-   pnpm db:push
-   ```
+4. Vercel runs `pnpm build:vercel`. The application build, type checking, Biome and the regression suite must all pass before Production runs `prisma migrate deploy`. Failed checks or migrations stop the release.
+5. Back up existing installations first. A database created with `db push` is baselined only if its schema exactly matches `0000_baseline`. If comparison fails, inspect `pnpm exec prisma migrate status` and reconcile drift before retrying. An empty database receives all migrations in order.
+6. Run `pnpm db:deploy` for local or isolated test databases. Keep new migrations compatible with the previous app version. Rolling back Vercel does not revert the database.
 
 ## In-App API Key Settings (Optional but Recommended)
 
@@ -104,8 +101,8 @@ Open **"API 数据源"** (API Data Sources) at the top right of the app and conf
 - This project uses an **invite-only account system**: the first visitor initializes the admin account (automatically adopting any legacy `default` workspace trips), and then generates one-time invite links for friends. Trips are isolated per account while AMap/flight/LLM keys are configured once by admins and shared safely (non-admins cannot view or edit backend API keys).
 - Supports **Passkeys (WebAuthn)**, **GitHub / Google OAuth**, password fallback, and admin-issued 24-hour one-time recovery links for forgotten passwords.
 - Always set a strong `APP_ACCESS_CODE` before first production setup, and never commit `.env` / `.env.local` to version control.
-- The image upload endpoint (`/api/upload`) stores images in the `UploadedFile` PostgreSQL table, with a 4MB limit per image; public read-only share endpoints (`/s/:token`) apply strict allowlist sanitization and never expose `/uploads/*` directly.
-- The backend applies per-IP fixed-window rate limiting to login, LLM, upload, config save and third-party API proxy endpoints (see `server/rateLimit.ts`), and `vercel.json` plus API responses set CSP, HSTS, X-Frame-Options, X-Content-Type-Options and other security headers.
+- The image upload endpoint (`/api/upload`) stores images in the `UploadedFile` PostgreSQL table, with a 4 MiB binary limit per image. Direct reads require uploader or linked trip access. The app checks access online and keeps offline vouchers for up to 24 hours. Public read-only share endpoints (`/s/:token`) apply strict allowlist sanitization and never expose `/uploads/*` directly.
+- The backend uses shared PostgreSQL counters for per-IP fixed-window rate limiting to login, LLM, upload, config save and third-party API proxy endpoints (see `server/rateLimit.ts`), and `vercel.json` plus API responses set CSP, HSTS, X-Frame-Options, X-Content-Type-Options and other security headers.
 
 ## Scripts
 
@@ -116,7 +113,8 @@ pnpm typecheck  # TypeScript type-check only
 pnpm test       # Run regression tests (node --test tests/*.test.mjs, Node 26.x)
 pnpm lint       # Lint code with Biome (biome lint .)
 pnpm lint:fix   # Auto-fix fixable lint issues
-pnpm db:push    # Sync Prisma schema to PostgreSQL
+pnpm verify     # Run deployment checks, tests and build
+pnpm db:deploy  # Apply committed database migrations
 ```
 
 ## License

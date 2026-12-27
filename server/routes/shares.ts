@@ -85,7 +85,7 @@ export const publicShareRoutes: PublicRouteDefinition[] = [
     method: 'GET',
     path: '/api/public/shares/:token',
     handle: async ({ req, res, pathname }) => {
-      if (!enforceRateLimit(req, res, 'public-share', 60, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'public-share', 60, 60_000)) return;
       const token = extractParam(pathname, /^\/api\/public\/shares\/([^/]+)$/);
       if (!token) {
         sendJson(res, 404, { ok: false, message: '分享链接不存在或已关闭' });
@@ -126,7 +126,7 @@ export const publicShareRoutes: PublicRouteDefinition[] = [
     method: 'GET',
     path: '/api/public/shares/:token/image/:imageId',
     handle: async ({ req, res, pathname }) => {
-      if (!enforceRateLimit(req, res, 'public-share-img', 180, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'public-share-img', 180, 60_000)) return;
       const match = pathname.match(/^\/api\/public\/shares\/([^/]+)\/image\/([^/]+)$/);
       if (!match) {
         res.statusCode = 404;
@@ -159,7 +159,7 @@ export const publicShareRoutes: PublicRouteDefinition[] = [
         return;
       }
 
-      const asset = await loadUploadedImage(imageId);
+      const asset = await loadUploadedImage(imageId, { sharedTripId: share.tripId, token });
       if (!asset) {
         res.statusCode = 404;
         res.end('Not found');
@@ -168,7 +168,7 @@ export const publicShareRoutes: PublicRouteDefinition[] = [
 
       res.statusCode = 200;
       res.setHeader('Content-Type', asset.mimeType);
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'private, no-store');
       res.end(asset.data);
     },
   },
@@ -206,7 +206,7 @@ export const protectedShareRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/trips/:tripId/share',
     handle: async ({ req, res, pathname, currentUser }) => {
-      if (!enforceRateLimit(req, res, 'trip-share-manage', 60, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'trip-share-manage', 60, 60_000)) return;
       const tripId = extractParam(pathname, /^\/api\/trips\/([^/]+)\/share$/);
       if (!tripId) {
         sendJson(res, 400, { ok: false, message: '缺少行程 ID' });
@@ -264,7 +264,7 @@ export const protectedShareRoutes: RouteDefinition[] = [
     method: 'DELETE',
     path: '/api/trips/:tripId/share',
     handle: async ({ req, res, pathname, currentUser }) => {
-      if (!enforceRateLimit(req, res, 'trip-share-manage', 60, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'trip-share-manage', 60, 60_000)) return;
       const tripId = extractParam(pathname, /^\/api\/trips\/([^/]+)\/share$/);
       if (!tripId) {
         sendJson(res, 400, { ok: false, message: '缺少行程 ID' });
@@ -291,7 +291,7 @@ export const protectedShareRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/shares/:token/clone',
     handle: async ({ req, res, pathname, currentUser }) => {
-      if (!enforceRateLimit(req, res, 'share-clone', 30, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'share-clone', 30, 60_000)) return;
       const token = extractParam(pathname, /^\/api\/shares\/([^/]+)\/clone$/);
       if (!token) {
         sendJson(res, 404, { ok: false, message: '分享链接不存在或已关闭' });

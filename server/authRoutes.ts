@@ -61,7 +61,7 @@ export interface RouteHelpers {
     name: string,
     limit: number,
     windowMs: number
-  ) => boolean;
+  ) => Promise<boolean>;
 }
 
 export async function handlePublicAuthRoutes(
@@ -95,7 +95,7 @@ export async function handlePublicAuthRoutes(
 
   // POST /api/auth/setup (initial admin creation & legacy workspace migration)
   if (pathname === '/api/auth/setup' && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-setup', 10, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-setup', 10, 5 * 60_000)) return true;
     const bootstrap = await getAuthBootstrapState();
     if (bootstrap.misconfigured) {
       sendJson(res, 503, {
@@ -141,7 +141,7 @@ export async function handlePublicAuthRoutes(
 
   // POST /api/auth/login (username + password)
   if (pathname === '/api/auth/login' && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-login', 15, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-login', 15, 5 * 60_000)) return true;
     const rawBody = await readJsonBody(req, 16 * 1024);
     const body = parseOr400(res, passwordLoginSchema, rawBody);
     if (!body) return true;
@@ -176,7 +176,7 @@ export async function handlePublicAuthRoutes(
   // GET /api/auth/invite/:code
   const inviteInfoMatch = pathname.match(/^\/api\/auth\/invite\/([^/]+)$/);
   if (inviteInfoMatch && req.method === 'GET') {
-    if (!enforceRateLimit(req, res, 'auth-invite-check', 30, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-invite-check', 30, 5 * 60_000)) return true;
     const code = decodeURIComponent(inviteInfoMatch[1]);
     const [invite, sessionCtx] = await Promise.all([
       getValidInviteByCode(code),
@@ -276,7 +276,7 @@ export async function handlePublicAuthRoutes(
   // POST /api/auth/invite/:code/accept (password join, existing-user trip join, OR one-click recovery sign-in)
   const inviteAcceptMatch = pathname.match(/^\/api\/auth\/invite\/([^/]+)\/accept$/);
   if (inviteAcceptMatch && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-invite-accept', 12, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-invite-accept', 12, 5 * 60_000)) return true;
     const code = decodeURIComponent(inviteAcceptMatch[1]);
     const [invite, sessionCtx] = await Promise.all([
       getValidInviteByCode(code),
@@ -429,7 +429,7 @@ export async function handlePublicAuthRoutes(
 
   // POST /api/auth/passkey/login/options
   if (pathname === '/api/auth/passkey/login/options' && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-passkey-opt', 30, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-passkey-opt', 30, 5 * 60_000)) return true;
     const response = await getAuth(req).api.generatePasskeyAuthenticationOptions(requestOptions(req));
     forwardCookies(res, response);
     if (!response.ok) {
@@ -443,7 +443,7 @@ export async function handlePublicAuthRoutes(
 
   // POST /api/auth/passkey/login/verify
   if (pathname === '/api/auth/passkey/login/verify' && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-passkey-verify', 20, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-passkey-verify', 20, 5 * 60_000)) return true;
     const rawBody = parseOr400(res, authenticationSchema, await readJsonBody(req, 64 * 1024));
     if (!rawBody) return true;
     const response = await getAuth(req).api.verifyPasskeyAuthentication({
@@ -465,7 +465,7 @@ export async function handlePublicAuthRoutes(
 
   // POST /api/auth/passkey/invite/options (one-step passwordless invite join!)
   if (pathname === '/api/auth/passkey/invite/options' && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-passkey-invite', 15, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-passkey-invite', 15, 5 * 60_000)) return true;
     const rawBody = await readJsonBody(req, 32 * 1024);
     const body = parseOr400(res, invitePasskeyOptionsSchema, rawBody);
     if (!body) return true;
@@ -494,7 +494,7 @@ export async function handlePublicAuthRoutes(
 
   // POST /api/auth/passkey/invite/verify
   if (pathname === '/api/auth/passkey/invite/verify' && req.method === 'POST') {
-    if (!enforceRateLimit(req, res, 'auth-passkey-invite', 15, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-passkey-invite', 15, 5 * 60_000)) return true;
     const rawBody = parseOr400(res, registrationSchema, await readJsonBody(req, 64 * 1024));
     if (!rawBody) return true;
     const result = await finishInvitePasskeyRegistration(req, res, rawBody as RegistrationResponseJSON);
@@ -510,7 +510,7 @@ export async function handlePublicAuthRoutes(
   // GET /api/auth/oauth/:provider/start
   const oauthStartMatch = pathname.match(/^\/api\/auth\/oauth\/(github|google)\/start$/);
   if (oauthStartMatch && req.method === 'GET') {
-    if (!enforceRateLimit(req, res, 'auth-oauth', 20, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'auth-oauth', 20, 5 * 60_000)) return true;
     const mode = parseOr400(res, oauthModeSchema, parsedUrl.searchParams.get('mode'));
     if (!mode) return true;
     await startOAuthFlow(req, res, oauthStartMatch[1], mode);
@@ -594,7 +594,7 @@ export async function handleProtectedAccountRoutes(
 
   // PUT /api/account/password
   if (pathname === '/api/account/password' && req.method === 'PUT') {
-    if (!enforceRateLimit(req, res, 'account-password', 10, 5 * 60_000)) return true;
+    if (!await enforceRateLimit(req, res, 'account-password', 10, 5 * 60_000)) return true;
     const rawBody = await readJsonBody(req, 16 * 1024);
     const body = parseOr400(res, updatePasswordSchema, rawBody);
     if (!body) return true;

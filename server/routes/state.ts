@@ -32,7 +32,7 @@ export const stateRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/state',
     handle: async ({ req, res, currentUser }) => {
-      if (!enforceRateLimit(req, res, 'state-save', 240, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'state-save', 240, 60_000)) return;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, stateSchema, rawBody);
       if (!body) return;
@@ -45,7 +45,7 @@ export const stateRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/trips/micro-change',
     handle: async ({ req, res, currentUser }) => {
-      if (!enforceRateLimit(req, res, 'micro-change', 240, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'micro-change', 240, 60_000)) return;
       const change = parseOr400(res, microChangeSchema, await readJsonBody(req));
       if (!change) return;
       const result = await saveMicroChange(getPrisma().tripRecord, currentUser.id, change);
@@ -57,7 +57,7 @@ export const stateRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/expense',
     handle: async ({ req, res, currentUser }) => {
-      if (!enforceRateLimit(req, res, 'expense-save', 120, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'expense-save', 120, 60_000)) return;
       const change = parseOr400(res, expenseChangeSchema, await readJsonBody(req));
       if (!change) return;
       const result = await saveExpenseChange(getPrisma().tripRecord, currentUser.id, change);

@@ -22,7 +22,7 @@ export const configRoutes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/config',
     handle: async ({ req, res, currentUser, isAdmin }) => {
-      if (!enforceRateLimit(req, res, 'config-save', 60, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'config-save', 60, 60_000)) return;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, configSchema, rawBody);
       if (!body) return;

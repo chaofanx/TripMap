@@ -7,7 +7,7 @@ import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ASSISTANT_INSTRUCTIONS, SECTION_LABELS, sectionContext, tripContext } from '@/services/assistantContext';
 import type { AssistantSection } from '@/services/assistantTools';
-import { AUTH_REQUIRED_EVENT } from '@/services/http';
+import { AUTH_REQUIRED_EVENT, fetchJson } from '@/services/http';
 import { isLlmConfigured } from '@/services/llmService';
 import { DEFAULT_PLAN_PREFS, type PlanPrefs } from '@/types/trip';
 import { compressImageForLlm } from '@/utils/imageCompress';
@@ -55,7 +55,9 @@ const imageAttachments: AttachmentAdapter = {
 
 // Report the server's own message instead of the raw JSON body, and lock the page when the session expired.
 const assistantFetch: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init);
+  const response = typeof init?.body === 'string'
+    ? await fetchJson(input, init, init.body)
+    : await fetch(input, init);
   if (response.ok) return response;
   const body = await response.json().catch(() => null) as { message?: string; authRequired?: boolean } | null;
   if (response.status === 401 && body?.authRequired) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));

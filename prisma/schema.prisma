@@ -151,6 +151,7 @@ model TripRecord {
   members        TripMember[]
   invites        InviteToken[]
   shares         TripShare[]
+  uploads        TripUpload[]
 
   @@index([workspaceId, sortOrder])
 }
@@ -200,6 +201,7 @@ model UploadedFile {
   mimeType     String
   data         Bytes
   uploadedById String?
+  trips        TripUpload[]
   createdAt    DateTime @default(now())
 }
 
@@ -209,4 +211,22 @@ model ExchangeRateCache {
   fetchedAt BigInt   @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model TripUpload {
+  tripId String
+  fileId String
+  trip   TripRecord   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  file   UploadedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, fileId])
+  @@index([fileId])
+}
+
+model RateLimitBucket {
+  key     String @id
+  count   Int
+  resetAt BigInt
+
+  @@index([resetAt])
 }

@@ -6,7 +6,7 @@ import { frontendTools } from 'assistant-stream/ai-sdk';
 import { assistantChatSchema } from '../schemas.js';
 import { loadStoredConfig } from '../storage.js';
 import { enforceRateLimit, isHttpUrl, normalizeBaseUrl, parseOr400, readJsonBody, sendJson } from '../routeUtils.js';
-import type { RouteDefinition } from './types.js';
+import { modelTimeoutMs, type RouteDefinition } from './types.js';
 
 const USER_UNAVAILABLE = 'AI 功能暂不可用，请稍后重试';
 
@@ -32,8 +32,8 @@ export const assistantRoutes: RouteDefinition[] = [
     // POST /api/assistant/chat -> streamed {base}/responses with browser-side tools
     method: 'POST',
     path: '/api/assistant/chat',
-    handle: async ({ req, res, isAdmin }) => {
-      if (!enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return;
+    handle: async ({ req, res, isAdmin, startedAt }) => {
+      if (!await enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return;
       const body = parseOr400(res, assistantChatSchema, await readJsonBody(req));
       if (!body) return;
       const saved = await loadStoredConfig();
@@ -69,7 +69,7 @@ export const assistantRoutes: RouteDefinition[] = [
         maxRetries: 0,
         // The default logger prints the provider's response body; the stream's onError logs a redacted line instead.
         onError: () => {},
-        abortSignal: AbortSignal.any([aborted.signal, AbortSignal.timeout(process.env.VERCEL ? 56_000 : 240_000)]),
+        abortSignal: AbortSignal.any([aborted.signal, AbortSignal.timeout(modelTimeoutMs(startedAt))]),
       });
       await pipeUIMessageStreamToResponse({
         response: res,

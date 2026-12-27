@@ -173,6 +173,9 @@ export function isAllowedSharePlaceImage(rawTrip: unknown, filename: string): bo
     return false;
   }
   const trip = parseTripForShare(rawTrip);
+  if (trip.bookings?.some(b => b.images?.some(img => extractSafeUploadFilename(img) === safeName))) {
+    return false;
+  }
   for (const place of trip.places) {
     for (const img of place.images) {
       if (extractSafeUploadFilename(img) === safeName) {

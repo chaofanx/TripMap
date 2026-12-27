@@ -66,7 +66,7 @@ cp .env.example .env.local
 ### 3. 初始化数据库表结构
 
 ```bash
-pnpm db:push
+pnpm db:deploy
 ```
 
 ### 4. 启动开发服务器
@@ -82,12 +82,9 @@ pnpm dev
 1. 将本仓库 Fork 或导入到 Vercel。
 2. 在 Vercel 项目中绑定或填入 PostgreSQL 数据库连接变量（`DATABASE_URL` / `DATABASE_URL_POOLED`）。
 3. 设置 `APP_ACCESS_CODE`、`BETTER_AUTH_SECRET` 和 `APP_ORIGIN`。从旧认证版本升级时，先备份数据库，在过渡版本 `6f83390` 完成密码登录并重新绑定第三方账号和通行密钥。确认所有用户均可通过 Better Auth 登录后，再部署当前版本并同步数据库。当前版本会移除旧认证表和旧密码字段。
-4. `vercel.json` 已将构建命令配置为 `pnpm build:vercel`：在 Vercel 生产构建时会自动先执行 `pnpm db:push`，再运行 `pnpm build`（`prisma generate && tsc -b && vite build`）。
-5. 预览环境或本地开发库可在需要时手动执行表结构同步：
-
-   ```bash
-   pnpm db:push
-   ```
+4. Vercel 执行 `pnpm build:vercel`。应用构建、类型检查、Biome 和回归测试全部通过后，仅生产环境会运行 `prisma migrate deploy`。检查或迁移失败时不会发布新版本。
+5. 首次升级前请备份数据库。对于以前通过 `db push` 创建的库，部署脚本仅在表结构与 `0000_baseline` 完全一致时登记基线。若检查失败，请运行 `pnpm exec prisma migrate status` 并核对差异，保留原有数据。空库会直接应用全部迁移。
+6. 本地或独立测试库使用 `pnpm db:deploy`。新迁移应兼容仍在运行的上一版应用。回滚 Vercel 版本不会撤销数据库变更。
 
 ## 应用内 API Key 配置（可选但推荐）
 
@@ -104,8 +101,8 @@ pnpm dev
 - 本项目采用**熟人邀请制账号体系**：首次访问创建管理员账号（自动接管原有 `default` 工作区历史行程），之后由管理员在右上角账号菜单中生成一次性邀请链接发给熟人；成员之间行程数据隔离，高德/航班/AI 密钥由管理员统一配置共享（普通成员不可查看或修改后端密钥）。
 - 支持 **Passkey（面容/指纹）**、**GitHub / Google OAuth** 与 **密码兜底**，并支持管理员为忘记密码的成员一键发送 24 小时一次性快捷登录链接。
 - 生产环境在首次初始化管理员前需设置高强度 `APP_ACCESS_CODE`，切勿将 `.env` / `.env.local` 提交到版本库。
-- 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张限制 4MB；公开只读分享接口（`/s/:token`）经过严格白名单脱敏，不会直接裸露 `/uploads/*`。
-- 后端对登录、LLM、上传、保存配置及第三方 API 代理等接口实施按 IP 固定窗口限流（见 `server/rateLimit.ts`），并由 `vercel.json` 与 API 响应统一设置 CSP、HSTS、X-Frame-Options、X-Content-Type-Options 等安全响应头。
+- 图片上传接口（`/api/upload`）将图片存储在 PostgreSQL `UploadedFile` 表中，单张二进制图片上限 4 MiB。仅上传者和关联行程的成员可直接读取。在线访问时重新校验权限，离线凭证最多缓存 24 小时。公开只读分享接口（`/s/:token`）经过严格白名单脱敏，不会直接裸露 `/uploads/*`。
+- 后端对登录、LLM、上传、保存配置及第三方 API 代理等接口通过 PostgreSQL 在各实例间共享按 IP 的固定窗口限流计数（见 `server/rateLimit.ts`），并由 `vercel.json` 与 API 响应统一设置 CSP、HSTS、X-Frame-Options、X-Content-Type-Options 等安全响应头。
 
 ## 常用脚本
 
@@ -116,7 +113,8 @@ pnpm typecheck  # 仅执行 TypeScript 类型检查
 pnpm test       # 运行回归测试（node --test tests/*.test.mjs，需 Node 26.x）
 pnpm lint       # 使用 Biome 检查代码（biome lint .）
 pnpm lint:fix   # 自动修复可修复的 lint 问题
-pnpm db:push    # 同步 Prisma Schema 到 PostgreSQL
+pnpm verify     # 按部署顺序运行检查、测试和构建
+pnpm db:deploy  # 应用已提交的数据库迁移
 ```
 
 ## License

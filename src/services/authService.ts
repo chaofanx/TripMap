@@ -495,9 +495,10 @@ export function offlineUser(): AuthUser | null {
 }
 
 export function rememberOfflineUser(user: AuthUser | null) {
+  if ('caches' in window) void caches.delete('tripmap-vouchers').catch(() => {});
   const previous = offlineUser();
   if (!user || previous?.id !== user.id) {
-    if ('caches' in window) void caches.delete('tripmap-vouchers').catch(() => {});
+    if ('caches' in window) void caches.delete('tripmap-vouchers-v2').catch(() => {});
   }
   try {
     if (user) localStorage.setItem(OFFLINE_USER, JSON.stringify(user));

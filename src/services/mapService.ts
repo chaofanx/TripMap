@@ -13,7 +13,7 @@ import {
   estimateFallbackSegment,
   inferCategoryFromPoi,
 } from '../utils/geo.ts';
-import { api } from './http.ts';
+import { api, binaryHeaders } from './http.ts';
 
 declare global {
   interface Window {
@@ -190,21 +190,21 @@ export async function testAmapWebServiceKey(key: string): Promise<{
 }
 
 export async function uploadGuideImage(file: File): Promise<string> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('无法读取图片，请重新选择'));
-    reader.readAsDataURL(file);
-  });
-  if (dataUrl.length > 6 * 1024 * 1024) {
-    throw new Error('图片过大，请压缩后重试');
-  }
-
-  return uploadImageDataUrl(dataUrl);
+  return uploadImage(file);
 }
 
 export async function uploadImageDataUrl(dataUrl: string): Promise<string> {
-  const result = await api.post<UploadResponse>('/api/upload', { dataUrl });
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,/i.exec(dataUrl);
+  if (!match) throw new Error('仅支持 PNG/JPG/WebP/GIF 图片');
+  if (dataUrl.length > 6 * 1024 * 1024) throw new Error('图片过大，请压缩后重试');
+  const bytes = Uint8Array.from(atob(dataUrl.slice(match[0].length)), c => c.charCodeAt(0));
+  return uploadImage(new Blob([bytes], { type: match[1] }));
+}
+
+async function uploadImage(file: Blob): Promise<string> {
+  if (!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) throw new Error('仅支持 PNG/JPG/WebP/GIF 图片');
+  if (!file.size || file.size > 4 * 1024 * 1024) throw new Error('单张图片大小不能超过 4MB');
+  const result = await api<UploadResponse>('/api/upload', { method: 'POST', headers: binaryHeaders(file.type), body: file });
   if (result.status === 401) {
     throw new Error('访问会话已过期，请重新验证口令');
   }

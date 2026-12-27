@@ -9,7 +9,7 @@ import {
   readJsonBody,
   sendJson,
 } from '../routeUtils.js';
-import type { RouteDefinition } from './types.js';
+import { modelTimeoutMs, type RouteDefinition } from './types.js';
 
 function createClient(baseURL: string, apiKey: string, timeout: number) {
   return new OpenAI({
@@ -46,7 +46,7 @@ export const llmRoutes: RouteDefinition[] = [
         sendJson(res, 403, { ok: false, message: '仅管理员可测试与配置 LLM 模型' });
         return;
       }
-      if (!enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return;
+      if (!await enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, llmModelsSchema, rawBody);
       if (!body) return;
@@ -84,8 +84,8 @@ export const llmRoutes: RouteDefinition[] = [
     // POST /api/llm/respond -> POST {base}/responses
     method: 'POST',
     path: '/api/llm/respond',
-    handle: async ({ req, res, isAdmin }) => {
-      if (!enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return;
+    handle: async ({ req, res, isAdmin, startedAt }) => {
+      if (!await enforceRateLimit(req, res, 'llm-api', 30, 60_000)) return;
       const rawBody = await readJsonBody(req);
       const body = parseOr400(res, llmRespondSchema, rawBody);
       if (!body) return;
@@ -110,7 +110,7 @@ export const llmRoutes: RouteDefinition[] = [
       }
 
       try {
-        const client = createClient(baseUrl, apiKey, process.env.VERCEL ? 56_000 : 240_000);
+        const client = createClient(baseUrl, apiKey, modelTimeoutMs(startedAt));
         const content: Array<
           | { type: 'input_text'; text: string }
           | { type: 'input_image'; image_url: string; detail: 'auto' }

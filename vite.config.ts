@@ -27,10 +27,20 @@ export default defineConfig(({ mode }) => {
           runtimeCaching: [
             {
               urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/uploads/'),
-              handler: 'CacheFirst',
+              handler: 'NetworkFirst',
               options: {
-                cacheName: 'tripmap-vouchers',
-                expiration: { maxEntries: 150, maxAgeSeconds: 30 * 24 * 60 * 60 },
+                cacheName: 'tripmap-vouchers-v2',
+                expiration: { maxEntries: 150, maxAgeSeconds: 24 * 60 * 60 },
+                cacheableResponse: { statuses: [200] },
+                plugins: [{
+                  fetchDidSucceed: async ({ request, response }) => {
+                    if ([401, 403, 404].includes(response.status)) {
+                      const cache = await caches.open('tripmap-vouchers-v2');
+                      await cache.delete(request);
+                    }
+                    return response;
+                  },
+                }],
               },
             },
             {

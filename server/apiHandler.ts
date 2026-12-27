@@ -42,7 +42,7 @@ function resolveRequestUrl(req: IncomingMessage): URL {
   return parsedUrl;
 }
 
-type Bindings = { req: IncomingMessage; res: ServerResponse; parsedUrl: URL };
+type Bindings = { startedAt: number; req: IncomingMessage; res: ServerResponse; parsedUrl: URL };
 const app = new Hono<{ Bindings: Bindings; Variables: { auth: AuthenticatedContext } }>();
 const helpers = { readJsonBody, sendJson, parseOr400, enforceRateLimit };
 
@@ -130,7 +130,7 @@ app.get('/uploads/*', async c => {
 for (const route of [...coreRoutes, ...externalRoutes]) {
   app.on(route.method, route.path, async c => {
     const { req, res } = c.env;
-    if (externalRoutes.includes(route) && !enforceRateLimit(req, res, 'external-api', 240, 60_000)) return done();
+    if (externalRoutes.includes(route) && !await enforceRateLimit(req, res, 'external-api', 240, 60_000)) return done();
     await route.handle(context(c.env, c.get('auth')));
     return done();
   });
@@ -151,8 +151,9 @@ app.onError((err, c) => {
 });
 
 export async function handleTripMapRequest(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  const startedAt = Date.now();
   const parsedUrl = resolveRequestUrl(req);
   if (!parsedUrl.pathname.startsWith('/api/') && !parsedUrl.pathname.startsWith('/uploads/')) return false;
-  await app.fetch(new Request(parsedUrl, { method: req.method }), { req, res, parsedUrl });
+  await app.fetch(new Request(parsedUrl, { method: req.method }), { startedAt, req, res, parsedUrl });
   return true;
 }

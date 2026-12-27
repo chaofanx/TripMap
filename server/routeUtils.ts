@@ -1,3 +1,6 @@
+import { Readable } from 'node:stream';
+import { promisify } from 'node:util';
+import { gunzip } from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ZodType } from 'zod';
 import { formatZodIssues } from './schemas.js';
@@ -60,46 +63,70 @@ export class PayloadTooLargeError extends Error {
   }
 }
 
+const unzip = promisify(gunzip);
+const MAX_WIRE_BYTES = 4 * 1024 * 1024;
+
+export function requestMediaType(req: IncomingMessage) {
+  const type = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
+  const binaryType = req.headers['x-tripmap-content-type'];
+  return type === 'application/octet-stream' && typeof binaryType === 'string' ? binaryType : type;
+}
+
+export async function readBytes(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  const body = (req as { body?: unknown }).body;
+  if (body != null) {
+    const bytes = Buffer.isBuffer(body) ? body :
+      Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+    if (bytes.length > maxBytes) throw new PayloadTooLargeError();
+    return bytes;
+  }
+  if (Number(req.headers['content-length']) > maxBytes) throw new PayloadTooLargeError();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    total += chunk.length;
+    if (total > maxBytes) {
+      req.resume();
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function readJsonBody(
   req: IncomingMessage,
   maxBytes = 10 * 1024 * 1024
 ): Promise<Record<string, any>> {
-  const maybePreparsed = (req as { body?: unknown }).body;
-  if (maybePreparsed !== undefined && maybePreparsed !== null) {
-    if (typeof maybePreparsed === 'string') {
-      return maybePreparsed ? JSON.parse(maybePreparsed) : {};
-    }
-    if (Buffer.isBuffer(maybePreparsed)) {
-      const s = maybePreparsed.toString('utf-8');
-      return s ? JSON.parse(s) : {};
-    }
-    if (typeof maybePreparsed === 'object') {
-      return maybePreparsed as Record<string, any>;
+  let bytes = await readBytes(req, Math.min(maxBytes, MAX_WIRE_BYTES));
+  if (requestMediaType(req) === 'application/gzip') {
+    try {
+      bytes = await unzip(bytes, { maxOutputLength: maxBytes });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new PayloadTooLargeError();
+      throw new SyntaxError('Invalid compressed payload');
     }
   }
+  return bytes.length ? JSON.parse(bytes.toString('utf8')) : {};
+}
 
-  const raw = await new Promise<string>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    req.on('data', (chunk: Buffer) => {
-      total += chunk.length;
-      if (total > maxBytes) {
-        reject(new PayloadTooLargeError());
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf-8')));
-    req.on('error', reject);
-  });
-  return raw ? JSON.parse(raw) : {};
+function* jsonChunks(bytes: Buffer) {
+  const chunkSize = 64 * 1024;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    yield bytes.subarray(offset, offset + chunkSize);
+  }
 }
 
 export function sendJson(res: ServerResponse, status: number, payload: unknown) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify(payload));
+  const json = JSON.stringify(payload);
+  if (Buffer.byteLength(json) <= MAX_WIRE_BYTES) {
+    res.end(json);
+    return;
+  }
+  // Use a streamed response for large workspaces. Buffer slices preserve UTF-8.
+  Readable.from(jsonChunks(Buffer.from(json)), { objectMode: false }).pipe(res);
 }
 
 export function parseOr400<T>(res: ServerResponse, schema: ZodType<T>, data: unknown): T | null {
@@ -116,14 +143,14 @@ export function queryObject(url: URL): Record<string, string> {
   return Object.fromEntries(url.searchParams);
 }
 
-export function enforceRateLimit(
+export async function enforceRateLimit(
   req: IncomingMessage,
   res: ServerResponse,
   name: string,
   limit: number,
   windowMs: number
-): boolean {
-  const result = checkRateLimit(req, name, limit, windowMs);
+): Promise<boolean> {
+  const result = await checkRateLimit(req, name, limit, windowMs);
   res.setHeader('X-RateLimit-Limit', String(result.limit));
   res.setHeader('X-RateLimit-Remaining', String(result.remaining));
   if (!result.allowed) {

@@ -54,7 +54,7 @@ test('public read-only trip share sanitizes private data, gates images, projects
 
   function makeClient() {
     let cookie = '';
-    return async function req(path, expectedStatus, body, method = body !== undefined ? 'POST' : 'GET') {
+    const req = async function (path, expectedStatus, body, method = body !== undefined ? 'POST' : 'GET') {
       const res = await fetch(origin + path, {
         method,
         headers: { origin, cookie, 'content-type': 'application/json' },
@@ -66,6 +66,8 @@ test('public read-only trip share sanitizes private data, gates images, projects
       if (session) cookie = session.split(';')[0];
       return data;
     };
+    req.asset = (url, init) => fetch(origin + url, { ...init, headers: { cookie, origin, ...init?.headers } });
+    return req;
   }
 
   // 1. Setup owner (Alice) & another user (Bob)
@@ -91,7 +93,18 @@ test('public read-only trip share sanitizes private data, gates images, projects
     password: 'password123',
   });
 
-  // Upload two real images: one for a place guide photo, one for a private booking voucher QR code
+  const upload = await alice.asset('/api/upload', {
+    method: 'POST', body: TINY_PNG,
+    headers: { 'content-type': 'application/octet-stream', 'x-tripmap-content-type': 'image/png' },
+  });
+  assert.equal(upload.status, 200);
+  const { url } = await upload.json();
+  const staged = await alice.asset(url);
+  assert.equal(staged.status, 200);
+  assert.deepEqual(Buffer.from(await staged.arrayBuffer()), TINY_PNG);
+  assert.equal((await bob.asset(url)).status, 404);
+
+  // Seed a place guide photo and a private booking voucher QR code
   await prisma.uploadedFile.createMany({
     data: [
       { id: 'place_photo.png', mimeType: 'image/png', data: new Uint8Array(TINY_PNG), uploadedById: aliceUser.id },
@@ -266,6 +279,25 @@ test('public read-only trip share sanitizes private data, gates images, projects
   });
   let tripVersion = saved.versions[tripId];
 
+  const voucher = '/uploads/booking_qr.png';
+  const ownerImage = await alice.asset(voucher);
+  assert.equal(ownerImage.status, 200);
+  assert.match(ownerImage.headers.get('cache-control'), /no-store/);
+  assert.equal((await bob.asset(voucher)).status, 404);
+
+  // Copying a foreign URL into a new trip cannot grant private or shared access.
+  const copied = await bob('/api/state', 200, {
+    changes: [{ trip: { id: 'copied', places: [{ id: 'p', lng: 1, lat: 2, images: [voucher] }] },
+      version: null, sortOrder: 0 }], removed: [], activeTripId: 'copied',
+  });
+  const copiedShare = await bob('/api/trips/copied/share', 200, { includeImages: true });
+  assert.equal((await bob.asset(voucher)).status, 404);
+  const copiedUrl = '/api/public/shares/' + copiedShare.share.token + '/image/booking_qr.png';
+  assert.equal((await fetch(origin + copiedUrl)).status, 404);
+  await bob('/api/state', 200, {
+    changes: [], removed: [{ id: 'copied', version: copied.versions.copied }], activeTripId: '',
+  });
+
   // Add Bob as a regular member on the trip; verify member cannot manage share
   const tripInvite = await alice(`/api/trips/${tripId}/invites`, 200, {
     tripRole: 'member',
@@ -273,6 +305,7 @@ test('public read-only trip share sanitizes private data, gates images, projects
   });
   await bob(`/api/auth/invite/${encodeURIComponent(tripInvite.invite.code)}/accept`, 200, {});
 
+  assert.equal((await bob.asset(voucher)).status, 200);
   const bobViewShare = await bob(`/api/trips/${tripId}/share`, 200);
   assert.equal(bobViewShare.canManage, false);
   assert.equal(bobViewShare.share, null);
@@ -357,6 +390,7 @@ test('public read-only trip share sanitizes private data, gates images, projects
   // Place guide photo succeeds anonymously
   const placeImgRes = await fetch(origin + anonWithOpts.trip.places[0].images[0]);
   assert.equal(placeImgRes.status, 200);
+  assert.match(placeImgRes.headers.get('cache-control'), /no-store/);
   assert.equal(placeImgRes.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await placeImgRes.arrayBuffer()), TINY_PNG);
 
@@ -428,6 +462,10 @@ test('public read-only trip share sanitizes private data, gates images, projects
   assert.equal((await fetch(`${origin}/api/public/shares/${encodeURIComponent(regen.share.token)}`)).status, 404);
   assert.equal(await prisma.tripShare.count({ where: { tripId } }), 0);
 
+  assert.equal((await fetch(origin + anonWithOpts.trip.places[0].images[0])).status, 404);
+  await prisma.tripMember.deleteMany({ where: { tripId } });
+  assert.equal((await bob.asset(voucher)).status, 404);
+  assert.equal((await alice.asset(voucher)).status, 200);
   const stateAfterDelete = await alice('/api/state', 200);
   assert.deepEqual(stateAfterDelete.savedTrips.sharedTripIds, []);
 });

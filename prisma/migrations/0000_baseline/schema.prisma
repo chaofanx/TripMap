@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String              @id
+  passkeyUserId String              @unique
+  username      String              @unique
+  displayName   String
+  avatarUrl     String              @default("")
+  role          String              @default("member")
+  disabled      Boolean             @default(false)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  email         String?             @unique
+  emailVerified Boolean             @default(false)
+  sessions      Session[]
+  passkeys      Passkey[]
+  accounts      Account[]
+  invites       InviteToken[]       @relation("InviteCreator")
+  tripMembers   TripMember[]
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerId            String
+  accountId             String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@unique([userId, providerId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Passkey {
+  id           String    @id @default(cuid())
+  name         String?
+  publicKey    String
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialID String    @unique
+  counter      Int
+  deviceType   String
+  backedUp     Boolean
+  transports   String?
+  createdAt    DateTime  @default(now())
+  aaguid       String?
+  lastUsedAt   DateTime?
+
+  @@index([userId])
+}
+
+model InviteToken {
+  id           String      @id
+  code         String      @unique
+  kind         String      @default("invite")
+  label        String      @default("")
+  role         String      @default("member")
+  createdById  String
+  createdBy    User        @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  targetUserId String?
+  tripId       String?
+  trip         TripRecord? @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  travelerId   String?
+  tripRole     String      @default("member")
+  allowSignup  Boolean     @default(true)
+  maxUses      Int?        @default(1)
+  useCount     Int         @default(0)
+  usedById     String?
+  usedAt       DateTime?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@index([createdById])
+  @@index([tripId])
+  @@index([expiresAt])
+}
+
+model AuthChallenge {
+  id        String   @id
+  kind      String
+  challenge String
+  userId    String?
+  metadata  Json?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model WorkspaceState {
+  id           String   @id @default("default")
+  activeTripId String   @default("")
+  planPrefs    Json?
+  updatedAt    DateTime @updatedAt
+}
+
+model TripRecord {
+  id             String        @id
+  workspaceId    String        @default("default")
+  name           String
+  departureCity  String        @default("")
+  city           String        @default("")
+  cities         Json          @default("[]")
+  startDate      String        @default("")
+  travelersCount Int           @default(2)
+  data           Json
+  sortOrder      Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  members        TripMember[]
+  invites        InviteToken[]
+  shares         TripShare[]
+
+  @@index([workspaceId, sortOrder])
+}
+
+model TripShare {
+  id            String     @id @default(cuid())
+  token         String     @unique @default("")
+  tripId        String     @unique @default("")
+  trip          TripRecord @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdById   String     @default("")
+  showDate      Boolean    @default(false)
+  includeImages Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model TripMember {
+  id        String     @id @default(cuid())
+  tripId    String
+  trip      TripRecord @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String     @default("member")
+  createdAt DateTime   @default(now())
+
+  @@unique([tripId, userId])
+  @@index([userId])
+  @@index([tripId])
+}
+
+model AppConfig {
+  planPrefs         Json?    @ignore
+  id                String   @id @default("default")
+  amapWebServiceKey String   @default("")
+  amapJsKey         String   @default("")
+  amapSecurityCode  String   @default("")
+  airlabsApiKey     String   @default("")
+  aviationstackKey  String   @default("")
+  llmBaseUrl        String   @default("")
+  llmApiKey         String   @default("")
+  llmModel          String   @default("")
+  updatedAt         DateTime @updatedAt
+}
+
+model UploadedFile {
+  id           String   @id
+  mimeType     String
+  data         Bytes
+  uploadedById String?
+  createdAt    DateTime @default(now())
+}
+
+model ExchangeRateCache {
+  id        String   @id @default("default")
+  rates     Json     @default("{}")
+  fetchedAt BigInt   @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

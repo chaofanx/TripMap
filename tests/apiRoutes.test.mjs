@@ -20,6 +20,7 @@ registerHooks({
       if (
         specifier === './storage.js' ||
         specifier === '../storage.js' ||
+        specifier === './prismaClient.js' ||
         specifier === '../prismaClient.js'
       ) {
         return { url: fakeServerUrl, shortCircuit: true };
@@ -260,6 +261,20 @@ test('POST /api/config restricts shared keys to admins and saves member plan pre
   assert.equal(saved.json.config.sharedByAdmin, false);
 });
 
+test('binary uploads preserve the full 4 MiB limit without base64 overhead', async () => {
+  const route = uploadRoutes[0];
+  const req = makeReq('POST', '/api/upload', Buffer.alloc(4 * 1024 * 1024));
+  req.headers['content-type'] = 'application/octet-stream';
+  req.headers['x-tripmap-content-type'] = 'image/png';
+  const res = makeRes();
+  await route.handle({ req, res, currentUser: admin });
+  assert.equal(res.statusCode, 200);
+  assert.equal(fake.uploaded.size, req.body.length);
+  assert.equal(fake.uploaded.mimeType, 'image/png');
+  req.body = Buffer.alloc(req.body.length + 1);
+  await assert.rejects(route.handle({ req, res: makeRes(), currentUser: admin }), /Payload too large/);
+});
+
 test('POST /api/upload validates image types and forwards the decoded bytes', async () => {
   const png = Buffer.from('fake-png-bytes').toString('base64');
   const ok = await call(uploadRoutes, {
@@ -335,15 +350,15 @@ test('flight lookup reports missing keys and train lookup rejects empty numbers'
   assert.equal(train.json.reason, 'empty_train_no');
 });
 
-test('enforceRateLimit returns 429 with rate limit headers after the limit is exceeded', () => {
+test('enforceRateLimit returns 429 with rate limit headers after the limit is exceeded', async () => {
   const req = makeReq('POST', '/api/state');
   const res1 = makeRes();
-  assert.equal(enforceRateLimit(req, res1, 'test-limit', 1, 60_000), true);
+  assert.equal(await enforceRateLimit(req, res1, 'test-limit', 1, 60_000), true);
   assert.equal(res1.headers['x-ratelimit-limit'], '1');
   assert.equal(res1.headers['x-ratelimit-remaining'], '0');
 
   const res2 = makeRes();
-  assert.equal(enforceRateLimit(req, res2, 'test-limit', 1, 60_000), false);
+  assert.equal(await enforceRateLimit(req, res2, 'test-limit', 1, 60_000), false);
   assert.equal(res2.statusCode, 429);
   assert.equal(res2.headers['x-ratelimit-remaining'], '0');
 });
@@ -437,8 +452,14 @@ test('truncated model output is rejected even if it contains partial text', asyn
     method: 'POST', url: '/api/llm/respond', body: { input: 'test' },
   });
   assert.equal(json.ok, false);
-  assert.match(json.message, /截断/);
+  assert.match(json.message, /回复不完整/);
   assert.equal(json.text, undefined);
+  const detail = await call(llmRoutes, {
+    method: 'POST', url: '/api/llm/respond', user: admin, body: { input: 'test' },
+  });
+  assert.equal(detail.json.ok, false);
+  assert.match(detail.json.message, /截断/);
+  assert.equal(detail.json.text, undefined);
 });
 
 function streamRes() {

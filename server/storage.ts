@@ -1,6 +1,6 @@
 import type { TripChanges } from './schemas';
 import { applyTripChanges, TripConflict } from './tripChanges.js';
-import path from 'node:path';
+import type { Prisma } from './generated/prisma/client';
 import { getPrisma } from './prismaClient.js';
 import { ratesSchema, type Rates } from '../src/types/currency.ts';
 import type { TripRole } from '../src/types/trip.ts';
@@ -86,7 +86,11 @@ export async function saveTripsState(workspaceId: string, payload: TripChanges) 
         create: { id: workspaceId, activeTripId },
         update: { activeTripId },
       });
-      return applyTripChanges(tx.tripRecord, workspaceId, payload);
+      const versions = await applyTripChanges(tx.tripRecord, workspaceId, payload);
+      for (const { trip } of payload.changes) {
+        await syncTripUploads(tx, workspaceId, trip);
+      }
+      return versions;
     }, { timeout: 30000 });
   } catch (error) {
     if (error instanceof TripConflict || (error as { code?: string }).code === 'P2002') return null;
@@ -186,16 +190,52 @@ export async function saveUploadedImage(
   return `/uploads/${filename}`;
 }
 
-export async function loadUploadedImage(
-  filename: string
-): Promise<{ mimeType: string; data: Buffer } | null> {
-  const safeName = path.basename(filename);
-  if (!safeName) return null;
+// Trip JSON is editable by members. A URL alone must never grant access to a
+// foreign upload. Keep established links when another collaborator saves.
+async function syncTripUploads(
+  tx: Prisma.TransactionClient, userId: string, trip: TripChanges['changes'][number]['trip']
+) {
+  const ids = new Set<string>();
+  for (const item of [...trip.places, ...(trip.bookings ?? [])]) {
+    for (const url of item.images ?? []) {
+      const match = /^\/uploads\/([\w.-]+)$/.exec(url);
+      if (match) ids.add(match[1]);
+    }
+  }
+  const tripId = trip.id;
+  const previous = await tx.tripUpload.findMany({ where: { tripId }, select: { fileId: true } });
+  const removed = previous.filter(row => !ids.delete(row.fileId));
+  if (removed.length) {
+    await tx.tripUpload.deleteMany({ where: { tripId, fileId: { in: removed.map(r => r.fileId) } } });
+  }
+  if (!ids.size) return;
+  const owned = await tx.uploadedFile.findMany({
+    where: { id: { in: [...ids] }, uploadedById: userId }, select: { id: true },
+  });
+  // Imported backups may contain missing or inaccessible files. Do not claim them.
+  if (owned.length) {
+    await tx.tripUpload.createMany({ data: owned.map(({ id }) => ({ tripId, fileId: id })) });
+  }
+}
 
-  const prisma = getPrisma();
-  const file = await prisma.uploadedFile.findUnique({ where: { id: safeName } });
-  if (!file) return null;
-  return { mimeType: file.mimeType, data: Buffer.from(file.data) };
+export async function loadUploadedImage(
+  filename: string, access: { userId: string } | { sharedTripId: string; token: string }
+): Promise<{ mimeType: string; data: Buffer } | null> {
+  if (!/^[\w.-]+$/.test(filename)) return null;
+  const scope: Prisma.UploadedFileWhereInput = 'userId' in access
+    ? { OR: [
+        { uploadedById: access.userId },
+        { trips: { some: { trip: { OR: [
+          { workspaceId: access.userId }, { members: { some: { userId: access.userId } } },
+        ] } } } },
+      ] }
+    : { trips: { some: { tripId: access.sharedTripId, trip: {
+        shares: { some: { token: access.token, includeImages: true } },
+      } } } };
+  const file = await getPrisma().uploadedFile.findFirst({
+    where: { id: filename, ...scope }, select: { mimeType: true, data: true },
+  });
+  return file ? { mimeType: file.mimeType, data: Buffer.from(file.data) } : null;
 }
 
 export async function loadExchangeRatesCache(): Promise<Rates | null> {

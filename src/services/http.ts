@@ -42,6 +42,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// Vercel's Node helper decodes application/octet-stream as Buffer.
+export function binaryHeaders(type: string) {
+  return { 'Content-Type': 'application/octet-stream', 'X-TripMap-Content-Type': type };
+}
+
+// Preserve one atomic state save. Vercel counts bytes before the handler runs.
+export async function fetchJson(path: RequestInfo | URL, init: RequestInit, json: string): Promise<Response> {
+  const limit = 4 * 1024 * 1024;
+  if (json.length > limit / 3) {
+    const data = new Blob([json]);
+    if (data.size > limit) {
+      if (data.size <= 10 * 1024 * 1024 && typeof CompressionStream !== 'undefined') {
+        const packed = await new Response(data.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+        if (packed.size <= limit) {
+          const headers = new Headers(init.headers);
+          for (const [key, value] of Object.entries(binaryHeaders('application/gzip'))) headers.set(key, value);
+          return fetch(path, { ...init, headers, body: packed });
+        }
+      }
+      const message = '请求内容过大，请减少图片或分批导入行程后重试。';
+      return Response.json({ ok: false, error: message, message }, { status: 413 });
+    }
+  }
+  return fetch(path, { ...init, body: json });
+}
+
 async function request<T>(
   path: string,
   init: RequestInit,
@@ -49,11 +75,10 @@ async function request<T>(
 ): Promise<ApiResult<T>> {
   let response: Response;
   try {
-    response = await fetch(path, body === undefined ? init : {
+    response = body === undefined ? await fetch(path, init) : await fetchJson(path, {
       ...init,
       headers: { 'Content-Type': 'application/json', ...init.headers },
-      body: JSON.stringify(body),
-    });
+    }, JSON.stringify(body));
   } catch {
     return { ok: false, status: 0, data: {} as T, offline: true, authRequired: false };
   }
