@@ -1,6 +1,6 @@
 import { Button, Chip, Input, Spinner, ToggleButton } from '@heroui/react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
-import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
+import { Segments } from '@/components/ui/ChoiceGroup';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { Modal } from '@/components/ui/Modal';
@@ -404,24 +404,35 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
         {/* Tabs */}
         {isAdmin && (
-          <div className="px-6 pt-3 pb-2 border-b border-separator flex items-center gap-2 shrink-0">
-            <ChoiceGroup label="账号设置" value={tab} className="tm-choices" onChange={next => {
-              setTab(next);
-              if (next === 'admin') void loadAdminData();
-            }}>
-              <ToggleButton id="profile"><ShieldCheck className="size-3.5" />个人账号与通行密钥</ToggleButton>
-              <ToggleButton id="admin"><Users className="size-3.5" />邀请熟人与成员管理 ({adminUsers.length || '…'})</ToggleButton>
-            </ChoiceGroup>
-            {onOpenServiceConfig && (
-              <Button
-                type="button"
-                onPress={onOpenServiceConfig}
-                variant="secondary" size="sm" className="text-xs flex gap-1.5"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                服务配置
-              </Button>
-            )}
+          <div className="px-6 py-3 border-b border-separator shrink-0">
+            <Segments<'profile' | 'admin' | 'services'>
+              label="账号设置"
+              value={tab}
+              className={`grid w-full gap-1 ${onOpenServiceConfig ? 'grid-cols-3' : 'grid-cols-2'}`}
+              onChange={next => {
+                if (next === 'services') {
+                  onOpenServiceConfig?.();
+                  return;
+                }
+                setTab(next);
+                if (next === 'admin') void loadAdminData();
+              }}
+            >
+              <ToggleButton id="profile" className="w-full h-8 px-2 text-xs">
+                <ShieldCheck className="size-3.5 shrink-0" />
+                <span>个人账号<span className="max-sm:sr-only">与通行密钥</span></span>
+              </ToggleButton>
+              <ToggleButton id="admin" className="w-full h-8 px-2 text-xs">
+                <Users className="size-3.5 shrink-0" />
+                <span><span className="max-sm:sr-only">邀请熟人与</span>成员管理<span className="max-sm:sr-only"> ({adminUsers.length || '…'})</span></span>
+              </ToggleButton>
+              {onOpenServiceConfig && (
+                <ToggleButton id="services" aria-haspopup="dialog" className="w-full h-8 px-2 text-xs">
+                  <SlidersHorizontal className="size-3.5 shrink-0" />
+                  服务配置
+                </ToggleButton>
+              )}
+            </Segments>
           </div>
         )}
 
