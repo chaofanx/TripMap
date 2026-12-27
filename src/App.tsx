@@ -1,5 +1,5 @@
 import { Button, Spinner, Surface, toast } from '@heroui/react';
-import { AlertTriangle, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, KeyRound, RefreshCw, Sparkles } from 'lucide-react';
 import type React from 'react';
 import {
   lazy,
@@ -28,11 +28,14 @@ import {
 import { AUTH_REQUIRED_EVENT } from './services/http';
 import type { AssistantBridge } from './components/assistant/bridge';
 import type { AssistantRequest } from './components/assistant/TripAssistant';
+import type { ServiceTab } from './components/ServiceConfigPanel';
+import { Modal } from './components/ui/Modal';
 import { clearCityCoverClientCache } from './services/cityCoverService';
 import { isLlmConfigured, type SmartImportResult } from './services/llmService';
 import { fetchTripWeather, saveAmapConfig } from './services/mapService';
 import { leaveSharedTrip } from './services/tripCollabService';
 import type {
+  AmapConfig,
   PlaceItem,
   TripBookingItem,
   TripDay,
@@ -72,9 +75,7 @@ const DesktopTripWorkspace = lazy(() =>
     default: m.DesktopTripWorkspace,
   }))
 );
-const AmapKeyModal = lazy(() =>
-  import('./components/AmapKeyModal').then((m) => ({ default: m.AmapKeyModal }))
-);
+const ServiceConfigPanel = lazy(() => import('./components/ServiceConfigPanel'));
 const BatchImportModal = lazy(() =>
   import('./components/BatchImportModal').then((m) => ({
     default: m.BatchImportModal,
@@ -197,10 +198,7 @@ export function App() {
   const [pickMode, setPickMode] = useState(false);
 
   // Modals
-  const [showKeyModal, setShowKeyModal] = useState(false);
-  const [keyModalInitialTab, setKeyModalInitialTab] = useState<
-    'amap' | 'flight' | 'llm' | 'cover'
-  >('amap');
+  const [serviceShortcut, setServiceShortcut] = useState<ServiceTab | null>(null);
   const [showFlightModal, setShowFlightModal] = useState(false);
   // The assistant stays mounted after its first opening so the conversation survives page switches.
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -468,7 +466,7 @@ export function App() {
       routeInviteCode ||
       busyEditing ||
       tripActions.refreshingRoutes ||
-      showKeyModal ||
+      serviceShortcut !== null ||
       showAccountModal
     ) {
       return;
@@ -521,7 +519,7 @@ export function App() {
     routeInviteCode,
     busyEditing,
     tripActions.refreshingRoutes,
-    showKeyModal,
+    serviceShortcut,
     showAccountModal,
     openAssistant,
   ]);
@@ -807,6 +805,12 @@ export function App() {
   }
 
   const isAdmin = currentUser?.role === 'admin';
+  const saveServiceConfig = async (nextCfg: AmapConfig) => {
+    const saved = await saveAmapConfig(nextCfg);
+    setConfig(saved);
+    clearCityCoverClientCache();
+  };
+  const closeServiceShortcut = () => setServiceShortcut(null);
 
   const accountModalNode =
     currentUser && showAccountModal ? (
@@ -818,15 +822,7 @@ export function App() {
         onUserUpdated={(nextUser) => setCurrentUser(nextUser)}
         hasUnsavedChanges={hasUnsavedChanges}
         onLogout={handleSignOut}
-        onOpenServiceConfig={
-          isAdmin
-            ? () => {
-                setShowAccountModal(false);
-                setKeyModalInitialTab('amap');
-                setShowKeyModal(true);
-              }
-            : undefined
-        }
+        serviceConfig={isAdmin ? { config, onSave: saveServiceConfig } : undefined}
       />
     ) : null;
 
@@ -897,17 +893,19 @@ export function App() {
 
   const sharedModals = (
     <>
-      <AmapKeyModal
-        isOpen={showKeyModal}
-        initialTab={keyModalInitialTab}
-        config={config}
-        onClose={() => setShowKeyModal(false)}
-        onSave={async (nextCfg) => {
-          const saved = await saveAmapConfig(nextCfg);
-          setConfig(saved);
-          clearCityCoverClientCache();
-        }}
-      />
+      {isAdmin && serviceShortcut && (
+        <Modal title="服务配置" onDismiss={closeServiceShortcut} className="w-full max-w-xl">
+          <Modal.Header title="服务配置" icon={<KeyRound className="size-4" />} onClose={closeServiceShortcut} />
+          <Suspense fallback={<Spinner aria-label="加载服务配置" className="my-8 self-center" />}>
+            <ServiceConfigPanel
+              initialTab={serviceShortcut}
+              config={config}
+              onClose={closeServiceShortcut}
+              onSave={saveServiceConfig}
+            />
+          </Suspense>
+        </Modal>
+      )}
 
       <NewTripModal
         isOpen={showNewTripModal}
@@ -1209,14 +1207,7 @@ export function App() {
         }));
       }}
       onSyncAirportToItinerary={editRoute(tripActions.handleSyncAirportToItinerary)}
-      onOpenServiceConfig={
-        isAdmin
-          ? () => {
-              setKeyModalInitialTab('flight');
-              setShowKeyModal(true);
-            }
-          : undefined
-      }
+      onOpenServiceConfig={isAdmin ? () => setServiceShortcut('flight') : undefined}
     />
   );
 
@@ -1245,14 +1236,7 @@ export function App() {
               onSavePrefs={async (planPrefs) =>
                 setConfig(await saveAmapConfig({ ...config, planPrefs }))
               }
-              onOpenLlmSettings={
-                isAdmin
-                  ? () => {
-                      setKeyModalInitialTab('llm');
-                      setShowKeyModal(true);
-                    }
-                  : undefined
-              }
+              onOpenLlmSettings={isAdmin ? () => setServiceShortcut('llm') : undefined}
               onClose={() => setAssistantOpen(false)}
             />
           </Suspense>

@@ -5,9 +5,10 @@ import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';
 import { Modal } from '@/components/ui/Modal';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import type { AmapConfig } from '@/types/trip';
 import { copyTextToClipboard } from '@/utils/clipboard';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Check,
   Copy,
@@ -57,6 +58,8 @@ import {
   type PasskeyCapabilities,
 } from '../services/passkeyClient';
 
+const ServiceConfigPanel = lazy(() => import('./ServiceConfigPanel'));
+
 interface AccountModalProps {
   user: AuthUser;
   oauthProviders: OAuthProvider[];
@@ -65,7 +68,10 @@ interface AccountModalProps {
   onUserUpdated: (user: AuthUser) => void;
   hasUnsavedChanges: () => Promise<boolean>;
   onLogout: () => Promise<void>;
-  onOpenServiceConfig?: () => void;
+  serviceConfig?: {
+    config: AmapConfig;
+    onSave: (config: AmapConfig) => Promise<void>;
+  };
 }
 
 function formatDateTime(ts: number | string | null | undefined): string {
@@ -91,11 +97,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onUserUpdated,
   hasUnsavedChanges,
   onLogout,
-  onOpenServiceConfig,
+  serviceConfig,
 }) => {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const isAdmin = user.role === 'admin';
   const [tab, setTab] = useState<'profile' | 'admin'>(initialTab);
+  // Keep the draft when switching tabs, but discard it on cancel or after a successful save.
+  const [servicePage, setServicePage] = useState<'closed' | 'active' | 'hidden'>('closed');
+  const inServices = isAdmin && serviceConfig && servicePage === 'active';
+  const backToAccount = () => setServicePage('closed');
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Profile state
@@ -365,77 +375,87 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   return (
     <Modal
       title="账户管理"
-      onDismiss={onClose} closeOnBackdrop
-      className="w-full max-w-2xl"
+      onDismiss={inServices ? backToAccount : onClose}
+      closeOnBackdrop={!inServices}
+      className={`w-full max-w-2xl ${isAdmin ? 'h-[42rem]' : ''}`}
     >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-separator shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <PersonAvatar name={user.displayName} src={user.avatarUrl} className="size-10 rounded-2xl text-sm shadow-sm" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-foreground truncate">
-                  {user.displayName}
-                </h2>
-                <Chip size="sm"
-                  className={`h-auto leading-normal inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                    isAdmin
-                      ? 'bg-amber-500/15 text-warning-soft-foreground border border-amber-500/25'
-                      : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
-                  }`}
-                >
-                  {isAdmin && <Crown className="w-3 h-3" />}
-                  {isAdmin ? '管理员' : '受邀成员'}
-                </Chip>
-              </div>
-              <p className="text-xs text-muted truncate">@{user.username}</p>
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-separator shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <PersonAvatar name={user.displayName} src={user.avatarUrl} className="size-10 rounded-2xl text-sm shadow-sm" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-foreground truncate">
+                {user.displayName}
+              </h2>
+              <Chip size="sm"
+                className={`h-auto leading-normal inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                  isAdmin
+                    ? 'bg-amber-500/15 text-warning-soft-foreground border border-amber-500/25'
+                    : 'bg-accent/12 text-accent-soft-foreground border border-accent/20'
+                }`}
+              >
+                {isAdmin && <Crown className="w-3 h-3" />}
+                {isAdmin ? '管理员' : '受邀成员'}
+              </Chip>
             </div>
+            <p className="text-xs text-muted truncate">@{user.username}</p>
           </div>
-
-          <Button variant="secondary" size="sm"
-            type="button"
-            onPress={onClose}
-            aria-label="关闭账号设置"
-            className="hover:text-foreground"
-          >
-            <X className="w-4 h-4" />
-          </Button>
         </div>
 
-        {/* Tabs */}
-        {isAdmin && (
-          <div className="px-6 py-3 border-b border-separator shrink-0">
-            <Segments<'profile' | 'admin' | 'services'>
-              label="账号设置"
-              value={tab}
-              className={`grid w-full gap-1 ${onOpenServiceConfig ? 'grid-cols-3' : 'grid-cols-2'}`}
-              onChange={next => {
-                if (next === 'services') {
-                  onOpenServiceConfig?.();
-                  return;
-                }
-                setTab(next);
-                if (next === 'admin') void loadAdminData();
-              }}
-            >
-              <ToggleButton id="profile" className="w-full h-8 px-2 text-xs">
-                <ShieldCheck className="size-3.5 shrink-0" />
-                <span>个人账号<span className="max-sm:sr-only">与通行密钥</span></span>
-              </ToggleButton>
-              <ToggleButton id="admin" className="w-full h-8 px-2 text-xs">
-                <Users className="size-3.5 shrink-0" />
-                <span><span className="max-sm:sr-only">邀请熟人与</span>成员管理<span className="max-sm:sr-only"> ({adminUsers.length || '…'})</span></span>
-              </ToggleButton>
-              {onOpenServiceConfig && (
-                <ToggleButton id="services" aria-haspopup="dialog" className="w-full h-8 px-2 text-xs">
-                  <SlidersHorizontal className="size-3.5 shrink-0" />
-                  服务配置
-                </ToggleButton>
-              )}
-            </Segments>
-          </div>
-        )}
+        <Button variant="secondary" size="sm"
+          type="button"
+          onPress={onClose}
+          aria-label="关闭账号设置"
+          className="hover:text-foreground"
+        >
+          <X className="w-4 h-4" />
+        </Button>
+      </div>
 
+      {/* Tabs */}
+      {isAdmin && (
+        <div className="px-4 sm:px-6 py-3 border-b border-separator shrink-0">
+          <Segments<'profile' | 'admin' | 'services'>
+            label="账号设置"
+            value={inServices ? 'services' : tab}
+            className={`grid w-full gap-1 ${serviceConfig ? 'grid-cols-3' : 'grid-cols-2'}`}
+            onChange={next => {
+              if (next === 'services') {
+                setServicePage('active');
+                return;
+              }
+              if (inServices) setServicePage('hidden');
+              setTab(next);
+              if (next === 'admin') void loadAdminData();
+            }}
+          >
+            <ToggleButton id="profile" className="w-full h-8 px-2 text-xs">
+              <ShieldCheck className="size-3.5 shrink-0" />
+              <span>个人账号<span className="max-sm:sr-only">与通行密钥</span></span>
+            </ToggleButton>
+            <ToggleButton id="admin" className="w-full h-8 px-2 text-xs">
+              <Users className="size-3.5 shrink-0" />
+              <span><span className="max-sm:sr-only">邀请熟人与</span>成员管理<span className="max-sm:sr-only"> ({adminUsers.length || '…'})</span></span>
+            </ToggleButton>
+            {serviceConfig && (
+              <ToggleButton id="services" className="w-full h-8 px-2 text-xs">
+                <SlidersHorizontal className="size-3.5 shrink-0" />
+                服务配置
+              </ToggleButton>
+            )}
+          </Segments>
+        </div>
+      )}
+
+      {isAdmin && serviceConfig && servicePage !== 'closed' && (
+        <div className={inServices ? 'contents' : 'hidden'}>
+          <Suspense fallback={<Spinner aria-label="加载服务配置" className="my-8 self-center" />}>
+            <ServiceConfigPanel {...serviceConfig} onClose={backToAccount} />
+          </Suspense>
+        </div>
+      )}
+      <div className={inServices ? 'hidden' : 'contents'}>
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {notice && (
@@ -1077,6 +1097,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             完成
           </Button>
         </div>
+      </div>
     </Modal>
   );
 };

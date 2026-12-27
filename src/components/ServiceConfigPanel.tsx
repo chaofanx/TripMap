@@ -1,19 +1,15 @@
 import { Button, Chip, Disclosure, Input, SearchField, Spinner, ToggleButton, toast } from '@heroui/react';
-import { Segments } from '@/components/ui/ChoiceGroup';
-import { Modal } from '@/components/ui/Modal';
-import type React from 'react';
-import { useEffect, useState } from 'react';
+import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
+import { useState } from 'react';
 import {
   AlertTriangle,
   Bot,
   CheckCircle2,
   ExternalLink,
   Image as ImageIcon,
-  KeyRound,
   Map as MapIcon,
   Plane,
   ShieldCheck,
-  X,
 } from 'lucide-react';
 import type { AmapConfig, PlanPrefs } from '../types/trip';
 import { DEFAULT_PLAN_PREFS } from '../types/trip';
@@ -23,24 +19,30 @@ import { testUnsplashAccessKey } from '../services/cityCoverService';
 import { fetchLlmModels, testLlmConnection } from '../services/llmService';
 import { PlanPrefsForm } from './PlanPrefsForm';
 
-type KeyTab = 'amap' | 'flight' | 'llm' | 'cover';
+const serviceTabs = [
+  { id: 'amap', label: '高德地图', icon: MapIcon },
+  { id: 'flight', label: '航班时刻', icon: Plane },
+  { id: 'llm', label: 'LLM 模型', icon: Bot },
+  { id: 'cover', label: '封面图', icon: ImageIcon },
+] as const;
 
-interface AmapKeyModalProps {
-  isOpen: boolean;
-  initialTab?: KeyTab;
+export type ServiceTab = (typeof serviceTabs)[number]['id'];
+
+interface ServiceConfigPanelProps {
+  initialTab?: ServiceTab;
   config: AmapConfig;
   onClose: () => void;
   onSave: (cfg: AmapConfig) => Promise<void>;
 }
 
-export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
-  isOpen,
+export default function ServiceConfigPanel({
   initialTab = 'amap',
   config,
   onClose,
   onSave,
-}) => {
-  const [tab, setTab] = useState<KeyTab>(initialTab);
+}: ServiceConfigPanelProps) {
+  const [tab, setTab] = useState<ServiceTab>(initialTab);
+  const [saving, setSaving] = useState(false);
   const [wsKey, setWsKey] = useState(config.amapWebServiceKey || '');
   const [jsKey, setJsKey] = useState(config.amapJsKey || '');
   const [secCode, setSecCode] = useState(config.amapSecurityCode || '');
@@ -78,31 +80,6 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
     ok: boolean;
     text: string;
   } | null>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      setTab(initialTab);
-      setWsKey(config.amapWebServiceKey || '');
-      setJsKey(config.amapJsKey || '');
-      setSecCode(config.amapSecurityCode || '');
-      setAirlabsKey(config.airlabsApiKey || '');
-      setAvStackKey(config.aviationstackKey || '');
-      setUnsplashKey(config.unsplashAccessKey || '');
-      setUnsplashTestResult(null);
-      setLlmBaseUrl(config.llmBaseUrl || '');
-      setLlmKeyInput('');
-      setClearLlmKey(false);
-      setLlmModel(config.llmModel || '');
-      setModels([]);
-      setModelFilter('');
-      setLlmResult(null);
-      setPlanPrefs(config.planPrefs || DEFAULT_PLAN_PREFS);
-      setTestResult(null);
-      setFlightTestResult(null);
-    }
-  }, [isOpen, initialTab, config]);
-
-  if (!isOpen) return null;
 
   const handleTestAmap = async () => {
     if (!wsKey.trim()) {
@@ -212,6 +189,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
   };
 
   const handleSave = async () => {
+    setSaving(true);
     try {
       await onSave({
         amapWebServiceKey: wsKey.trim(),
@@ -229,52 +207,29 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
       });
       onClose();
     } catch (err) {
+      setSaving(false);
       toast.danger(err instanceof Error ? err.message : '保存配置到数据库失败');
     }
   };
 
   return (
-    <Modal
-      title="服务配置"
-      onDismiss={onClose}
-      className="rounded-3xl w-full max-w-xl overflow-hidden"
-    >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-separator">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-surface-secondary flex items-center justify-center text-ink-secondary">
-              <KeyRound className="w-4 h-4" />
-            </span>
-            <h2 className="text-base font-semibold text-foreground">服务配置</h2>
-          </div>
-          <Button variant="ghost" isIconOnly size="sm"
-            type="button"
-            aria-label="关闭"
-            onPress={onClose}
-            className="p-1.5 text-muted hover:text-foreground hover:bg-surface-secondary min-w-0"
-          >
-            <X className="w-4 h-4" />
-          </Button>
+    <>
+        <div className="shrink-0 px-4 sm:px-6 border-b border-separator">
+          <ChoiceGroup label="服务配置" value={tab} onChange={setTab} className="grid w-full grid-cols-4 gap-1">
+            {serviceTabs.map(({ id, label, icon: Icon }) => (
+              <ToggleButton
+                key={id}
+                id={id}
+                variant="ghost"
+                className="w-full min-w-0 h-10 gap-1.5 px-1 rounded-none border-b-2 border-transparent text-xs text-muted hover:text-foreground data-[selected=true]:bg-transparent data-[selected=true]:text-accent data-[selected=true]:border-accent"
+              >
+                <Icon className="size-3.5 max-sm:hidden" /> {label}
+              </ToggleButton>
+            ))}
+          </ChoiceGroup>
         </div>
 
-        {/* Segmented Tabs */}
-        <div className="px-6 pt-3.5 pb-3 border-b border-separator">
-          <Segments label="服务配置" value={tab} onChange={setTab} className="grid w-full grid-cols-4 gap-1">
-            <ToggleButton id="amap" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <MapIcon className="size-3.5" /> 高德地图
-            </ToggleButton>
-            <ToggleButton id="flight" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <Plane className="size-3.5" /> 航班时刻
-            </ToggleButton>
-            <ToggleButton id="llm" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <Bot className="size-3.5" /> LLM 模型
-            </ToggleButton>
-            <ToggleButton id="cover" className="w-full h-auto min-h-8 py-1.5 px-2 font-semibold whitespace-normal">
-              <ImageIcon className="size-3.5" /> 封面图
-            </ToggleButton>
-          </Segments>
-        </div>
-
-        <div className="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div key={tab} className="p-4 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {tab === 'amap' ? (
             <>
               <div className="bg-surface-secondary rounded-xl p-4 text-sm text-foreground space-y-2">
@@ -304,16 +259,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-sm font-semibold text-foreground">
+                <label htmlFor="service-amap-web" className="block text-sm font-semibold text-foreground">
                   高德「Web服务」Key（推荐）
                 </label>
                 <div className="flex gap-2">
                   <Input
+                    id="service-amap-web"
                     type="text"
                     value={wsKey}
                     onChange={(e) => setWsKey(e.target.value)}
                     placeholder="粘贴 32 位高德 Web服务 Key"
-                    className="flex-1 px-3.5 text-sm font-mono"
+                    className="flex-1 min-w-0 px-3.5 text-sm font-mono"
                   />
                   <Button variant="primary" size="sm"
                     type="button"
@@ -356,10 +312,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 <Disclosure.Content>
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-secondary p-3.5 rounded-xl border border-hairline">
                     <div>
-                      <label className="block text-xs font-medium text-ink-secondary mb-1">
+                      <label htmlFor="service-amap-js" className="block text-xs font-medium text-ink-secondary mb-1">
                         Web端 (JS API) Key
                       </label>
                       <Input
+                        id="service-amap-js"
                         type="text"
                         value={jsKey}
                         onChange={(e) => setJsKey(e.target.value)}
@@ -368,10 +325,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-ink-secondary mb-1">
+                      <label htmlFor="service-amap-security" className="block text-xs font-medium text-ink-secondary mb-1">
                         对应安全密钥 (jscode)
                       </label>
                       <Input
+                        id="service-amap-security"
                         type="text"
                         value={secCode}
                         onChange={(e) => setSecCode(e.target.value)}
@@ -414,16 +372,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-foreground">
+                <label htmlFor="service-airlabs" className="block text-xs font-semibold text-foreground">
                   AirLabs API Key（推荐 · 每月 1000 次免费）
                 </label>
                 <div className="flex gap-2">
                   <Input
+                    id="service-airlabs"
                     type="text"
                     value={airlabsKey}
                     onChange={(e) => setAirlabsKey(e.target.value)}
                     placeholder="粘贴 AirLabs API Key"
-                    className="flex-1 px-3 text-xs font-mono"
+                    className="flex-1 min-w-0 px-3 text-xs font-mono"
                   />
                   <Button variant="primary" size="sm"
                     type="button"
@@ -437,16 +396,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-ink-secondary">
+                <label htmlFor="service-aviationstack" className="block text-xs font-semibold text-ink-secondary">
                   备用：Aviationstack API Key（选填 · 每月 100 次免费）
                 </label>
                 <div className="flex gap-2">
                   <Input
+                    id="service-aviationstack"
                     type="text"
                     value={avStackKey}
                     onChange={(e) => setAvStackKey(e.target.value)}
                     placeholder="选填：aviationstack.com 免费 Access Key"
-                    className="flex-1 px-3 text-xs font-mono"
+                    className="flex-1 min-w-0 px-3 text-xs font-mono"
                   />
                   <Button variant="secondary" size="sm"
                     type="button"
@@ -503,16 +463,17 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-foreground">
+                <label htmlFor="service-unsplash" className="block text-xs font-semibold text-foreground">
                   Unsplash Access Key（选填 · Demo 每小时 50 次 / 正式 5000 次免费）
                 </label>
                 <div className="flex gap-2">
                   <Input
+                    id="service-unsplash"
                     type="text"
                     value={unsplashKey}
                     onChange={(e) => setUnsplashKey(e.target.value)}
                     placeholder="粘贴 Unsplash Application Access Key（非 Secret Key）"
-                    className="flex-1 px-3 text-xs font-mono"
+                    className="flex-1 min-w-0 px-3 text-xs font-mono"
                   />
                   <Button
                     variant="primary"
@@ -570,10 +531,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-foreground">
+                <label htmlFor="service-llm-url" className="block text-xs font-semibold text-foreground">
                   base_url（通常以 /v1 结尾）
                 </label>
                 <Input
+                  id="service-llm-url"
                   type="text"
                   value={llmBaseUrl}
                   onChange={(e) => setLlmBaseUrl(e.target.value)}
@@ -584,7 +546,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-foreground">api_key</label>
+                  <label htmlFor="service-llm-key" className="block text-xs font-semibold text-foreground">api_key</label>
                   {config.llmApiKeyConfigured && !clearLlmKey && (
                     <Button variant="danger-soft" size="sm"
                       type="button"
@@ -599,6 +561,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                   )}
                 </div>
                 <Input
+                  id="service-llm-key"
                   type="password"
                   autoComplete="off"
                   value={llmKeyInput}
@@ -619,7 +582,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-foreground">模型</label>
+                  <label htmlFor="service-llm-model" className="block text-xs font-semibold text-foreground">模型</label>
                   <Button variant="secondary" size="sm"
                     type="button"
                     onPress={() => void handleLoadModels()}
@@ -632,6 +595,7 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
                 </div>
 
                 <Input
+                  id="service-llm-model"
                   type="text"
                   value={llmModel}
                   onChange={(e) => setLlmModel(e.target.value)}
@@ -716,11 +680,11 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
           <span className="text-xs text-muted">
             密钥仅保存在本站数据库，不会上传任何第三方（由后端转发调用）
           </span>
-          <div className="flex gap-2.5">
+          <div className="flex justify-end gap-2.5 shrink-0">
             <Button variant="ghost" size="sm"
               type="button"
               onPress={onClose}
@@ -731,12 +695,13 @@ export const AmapKeyModal: React.FC<AmapKeyModalProps> = ({
             <Button variant="primary" size="sm"
               type="button"
               onPress={handleSave}
+              isDisabled={saving}
               className="text-sm"
             >
-              保存并应用
+              {saving ? '保存中…' : '保存并应用'}
             </Button>
           </div>
         </div>
-    </Modal>
+    </>
   );
-};
+}
