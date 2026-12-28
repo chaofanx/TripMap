@@ -1007,7 +1007,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="px-5 py-3.5 max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-separator flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <Modal.Footer className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-muted">
             共 {draft.length} 位具名成员
@@ -1062,7 +1062,7 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
             <Check className="w-3.5 h-3.5" /> 保存同行人
           </Button>
         </div>
-      </div>
+      </Modal.Footer>
     </Modal>
   );
 };

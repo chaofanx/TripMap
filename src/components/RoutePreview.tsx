@@ -67,7 +67,7 @@ export default function RoutePreview({ trip, config, day, place, onClose, onAppl
   }
 
   return (
-    <Modal title="路线预览" onDismiss={onClose} className="w-full max-w-[960px] p-5 max-md:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] overflow-auto text-sm">
+    <Modal title="路线预览" onDismiss={onClose} className="w-full max-w-[960px] p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] overflow-auto text-sm">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto font-semibold text-base">{place ? '顺路插入 · ' + place.name : '优化路线'}</h2>
         <TripSelect aria-label="选择日期" value={dayId}

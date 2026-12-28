@@ -958,7 +958,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
         />
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-hairline px-6 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
+      <Modal.Footer className="flex items-center justify-between gap-3">
         <p className="hidden text-xs text-subtle sm:block">
           保存后，时刻和票价会同步到账本、AI 排程和行程单
         </p>
@@ -970,7 +970,7 @@ export const FlightManagerModal: React.FC<FlightManagerModalProps> = ({
             保存
           </Button>
         </div>
-      </div>
+      </Modal.Footer>
     </Modal>
   );
 };

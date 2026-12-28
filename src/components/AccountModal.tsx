@@ -1082,7 +1082,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         />
 
         {/* Footer */}
-        <div className="px-6 py-3.5 max-md:pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] border-t border-separator flex items-center justify-between shrink-0">
+        <Modal.Footer className="flex items-center justify-between">
           <Button variant="secondary" size="sm"
             type="button"
             onPress={async () => {
@@ -1101,7 +1101,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           >
             完成
           </Button>
-        </div>
+        </Modal.Footer>
       </div>
     </Modal>
   );

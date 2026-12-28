@@ -2,6 +2,7 @@
 
 import { Button, Chip, Disclosure, Input, SearchField, Spinner, ToggleButton, toast } from '@heroui/react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
+import { Modal } from '@/components/ui/Modal';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -698,7 +699,7 @@ export default function ServiceConfigPanel({
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
+        <Modal.Footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span className="text-xs text-muted">
             密钥仅保存在本站数据库，不会上传任何第三方（由后端转发调用）
           </span>
@@ -719,7 +720,7 @@ export default function ServiceConfigPanel({
               {saving ? '保存中…' : '保存并应用'}
             </Button>
           </div>
-        </div>
+        </Modal.Footer>
     </>
   );
 }

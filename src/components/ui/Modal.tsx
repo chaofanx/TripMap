@@ -51,19 +51,19 @@ function ModalRoot({
   const containerClassName = placement === 'center'
     ? undefined
     : isSheet
-      ? 'max-md:px-0 max-md:pb-0'
-      : 'max-md:px-0';
+      ? 'max-sm:px-0 max-sm:pb-0'
+      : 'max-sm:px-0';
   const dialogClassName = bare
     ? `gap-0 p-0 bg-transparent border-0 shadow-none backdrop-blur-none ${className ?? ''}`
     : isSheet
-      ? `gap-0 p-0 rounded-3xl overflow-hidden flex flex-col min-h-0 max-h-[min(90dvh,calc(100dvh-2rem))] max-md:w-full max-md:max-w-none max-md:max-h-[92dvh] max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0 ${className ?? ''}`
+      ? `gap-0 p-0 rounded-3xl overflow-hidden flex flex-col min-h-0 max-h-[min(90dvh,calc(100dvh-2rem))] max-sm:w-full max-sm:max-w-none max-sm:max-h-[92dvh] max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 ${className ?? ''}`
       : `gap-0 p-0 rounded-3xl overflow-hidden flex flex-col min-h-0 max-h-[min(90dvh,calc(100dvh-2rem))] ${className ?? ''}`;
 
   const showGrabber = !bare && isSheet && !hideGrabber;
   const content = (
     <>
       {showGrabber && (
-        <div className="md:hidden pt-2.5 flex justify-center shrink-0" aria-hidden="true">
+        <div className="sm:hidden pt-2.5 flex justify-center shrink-0" aria-hidden="true">
           <div className="w-10 h-1 rounded-full bg-subtle/40" />
         </div>
       )}
@@ -150,7 +150,7 @@ function ModalBody({ className = '', children }: ModalSectionProps) {
 function ModalFooter({ className = '', children }: ModalSectionProps) {
   return (
     <div
-      className={`shrink-0 border-t border-separator px-5 sm:px-6 py-3.5 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] ${className}`}
+      className={`shrink-0 border-t border-separator px-5 sm:px-6 py-3.5 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] ${className}`}
     >
       {children}
     </div>

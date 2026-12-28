@@ -577,7 +577,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
         {error && <p role="alert" className="px-5 py-2 text-xs text-danger-soft-foreground">{error}</p>}
         {busy && <p role="status" className="px-5 py-2 text-xs text-accent-soft-foreground">{busy}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 max-md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
+        <Modal.Footer className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap min-w-0 items-center gap-2 text-xs">
                 <Button variant="ghost" size="sm"
                   type="button"
@@ -608,7 +608,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               >
                 <Check className="w-4 h-4" /> 确认导入 ({count})
               </Button>
-        </div>
+        </Modal.Footer>
     </Modal>
   );
 };

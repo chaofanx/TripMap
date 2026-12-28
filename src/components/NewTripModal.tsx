@@ -444,7 +444,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 items-center justify-between px-4 py-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] border-t border-separator shrink-0">
+        <Modal.Footer className="flex flex-wrap gap-2 items-center justify-between">
           <span className="text-xs text-muted flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-accent" /> 支持跨城搜点、分段高铁/打车与按城切换视野
           </span>
@@ -466,7 +466,7 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               {creating ? '定位城市中...' : `创建行程 (${Math.min(5, effectiveCount)}城)`}
             </Button>
           </div>
-        </div>
+        </Modal.Footer>
     </Modal>
   );
 };

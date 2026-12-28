@@ -341,5 +341,42 @@ async function checkWorkspace(page, password) {
   await page.locator('nav[aria-label="移动端导航"] a', { hasText: '日程' }).click();
   await page.waitForURL('**/plan');
   await assertMobileActive('日程');
+
+  await page.setViewportSize({ width: 700, height: 844 });
+  await page.locator('header:visible button[aria-label="账号设置"]').click();
+  const dialog = page.locator('[role="dialog"]').first();
+  await dialog.waitFor();
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[role="dialog"]');
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const radius = parseFloat(getComputedStyle(el).borderBottomLeftRadius);
+    return radius > 0 && rect.bottom < 824;
+  }, null, { timeout: 3000 });
+  const tabletModal = await page.evaluate(() => {
+    const el = document.querySelector('[role="dialog"]');
+    const rect = el.getBoundingClientRect();
+    return { bottom: rect.bottom, radius: parseFloat(getComputedStyle(el).borderBottomLeftRadius) };
+  });
+  assert.ok(tabletModal.radius > 0, `700px modal should keep rounded bottom corners: ${JSON.stringify(tabletModal)}`);
+  assert.ok(tabletModal.bottom < 824, `700px modal should stay centered above bottom: ${JSON.stringify(tabletModal)}`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[role="dialog"]');
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    return Math.round(rect.width) === 390 && rect.bottom >= 843 && getComputedStyle(el).borderBottomLeftRadius === '0px';
+  }, null, { timeout: 3000 });
+  const phoneModal = await page.evaluate(() => {
+    const el = document.querySelector('[role="dialog"]');
+    const rect = el.getBoundingClientRect();
+    return { width: Math.round(rect.width), bottom: rect.bottom, radius: getComputedStyle(el).borderBottomLeftRadius };
+  });
+  assert.equal(phoneModal.width, 390);
+  assert.ok(phoneModal.bottom >= 843, `390px modal should dock to bottom: ${JSON.stringify(phoneModal)}`);
+  assert.equal(phoneModal.radius, '0px');
+  await button('完成').click();
+  await dialog.waitFor({ state: 'hidden' });
   assert.deepEqual(errors, []);
 }
