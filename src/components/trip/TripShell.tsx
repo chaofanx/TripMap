@@ -20,7 +20,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { mutateTravelersAction } from '@/actions/workspace';
 import { leaveTripAction } from '@/actions/trips';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
@@ -74,10 +74,12 @@ export function TripShell({ children }: { children: ReactNode }) {
   const { trip, tripsList, currentUser, role, config } = ws;
 
   const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
-  const activeTab = useMemo(() => {
+  const routeTab = useMemo(() => {
     const seg = pathname.split('/').filter(Boolean)[2] || 'plan';
     return seg === 'hotels' ? 'bookings' : seg;
   }, [pathname]);
+  const [pendingNav, setPendingNav] = useState<{ from: string; tab: string } | null>(null);
+  const activeTab = pendingNav && pendingNav.from === pathname ? pendingNav.tab : routeTab;
   const pane = searchParams.get('pane') || 'schedule';
 
   const assistantBridge = useMemo<AssistantBridge>(
@@ -222,6 +224,9 @@ export function TripShell({ children }: { children: ReactNode }) {
               <Link
                 key={id}
                 href={`${tripBase}/${id}`}
+                onClick={() => {
+                  if (id !== routeTab) setPendingNav({ from: pathname, tab: id });
+                }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-surface text-foreground shadow-sm'

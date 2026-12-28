@@ -70,6 +70,7 @@ function summaryPhase(summary: TripSummaryDTO, today: string): 'plan' | 'road' |
 function formatUpdatedAt(ts: number): string {
   try {
     return new Date(ts).toLocaleString('zh-CN', {
+      timeZone: 'Asia/Shanghai',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',

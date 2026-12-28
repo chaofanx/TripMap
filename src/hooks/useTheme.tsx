@@ -79,12 +79,20 @@ export function ThemeProvider({
   children: ReactNode;
   initialPreference?: ThemePreference;
 }) {
-  const [preference, setPreferenceState] = useState<ThemePreference>(() =>
-    readStoredPreference(initialPreference)
+  const [preference, setPreferenceState] = useState<ThemePreference>(
+    initialPreference
   );
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
     initialPreference === 'dark' ? 'dark' : 'light'
   );
+
+  useEffect(() => {
+    const stored = readStoredPreference(initialPreference);
+    if (stored !== initialPreference) {
+      setPreferenceState(stored);
+      writeThemeCookie(stored);
+    }
+  }, [initialPreference]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

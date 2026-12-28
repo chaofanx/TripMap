@@ -3,13 +3,14 @@
 import { toast } from '@heroui/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ItineraryWorkbench } from '@/components/ItineraryWorkbench';
 import { PlacePoolPanel, type PlacePoolSearchProps } from '@/components/PlacePoolPanel';
 import { PlanDrag } from '@/components/PlanDrag';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { usePoiSearch } from '@/hooks/usePoiSearch';
 import { useTripActions } from '@/hooks/useTripActions';
+import { fetchTripWeather } from '@/services/mapService';
 import type { PlaceItem, RouteSegment, TripDay, TripPlan } from '@/types/trip';
 import { getTripCities } from '@/utils/geo';
 import type { DayWeatherSummary } from '@/utils/scheduleGuard';
@@ -28,11 +29,9 @@ const TripMapCanvas = dynamic(
 
 export function PlanWorkspaceIsland({
   today,
-  weatherByDate,
   initialPane,
 }: {
   today: string;
-  weatherByDate: Record<string, DayWeatherSummary>;
   initialPane: 'schedule' | 'map' | 'pool';
 }) {
   const ws = useTripWorkspace();
@@ -46,9 +45,54 @@ export function PlanWorkspaceIsland({
 
   const [showPoolColumn, setShowPoolColumn] = useState(false);
   const [pickMode, setPickMode] = useState(false);
+  const [weatherByDate, setWeatherByDate] = useState<Record<string, DayWeatherSummary>>({});
 
   const focusedDayId = ws.selectedDayId || trip.days[0]?.id || '';
   const tripCities = useMemo(() => getTripCities(trip), [trip]);
+  const tripCitiesKey = tripCities.join(',');
+
+  const weatherTargetKey = useMemo(() => {
+    const hasNearTermDay = trip.days.some((day) => {
+      const offset = (Date.parse(day.date) - Date.parse(today)) / 86400000;
+      return offset >= 0 && offset < 4;
+    });
+    return hasNearTermDay ? tripCitiesKey : '';
+  }, [trip.days, today, tripCitiesKey]);
+
+  const tripSnapshotRef = useRef({ days: trip.days, places: trip.places });
+  tripSnapshotRef.current = { days: trip.days, places: trip.places };
+
+  useEffect(() => {
+    if (!weatherTargetKey) {
+      setWeatherByDate({});
+      return;
+    }
+    const cities = weatherTargetKey.split(',').filter(Boolean);
+    let cancelled = false;
+    void fetchTripWeather(cities).then((forecasts) => {
+      if (cancelled) return;
+      const snapshot = tripSnapshotRef.current;
+      const next: Record<string, DayWeatherSummary> = {};
+      const places = new Map(snapshot.places.map((p) => [p.id, p]));
+      for (const day of snapshot.days) {
+        let city: string | undefined;
+        for (const stop of day.stops) {
+          const place = places.get(stop.placeId);
+          city = cities.find(
+            (c) => place?.district?.includes(c) || place?.address?.includes(c)
+          );
+          if (city) break;
+        }
+        const match = (name: string) => forecasts[name]?.find((f) => f.date === day.date);
+        const forecast = (city && match(city)) || match(cities[0]);
+        if (forecast) next[day.date] = forecast;
+      }
+      setWeatherByDate(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [weatherTargetKey]);
 
   const updateActiveTrip = useCallback(
     (updater: (prev: TripPlan) => TripPlan) => ws.updateTrip(updater),
