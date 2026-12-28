@@ -1,0 +1,39 @@
+src/components/AccountModal.tsx
+  s_45725c5747555e::t_2c510b7d943589 1085,1104
+src/components/BatchImportModal.tsx
+  s_45725c5747555e::t_0f3ebdc6bb4cb6 580,611
+src/components/ExportItineraryModal.tsx
+  s_45725c5747555e::t_d2d60a9c860a71 1585
+src/components/FlightManagerModal.tsx
+  s_45725c5747555e::t_de648c187f94eb 961,973
+src/components/NewTripModal.tsx
+  s_45725c5747555e::t_85f76fbf823e6a 447,469
+src/components/RoutePreview.tsx
+  s_45725c5747555e::t_030001d864ad3b 70
+src/components/ServiceConfigPanel.tsx
+  s_45725c5747555e::t_ad2412c34aec33 5,702,723
+src/components/TravelerManagerModal.tsx
+  s_45725c5747555e::t_bca76b03a5d75f 1010,1065
+src/components/ui/ConfirmAction.tsx
+  s_45725c5747555e::t_094306d40c6f66 21-22
+src/components/ui/Modal.tsx
+  s_45725c5747555e::t_5e7720ac433bb4 54-55,59,66,153
+tests/e2e/workspace.mjs
+  s_45725c5747555e::t_a8d55b925540f3 344-380
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "d9c5f9a4ea680a90a6e6e2de42f7835ab36ac8e9",
+  "prompts": {},
+  "sessions": {
+    "s_45725c5747555e": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_4ogb7fzzx4d6",
+        "model": "kimi-k3.2-flash"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
