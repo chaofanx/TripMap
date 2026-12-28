@@ -247,5 +247,69 @@ async function checkWorkspace(page, password) {
   await page.getByText(/已计入账单/).first().waitFor();
   await go('/trip/quanzhou/costs');
   await page.getByText(/1 笔/).first().waitFor();
+  const getDesktopActive = () => page.evaluate(() =>
+    Array.from(document.querySelectorAll('nav[aria-label="行程视图"] a'))
+      .filter(el => el.className.includes('bg-surface') && el.getAttribute('aria-current') === 'page')
+      .map(el => el.textContent?.trim())
+  );
+  const getMobileActive = () => page.evaluate(() =>
+    Array.from(document.querySelectorAll('nav[aria-label="移动端导航"] a, nav[aria-label="移动端导航"] button'))
+      .filter(el => el.className.includes('text-accent') && el.getAttribute('aria-current') === 'page')
+      .map(el => el.textContent?.trim())
+  );
+  const assertDesktopActive = async expected => {
+    await page.waitForFunction(exp => {
+      const active = Array.from(document.querySelectorAll('nav[aria-label="行程视图"] a'))
+        .filter(el => el.className.includes('bg-surface') && el.getAttribute('aria-current') === 'page')
+        .map(el => el.textContent?.trim());
+      return active.length === 1 && active[0] === exp;
+    }, expected, { timeout: 3000 }).catch(() => {});
+    assert.deepEqual(await getDesktopActive(), [expected]);
+  };
+  const assertMobileActive = async expected => {
+    await page.waitForFunction(exp => {
+      const active = Array.from(document.querySelectorAll('nav[aria-label="移动端导航"] a, nav[aria-label="移动端导航"] button'))
+        .filter(el => el.className.includes('text-accent') && el.getAttribute('aria-current') === 'page')
+        .map(el => el.textContent?.trim());
+      return active.length === 1 && active[0] === exp;
+    }, expected, { timeout: 3000 }).catch(() => {});
+    assert.deepEqual(await getMobileActive(), [expected]);
+  };
+
+  await page.setViewportSize({ width: 1440, height: 844 });
+  await go(path);
+  await page.waitForLoadState('networkidle');
+  await assertDesktopActive('排程');
+  await page.locator('nav[aria-label="行程视图"] a', { hasText: '费用' }).click();
+  await page.waitForURL('**/costs');
+  await assertDesktopActive('费用');
+  await page.goBack();
+  await page.waitForURL('**/plan');
+  await assertDesktopActive('排程');
+
+  await page.locator('nav[aria-label="行程视图"] a', { hasText: '费用' }).click();
+  await page.waitForURL('**/costs');
+  await assertDesktopActive('费用');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('nav[aria-label="移动端导航"] a', { hasText: '日程' }).click();
+  await page.waitForURL('**/plan');
+  await assertMobileActive('日程');
+
+  await page.locator('nav[aria-label="移动端导航"] a', { hasText: '地图' }).click();
+  await page.waitForURL('**/plan?pane=map');
+  await assertMobileActive('地图');
+  await page.locator('nav[aria-label="移动端导航"] a', { hasText: '候选' }).click();
+  await page.waitForURL('**/plan?pane=pool');
+  await assertMobileActive('候选');
+  await page.locator('nav[aria-label="移动端导航"] a', { hasText: '费用' }).click();
+  await page.waitForURL('**/costs');
+  await assertMobileActive('费用');
+  await page.locator('nav[aria-label="移动端导航"] button', { hasText: '更多' }).click();
+  await page.getByRole('menuitem', { name: '交通' }).click();
+  await page.waitForURL('**/transports');
+  await assertMobileActive('更多');
+  await page.locator('nav[aria-label="移动端导航"] a', { hasText: '日程' }).click();
+  await page.waitForURL('**/plan');
+  await assertMobileActive('日程');
   assert.deepEqual(errors, []);
 }

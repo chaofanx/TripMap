@@ -89,13 +89,13 @@ export function TripShell({ children }: { children: ReactNode }) {
   const [leaving, setLeaving] = useState(false);
 
   const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
-  const routeTab = useMemo(() => {
+  const activeTab = useMemo(() => {
     const seg = pathname.split('/').filter(Boolean)[2] || 'plan';
     return seg === 'hotels' ? 'bookings' : seg;
   }, [pathname]);
-  const [pendingNav, setPendingNav] = useState<{ from: string; tab: string } | null>(null);
-  const activeTab = pendingNav && pendingNav.from === pathname ? pendingNav.tab : routeTab;
-  const pane = searchParams.get('pane') || 'schedule';
+  const rawPane = searchParams.get('pane');
+  const pane = rawPane === 'map' || rawPane === 'pool' ? rawPane : 'schedule';
+  const isMoreTab = activeTab === 'transports' || activeTab === 'bookings' || activeTab === 'lists';
 
   const [review, setReview] = useState<{ result: SmartImportResult; images: string[] } | null>(null);
   const { openAssistant } = ws;
@@ -193,7 +193,7 @@ export function TripShell({ children }: { children: ReactNode }) {
           aria-label="切换行程"
           onAction={(key) => {
             const id = String(key);
-            void leaveWorkspace(id === '__home__' ? '/' : `/trip/${encodeURIComponent(id)}/${routeTab}`);
+            void leaveWorkspace(id === '__home__' ? '/' : `/trip/${encodeURIComponent(id)}/${activeTab}`);
           }}
         >
           {tripsList.map((item) => (
@@ -212,7 +212,7 @@ export function TripShell({ children }: { children: ReactNode }) {
   const isAdmin = currentUser.role === 'admin';
 
   return (
-    <div className={`flex flex-col tripmap-ambient-bg ${routeTab === 'plan' ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
+    <div className={`flex flex-col tripmap-ambient-bg ${activeTab === 'plan' ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
       {/* Unified Desktop Header (hidden on < md) */}
       <header className="hidden md:flex sticky top-0 z-[1200] h-14 px-4 items-center justify-between gap-3 tripmap-topbar shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -252,9 +252,7 @@ export function TripShell({ children }: { children: ReactNode }) {
               <Link
                 key={id}
                 href={`${tripBase}/${id}`}
-                onClick={() => {
-                  if (id !== routeTab) setPendingNav({ from: pathname, tab: id });
-                }}
+                aria-current={active ? 'page' : undefined}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   active
                     ? 'bg-surface text-foreground shadow-sm'
@@ -395,7 +393,7 @@ export function TripShell({ children }: { children: ReactNode }) {
       <main
         className={`flex-1 min-h-0 pb-16 lg:pb-0 flex flex-col transition-[padding-right] duration-200 ${
           ws.assistantOpen
-            ? routeTab === 'plan'
+            ? activeTab === 'plan'
               ? 'md:pr-[400px] lg:pr-0'
               : 'md:pr-[400px]'
             : ''
@@ -411,7 +409,8 @@ export function TripShell({ children }: { children: ReactNode }) {
       >
         <Link
           href={`${tripBase}/plan`}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+          aria-current={activeTab === 'plan' && pane === 'schedule' ? 'page' : undefined}
+          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
             activeTab === 'plan' && pane === 'schedule' ? 'text-accent' : 'text-muted'
           }`}
         >
@@ -420,7 +419,8 @@ export function TripShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={`${tripBase}/plan?pane=map`}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+          aria-current={activeTab === 'plan' && pane === 'map' ? 'page' : undefined}
+          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
             activeTab === 'plan' && pane === 'map' ? 'text-accent' : 'text-muted'
           }`}
         >
@@ -429,7 +429,8 @@ export function TripShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={`${tripBase}/plan?pane=pool`}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+          aria-current={activeTab === 'plan' && pane === 'pool' ? 'page' : undefined}
+          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
             activeTab === 'plan' && pane === 'pool' ? 'text-accent' : 'text-muted'
           }`}
         >
@@ -438,7 +439,8 @@ export function TripShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={`${tripBase}/costs`}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+          aria-current={activeTab === 'costs' ? 'page' : undefined}
+          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
             activeTab === 'costs' ? 'text-accent' : 'text-muted'
           }`}
         >
@@ -448,7 +450,10 @@ export function TripShell({ children }: { children: ReactNode }) {
         <Dropdown>
           <Button
             variant="ghost"
-            className="flex flex-col items-center justify-center gap-0.5 h-full w-full min-w-0 px-0 text-[10px] font-semibold text-muted"
+            aria-current={isMoreTab ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 h-full w-full min-w-0 px-0 text-[10px] font-semibold ${
+              isMoreTab ? 'text-accent' : 'text-muted'
+            }`}
           >
             <Ellipsis className="w-5 h-5" />
             <span>更多</span>
@@ -463,9 +468,15 @@ export function TripShell({ children }: { children: ReactNode }) {
                 else router.push(`${tripBase}/${k}`);
               }}
             >
-              <Dropdown.Item id="transports" textValue="交通">交通</Dropdown.Item>
-              <Dropdown.Item id="bookings" textValue="预订与酒店">预订与酒店</Dropdown.Item>
-              <Dropdown.Item id="lists" textValue="行前清单">行前清单</Dropdown.Item>
+              <Dropdown.Item id="transports" textValue="交通">
+                <span className={activeTab === 'transports' ? 'text-accent font-semibold' : undefined}>交通</span>
+              </Dropdown.Item>
+              <Dropdown.Item id="bookings" textValue="预订与酒店">
+                <span className={activeTab === 'bookings' ? 'text-accent font-semibold' : undefined}>预订与酒店</span>
+              </Dropdown.Item>
+              <Dropdown.Item id="lists" textValue="行前清单">
+                <span className={activeTab === 'lists' ? 'text-accent font-semibold' : undefined}>行前清单</span>
+              </Dropdown.Item>
               <Dropdown.Item id="travelers" textValue="成员与协作">成员与协作</Dropdown.Item>
               <Dropdown.Item id="export" textValue="分享与导出">分享与导出</Dropdown.Item>
             </Dropdown.Menu>
