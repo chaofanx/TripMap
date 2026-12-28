@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { IncomingMessage } from 'node:http';
-import { getPrisma } from './prismaClient.js';
+import { getPrisma } from './prismaClient.ts';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -9,27 +8,27 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-function getClientIp(req: IncomingMessage): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
+function getClientIp(headers: Headers): string {
+  const forwarded = headers.get('x-forwarded-for');
+  if (forwarded?.trim()) {
     return forwarded.split(',')[0].trim();
   }
-  const realIp = req.headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) {
+  const realIp = headers.get('x-real-ip');
+  if (realIp?.trim()) {
     return realIp.trim();
   }
-  return req.socket?.remoteAddress || 'unknown';
+  return 'unknown';
 }
 
 // Each fixed window is shared across function instances. Only a digest of the
 // bucket name and IP is stored. Expired rows are reclaimed in bounded batches.
 export async function checkRateLimit(
-  req: IncomingMessage,
+  headers: Headers,
   name: string,
   limit: number,
   windowMs: number
 ): Promise<RateLimitResult> {
-  const key = createHash('sha256').update(name + ':' + getClientIp(req)).digest('hex');
+  const key = createHash('sha256').update(`${name}:${getClientIp(headers)}`).digest('hex');
   const now = BigInt(Date.now());
   const next = now + BigInt(windowMs);
   const db = getPrisma();
@@ -54,4 +53,33 @@ export async function checkRateLimit(
     remaining: Math.max(0, limit - bucket.count),
     retryAfterSeconds: Math.max(1, Math.ceil(Number(bucket.resetAt - now) / 1000)),
   };
+}
+
+export async function enforceRateLimitResponse(
+  headers: Headers,
+  name: string,
+  limit: number,
+  windowMs: number
+): Promise<Response | null> {
+  const rl = await checkRateLimit(headers, name, limit, windowMs);
+  if (rl.allowed) return null;
+  return new Response(
+    JSON.stringify({
+      ok: false,
+      error: `请求过于频繁，请 ${rl.retryAfterSeconds} 秒后再试`,
+      message: `请求过于频繁，请 ${rl.retryAfterSeconds} 秒后再试`,
+    }),
+    {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Retry-After': String(rl.retryAfterSeconds),
+        'X-RateLimit-Limit': String(rl.limit),
+        'X-RateLimit-Remaining': String(rl.remaining),
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+      },
+    }
+  );
 }

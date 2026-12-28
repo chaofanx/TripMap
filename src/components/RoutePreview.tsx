@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, ToggleButton } from '@heroui/react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { Modal } from './ui/Modal';

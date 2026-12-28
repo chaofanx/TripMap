@@ -1,3 +1,5 @@
+'use client';
+
 import { ListBox, Select } from '@heroui/react';
 import { currencies, type Currency } from '@/types/currency';
 

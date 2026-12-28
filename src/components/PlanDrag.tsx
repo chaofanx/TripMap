@@ -1,3 +1,5 @@
+'use client';
+
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, closestCenter,
   useDraggable, useDroppable, useSensor, useSensors,

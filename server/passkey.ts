@@ -1,5 +1,4 @@
-import { internalEmail } from './betterAuth.js';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { internalEmail } from './betterAuth.ts';
 import {
   generateRegistrationOptions,
   getDefaultSupportedAlgorithmIDs,
@@ -10,10 +9,11 @@ import {
   attachUserToTripTx,
   consumeInviteRecord,
   TripCollabError,
-} from './tripCollaboration.js';
-import { getPrisma } from './prismaClient.js';
+} from './tripCollaboration.ts';
+import { getPrisma } from './prismaClient.ts';
 import {
-  clearCookie,
+  buildClearCookieHeader,
+  buildSetCookieHeader,
   consumeAuthChallenge,
   createAuthChallenge,
   generatePasskeyUserId,
@@ -24,14 +24,12 @@ import {
   getWebAuthnRpName,
   loadUserDtoById,
   parseCookies,
-  setCookie,
   WEBAUTHN_COOKIE_NAME,
   type AuthUserDTO,
-} from './auth.js';
+} from './auth.ts';
 
 const ZERO_AAGUID = '00000000-0000-0000-0000-000000000000';
 
-/** Common authenticator AAGUIDs for friendly passkey provider names (UX hint only). */
 const KNOWN_AAGUID_PROVIDERS: Record<string, string> = {
   'fbfc3007-154e-4ecc-8c0b-6e020557d7bd': 'iCloud 钥匙串',
   'adce0002-35bc-c60a-648b-0b25f1f05503': 'Chrome Touch ID',
@@ -96,13 +94,8 @@ export async function listUserPasskeys(userId: string): Promise<PasskeyItemDTO[]
   }));
 }
 
-/**
- * One-step passwordless invite acceptance with Passkey!
- * Friend opens /invite/<code>, types their nickname, touches Face ID / Touch ID / Windows Hello -> account created + signed in.
- */
 export async function beginInvitePasskeyRegistration(
-  req: IncomingMessage,
-  res: ServerResponse,
+  headers: Headers,
   input: {
     inviteCode: string;
     displayName: string;
@@ -111,13 +104,14 @@ export async function beginInvitePasskeyRegistration(
 ) {
   const invite = await getValidInviteByCode(input.inviteCode);
   if (!invite || (invite.kind !== 'invite' && invite.kind !== 'trip')) {
-    return { ok: false as const, status: 400, message: '邀请链接无效、已使用或已过期' };
+    return { ok: false as const, status: 400, message: '邀请链接无效、已使用或已过期', setCookies: [] as string[] };
   }
   if (!invite.allowSignup) {
     return {
       ok: false as const,
       status: 403,
       message: '此行程邀请链接仅限已注册成员加入，请先登录已有账号后再接受邀请',
+      setCookies: [] as string[],
     };
   }
 
@@ -127,12 +121,12 @@ export async function beginInvitePasskeyRegistration(
     select: { id: true },
   });
   if (exists) {
-    return { ok: false as const, status: 409, message: '该登录名已被使用，请换一个' };
+    return { ok: false as const, status: 409, message: '该登录名已被使用，请换一个', setCookies: [] as string[] };
   }
 
   const pendingUserId = generateUserId();
   const passkeyUserId = generatePasskeyUserId();
-  const rpID = getWebAuthnRpId(req);
+  const rpID = getWebAuthnRpId(headers);
   const rpName = getWebAuthnRpName();
   const supportedAlgorithmIDs = getDefaultSupportedAlgorithmIDs();
 
@@ -168,34 +162,39 @@ export async function beginInvitePasskeyRegistration(
     },
   });
 
-  setCookie(req, res, WEBAUTHN_COOKIE_NAME, challengeId, 600);
-  return { ok: true as const, options };
+  return {
+    ok: true as const,
+    options,
+    setCookies: [buildSetCookieHeader(headers, WEBAUTHN_COOKIE_NAME, challengeId, 600)],
+  };
 }
 
 export async function finishInvitePasskeyRegistration(
-  req: IncomingMessage,
-  res: ServerResponse,
+  headers: Headers,
   responseBody: RegistrationResponseJSON
-): Promise<{ ok: true; user: AuthUserDTO; tripId?: string } | { ok: false; status: number; message: string }> {
-  const cookies = parseCookies(req);
+): Promise<
+  | { ok: true; user: AuthUserDTO; tripId?: string; setCookies: string[] }
+  | { ok: false; status: number; message: string; setCookies: string[] }
+> {
+  const cookies = parseCookies(headers);
   const challengeId = cookies[WEBAUTHN_COOKIE_NAME];
-  clearCookie(req, res, WEBAUTHN_COOKIE_NAME);
+  const clearCookies = [buildClearCookieHeader(headers, WEBAUTHN_COOKIE_NAME)];
 
   const stored = await consumeAuthChallenge(challengeId, 'webauthn_invite');
   if (!stored || !stored.metadata) {
-    return { ok: false, status: 400, message: '注册会话已过期，请重试' };
+    return { ok: false, status: 400, message: '注册会话已过期，请重试', setCookies: clearCookies };
   }
 
   const meta = stored.metadata;
   const invite = await getValidInviteByCode(String(meta.inviteCode || ''));
   if (!invite || invite.id !== meta.inviteId || (invite.kind !== 'invite' && invite.kind !== 'trip')) {
-    return { ok: false, status: 400, message: '邀请链接已失效或已被使用' };
+    return { ok: false, status: 400, message: '邀请链接已失效或已被使用', setCookies: clearCookies };
   }
   if (!invite.allowSignup) {
-    return { ok: false, status: 403, message: '此行程邀请链接仅限已注册成员加入，请先登录已有账号' };
+    return { ok: false, status: 403, message: '此行程邀请链接仅限已注册成员加入，请先登录已有账号', setCookies: clearCookies };
   }
 
-  const expectedRPID = String(meta.rpID || getWebAuthnRpId(req));
+  const expectedRPID = String(meta.rpID || getWebAuthnRpId(headers));
   const supportedAlgorithmIDs = Array.isArray(meta.supportedAlgorithmIDs)
     ? meta.supportedAlgorithmIDs.map(Number)
     : getDefaultSupportedAlgorithmIDs();
@@ -204,7 +203,7 @@ export async function finishInvitePasskeyRegistration(
     const verification = await verifyRegistrationResponse({
       response: responseBody,
       expectedChallenge: stored.challenge,
-      expectedOrigin: getWebAuthnExpectedOrigins(req),
+      expectedOrigin: getWebAuthnExpectedOrigins(headers),
       expectedRPID,
       requireUserPresence: true,
       requireUserVerification: false,
@@ -212,12 +211,12 @@ export async function finishInvitePasskeyRegistration(
     });
 
     if (!verification.verified || !verification.registrationInfo) {
-      return { ok: false, status: 400, message: '通行密钥验证失败' };
+      return { ok: false, status: 400, message: '通行密钥验证失败', setCookies: clearCookies };
     }
 
     const { credential, credentialDeviceType, credentialBackedUp, aaguid } =
       verification.registrationInfo;
-    const ua = String(req.headers['user-agent'] || '');
+    const ua = String(headers.get('user-agent') || '');
     const friendlyName = resolvePasskeyDisplayName(aaguid, ua);
     const transports = Array.isArray(credential.transports)
       ? credential.transports.map(String)
@@ -264,14 +263,14 @@ export async function finishInvitePasskeyRegistration(
 
     const createdUser = await loadUserDtoById(userId);
     if (!createdUser) {
-      return { ok: false, status: 500, message: '账号创建成功但加载失败' };
+      return { ok: false, status: 500, message: '账号创建成功但加载失败', setCookies: clearCookies };
     }
-    return { ok: true, user: createdUser, tripId: invite.tripId || undefined };
+    return { ok: true, user: createdUser, tripId: invite.tripId || undefined, setCookies: clearCookies };
   } catch (err) {
     if (err instanceof TripCollabError) {
-      return { ok: false, status: err.status, message: err.message };
+      return { ok: false, status: err.status, message: err.message, setCookies: clearCookies };
     }
     console.error('[passkey] join failed', err);
-    return { ok: false, status: 400, message: '通行密钥加入失败，请稍后重试' };
+    return { ok: false, status: 400, message: '通行密钥加入失败，请稍后重试', setCookies: clearCookies };
   }
 }

@@ -1,3 +1,5 @@
+'use client';
+
 import { createContext, useContext } from 'react';
 import type { AssistantSection, DayApplyPayload } from '@/services/assistantTools';
 import type { SmartImportResult } from '@/services/llmService';

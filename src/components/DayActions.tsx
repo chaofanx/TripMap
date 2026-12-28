@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Popover } from '@heroui/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { ReactElement } from 'react';

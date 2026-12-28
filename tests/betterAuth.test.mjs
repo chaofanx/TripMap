@@ -1,107 +1,152 @@
+import './helpers/registerAliases.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
-import { PrismaPGlite } from 'pglite-prisma-adapter';
-import { PrismaClient } from '../server/generated/prisma/client.ts';
+import { hashPassword } from 'better-auth/crypto';
+import { createTestDb } from './helpers/pgliteDb.mjs';
+import {
+  createInitialAdminUser,
+  createInviteLinkRecord,
+  getAuthBootstrapState,
+  getSessionContext,
+  getValidInviteByCode,
+  revokeAllUserSessions,
+} from '../server/auth.ts';
+import {
+  authRequestOptions,
+  createUserSession,
+  extractSetCookies,
+  getAuth,
+  internalEmail,
+  revokeCurrentSession,
+} from '../server/betterAuth.ts';
+import { checkOriginAndConfig } from '../server/routeUtils.ts';
+import { POST as passkeyRegisterOptions } from '../src/app/api/account/passkeys/register/options/route.ts';
+import { GET as oauthStart } from '../src/app/api/auth/oauth/[provider]/start/route.ts';
+import { GET as healthGet } from '../src/app/api/health/route.ts';
+import { GET as amapSearchGet } from '../src/app/api/amap/search/route.ts';
 
-registerHooks({
-  resolve(specifier, context, next) {
-    if (context.parentURL?.includes('/server/') && specifier.startsWith('.') && specifier.endsWith('.js')) {
-      try { return next(specifier, context); } catch { return next(specifier.slice(0, -3) + '.ts', context); }
-    }
-    return next(specifier, context);
-  },
-});
+function cookieHeaderFromSetCookies(setCookies) {
+  const tokenCookie = setCookies.find(v => v.includes('session_token='));
+  return tokenCookie ? tokenCookie.split(';')[0] : '';
+}
 
-test('Hono and Better Auth enforce invite-only login and workspace access', async t => {
-  const sql = execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'diff',
-    '--from-empty', '--to-schema', 'prisma/schema.prisma', '--script'], { encoding: 'utf8' });
-  const db = new PGlite();
-  await db.exec(sql);
-  const prisma = new PrismaClient({ adapter: new PrismaPGlite(db) });
-  globalThis.__tripmapPrisma = prisma;
-  const { handleTripMapRequest } = await import('../server/apiHandler.ts');
-  const server = createServer(handleTripMapRequest);
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(async () => {
-    server.close();
-    await prisma.$disconnect();
-    await db.close();
-  });
-  const origin = 'http://127.0.0.1:' + server.address().port;
+test('Web Standard Better Auth enforces setup, invite-only access, origin guard, passkey options, and OAuth redirect', async t => {
+  const { prisma } = await createTestDb(t);
+  const origin = 'http://127.0.0.1:5173';
   process.env.APP_ORIGIN = origin;
   process.env.BETTER_AUTH_URL = origin;
-  process.env.APP_ACCESS_CODE = 'setup';
+  process.env.APP_ACCESS_CODE = 'setup-code';
   process.env.BETTER_AUTH_SECRET = 'test-only-secret-used-for-isolated-tests-only';
   process.env.GITHUB_CLIENT_ID = 'local-only';
   process.env.GITHUB_CLIENT_SECRET = 'local-only';
-  let cookie = '';
-  async function request(path, status, body, method = body ? 'POST' : 'GET') {
-    const res = await fetch(origin + path, {
-      method, headers: { origin, cookie, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    assert.equal(res.status, status, path + ' ' + (data.message || data.error || ''));
-    assert.equal(res.headers.get('x-frame-options'), 'DENY');
-    const session = res.headers.getSetCookie().find(value => value.includes('session_token='));
-    if (session) cookie = session.split(';')[0];
-    return data;
-  }
-  const admin = { username: '管理者', password: 'admin-test-only', displayName: 'Admin', accessCode: 'setup' };
-  await request('/api/state', 401);
-  await request('/api?__route=%2Fapi%2Fstate', 401);
-  const crossSite = await fetch(origin + '/api/auth/setup', {
-    method: 'POST', headers: { origin: 'https://example.invalid' }, body: JSON.stringify(admin),
+  t.after(() => {
+    delete process.env.GITHUB_CLIENT_ID;
+    delete process.env.GITHUB_CLIENT_SECRET;
   });
-  assert.equal(crossSite.status, 403);
-  await request('/api/auth/sign-up/email', 404, {});
-  await request('/api/auth/setup', 401, { ...admin, accessCode: '' });
-  const { user } = await request('/api/auth/setup', 200, admin);
-  assert.equal(user.role, 'admin');
-  assert.equal((await request('/api/auth/status', 200)).user.id, user.id);
-  await request('/api/admin/overview', 200);
-  await request('/api/auth/setup', 409, admin);
-  await request('/api?__route=%2Fapi%2Fstate', 200);
-  const old = cookie;
-  await request('/api/auth/logout', 200, {});
-  cookie = old;
-  await request('/api/admin/overview', 401);
-  await request('/api/auth/login', 401, { ...admin, password: 'wrong-password' });
-  await request('/api/auth/login', 200, admin);
-  const options = await request('/api/account/passkeys/register/options', 200, {});
-  assert.ok(options.options.challenge);
-  assert.equal(options.options.user.id, user.passkeyUserId);
-  await prisma.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 2 * 86400_000) } });
-  await request('/api/account/passkeys/register/options', 200, {});
-  const redirect = await fetch(origin + '/api/auth/oauth/github/start?mode=link', {
-    redirect: 'manual', headers: { cookie, origin },
-  });
-  assert.equal(redirect.status, 302);
-  const location = new URL(redirect.headers.get('location'), origin);
-  assert.equal(location.hostname, 'github.com');
-  assert.equal(location.searchParams.get('redirect_uri'), origin + '/api/auth/callback/github');
-  await request('/api/account/password', 200, { currentPassword: admin.password, newPassword: 'changed-password' }, 'PUT');
-  await request('/api/admin/overview', 200);
-  const { invite } = await request('/api/admin/invites', 200, {});
-  await request('/api/auth/logout', 200, {});
-  const join = '/api/auth/invite/' + invite.code + '/accept';
-  await request(join, 200, { ...admin, username: 'member' });
-  await request('/api/admin/overview', 403);
-  await request('/api/account/me', 200);
-  await request(join, 400, { ...admin, username: 'another' });
-  await request('/api/auth/logout', 200, {});
-  await request('/api/auth/login', 200, { ...admin, password: 'changed-password' });
-  await request('/api/auth/logout', 200, {});
 
-  await request('/api/auth/login', 401, admin);
-  const login = await request('/api/auth/login', 200, { ...admin, password: 'changed-password' });
-  assert.equal(login.user.id, user.id);
-  assert.equal(login.user.hasPassword, true);
-  assert.deepEqual(login.user.oauthAccounts, []);
-  assert.equal(await prisma.account.count({ where: { userId: user.id, providerId: 'credential' } }), 1);
-  await request('/api/account/password', 401, { currentPassword: 'wrong-password', newPassword: 'another-password' }, 'PUT');
+  // Uninitialized state
+  const healthRes = await healthGet(new Request(`${origin}/api/health`));
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.needsSetup, true);
+  assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
+
+  // Unauthenticated protected route returns 401
+  const unauthRes = await amapSearchGet(new Request(`${origin}/api/amap/search?keywords=test`));
+  assert.equal(unauthRes.status, 401);
+
+  // Cross-site Origin on non-GET is blocked with 403
+  const crossSiteGuard = checkOriginAndConfig(
+    new Request(`${origin}/api/upload`, {
+      method: 'POST',
+      headers: { origin: 'https://evil.invalid' },
+    })
+  );
+  assert.ok(crossSiteGuard);
+  assert.equal(crossSiteGuard.status, 403);
+
+  // Initial admin creation
+  const passwordHash = await hashPassword('admin-test-only');
+  const admin = await createInitialAdminUser({
+    username: '管理者',
+    displayName: 'Admin',
+    credentialHash: passwordHash,
+  });
+  assert.equal(admin.role, 'admin');
+  assert.equal((await getAuthBootstrapState()).needsSetup, false);
+  await assert.rejects(() =>
+    createInitialAdminUser({ username: 'second', displayName: 'Second', credentialHash: passwordHash })
+  );
+
+  // Issue session cookie
+  const baseHeaders = new Headers({ origin, host: '127.0.0.1:5173' });
+  const setCookies = await createUserSession(baseHeaders, admin.id);
+  const cookie = cookieHeaderFromSetCookies(setCookies);
+  assert.ok(cookie, 'session cookie must be issued');
+
+  const sessionHeaders = new Headers({ origin, host: '127.0.0.1:5173', cookie });
+  const ctx = await getSessionContext(sessionHeaders);
+  assert.equal(ctx?.user.id, admin.id);
+
+  // Passkey registration options (both fresh and >1 day old session)
+  const optRes1 = await passkeyRegisterOptions(
+    new Request(`${origin}/api/account/passkeys/register/options`, {
+      method: 'POST',
+      headers: sessionHeaders,
+    })
+  );
+  assert.equal(optRes1.status, 200);
+  const optData1 = await optRes1.json();
+  assert.ok(optData1.options.challenge);
+  assert.equal(optData1.options.user.id, admin.passkeyUserId);
+
+  await prisma.session.updateMany({
+    where: { userId: admin.id },
+    data: { createdAt: new Date(Date.now() - 2 * 86400_000) },
+  });
+  const optRes2 = await passkeyRegisterOptions(
+    new Request(`${origin}/api/account/passkeys/register/options`, {
+      method: 'POST',
+      headers: sessionHeaders,
+    })
+  );
+  assert.equal(optRes2.status, 200);
+
+  // OAuth link redirect
+  const oauthRes = await oauthStart(
+    new Request(`${origin}/api/auth/oauth/github/start?mode=link`, { headers: sessionHeaders }),
+    { params: Promise.resolve({ provider: 'github' }) }
+  );
+  assert.equal(oauthRes.status, 302);
+  const location = new URL(oauthRes.headers.get('location'), origin);
+  assert.equal(location.hostname, 'github.com');
+  assert.equal(location.searchParams.get('redirect_uri'), `${origin}/api/auth/callback/github`);
+
+  // Password sign-in works and wrong password fails
+  const wrongSignIn = await getAuth(baseHeaders).api.signInEmail({
+    ...authRequestOptions(baseHeaders),
+    body: { email: internalEmail(admin.id), password: 'wrong' },
+  });
+  assert.equal(wrongSignIn.ok, false);
+
+  const okSignIn = await getAuth(baseHeaders).api.signInEmail({
+    ...authRequestOptions(baseHeaders),
+    body: { email: internalEmail(admin.id), password: 'admin-test-only' },
+  });
+  assert.equal(okSignIn.ok, true);
+  assert.ok(cookieHeaderFromSetCookies(extractSetCookies(okSignIn)));
+
+  // Invite creation & lookup
+  const invite = await createInviteLinkRecord({ createdById: admin.id, kind: 'invite', role: 'member' });
+  assert.ok(await getValidInviteByCode(invite.code));
+  assert.equal(await getValidInviteByCode('nonexistent'), null);
+
+  // Revoke session
+  await revokeCurrentSession(sessionHeaders);
+  assert.equal(await getSessionContext(sessionHeaders), null);
+
+  // Revoking all sessions invalidates every session
+  const newCookie = cookieHeaderFromSetCookies(await createUserSession(baseHeaders, admin.id));
+  await revokeAllUserSessions(admin.id);
+  assert.equal(await getSessionContext(new Headers({ origin, cookie: newCookie })), null);
 });

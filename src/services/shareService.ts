@@ -1,5 +1,10 @@
+import {
+  clonePublicShareAction,
+  deleteTripShareAction,
+  getTripShareAction,
+  upsertTripShareAction,
+} from '@/actions/shares';
 import type { TripPlan } from '../types/trip';
-import { api, failure } from './http';
 
 export interface TripShareMeta {
   token: string;
@@ -16,48 +21,25 @@ export interface PublicShareMeta {
   updatedAt: string;
 }
 
-interface TripShareResponse {
-  ok?: boolean;
-  canManage?: boolean;
-  share?: TripShareMeta | null;
-  message?: string;
-}
-
-interface PublicShareResponse {
-  ok?: boolean;
-  share?: PublicShareMeta;
-  trip?: TripPlan;
-  message?: string;
-}
-
-interface CloneShareResponse {
-  ok?: boolean;
-  tripId?: string;
-  trip?: TripPlan;
-  message?: string;
-}
-
 export async function fetchTripShare(tripId: string): Promise<{
   ok: boolean;
   canManage: boolean;
   share: TripShareMeta | null;
   message?: string;
 }> {
-  const result = await api.get<TripShareResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/share`,
-    { cache: 'no-store' }
-  );
-  if (result.ok && result.data.ok) {
+  const result = await getTripShareAction(tripId);
+  if (result.ok) {
     return {
       ok: true,
-      canManage: Boolean(result.data.canManage),
-      share: result.data.share ?? null,
+      canManage: true,
+      share: result.share,
     };
   }
   return {
+    ok: false,
     canManage: false,
     share: null,
-    ...failure(result, '读取公开分享状态失败'),
+    message: result.message,
   };
 }
 
@@ -73,48 +55,17 @@ export async function saveTripShare(
   share?: TripShareMeta;
   message?: string;
 }> {
-  const result = await api.post<TripShareResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/share`,
-    payload
-  );
-  if (result.ok && result.data.ok && result.data.share) {
-    return { ok: true, share: result.data.share };
-  }
-  return failure(result, '更新公开分享失败');
+  const result = await upsertTripShareAction(tripId, payload);
+  if (result.ok) return { ok: true, share: result.share };
+  return { ok: false, message: result.message };
 }
 
 export async function deleteTripShare(
   tripId: string
 ): Promise<{ ok: boolean; message?: string }> {
-  const result = await api.delete<{ ok?: boolean; message?: string }>(
-    `/api/trips/${encodeURIComponent(tripId)}/share`
-  );
-  if (result.ok && result.data.ok) return { ok: true };
-  return failure(result, '关闭公开分享失败');
-}
-
-export async function fetchPublicShare(token: string): Promise<{
-  ok: boolean;
-  notFound?: boolean;
-  share?: PublicShareMeta;
-  trip?: TripPlan;
-  message?: string;
-}> {
-  const result = await api.get<PublicShareResponse>(
-    `/api/public/shares/${encodeURIComponent(token)}`,
-    { cache: 'no-store' }
-  );
-  if (result.ok && result.data.ok && result.data.trip && result.data.share) {
-    return {
-      ok: true,
-      share: result.data.share,
-      trip: result.data.trip,
-    };
-  }
-  return {
-    ...failure(result, '分享链接不存在或已关闭'),
-    notFound: result.status === 404,
-  };
+  const result = await deleteTripShareAction(tripId);
+  if (result.ok) return { ok: true };
+  return { ok: false, message: result.message };
 }
 
 export async function clonePublicShare(token: string): Promise<{
@@ -123,16 +74,7 @@ export async function clonePublicShare(token: string): Promise<{
   trip?: TripPlan;
   message?: string;
 }> {
-  const result = await api.post<CloneShareResponse>(
-    `/api/shares/${encodeURIComponent(token)}/clone`,
-    {}
-  );
-  if (result.ok && result.data.ok && result.data.tripId) {
-    return {
-      ok: true,
-      tripId: result.data.tripId,
-      trip: result.data.trip,
-    };
-  }
-  return failure(result, '复制为我的行程失败');
+  const result = await clonePublicShareAction(token);
+  if (result.ok) return { ok: true, tripId: result.tripId };
+  return { ok: false, message: result.message };
 }

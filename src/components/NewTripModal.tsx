@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Input, NumberField, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { TripDateField } from '@/components/ui/ScheduleFields';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';

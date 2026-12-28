@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Calendar, DateField, DatePicker, I18nProvider, TimeField } from '@heroui/react';
 import {
   getLocalTimeZone,

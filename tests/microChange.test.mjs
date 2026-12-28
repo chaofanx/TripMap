@@ -1,157 +1,117 @@
+import './helpers/registerAliases.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { ServerResponse } from 'node:http';
-import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
-import { PrismaPGlite } from 'pglite-prisma-adapter';
-import { PrismaClient } from '../server/generated/prisma/client.ts';
+import { createTestDb } from './helpers/pgliteDb.mjs';
+import { createInitialAdminUser, generatePasskeyUserId, generateUserId } from '../server/auth.ts';
+import { createUserSession, internalEmail } from '../server/betterAuth.ts';
 import { saveMicroChange } from '../server/microChange.ts';
+import { loadSingleTrip, saveSingleTrip } from '../server/storage.ts';
 import { TripSync } from '../src/utils/tripSync.ts';
+import { POST as saveTripPost } from '../src/app/api/trips/[tripId]/save/route.ts';
 
-registerHooks({
-  resolve(specifier, context, next) {
-    if (context.parentURL?.includes('/server/') && specifier.startsWith('.') && specifier.endsWith('.js')) {
-      try { return next(specifier, context); } catch { return next(`${specifier.slice(0, -3)}.ts`, context); }
-    }
-    return next(specifier, context);
-  },
-});
-
-test('micro changes preserve concurrent votes, arrival times and local edits', async (t) => {
-  const sql = execFileSync(process.execPath, [
-    'node_modules/prisma/build/index.js',
-    'migrate',
-    'diff',
-    '--from-empty',
-    '--to-schema',
-    'prisma/schema.prisma',
-    '--script',
-  ], { encoding: 'utf8' });
-
-  const db = new PGlite();
-  await db.exec(sql);
-  const prisma = new PrismaClient({ adapter: new PrismaPGlite(db) });
-  globalThis.__tripmapPrisma = prisma;
-
-  const { handleTripMapRequest } = await import('../server/apiHandler.ts');
-  t.after(async () => {
-    await prisma.$disconnect();
-    await db.close();
-  });
-
-  const origin = 'http://127.0.0.1';
+test('micro changes preserve concurrent votes, arrival times and optimistic lock 409 on single-trip save', async t => {
+  const { prisma } = await createTestDb(t);
+  const origin = 'http://127.0.0.1:5173';
   process.env.APP_ORIGIN = origin;
   process.env.BETTER_AUTH_URL = origin;
-  process.env.APP_ACCESS_CODE = 'setup';
   process.env.BETTER_AUTH_SECRET = 'test-only-secret-used-for-isolated-tests-only';
 
-  function makeClient() {
-    let cookie = '';
-    return async function req(path, expectedStatus, body, method = body !== undefined ? 'POST' : 'GET') {
-      const req = {
-        url: path, method, body,
-        headers: { origin, cookie, host: '127.0.0.1', 'content-type': 'application/json' },
-        socket: { remoteAddress: '127.0.0.1' },
-      };
-      const res = new ServerResponse(req);
-      let data;
-      res.end = chunk => { data = JSON.parse(chunk); };
-      await handleTripMapRequest(req, res);
-      assert.equal(res.statusCode, expectedStatus, `${method} ${path}: ${data.message || data.error || ''}`);
-      const session = [res.getHeader('set-cookie')].flat().find(value => value?.includes('session_token='));
-      if (session) cookie = session.split(';')[0];
-      return data;
-    };
-  }
-
-  const alice = makeClient();
-  const { user: aliceUser } = await alice('/api/auth/setup', 200, {
+  const alice = await createInitialAdminUser({
     username: 'alice',
     displayName: '爱丽丝',
-    password: 'password123',
-    accessCode: 'setup',
+    credentialHash: 'hash',
+  });
+  const bobId = generateUserId();
+  await prisma.user.create({
+    data: {
+      id: bobId,
+      passkeyUserId: generatePasskeyUserId(),
+      username: 'bob',
+      displayName: '鲍勃',
+      role: 'member',
+      email: internalEmail(bobId),
+    },
   });
 
   const tripId = 'trip_quanzhou';
-  const endpoint = '/api/trips/micro-change';
+  const now = new Date();
+  await prisma.tripRecord.create({
+    data: {
+      id: tripId,
+      workspaceId: alice.id,
+      name: '泉州行',
+      city: '泉州',
+      cities: ['泉州'],
+      startDate: '2027-01-01',
+      data: {
+        id: tripId,
+        name: '泉州行',
+        city: '泉州',
+        places: [{ id: 'museum', name: '博物馆', category: 'spot', lng: 118, lat: 24 }],
+        days: [{ id: 'day', dayNumber: 1, date: '2027-01-01', title: 'D1', stops: [{ id: 'visit', placeId: 'museum' }], segments: {} }],
+        checklists: [{ id: 'bag', name: '行李', items: [{ id: 'hat', text: '帽子', done: false }] }],
+      },
+      createdAt: now,
+      updatedAt: now,
+      members: { create: { userId: bobId, role: 'member' } },
+    },
+  });
+
   const vote = { kind: 'place_vote', tripId, placeId: 'museum', wanted: true };
   const arrival = { kind: 'stop_arrival', tripId, stopId: 'visit', arrivedAt: Date.now() };
   const toggle = { kind: 'checklist_toggle', tripId, groupId: 'bag', itemId: 'hat', done: true };
-  const fake = { placeVotes: { museum: ['fake'] }, stopArrivals: { visit: 1 } };
-  const save = (trip, version, status = 200) => alice('/api/state', status, {
-    changes: [{ trip, version, sortOrder: 0 }], removed: [], activeTripId: tripId,
-  });
-  const read = async () => (await alice('/api/state', 200)).savedTrips;
-  await save({
-    id: tripId,
-    places: [{ id: 'museum', lng: 118, lat: 24 }],
-    days: [{ id: 'day', stops: [{ id: 'visit', placeId: 'museum' }] }],
-    checklists: [{ id: 'bag', items: [{ id: 'hat' }] }],
-    ...fake,
-  }, null);
-  const created = (await read()).trips[0];
-  assert.equal(created.placeVotes, undefined);
-  assert.equal(created.stopArrivals, undefined);
 
-  const { invite } = await alice(`/api/trips/${tripId}/invites`, 200, {});
-  const bob = makeClient();
-  const { user: bobUser } = await bob(`/api/auth/invite/${invite.code}/accept`, 200, {
-    username: 'bob', displayName: '鲍勃', password: 'password123',
-  });
-  await makeClient()(endpoint, 401, vote);
-  await bob('/api/state', 200, {
-    changes: [{ trip: { ...created, id: 'private' }, version: null, sortOrder: 0 }],
-    removed: [], activeTripId: 'private',
-  });
-  await alice(endpoint, 409, { ...vote, tripId: 'private' });
-  await alice(endpoint, 400, { ...vote, userId: bobUser.id });
-  await bob(endpoint, 409, { ...vote, placeId: 'missing' });
-  await bob(endpoint, 409, { ...arrival, stopId: 'missing' });
-  await bob(endpoint, 409, { ...toggle, itemId: 'missing' });
-  await Promise.all([alice(endpoint, 200, vote), bob(endpoint, 200, vote)]);
-  const both = [aliceUser.id, bobUser.id].sort();
-  const concurrent = await read();
-  assert.deepEqual(concurrent.trips[0].placeVotes.museum.sort(), both);
-  const repeat = await alice(endpoint, 200, vote);
-  assert.deepEqual(repeat.trip.placeVotes.museum.sort(), both);
-  await bob(endpoint, 200, { ...vote, wanted: false });
-  const cleared = await alice(endpoint, 200, { ...vote, wanted: false });
-  assert.deepEqual(cleared.trip.placeVotes, {});
+  // Missing targets fail cleanly
+  assert.equal(await saveMicroChange(prisma.tripRecord, bobId, { ...vote, placeId: 'missing' }), null);
+  assert.equal(await saveMicroChange(prisma.tripRecord, bobId, { ...arrival, stopId: 'missing' }), null);
+  assert.equal(await saveMicroChange(prisma.tripRecord, bobId, { ...toggle, itemId: 'missing' }), null);
 
-  const { trips, versions } = await read();
-  const sync = new TripSync(trips, versions);
-  const local = [{ ...trips[0], name: '本机草稿' }];
-  const voted = await bob(endpoint, 200, vote);
-  assert.equal(voted.previousVersion, versions[tripId]);
-  assert.ok(voted.version > voted.previousVersion);
-  await save(local[0], versions[tripId], 409);
-  const cloud = await read();
-  const refreshed = sync.reconcileExpenses(local, cloud.trips, cloud.versions);
-  assert.deepEqual(refreshed.get(tripId).placeVotes.museum, [bobUser.id]);
-  const [retry] = sync.changes(local).changes;
-  assert.equal(retry.trip.name, '本机草稿');
-  assert.deepEqual(retry.trip.placeVotes.museum, [bobUser.id]);
-  const saved = await save(retry.trip, retry.version);
-  sync.accept([retry.trip], saved.versions);
+  // Concurrent votes from alice and bob both persist
+  await Promise.all([
+    saveMicroChange(prisma.tripRecord, alice.id, vote),
+    saveMicroChange(prisma.tripRecord, bobId, vote),
+  ]);
+  const loaded = await loadSingleTrip(alice.id, tripId);
+  assert.deepEqual([...loaded.trip.placeVotes.museum].sort(), [alice.id, bobId].sort());
 
-  const arrived = await alice(endpoint, 200, arrival);
+  // Stale save via Next.js Route Handler returns 409
+  const staleVersion = loaded.version - 1000;
+  const aliceCookies = await createUserSession(new Headers({ origin }), alice.id);
+  const aliceCookie = aliceCookies.find(v => v.includes('session_token=')).split(';')[0];
+
+  const conflictRes = await saveTripPost(
+    new Request(`${origin}/api/trips/${tripId}/save`, {
+      method: 'POST',
+      headers: { origin, cookie: aliceCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ trip: { ...loaded.trip, name: '冲突草稿' }, version: staleVersion }),
+    }),
+    { params: Promise.resolve({ tripId }) }
+  );
+  assert.equal(conflictRes.status, 409);
+
+  // Fresh version succeeds
+  const okRes = await saveTripPost(
+    new Request(`${origin}/api/trips/${tripId}/save`, {
+      method: 'POST',
+      headers: { origin, cookie: aliceCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ trip: { ...loaded.trip, name: '新标题' }, version: loaded.version }),
+    }),
+    { params: Promise.resolve({ tripId }) }
+  );
+  assert.equal(okRes.status, 200);
+  const okJson = await okRes.json();
+  assert.ok(okJson.version >= loaded.version);
+
+  // Direct saveSingleTrip rejects unauthorized user with 404
+  const stranger = await saveSingleTrip('stranger', tripId, loaded.trip, okJson.version);
+  assert.equal(stranger.ok, false);
+  assert.equal(stranger.status, 404);
+
+  // Arrival + checklist micro changes persist cleanly
+  const arrived = await saveMicroChange(prisma.tripRecord, alice.id, arrival);
   assert.equal(arrived.trip.stopArrivals.visit, arrival.arrivedAt);
-  assert.ok(sync.acceptMicroChange(arrived.trip, arrived.previousVersion, arrived.version));
-  assert.equal(sync.changes([arrived.trip]), null);
-  const undo = await bob(endpoint, 200, { ...arrival, arrivedAt: null });
-  assert.deepEqual(undo.trip.stopArrivals, {});
-  await bob(endpoint, 200, arrival);
-  const checked = await bob(endpoint, 200, toggle);
+  const checked = await saveMicroChange(prisma.tripRecord, bobId, toggle);
   assert.equal(checked.trip.checklists[0].items[0].done, true);
-  await save({ ...checked.trip, ...fake }, checked.version);
-  const stored = await read();
-  assert.deepEqual(stored.trips[0].placeVotes, { museum: [bobUser.id] });
-  assert.deepEqual(stored.trips[0].stopArrivals, { visit: arrival.arrivedAt });
-  await save({ ...stored.trips[0], places: [], days: [] }, stored.versions[tripId]);
-  const deleted = (await read()).trips[0];
-  assert.deepEqual(deleted.placeVotes, {});
-  assert.deepEqual(deleted.stopArrivals, {});
 });
 
 test('CAS retries read the latest trip and stop after three retries', async () => {

@@ -1,5 +1,15 @@
-import type { TripPlan, TripRole } from '../types/trip';
-import { api, failure } from './http';
+import {
+  bindTravelerAction,
+  createTripInviteAction,
+  getTripCollaborationAction,
+  listWorkspaceMembersAction,
+  removeTripMemberAction,
+  revokeTripInviteAction,
+  unbindTravelerAction,
+  updateTripMemberRoleAction,
+} from '@/actions/collaboration';
+import { leaveTripAction } from '@/actions/trips';
+import type { TripRole } from '../types/trip';
 
 export interface SiteMemberItem {
   id: string;
@@ -42,128 +52,108 @@ export interface TripCollaborationInfo {
   message?: string;
 }
 
-interface SiteMembersResponse {
-  ok?: boolean;
-  members?: SiteMemberItem[];
-}
-
-interface TripCollabResponse {
-  ok?: boolean;
-  myRole?: TripRole;
-  canInviteNewUsers?: boolean;
-  owner?: SiteMemberItem | null;
-  members?: TripMemberItem[];
-  invites?: TripInviteItem[];
-}
-
-interface CreateTripInviteResponse {
-  ok?: boolean;
-  invite?: TripInviteItem;
-}
-
-interface TripMutationResponse {
-  ok?: boolean;
-  trip?: TripPlan;
-  version?: number;
-}
-
-interface OkResponse {
-  ok?: boolean;
-}
-
 export async function fetchSiteMembers(): Promise<{
   ok: boolean;
   members: SiteMemberItem[];
   message?: string;
 }> {
-  const result = await api.get<SiteMembersResponse>('/api/members');
-  if (result.ok && result.data.ok) {
-    return {
-      ok: true,
-      members: Array.isArray(result.data.members) ? result.data.members : [],
-    };
-  }
-  return { members: [], ...failure(result, '读取熟人列表失败') };
+  const result = await listWorkspaceMembersAction();
+  if (!result.ok) return { ok: false, members: [], message: result.message };
+  return {
+    ok: true,
+    members: result.users.map((u) => ({
+      id: u.id,
+      username: u.username,
+      displayName: u.displayName,
+      avatarUrl: u.avatarUrl,
+    })),
+  };
 }
 
 export async function fetchTripCollaboration(tripId: string): Promise<TripCollaborationInfo> {
-  const result = await api.get<TripCollabResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/collaboration`,
-    { cache: 'no-store' }
-  );
-  const data = result.data;
-  if (result.ok && data.ok) {
-    return {
-      ok: true,
-      myRole: data.myRole,
-      canInviteNewUsers: Boolean(data.canInviteNewUsers),
-      owner: data.owner ?? null,
-      members: Array.isArray(data.members) ? data.members : [],
-      invites: Array.isArray(data.invites) ? data.invites : [],
-    };
+  const result = await getTripCollaborationAction(tripId);
+  if (!result.ok) {
+    return { ok: false, members: [], invites: [], message: result.message };
   }
-  return { members: [], invites: [], ...failure(result, '读取行程协作信息失败') };
+  return {
+    ok: true,
+    myRole: result.role,
+    canInviteNewUsers: result.role === 'owner' || result.role === 'admin',
+    owner: result.owner,
+    members: result.members.map((m) => ({
+      userId: m.userId,
+      role: m.role,
+      username: m.user.username,
+      displayName: m.user.displayName,
+      avatarUrl: m.user.avatarUrl,
+      joinedAt: m.joinedAt,
+    })),
+    invites: result.invites
+      .filter((inv) => inv.status === 'active')
+      .map((inv) => ({
+        id: inv.id,
+        code: inv.code,
+        inviteUrl: inv.inviteUrl,
+        label: inv.label,
+        travelerId: inv.travelerId,
+        tripRole: inv.tripRole,
+        allowSignup: inv.allowSignup,
+        maxUses: 1,
+        useCount: 0,
+        expiresAt: inv.expiresAt,
+        createdAt: inv.createdAt,
+      })),
+  };
 }
 
 export async function createTripInvite(
   tripId: string,
-  payload: {
-    travelerId?: string;
-    label?: string;
-    tripRole?: 'admin' | 'member';
-    expiresHours?: number;
-  }
+  payload: { travelerId?: string; label?: string; tripRole?: 'admin' | 'member'; expiresHours?: number }
 ): Promise<{ ok: boolean; invite?: TripInviteItem; message?: string }> {
-  const result = await api.post<CreateTripInviteResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/invites`,
-    payload
-  );
-  if (result.ok && result.data.ok && result.data.invite) {
-    return { ok: true, invite: result.data.invite };
-  }
-  return failure(result, '生成行程邀请链接失败');
+  const result = await createTripInviteAction(tripId, payload);
+  if (!result.ok) return { ok: false, message: result.message };
+  const inv = result.invite;
+  return {
+    ok: true,
+    invite: {
+      id: inv.id,
+      code: inv.code,
+      inviteUrl: inv.inviteUrl,
+      label: inv.label,
+      travelerId: inv.travelerId,
+      tripRole: inv.tripRole,
+      allowSignup: inv.allowSignup,
+      maxUses: 1,
+      useCount: 0,
+      expiresAt: inv.expiresAt,
+      createdAt: inv.createdAt,
+    },
+  };
 }
 
-export async function revokeTripInvite(
-  tripId: string,
-  inviteId: string
-): Promise<{ ok: boolean; message?: string }> {
-  const result = await api.delete<OkResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/invites/${encodeURIComponent(inviteId)}`
-  );
-  return result.ok && result.data.ok ? { ok: true } : failure(result, '撤销邀请链接失败');
+export async function revokeTripInvite(tripId: string, inviteId: string): Promise<{ ok: boolean; message?: string }> {
+  const result = await revokeTripInviteAction(tripId, inviteId);
+  return result.ok ? { ok: true } : { ok: false, message: result.message };
 }
 
 export async function bindTripTraveler(
   tripId: string,
-  payload: {
-    travelerId?: string;
-    userId: string;
-    tripRole?: 'admin' | 'member';
-  }
-): Promise<{ ok: boolean; trip?: TripPlan; version?: number; message?: string }> {
-  const result = await api.post<TripMutationResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/bind-traveler`,
-    payload
-  );
-  if (result.ok && result.data.ok && result.data.trip && typeof result.data.version === 'number') {
-    return { ok: true, trip: result.data.trip, version: result.data.version };
-  }
-  return failure(result, '绑定同行人账号失败');
+  payload: { travelerId?: string; userId: string; tripRole?: 'admin' | 'member' }
+): Promise<{ ok: boolean; trip?: import('../types/trip').TripPlan; version?: number; message?: string }> {
+  const result = await bindTravelerAction(tripId, payload);
+  return result.ok
+    ? { ok: true, trip: result.trip, version: result.version }
+    : { ok: false, message: result.message };
 }
 
 export async function unbindTripTraveler(
   tripId: string,
   travelerId: string
-): Promise<{ ok: boolean; trip?: TripPlan; version?: number; message?: string }> {
-  const result = await api.post<TripMutationResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/unbind-traveler`,
-    { travelerId }
-  );
-  if (result.ok && result.data.ok && result.data.trip && typeof result.data.version === 'number') {
-    return { ok: true, trip: result.data.trip, version: result.data.version };
-  }
-  return failure(result, '解绑同行人账号失败');
+): Promise<{ ok: boolean; trip?: import('../types/trip').TripPlan; version?: number; message?: string }> {
+  const result = await unbindTravelerAction(tripId, travelerId);
+  return result.ok
+    ? { ok: true, trip: result.trip, version: result.version }
+    : { ok: false, message: result.message };
 }
 
 export async function updateTripMemberRole(
@@ -171,19 +161,19 @@ export async function updateTripMemberRole(
   userId: string,
   role: 'admin' | 'member'
 ): Promise<{ ok: boolean; message?: string }> {
-  const result = await api.patch<OkResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/members/${encodeURIComponent(userId)}`,
-    { role }
-  );
-  return result.ok && result.data.ok ? { ok: true } : failure(result, '更新成员权限失败');
+  const result = await updateTripMemberRoleAction(tripId, userId, role);
+  return result.ok ? { ok: true } : { ok: false, message: result.message };
 }
 
-export async function leaveSharedTrip(
-  tripId: string
+export async function removeTripMember(
+  tripId: string,
+  userId: string
 ): Promise<{ ok: boolean; message?: string }> {
-  const result = await api.post<OkResponse>(
-    `/api/trips/${encodeURIComponent(tripId)}/leave`,
-    {}
-  );
-  return result.ok && result.data.ok ? { ok: true } : failure(result, '退出行程失败');
+  const result = await removeTripMemberAction(tripId, userId);
+  return result.ok ? { ok: true } : { ok: false, message: result.message };
+}
+
+export async function leaveSharedTrip(tripId: string): Promise<{ ok: boolean; message?: string }> {
+  const result = await leaveTripAction(tripId);
+  return result.ok ? { ok: true } : { ok: false, message: result.message };
 }

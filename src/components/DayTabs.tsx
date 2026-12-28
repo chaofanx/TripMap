@@ -1,3 +1,5 @@
+'use client';
+
 import { ScrollShadow, Tabs, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import type { ReactNode } from 'react';
 import type { TripDay } from '@/types/trip';

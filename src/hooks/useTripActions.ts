@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useState } from 'react';
 import type { DayApplyPayload } from '@/services/assistantTools';
 import { CATEGORY_META } from '@/constants/ui';

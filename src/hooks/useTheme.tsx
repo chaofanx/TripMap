@@ -1,31 +1,49 @@
+'use client';
+
 import {
   createContext,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
-  type ReactNode,
 } from 'react';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
+export const THEME_COOKIE_KEY = 'tripmap-theme';
 const STORAGE_KEY = 'tripmap-theme';
 const THEME_COLORS: Record<ResolvedTheme, string> = {
   light: '#eef3f9',
   dark: '#0b111b',
 };
 
-function readStoredPreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'system';
+function isThemePreference(raw: string | null | undefined): raw is ThemePreference {
+  return raw === 'light' || raw === 'dark' || raw === 'system';
+}
+
+function readStoredPreference(initialPreference?: ThemePreference): ThemePreference {
+  if (typeof window === 'undefined') return initialPreference ?? 'system';
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
+    if (isThemePreference(raw)) return raw;
   } catch {
     // Ignore storage errors (private mode / restricted sandbox).
   }
-  return 'system';
+  return initialPreference ?? 'system';
+}
+
+function writeThemeCookie(next: ThemePreference) {
+  if (typeof document === 'undefined') return;
+  try {
+    const maxAge = 365 * 24 * 60 * 60;
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${THEME_COOKIE_KEY}=${next}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+  } catch {
+    // Ignore cookie errors.
+  }
 }
 
 function getSystemTheme(): ResolvedTheme {
@@ -54,12 +72,18 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({
+  children,
+  initialPreference = 'system',
+}: {
+  children: ReactNode;
+  initialPreference?: ThemePreference;
+}) {
   const [preference, setPreferenceState] = useState<ThemePreference>(() =>
-    readStoredPreference()
+    readStoredPreference(initialPreference)
   );
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    getSystemTheme()
+    initialPreference === 'dark' ? 'dark' : 'light'
   );
 
   useEffect(() => {
@@ -86,6 +110,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);
+    writeThemeCookie(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {

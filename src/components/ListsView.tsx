@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Checkbox, Input, ProgressBar, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ClipboardList, ListChecks, Plus, Sparkles, Trash2, X } from 'lucide-react';

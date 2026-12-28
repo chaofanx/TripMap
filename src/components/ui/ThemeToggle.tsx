@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, ToggleButton } from '@heroui/react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme, type ThemePreference } from '@/hooks/useTheme';

@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Checkbox, Input, Spinner, Surface, toast } from '@heroui/react';
 import { useEffect, useState } from 'react';
 import {

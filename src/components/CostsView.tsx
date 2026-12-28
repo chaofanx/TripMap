@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Chip, Disclosure, Surface, Table, ToggleButton, ToggleButtonGroup, toast } from '@heroui/react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { RatioMeter } from '@/components/ui/RatioMeter';

@@ -9,10 +9,12 @@
 		"includes": [
 			"src/**",
 			"server/**",
-			"api/**",
-			"vite.config.ts",
+			"next.config.ts",
+			"postcss.config.mjs",
 			"prisma.config.ts",
 			"!server/generated",
+			"!.next",
+			"!next-env.d.ts",
 			"!**/*.css"
 		]
 	},
@@ -22,7 +24,8 @@
 	"linter": {
 		"enabled": true,
 		"domains": {
-			"react": "recommended"
+			"react": "recommended",
+			"next": "recommended"
 		},
 		"rules": {
 			"preset": "recommended",

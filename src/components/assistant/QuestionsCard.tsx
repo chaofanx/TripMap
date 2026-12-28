@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Input } from '@heroui/react';
 import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import { MessageCircleQuestion } from 'lucide-react';

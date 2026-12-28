@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Spinner } from '@heroui/react';
 import {
   AttachmentPrimitive, AuiIf, ComposerPrimitive, ErrorPrimitive, MessagePrimitive, ThreadPrimitive,

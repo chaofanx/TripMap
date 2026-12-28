@@ -1,4 +1,3 @@
-import { matchPath } from 'react-router';
 import type { TripWorkspaceTab } from '../types/trip';
 
 export const MOBILE_MORE_SECTIONS = [
@@ -38,37 +37,51 @@ export interface ParsedTripRoute {
   needsCanonicalize: boolean;
 }
 
+function decodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function parseTripRoute(pathname: string): ParsedTripRoute | null {
   const clean = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
   const hasTrailingSlash = clean !== pathname;
 
-  const withSection = matchPath('/trip/:tripId/:section', clean);
-  if (withSection?.params.tripId) {
-    const raw = withSection.params.section as TripRouteSection | undefined;
-    if (raw && VALID_SECTIONS.has(raw)) {
+  const parts = clean.split('/').filter(Boolean);
+  if (parts[0] !== 'trip' || !parts[1]) return null;
+
+  const tripId = decodeSegment(parts[1]);
+  if (parts.length === 2) {
+    return {
+      tripId,
+      section: 'plan',
+      needsCanonicalize: true,
+    };
+  }
+
+  if (parts.length === 3) {
+    const raw = parts[2] as TripRouteSection;
+    if (VALID_SECTIONS.has(raw)) {
       return {
-        tripId: withSection.params.tripId,
+        tripId,
         section: raw,
         needsCanonicalize: hasTrailingSlash,
       };
     }
     return {
-      tripId: withSection.params.tripId,
+      tripId,
       section: 'plan',
       needsCanonicalize: true,
     };
   }
 
-  const tripWildcard = matchPath('/trip/:tripId/*', clean);
-  if (tripWildcard?.params.tripId) {
-    return {
-      tripId: tripWildcard.params.tripId,
-      section: 'plan',
-      needsCanonicalize: true,
-    };
-  }
-
-  return null;
+  return {
+    tripId,
+    section: 'plan',
+    needsCanonicalize: true,
+  };
 }
 
 export function toDesktopTab(section: TripRouteSection): TripWorkspaceTab {

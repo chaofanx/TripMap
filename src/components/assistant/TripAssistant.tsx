@@ -1,3 +1,5 @@
+'use client';
+
 import {
   type AttachmentAdapter, AssistantRuntimeProvider, AuiConfig, Tools, useAssistantContext, useAssistantInstructions, useAui,
   useAuiState,

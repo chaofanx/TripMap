@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Chip, Input, Spinner, ToggleButton } from '@heroui/react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { Segments } from '@/components/ui/ChoiceGroup';
