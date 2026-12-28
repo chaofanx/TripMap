@@ -91,42 +91,44 @@ export function PublicShareInteractive({
     }
   };
 
+  const actionBar = (
+    <div className="flex items-center gap-2 shrink-0">
+      <ThemeToggle />
+      <Button
+        type="button"
+        size="sm"
+        variant={showMap ? 'primary' : 'outline'}
+        onPress={() => setShowMap((v) => !v)}
+        className="rounded-xl text-xs font-semibold gap-1.5"
+      >
+        <MapPin className="w-3.5 h-3.5" />
+        {showMap ? '收起地图' : '展开地图'}
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="primary"
+        isDisabled={cloning}
+        onPress={() => void handleClone()}
+        className="rounded-xl text-xs font-semibold gap-1.5"
+      >
+        <CopyPlus className="w-3.5 h-3.5" />
+        {cloning ? '复制中…' : isAuthenticated ? '复制到我的行程' : '登录后复制'}
+      </Button>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex-1 min-w-0">
-          <DayTabs
-            days={trip.days}
-            focusedDayId={focusedDayId}
-            onSelectDay={(id) => setFocusedDayId(id)}
-            includeAll
-          />
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <ThemeToggle />
-          <Button
-            type="button"
-            size="sm"
-            variant={showMap ? 'primary' : 'outline'}
-            onPress={() => setShowMap((v) => !v)}
-            className="rounded-xl text-xs font-semibold gap-1.5"
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            {showMap ? '收起地图' : '展开地图'}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="primary"
-            isDisabled={cloning}
-            onPress={() => void handleClone()}
-            className="rounded-xl text-xs font-semibold gap-1.5"
-          >
-            <CopyPlus className="w-3.5 h-3.5" />
-            {cloning ? '复制中…' : isAuthenticated ? '复制到我的行程' : '登录后复制'}
-          </Button>
-        </div>
-      </div>
+      <DayTabs
+        days={trip.days}
+        focusedDayId={focusedDayId}
+        onChange={(id) => setFocusedDayId(id)}
+        shared
+        headerExtra={actionBar}
+        headerClassName="flex flex-wrap items-center justify-between gap-2"
+        panelClassName="space-y-4 pt-4"
+      >
 
       {showMap && (
         <div className="h-[360px] md:h-[460px] rounded-3xl overflow-hidden shadow-surface border border-hairline bg-surface">
@@ -135,11 +137,6 @@ export function PublicShareInteractive({
             focusedDayId={focusedDayId === 'all' ? trip.days[0]?.id || '' : focusedDayId}
             selectedPlaceId={selectedPlaceId}
             onSelectPlace={(id) => setSelectedPlaceId(id)}
-            config={{
-              amapWebServiceKey: '',
-              amapJsKey,
-              amapSecurityCode,
-            }}
             pickMode={false}
             flyTarget={flyTarget}
           />
@@ -149,7 +146,8 @@ export function PublicShareInteractive({
       <div className="space-y-5">
         {visibleDays.map((day, idx) => {
           const dayNum = trip.days.findIndex((d) => d.id === day.id) + 1 || idx + 1;
-          const summary = summarizeDay(day, trip.places);
+          const placeRecord = Object.fromEntries(trip.places.map((p) => [p.id, p]));
+          const summary = summarizeDay(day, placeRecord, Math.max(1, trip.travelersCount || 1));
           return (
             <section
               key={day.id}
@@ -169,14 +167,16 @@ export function PublicShareInteractive({
                     )}
                   </div>
                 </div>
-                <span className="text-xs text-muted">{day.stops.length} 站</span>
+                <span className="text-xs text-muted">
+                  {day.stops.length} 站{summary.visitMins > 0 ? ` · 约 ${formatDuration(summary.visitMins)}` : ''}
+                </span>
               </div>
 
               <div className="divide-y divide-hairline">
                 {day.stops.map((stop, stopIdx) => {
                   const place = placeById.get(stop.placeId);
                   if (!place) return null;
-                  const meta = CATEGORY_META[place.category] ?? CATEGORY_META.other;
+                  const meta = CATEGORY_META[place.category] ?? CATEGORY_META.spot;
                   const navUrl =
                     place.lng && place.lat
                       ? buildAmapNavUrl(place)
@@ -281,6 +281,7 @@ export function PublicShareInteractive({
           );
         })}
       </div>
+      </DayTabs>
 
       {previewImage && (
         <ImagePreview src={previewImage} onDismiss={() => setPreviewImage(null)} />

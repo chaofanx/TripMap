@@ -1,3 +1,5 @@
+'use client';
+
 import { AlertDialog, Button } from '@heroui/react';
 import type { ReactElement } from 'react';
 

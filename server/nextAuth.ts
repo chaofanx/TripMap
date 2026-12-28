@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import {
   type AuthenticatedContext,
   getSessionContext,
-} from './auth.js';
+} from './auth.ts';
 
 export async function getServerHeaders(): Promise<Headers> {
   const h = await headers();

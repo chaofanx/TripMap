@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Checkbox, Spinner } from '@heroui/react';
 import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import { AlertTriangle, ArrowRight, Bot, Check, Clock, Lightbulb, Lock, Plus, Trash2 } from 'lucide-react';

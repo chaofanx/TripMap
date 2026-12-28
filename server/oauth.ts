@@ -1,5 +1,5 @@
-import { authOrigin, authRequestOptions, extractSetCookies, getAuth } from './betterAuth.js';
-import { getSessionContext } from './auth.js';
+import { authOrigin, authRequestOptions, extractSetCookies, getAuth } from './betterAuth.ts';
+import { getSessionContext } from './auth.ts';
 
 function redirectResponse(location: string, setCookies: string[] = []): Response {
   const headers = new Headers({

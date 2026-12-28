@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Chip, Popover, Surface, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { MapDayFilter } from './DayTabs';
 import type React from 'react';

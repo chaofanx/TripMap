@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import type { Prisma } from '@server/generated/prisma/client';
 import { getServerHeaders, getServerSession } from '@server/nextAuth.ts';
 import { getPrisma } from '@server/prismaClient.ts';
 import { checkRateLimit } from '@server/rateLimit.ts';
@@ -11,7 +12,7 @@ import { generateTripId } from '@/utils/tripId.ts';
 import { tripPlanSchema } from '@/types/tripSchema.ts';
 import type { TripPlan } from '@/types/trip.ts';
 
-type ActionResult<T = Record<string, never>> =
+type ActionResult<T = object> =
   | ({ ok: true } & T)
   | { ok: false; message: string };
 
@@ -58,7 +59,7 @@ export async function createTripAction(
         cities: data.cities || [],
         startDate: data.startDate || '',
         travelersCount: Math.max(1, data.travelersCount || 1),
-        data,
+        data: data as unknown as Prisma.InputJsonValue,
         sortOrder: minSort,
         createdAt: now,
         updatedAt: now,
@@ -199,7 +200,7 @@ export async function importTripsAction(
           cities: plan.cities || [],
           startDate: plan.startDate || '',
           travelersCount: Math.max(1, plan.travelersCount || 1),
-          data: { ...plan, id, updatedAt: now.getTime() },
+          data: { ...plan, id, updatedAt: now.getTime() } as unknown as Prisma.InputJsonValue,
           sortOrder: sortOrder--,
           createdAt: now,
           updatedAt: now,
@@ -225,7 +226,7 @@ export async function leaveTripAction(tripId: string): Promise<ActionResult> {
 
   const prisma = getPrisma();
   try {
-    await prisma.$transaction((tx) => leaveTripTx(tx, tripId, user.id));
+    await prisma.$transaction((tx) => leaveTripTx(tx, { tripId, userId: user.id }));
     revalidatePath('/');
     return { ok: true };
   } catch (err) {

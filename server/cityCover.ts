@@ -1,4 +1,4 @@
-import type { CityCoverRecord, CityCoverSource } from './storage.js';
+import type { CityCoverRecord, CityCoverSource } from './storage.ts';
 
 export const WIKIMEDIA_USER_AGENT =
   'TripMap/1.0 (https://github.com/chaofanx/TripMap) NodeFetch';

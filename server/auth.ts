@@ -1,7 +1,7 @@
 import { parseCookie, stringifySetCookie } from 'cookie';
 import crypto from 'node:crypto';
-import { getAuth, internalEmail, authRequestOptions, authOrigin } from './betterAuth.js';
-import { getPrisma } from './prismaClient.js';
+import { getAuth, internalEmail, authRequestOptions, authOrigin } from './betterAuth.ts';
+import { getPrisma } from './prismaClient.ts';
 
 export const WEBAUTHN_COOKIE_NAME = 'tripmap_webauthn';
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;

@@ -1,5 +1,5 @@
 import type { DayWeatherSummary } from '../../src/utils/scheduleGuard.ts';
-import { loadStoredConfig } from '../storage.js';
+import { loadStoredConfig } from '../storage.ts';
 
 const adcodeCache = new Map<string, string>();
 const weatherCache = new Map<string, { expiresAt: number; forecasts: DayWeatherSummary[] }>();

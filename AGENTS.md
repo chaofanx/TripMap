@@ -1,37 +1,47 @@
 # AGENTS.md
 
-TripMap 是一个面向中国大陆旅行的攻略地图排程 Web 应用（React 前端 + Hono / Node HTTP API 层 + Prisma/PostgreSQL）。面向自部署熟人小圈子（邀请制多账号协作 + 脱敏公开只读分享），遵循 AGPL-3.0。
+TripMap 是一个面向中国大陆旅行的攻略地图排程 Web 应用（**Next.js 16 App Router** + RSC/SSR + Native Route Handlers & Server Actions + Prisma 7 / PostgreSQL）。面向自部署熟人小圈子（邀请制多账号协作 + 脱敏公开只读分享），遵循 AGPL-3.0。离线 PWA 已移除，仅在线运行。
 
 ## 常用命令
 
 ```bash
-pnpm dev        # 本地开发（127.0.0.1:5173，同时通过 Vite 中间件挂载 API）
-pnpm build      # prisma generate && tsc -b && vite build
-pnpm typecheck  # tsc --noEmit
+pnpm dev        # 本地开发（127.0.0.1:5173，Next.js dev）
+pnpm build      # prisma generate && next build
+pnpm start      # 启动生产构建（127.0.0.1:5173）
+pnpm typecheck  # next typegen && tsc --noEmit
 pnpm lint       # Biome 检查
 pnpm lint:fix   # Biome 自动修复
+pnpm test       # Node 原生测试（tests/*.test.mjs）
+pnpm verify     # build && typecheck && lint && test
 pnpm db:push    # 同步 Prisma schema 到数据库
 ```
 
-- 包管理器为 `pnpm`（`packageManager: pnpm@10.11.1`），Node 需 `26.x`（与 Vercel 及 `@types/node` 对齐）。
-- 改动后至少运行 `pnpm typecheck`、`pnpm lint` 与 `pnpm build` 验证。
-- `pnpm test` 运行 `tests/*.test.mjs` 中的回归测试，使用 Node `26.x` 直接加载 TypeScript。
+- 包管理器为 `pnpm`（`packageManager: pnpm@10.11.1`），Node 目标版本为 `26.x`（`engines.node`）。
+- 改动后至少运行 `pnpm typecheck`、`pnpm lint`、`pnpm test` 与 `pnpm build` 验证。
 
 ## 项目结构
 
-- `src/App.tsx`：路由（`react-router`，`/`、`/trip/:tripId/*`、`/invite/:code` 与免登录公开分享 `/s/:token`）与视图懒加载入口。
-- `src/components/`：页面与弹窗组件。通用控件直接从 `@heroui/react` 导入，`src/components/ui/` 封装项目共用的弹窗、确认操作与选择器。
-- `src/services/`：前端 API 调用与外部服务封装；`src/types/trip.ts` 为核心数据类型。
-- `server/apiHandler.ts`：唯一的 Hono API 路由入口，按域挂载 `server/routes/*`（含公开只读分享 `shares.ts` 与鉴权后核心/外部代理路由）；`server/schemas.ts` 为 Zod 校验 schema；`server/storage.ts` 为数据读写；`server/auth.ts` + `server/betterAuth.ts` + `server/authRoutes.ts` 负责 Better Auth / Passkey / OAuth 与邀请体系；`server/tripCollaboration.ts` 与 `server/tripShare.ts` 负责协作与公开分享脱敏投影；`server/rateLimit.ts` 为限流。
-- `server/apiPlugin.ts`：在 Vite dev 中挂载 `apiHandler`；`api/index.ts` 为 Vercel Serverless 入口。
+- `src/app/`：Next.js 16 App Router 路由树：
+  - `layout.tsx` & `globals.css`：根布局（读取 `tripmap-theme` Cookie 做 SSR 主题一致化 + `Providers`）与 Tailwind v4 + HeroUI 样式入口。
+  - `(auth)/login` & `(auth)/invite/[code]`：独立未登录 SSR 路由组，**零工作台/地图/管理端 JS 泄露**。
+  - `(public)/s/[token]`：免登录公开只读分享页，RSC 使用 `projectPublicTrip` 脱敏直出 + `generateMetadata` 动态 OG + 按需地图/克隆岛。
+  - `(app)/`：鉴权保护路由组，未登录由服务端 `requireServerSession()` 直接 307 跳转 `/login`：
+    - `page.tsx`：首页，仅查询轻量 `TripSummaryDTO` 列表，绝不下发所有行程完整 JSON。
+    - `trip/[tripId]/layout.tsx`：单行程鉴权 + 统一 CSS 响应式 `TripShell`（桌面 `hidden md:flex` 顶栏 + 移动 `md:hidden` 顶/底栏，零 `useViewport` JS 分支）。
+    - `trip/[tripId]/{plan,bookings,transports,lists,costs}/page.tsx`：各子视图 RSC 直出 + 薄客户端交互岛（地图 `TripMapCanvas` 与 Recharts `CostsView` 通过 `next/dynamic(..., { ssr: false })` 懒加载）；`/map`、`/pool`、`/hotels` 重定向兼容旧深链。
+  - `api/**`：原生 Web Standard Route Handlers（AI 流式对话、LLM、高德代理、航班/高铁查询、城市封面、图片上传、单行程 4MB gzip 快照保存、Passkey/OAuth 回调、公开分享图片代理）。
+  - `uploads/[filename]/route.ts`：严格鉴权私有图片代理（`Cache-Control: private, no-store`）。
+- `src/actions/`：Server Actions（`auth` / `trips` / `workspace` / `collaboration` / `shares` / `account`），统一验登录态、角色权限、Zod 校验、DB 限流与 `revalidatePath`。
+- `src/proxy.ts`：AI 爬虫 UA 拦截与 `/api/*` 非 GET 同源 Origin 校验。
+- `src/components/`：页面交互岛与复用组件；所有使用 React hooks 或 `@heroui/react` 交互控件的组件必须标注 `'use client'`。
+- `server/`：Web Standard 服务端核心与领域模块（`auth.ts`、`betterAuth.ts`、`oauth.ts`、`passkey.ts`、`rateLimit.ts`、`routeUtils.ts`、`nextAuth.ts`、`storage.ts`、`schemas.ts`、`tripCollaboration.ts`、`tripShare.ts`、`tripChanges.ts`、`microChange.ts`、`expenseChange.ts`、`cityCover.ts`、`services/{weather,exchange}.ts`）。相对导入统一使用 `.ts` 扩展名以同时兼容 Turbopack 与 Node 原生加载。
 - `server/generated/prisma/`：Prisma 生成产物，**不要手改**，已被 gitignore 和 Biome 忽略。
 
 ## 约定与注意事项
 
-- **API 变更**：路由和参数校验集中在 `server/apiHandler.ts` + `server/schemas.ts`，所有响应统一带上安全响应头；修改请求体/查询参数时用 Zod 校验。
-- **数据模型**：变更 `prisma/schema.prisma` 后运行 `pnpm db:push`；后端使用 Prisma 7 的 `prisma-client` 生成器与 `@prisma/adapter-pg`。
-- **安全**：生产环境必须设置 `BETTER_AUTH_SECRET`、`APP_ORIGIN` 与首次初始化的 `APP_ACCESS_CODE`；不要提交 `.env` / `.env.local`，不要打印或明文返回任何 API Key；公开只读分享接口必须严格白名单脱敏，严禁裸开 `/uploads/*`。
-- **前端**：路径别名 `@/*` → `src/*`；样式使用 Tailwind CSS v4，禁止随手引入未经确认的重型 UI 依赖；新弹窗等非首屏组件按现有方式 `lazy()` 加载。
+- **RSC / Client 边界**：`@heroui/react` 基于 React Aria，交互控件必须放在 `'use client'` 组件内；页面主体内容、鉴权、脱敏、天气/汇率/摘要查询尽量留在 RSC。
+- **API Key 安全**：`sanitizeConfigForClient` 对管理员也**绝不**回传纯服务端 API Key（`amapWebServiceKey`、`airlabsApiKey`、`aviationstackKey`、`llmApiKey`、`unsplashAccessKey`）明文，仅返回 `*Configured` 与 `*Hint`；保存时留空保留原值，仅显式传 `clear*Key` 才清空。只有浏览器高德 JS 地图必需的 `amapJsKey` / `amapSecurityCode` 下发给客户端。
+- **安全与部署**：生产环境必须设置 `BETTER_AUTH_SECRET`、`APP_ORIGIN` 与首次初始化的 `APP_ACCESS_CODE`；不要提交 `.env` / `.env.local`；全站安全响应头、CSP、`productionBrowserSourceMaps: false` 与 `X-Robots-Tag: noindex, nofollow` 统一在 `next.config.ts` 中维护；`vercel.json` 保留 `fluid: true`、`buildCommand` 与 AI 爬虫边缘拦截。
+- **私有上传**：绝不能把上传文件写入 `public/`，必须经 `/uploads/[filename]/route.ts` 鉴权返回；公开分享图片必须经 `/api/public/shares/[token]/image/[imageId]` 白名单校验。
 - **代码风格**：Biome 只做 lint，formatter 关闭；遵循现有 2 空格缩进与单引号风格。
-- **部署**：`vercel.json` 已包含 `/api/*`、`/uploads/*` 与 SPA fallback 重写及 CSP/HSTS 等安全头，改动时保持三者一致。
-- **提交**：使用 Conventional Commits 前缀（`feat` / `fix` / `chore` / `docs` / `style` / `refactor`）；用户通常期望验证后自动 commit 并 push。
+- **提交**：使用 Conventional Commits 前缀（`feat` / `fix` / `chore` / `docs` / `style` / `refactor` / `test`）。

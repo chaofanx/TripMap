@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Checkbox, Input, TextArea, toast } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { ConfirmAction } from '@/components/ui/ConfirmAction';

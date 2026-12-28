@@ -60,6 +60,10 @@ export interface AdminInviteItem {
   label: string;
   role: UserRole;
   targetUserId: string | null;
+  tripName?: string;
+  travelerId?: string | null;
+  maxUses?: number | null;
+  useCount?: number;
   status: 'active' | 'used' | 'expired' | 'revoked';
   createdByName: string;
   expiresAt: string;
@@ -82,10 +86,10 @@ export async function logoutSession(): Promise<void> {
 export async function updateAccountProfile(payload: {
   displayName: string;
   username: string;
-}): Promise<{ ok: boolean; user?: AuthUser; message?: string }> {
+}): Promise<{ ok: boolean; user?: AuthUser; rpId?: string; userId?: string; message?: string }> {
   const res = await updateProfileAction(payload);
   if (!res.ok) return { ok: false, message: res.message };
-  return { ok: true, user: res.user ?? undefined };
+  return { ok: true, user: res.user ?? undefined, rpId: res.rpId, userId: res.userId };
 }
 
 export async function updateAccountPassword(payload: {

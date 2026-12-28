@@ -1,3 +1,5 @@
+'use client';
+
 import { Button } from '@heroui/react';
 import { X } from 'lucide-react';
 import { Modal } from './ui/Modal';

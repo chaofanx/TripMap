@@ -5,7 +5,7 @@ import { setSessionCookie } from 'better-auth/cookies';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { passkey } from '@better-auth/passkey';
 import { z } from 'zod';
-import { getPrisma } from './prismaClient.js';
+import { getPrisma } from './prismaClient.ts';
 
 const devSecret = randomBytes(48).toString('hex');
 

@@ -1,3 +1,5 @@
+'use client';
+
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { searchPois, searchPoisAcrossCities } from '@/services/mapService';

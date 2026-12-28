@@ -53,8 +53,15 @@ export async function updateProfileAction(input: { displayName: string; username
     data: { displayName: parsed.data.displayName, username },
   });
   const user = await loadUserDtoById(session.user.id);
+  const { getWebAuthnRpId } = await import('@server/auth.ts');
+  const hdrs = await getServerHeaders();
   revalidatePath('/');
-  return { ok: true as const, user };
+  return {
+    ok: true as const,
+    user,
+    rpId: getWebAuthnRpId(hdrs),
+    userId: user?.passkeyUserId ?? session.user.passkeyUserId,
+  };
 }
 
 export async function updatePasswordAction(input: { currentPassword?: string; newPassword: string }) {

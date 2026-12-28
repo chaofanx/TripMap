@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Spinner } from '@heroui/react';
 import { type ToolCallMessagePartProps, useAuiState } from '@assistant-ui/react';
 import { Check } from 'lucide-react';

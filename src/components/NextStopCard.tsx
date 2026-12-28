@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Disclosure, Surface } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { useEffect, useState } from 'react';

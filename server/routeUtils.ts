@@ -1,10 +1,10 @@
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import type { ZodType } from 'zod';
-import { formatZodIssues } from './schemas.js';
-import type { StoredConfig } from './storage.js';
-import { authOrigin, authSecret } from './betterAuth.js';
-import { type AuthenticatedContext, getAuthBootstrapState, getSessionContext } from './auth.js';
+import { formatZodIssues } from './schemas.ts';
+import type { StoredConfig } from './storage.ts';
+import { authOrigin, authSecret } from './betterAuth.ts';
+import { type AuthenticatedContext, getAuthBootstrapState, getSessionContext } from './auth.ts';
 
 function keyHint(raw: unknown): string {
   const key = typeof raw === 'string' ? raw.trim() : '';

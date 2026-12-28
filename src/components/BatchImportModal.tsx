@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Checkbox, Input, Spinner } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Modal } from '@/components/ui/Modal';

@@ -1,3 +1,5 @@
+'use client';
+
 import { ToggleButtonGroup } from '@heroui/react';
 import type { ReactNode } from 'react';
 

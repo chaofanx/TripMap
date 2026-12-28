@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Checkbox, Chip, Input, Surface, TextArea, ToggleButton } from '@heroui/react';
 import { Modal } from './ui/Modal';
 import { Segments } from '@/components/ui/ChoiceGroup';

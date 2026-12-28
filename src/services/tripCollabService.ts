@@ -139,14 +139,21 @@ export async function revokeTripInvite(tripId: string, inviteId: string): Promis
 export async function bindTripTraveler(
   tripId: string,
   payload: { travelerId?: string; userId: string; tripRole?: 'admin' | 'member' }
-): Promise<{ ok: boolean; message?: string }> {
+): Promise<{ ok: boolean; trip?: import('../types/trip').TripPlan; version?: number; message?: string }> {
   const result = await bindTravelerAction(tripId, payload);
-  return result.ok ? { ok: true } : { ok: false, message: result.message };
+  return result.ok
+    ? { ok: true, trip: result.trip, version: result.version }
+    : { ok: false, message: result.message };
 }
 
-export async function unbindTripTraveler(tripId: string, travelerId: string): Promise<{ ok: boolean; message?: string }> {
+export async function unbindTripTraveler(
+  tripId: string,
+  travelerId: string
+): Promise<{ ok: boolean; trip?: import('../types/trip').TripPlan; version?: number; message?: string }> {
   const result = await unbindTravelerAction(tripId, travelerId);
-  return result.ok ? { ok: true } : { ok: false, message: result.message };
+  return result.ok
+    ? { ok: true, trip: result.trip, version: result.version }
+    : { ok: false, message: result.message };
 }
 
 export async function updateTripMemberRole(

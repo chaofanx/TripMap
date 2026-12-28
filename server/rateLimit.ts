@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { getPrisma } from './prismaClient.js';
+import { getPrisma } from './prismaClient.ts';
 
 export interface RateLimitResult {
   allowed: boolean;

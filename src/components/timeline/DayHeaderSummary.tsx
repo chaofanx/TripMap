@@ -1,3 +1,5 @@
+'use client';
+
 import { BedDouble, SlidersHorizontal } from 'lucide-react';
 import { Disclosure } from '@heroui/react';
 import type { PlaceItem, TripDay } from '@/types/trip';

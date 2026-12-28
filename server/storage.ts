@@ -1,7 +1,7 @@
 import type { TripChanges } from './schemas';
-import { applyTripChanges, TripConflict } from './tripChanges.js';
+import { applyTripChanges, TripConflict } from './tripChanges.ts';
 import type { Prisma } from './generated/prisma/client';
-import { getPrisma } from './prismaClient.js';
+import { getPrisma } from './prismaClient.ts';
 import { ratesSchema, type Rates } from '../src/types/currency.ts';
 import type { TripRole } from '../src/types/trip.ts';
 import { normalizeStoredTrip } from '../src/types/tripSchema.ts';

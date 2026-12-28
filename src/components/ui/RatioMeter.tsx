@@ -1,3 +1,5 @@
+'use client';
+
 import { Meter } from '@heroui/react';
 
 export function RatioMeter({ label, percent, valueText, color, track = 'h-1.5 bg-slate-900/6', className = '', background }: {

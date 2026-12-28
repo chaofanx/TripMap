@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Chip, Disclosure, Input, SearchField, Spinner, ToggleButton, toast } from '@heroui/react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { useState } from 'react';
@@ -268,7 +270,11 @@ export default function ServiceConfigPanel({
                     type="text"
                     value={wsKey}
                     onChange={(e) => setWsKey(e.target.value)}
-                    placeholder="粘贴 32 位高德 Web服务 Key"
+                    placeholder={
+                      config.amapWebServiceConfigured
+                        ? `已保存 ${config.amapWebServiceKeyHint || ''}，留空则不修改`
+                        : '粘贴 32 位高德 Web服务 Key'
+                    }
                     className="flex-1 min-w-0 px-3.5 text-sm font-mono"
                   />
                   <Button variant="primary" size="sm"
@@ -381,7 +387,11 @@ export default function ServiceConfigPanel({
                     type="text"
                     value={airlabsKey}
                     onChange={(e) => setAirlabsKey(e.target.value)}
-                    placeholder="粘贴 AirLabs API Key"
+                    placeholder={
+                      config.airlabsApiKeyConfigured
+                        ? `已保存 ${config.airlabsApiKeyHint || ''}，留空则不修改`
+                        : '粘贴 AirLabs API Key'
+                    }
                     className="flex-1 min-w-0 px-3 text-xs font-mono"
                   />
                   <Button variant="primary" size="sm"
@@ -405,7 +415,11 @@ export default function ServiceConfigPanel({
                     type="text"
                     value={avStackKey}
                     onChange={(e) => setAvStackKey(e.target.value)}
-                    placeholder="选填：aviationstack.com 免费 Access Key"
+                    placeholder={
+                      config.aviationstackKeyConfigured
+                        ? `已保存 ${config.aviationstackKeyHint || ''}，留空则不修改`
+                        : '选填：aviationstack.com 免费 Access Key'
+                    }
                     className="flex-1 min-w-0 px-3 text-xs font-mono"
                   />
                   <Button variant="secondary" size="sm"
@@ -472,7 +486,11 @@ export default function ServiceConfigPanel({
                     type="text"
                     value={unsplashKey}
                     onChange={(e) => setUnsplashKey(e.target.value)}
-                    placeholder="粘贴 Unsplash Application Access Key（非 Secret Key）"
+                    placeholder={
+                      config.unsplashConfigured
+                        ? `已保存 ${config.unsplashAccessKeyHint || ''}，留空则不修改`
+                        : '粘贴 Unsplash Application Access Key（非 Secret Key）'
+                    }
                     className="flex-1 min-w-0 px-3 text-xs font-mono"
                   />
                   <Button

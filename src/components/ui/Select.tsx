@@ -1,3 +1,5 @@
+'use client';
+
 import { ComboBox, Input, ListBox, Select } from '@heroui/react';
 import { Children, useState, type ReactNode } from 'react';
 

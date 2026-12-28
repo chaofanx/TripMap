@@ -1,3 +1,5 @@
+'use client';
+
 import { TripTimeField } from '@/components/ui/ScheduleFields';
 import { TextArea } from '@heroui/react';
 import { Option, TripSelect } from '@/components/ui/Select';

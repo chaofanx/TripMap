@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Disclosure, Dropdown, Input, Label, Separator, Surface, ToggleButton } from '@heroui/react';
 import { RatioMeter } from '@/components/ui/RatioMeter';
 import { TripDateField } from '@/components/ui/ScheduleFields';

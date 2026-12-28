@@ -1,4 +1,4 @@
-import { internalEmail } from './betterAuth.js';
+import { internalEmail } from './betterAuth.ts';
 import {
   generateRegistrationOptions,
   getDefaultSupportedAlgorithmIDs,
@@ -9,8 +9,8 @@ import {
   attachUserToTripTx,
   consumeInviteRecord,
   TripCollabError,
-} from './tripCollaboration.js';
-import { getPrisma } from './prismaClient.js';
+} from './tripCollaboration.ts';
+import { getPrisma } from './prismaClient.ts';
 import {
   buildClearCookieHeader,
   buildSetCookieHeader,
@@ -26,7 +26,7 @@ import {
   parseCookies,
   WEBAUTHN_COOKIE_NAME,
   type AuthUserDTO,
-} from './auth.js';
+} from './auth.ts';
 
 const ZERO_AAGUID = '00000000-0000-0000-0000-000000000000';
 

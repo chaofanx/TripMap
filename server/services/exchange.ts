@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { currencies, currencySchema, ratesSchema, type Rates } from '../../src/types/currency.ts';
-import { loadExchangeRatesCache, saveExchangeRatesCache } from '../storage.js';
+import { loadExchangeRatesCache, saveExchangeRatesCache } from '../storage.ts';
 
 const TTL_MS = 12 * 60 * 60_000;
 const REFRESH_COOLDOWN_MS = 60_000;

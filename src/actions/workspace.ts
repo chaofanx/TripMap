@@ -56,7 +56,11 @@ export async function microChangeAction(
 }
 
 export async function saveExpenseAction(
-  change: ExpenseChange
+  change: {
+    tripId: string;
+    previous: import('@/types/trip.ts').TripExpense | null;
+    expense: import('@/types/trip.ts').TripExpense | null;
+  }
 ): Promise<{ ok: true; trip: TripPlan; version: number; previousVersion: number } | { ok: false; conflict?: boolean; message: string }> {
   const session = await getServerSession();
   if (!session) return { ok: false, message: '请先登录' };

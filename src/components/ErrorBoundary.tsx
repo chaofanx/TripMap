@@ -1,3 +1,5 @@
+'use client';
+
 import { Button } from '@heroui/react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 

@@ -1,3 +1,5 @@
+'use client';
+
 import { Button, Chip, Input, Spinner } from '@heroui/react';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { Modal } from '@/components/ui/Modal';

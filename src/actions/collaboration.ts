@@ -182,7 +182,7 @@ export async function bindTravelerAction(
   if (!targetUser || targetUser.disabled) return { ok: false as const, message: '目标用户不存在' };
 
   try {
-    await prisma.$transaction((tx) =>
+    const result = await prisma.$transaction((tx) =>
       attachUserToTripTx(tx, {
         tripId,
         userId: targetUser.id,
@@ -192,7 +192,11 @@ export async function bindTravelerAction(
       })
     );
     revalidatePath(`/trip/${encodeURIComponent(tripId)}`, 'layout');
-    return { ok: true as const };
+    return {
+      ok: true as const,
+      trip: result.trip as unknown as import('@/types/trip.ts').TripPlan,
+      version: result.version,
+    };
   } catch (err) {
     if (err instanceof TripCollabError) return { ok: false as const, message: err.message };
     return { ok: false as const, message: '绑定失败' };
@@ -210,11 +214,15 @@ export async function unbindTravelerAction(tripId: string, travelerId: string) {
   if (!parsed.success) return { ok: false as const, message: '参数无效' };
 
   try {
-    await getPrisma().$transaction((tx) =>
-      unbindTravelerFromTripTx(tx, tripId, parsed.data.travelerId)
+    const result = await getPrisma().$transaction((tx) =>
+      unbindTravelerFromTripTx(tx, { tripId, travelerId: parsed.data.travelerId })
     );
     revalidatePath(`/trip/${encodeURIComponent(tripId)}`, 'layout');
-    return { ok: true as const };
+    return {
+      ok: true as const,
+      trip: result.trip as unknown as import('@/types/trip.ts').TripPlan,
+      version: result.version,
+    };
   } catch (err) {
     if (err instanceof TripCollabError) return { ok: false as const, message: err.message };
     return { ok: false as const, message: '解绑失败' };

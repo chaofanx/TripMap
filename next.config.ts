@@ -33,7 +33,13 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg'],
+  serverExternalPackages: [
+    '@prisma/client',
+    '@prisma/adapter-pg',
+    'pg',
+    '@better-auth/passkey',
+    '@simplewebauthn/server',
+  ],
   productionBrowserSourceMaps: false,
   poweredByHeader: false,
   images: {

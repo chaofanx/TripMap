@@ -456,7 +456,11 @@ export function HomeClientIsland({
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between text-xs text-muted">
                           <span className="truncate">
-                            {formatTripDateRange(summary.startDate, summary.dayCount) || '日期待定'}
+                            {formatTripDateRange(
+                              summary.startDate
+                                ? [{ date: summary.startDate }, ...(summary.endDate && summary.endDate !== summary.startDate ? [{ date: summary.endDate }] : [])]
+                                : []
+                            )}
                           </span>
                           <span className="shrink-0 font-semibold text-ink-secondary">
                             {summary.dayCount} 天 · {summary.stopCount} 站
