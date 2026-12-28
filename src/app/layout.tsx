@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Analytics } from '@vercel/analytics/next';
 import { Providers } from '@/components/Providers';
 import type { ThemePreference } from '@/hooks/useTheme';
 import './globals.css';
@@ -69,6 +70,7 @@ export default async function RootLayout({
       </head>
       <body className="bg-background text-foreground antialiased selection:bg-accent-soft selection:text-accent-soft-foreground">
         <Providers initialTheme={initialTheme}>{children}</Providers>
+        <Analytics />
         <SpeedInsights />
       </body>
     </html>
