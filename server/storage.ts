@@ -137,7 +137,7 @@ function summarizeTripRecord(row: {
   const days = Array.isArray(data.days) ? data.days : [];
   const places = Array.isArray(data.places) ? data.places : [];
   const transports = Array.isArray(data.transports) ? data.transports : [];
-  const checklist = Array.isArray(data.checklist) ? data.checklist : [];
+  const checklist = Array.isArray(data.checklists) ? data.checklists : [];
   let stopCount = 0;
   let endDate = row.startDate || '';
   for (const day of days) {

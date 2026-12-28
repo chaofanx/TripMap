@@ -41,8 +41,7 @@ export function getConfiguredOAuthProviders(): Array<'github' | 'google'> {
   return (['github', 'google'] as const).filter(id => provider(id === 'github' ? 'GITHUB' : 'GOOGLE'));
 }
 
-function buildAuth(origin: string) {
-  const db = getPrisma();
+function buildAuth(origin: string, db = getPrisma()) {
   return betterAuth({
     appName: 'TripMap',
     baseURL: origin,
@@ -96,10 +95,15 @@ function buildAuth(origin: string) {
   });
 }
 
-let cached: { origin: string; auth: ReturnType<typeof buildAuth> } | undefined;
+let cached:
+  | { origin: string; db: ReturnType<typeof getPrisma>; auth: ReturnType<typeof buildAuth> }
+  | undefined;
 export function getAuth(headers: Headers) {
   const origin = authOrigin(headers);
-  if (cached?.origin !== origin) cached = { origin, auth: buildAuth(origin) };
+  const db = getPrisma();
+  if (cached?.origin !== origin || cached.db !== db) {
+    cached = { origin, db, auth: buildAuth(origin, db) };
+  }
   return cached.auth;
 }
 

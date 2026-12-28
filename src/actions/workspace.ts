@@ -123,7 +123,7 @@ export async function mutateChecklistAction(
   if (!session) return { ok: false, message: '请先登录' };
   const res = await mutateTripData(session.user.id, tripId, (trip) => ({
     ...trip,
-    checklist,
+    checklists: checklist,
   }));
   if (!res.ok) return { ok: false, message: res.message };
   revalidateTrip(tripId);
