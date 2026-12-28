@@ -1,3 +1,5 @@
+import { tripPhase } from '../src/utils/tripPhase.ts';
+import { beijingTime } from '../src/utils/nextStop.ts';
 import type { TripChanges } from './schemas';
 import { applyTripChanges, TripConflict } from './tripChanges.ts';
 import type { Prisma } from './generated/prisma/client';
@@ -89,6 +91,10 @@ export interface TripSummaryDTO {
   endDate: string;
   dayCount: number;
   stopCount: number;
+  phase: Pick<ReturnType<typeof tripPhase>, 'kind' | 'label'>;
+  plannedDays: number;
+  hotelCount: number;
+  progress: { dayNumber: number; color: string; stops: number }[];
   placeCount: number;
   travelersCount: number;
   updatedAt: number;
@@ -132,11 +138,13 @@ function summarizeTripRecord(row: {
   data: unknown;
   members: Array<{ role: string }>;
   shares: Array<{ id: string }>;
-}, workspaceId: string): TripSummaryDTO {
+}, workspaceId: string, today: string): TripSummaryDTO {
   const data = (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, any>;
   const days = Array.isArray(data.days) ? data.days : [];
   const places = Array.isArray(data.places) ? data.places : [];
-  const transports = Array.isArray(data.transports) ? data.transports : [];
+  const transports = Array.isArray(data.extraTransports) ? data.extraTransports : [];
+  const mainLegs = [data.outboundFlight, data.returnFlight].filter(leg => leg?.flightNo);
+  const { kind, label } = tripPhase(days, today);
   const checklist = Array.isArray(data.checklists) ? data.checklists : [];
   let stopCount = 0;
   let endDate = row.startDate || '';
@@ -153,11 +161,8 @@ function summarizeTripRecord(row: {
       if (item?.done) checkedCount += 1;
     }
   }
-  const hasFlight = Boolean(data.outboundFlight?.flightNo || data.returnFlight?.flightNo) ||
-    transports.some((t: any) => t?.type === 'flight' || t?.kind === 'flight' || (!t?.type && t?.flightNo));
-  const hasTrain = transports.some((t: any) =>
-    t?.type === 'train' || t?.kind === 'train' || t?.mode === 'train' || /^[GDZTKCLY]\d+/i.test(String(t?.flightNo || t?.code || ''))
-  );
+  const hasFlight = mainLegs.some(leg => leg.kind !== 'train') || transports.some(leg => leg.kind === 'flight');
+  const hasTrain = [...mainLegs, ...transports].some(leg => leg.kind === 'train');
   const cities = Array.isArray(row.cities)
     ? row.cities.filter((c): c is string => typeof c === 'string' && Boolean(c))
     : row.city ? [row.city] : [];
@@ -173,8 +178,14 @@ function summarizeTripRecord(row: {
     departureCity: row.departureCity || '',
     city: row.city || cities[0] || '',
     cities,
-    startDate: row.startDate || '',
+    startDate: days[0]?.date || row.startDate || '',
     endDate,
+    phase: { kind, label },
+    plannedDays: days.filter(day => day.stops?.length).length,
+    hotelCount: places.filter(place => place.category === 'hotel').length,
+    progress: days.slice(0, 5).map(day => ({
+      dayNumber: day.dayNumber, color: day.color, stops: day.stops?.length ?? 0,
+    })),
     dayCount: days.length,
     stopCount,
     placeCount: places.length,
@@ -190,7 +201,7 @@ function summarizeTripRecord(row: {
   };
 }
 
-export async function listTripSummaries(workspaceId: string): Promise<{
+export async function listTripSummaries(workspaceId: string, today = beijingTime(Date.now()).today): Promise<{
   summaries: TripSummaryDTO[];
   activeTripId: string;
 }> {
@@ -211,10 +222,10 @@ export async function listTripSummaries(workspaceId: string): Promise<{
       orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
     }),
   ]);
-  const summaries = rows.map(row => summarizeTripRecord(row, workspaceId));
+  const summaries = rows.map(row => summarizeTripRecord(row, workspaceId, today));
   const activeTripId = ws?.activeTripId && summaries.some(s => s.id === ws.activeTripId)
     ? ws.activeTripId
-    : summaries[0]?.id || '';
+    : '';
   return { summaries, activeTripId };
 }
 

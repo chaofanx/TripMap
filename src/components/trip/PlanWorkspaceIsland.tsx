@@ -1,19 +1,25 @@
 'use client';
 
-import { toast } from '@heroui/react';
+import { Button, toast } from '@heroui/react';
+import Link from 'next/link';
+import { NextStopCard } from '@/components/NextStopCard';
+import { unit } from '@/types/currency';
+import { ledgerTotal } from '@/utils/ledger';
+import { beijingTime } from '@/utils/nextStop';
+import { type PlanBPreset, planBPresets } from '@/utils/planning';
+import { resolveFocusedDayId, tripPhase } from '@/utils/tripPhase';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ItineraryWorkbench } from '@/components/ItineraryWorkbench';
 import { PlacePoolPanel, type PlacePoolSearchProps } from '@/components/PlacePoolPanel';
 import { PlanDrag } from '@/components/PlanDrag';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { usePoiSearch } from '@/hooks/usePoiSearch';
-import { useTripActions } from '@/hooks/useTripActions';
-import { fetchTripWeather } from '@/services/mapService';
 import type { PlaceItem, RouteSegment, TripDay, TripPlan } from '@/types/trip';
-import { getTripCities } from '@/utils/geo';
-import type { DayWeatherSummary } from '@/utils/scheduleGuard';
+import { buildAmapNavUrl } from '@/utils/geo';
+
+const RoutePreview = dynamic(() => import('@/components/RoutePreview'), { ssr: false });
 
 const TripMapCanvas = dynamic(
   () => import('@/components/TripMapCanvas').then((m) => ({ default: m.TripMapCanvas })),
@@ -27,100 +33,50 @@ const TripMapCanvas = dynamic(
   }
 );
 
-export function PlanWorkspaceIsland({
-  today,
-  initialPane,
-}: {
-  today: string;
-  initialPane: 'schedule' | 'map' | 'pool';
-}) {
+export function PlanWorkspaceIsland() {
   const ws = useTripWorkspace();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { trip, config } = ws;
-
-  const paneParam = searchParams.get('pane') || initialPane;
-  const mobilePane: 'schedule' | 'map' | 'pool' =
-    paneParam === 'map' || paneParam === 'pool' ? paneParam : 'schedule';
-
-  const [showPoolColumn, setShowPoolColumn] = useState(false);
+  const { trip, config, tripActions, weather: { tripCities, weatherByDate, today } } = ws;
+  const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
+  const pane = searchParams.get('pane');
+  const mobilePane = pane === 'map' || pane === 'pool' ? pane : 'schedule';
+  const showPoolColumn = mobilePane === 'pool';
+  const [collapsed, setCollapsed] = useState(false);
   const [pickMode, setPickMode] = useState(false);
-  const [weatherByDate, setWeatherByDate] = useState<Record<string, DayWeatherSummary>>({});
-
-  const focusedDayId = ws.selectedDayId || trip.days[0]?.id || '';
-  const tripCities = useMemo(() => getTripCities(trip), [trip]);
-  const tripCitiesKey = tripCities.join(',');
-
-  const weatherTargetKey = useMemo(() => {
-    const hasNearTermDay = trip.days.some((day) => {
-      const offset = (Date.parse(day.date) - Date.parse(today)) / 86400000;
-      return offset >= 0 && offset < 4;
-    });
-    return hasNearTermDay ? tripCitiesKey : '';
-  }, [trip.days, today, tripCitiesKey]);
-
-  const tripSnapshotRef = useRef({ days: trip.days, places: trip.places });
-  tripSnapshotRef.current = { days: trip.days, places: trip.places };
-
+  const [preview, setPreview] = useState<{ trip: TripPlan; day: TripDay; place?: PlaceItem } | null>(null);
+  const [undo, setUndo] = useState<{ before: TripDay; after: TripDay; places: PlaceItem[] } | null>(null);
+  const focusedDayId = resolveFocusedDayId(trip.days, ws.selectedDayId);
+  const phase = tripPhase(trip.days, today);
+  const current = phase.kind === 'road' ? phase.current : undefined;
+  const { setSelectedDayId } = ws;
   useEffect(() => {
-    if (!weatherTargetKey) {
-      setWeatherByDate({});
-      return;
+    if (ws.selectedDayId === null && current && window.matchMedia('(width < 64rem)').matches) {
+      setSelectedDayId(current.id);
     }
-    const cities = weatherTargetKey.split(',').filter(Boolean);
-    let cancelled = false;
-    void fetchTripWeather(cities).then((forecasts) => {
-      if (cancelled) return;
-      const snapshot = tripSnapshotRef.current;
-      const next: Record<string, DayWeatherSummary> = {};
-      const places = new Map(snapshot.places.map((p) => [p.id, p]));
-      for (const day of snapshot.days) {
-        let city: string | undefined;
-        for (const stop of day.stops) {
-          const place = places.get(stop.placeId);
-          city = cities.find(
-            (c) => place?.district?.includes(c) || place?.address?.includes(c)
-          );
-          if (city) break;
-        }
-        const match = (name: string) => forecasts[name]?.find((f) => f.date === day.date);
-        const forecast = (city && match(city)) || match(cities[0]);
-        if (forecast) next[day.date] = forecast;
-      }
-      setWeatherByDate(next);
+  }, [current, ws.selectedDayId, setSelectedDayId]);
+
+  function showPane(next: 'pool' | 'map' | 'schedule') {
+    router.replace(next === 'schedule' ? `${tripBase}/plan` : `${tripBase}/plan?pane=${next}`, { scroll: false });
+  }
+
+  function openPlanB(dayId: string, preset?: PlanBPreset) {
+    const day = trip.days.find(d => d.id === dayId);
+    if (!day) return;
+    const { minutes } = beijingTime(Date.now());
+    const time = [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
+    const weather = weatherByDate[day.date];
+    ws.openAssistant({
+      text: [
+        `Plan B：请调整 Day ${day.dayNumber}（${day.date}）的剩余行程，从现在 ${time} 开始安排，仅重排未到达且未锁定的站点。`,
+        preset ? planBPresets[preset].note : '',
+        weather ? `当日天气：${weather.dayWeather}，${weather.nightTemp ?? '?'}~${weather.dayTemp ?? '?'}℃。` : '',
+      ].join(''),
+      send: true,
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [weatherTargetKey]);
+  }
 
-  const updateActiveTrip = useCallback(
-    (updater: (prev: TripPlan) => TripPlan) => ws.updateTrip(updater),
-    [ws]
-  );
-
-  const poiSearch = usePoiSearch({
-    activeTrip: trip,
-    tripCities,
-    config,
-    updateActiveTrip,
-  });
-
-  const tripActions = useTripActions({
-    activeTrip: trip,
-    config,
-    focusedDayId,
-    selectedPlaceId: ws.selectedPlaceId,
-    setSelectedPlaceId: ws.setSelectedPlaceId,
-    setSelectedDayId: ws.setSelectedDayId,
-    setPickMode,
-    setEditingPlaceState: (state) => {
-      if (state) ws.openPlaceModal(state.place, state.isNew);
-      else ws.closePlaceModal();
-    },
-    clearSearchUi: poiSearch.clearSearchUi,
-    updateActiveTrip,
-  });
+  const poiSearch = usePoiSearch({ activeTrip: trip, tripCities, config, updateActiveTrip: ws.updateTrip });
 
   const handleToggleVote = (placeId: string, wanted: boolean) => {
     void ws.applyMicroChange({
@@ -185,20 +141,9 @@ export function PlanWorkspaceIsland({
     }));
   };
 
-  const handleToggleHotelCircle = (placeId: string, km: number) => {
-    ws.updateTrip((prev) => ({
-      ...prev,
-      places: prev.places.map((p) => {
-        if (p.id !== placeId) return p;
-        const curr = p.radiusCircles ?? [];
-        const next = curr.includes(km) ? curr.filter((x) => x !== km) : [...curr, km];
-        return { ...p, radiusCircles: next };
-      }),
-    }));
-  };
-
   const handleSelectPlaceOnMap = (placeId: string | null) => {
     ws.setSelectedPlaceId(placeId);
+    if (placeId && window.matchMedia('(width < 64rem)').matches) showPane('map');
   };
 
   const searchProps: PlacePoolSearchProps = {
@@ -218,19 +163,49 @@ export function PlanWorkspaceIsland({
     cityLimitOnly: poiSearch.cityLimitOnly,
     onChangeCityLimitOnly: poiSearch.setCityLimitOnly,
     onRunSearch: poiSearch.handleRunSearch,
-    onAddSearchResult: (poi, targetDayId) => void tripActions.handleAddSearchResult(poi, targetDayId),
+    onAddSearchResult: async (poi, targetDayId) => {
+      await tripActions.handleAddSearchResult(poi, targetDayId);
+      poiSearch.clearSearchUi();
+    },
   };
 
   return (
     <PlanDrag onMove={tripActions.handleDropItemToDay}>
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row h-[calc(100dvh-6.75rem)] md:h-[calc(100dvh-3.5rem)] overflow-hidden">
+      {preview && preview.trip === trip && (
+        <RoutePreview {...preview} config={config} onClose={() => setPreview(null)}
+          onApply={after => {
+            const before = trip.days.find(day => day.id === after.id);
+            if (!before) return;
+            ws.updateTrip(prev => prev !== trip ? prev : {
+              ...prev, days: prev.days.map(day => day === before ? after : day),
+            });
+            setUndo({ before, after, places: trip.places });
+            setPreview(null);
+            setSelectedDayId(after.id);
+            showPane('schedule');
+          }}
+        />
+      )}
+      <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        {undo && trip.places === undo.places && trip.days.includes(undo.after) && (
+          <Button size="sm" className="absolute bottom-20 left-1/2 -translate-x-1/2 z-[800] shadow-lg"
+            onPress={() => {
+              ws.updateTrip(prev => ({ ...prev, days: prev.days.map(day => day === undo.after ? undo.before : day) }));
+              setUndo(null);
+            }}>
+            撤销 D{undo.after.dayNumber} 路线调整
+          </Button>
+        )}
+        {collapsed && (
+          <Button className="hidden lg:flex absolute left-3 top-3 z-[800]" onPress={() => setCollapsed(false)}>
+            展开排程
+          </Button>
+        )}
         {/* Candidate Pool Column: desktop collapsible (lg+), mobile visible when ?pane=pool */}
         <aside
           className={`${
             mobilePane === 'pool' ? 'flex' : 'hidden'
-          } ${
-            showPoolColumn ? 'lg:flex' : 'lg:hidden'
-          } w-full lg:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-hairline/80 bg-background/85 backdrop-blur-sm min-h-0 overflow-hidden`}
+          } w-full h-full lg:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-hairline/80 bg-background/85 backdrop-blur-sm min-h-0 overflow-hidden`}
         >
           <PlacePoolPanel
             places={trip.places}
@@ -243,12 +218,15 @@ export function PlanWorkspaceIsland({
             selectedPlaceId={ws.selectedPlaceId}
             pickMode={pickMode}
             search={searchProps}
-            onCollapse={() => setShowPoolColumn(false)}
-            onTogglePickMode={() => setPickMode((v) => !v)}
+            onCollapse={() => showPane('schedule')}
+            onTogglePickMode={() => {
+              setPickMode(v => !v);
+              if (window.matchMedia('(width < 64rem)').matches) showPane('map');
+            }}
             onSelectPlace={(id) => handleSelectPlaceOnMap(id)}
             onEditPlace={(place) => ws.openPlaceModal(place)}
             onTogglePriority={handleTogglePriority}
-            onInsert={(place, day) => void tripActions.handleQuickAddPlaceToDay(place.id, day.id)}
+            onInsert={(place, day) => setPreview({ trip, place, day })}
             onAddPlaceToDay={(placeId, dayId) => void tripActions.handleQuickAddPlaceToDay(placeId, dayId)}
             onOpenBatchModal={() =>
               ws.openAssistant({ text: '请帮我从攻略文本或截图中提取地点', images: [], send: false })
@@ -260,14 +238,38 @@ export function PlanWorkspaceIsland({
         <section
           className={`${
             mobilePane === 'schedule' ? 'flex' : 'hidden'
-          } lg:flex w-full lg:w-[420px] xl:w-[460px] shrink-0 flex-col border-r border-hairline/80 bg-background/85 backdrop-blur-sm min-h-0 overflow-hidden`}
+          } ${collapsed ? 'lg:hidden' : 'lg:flex'} w-full h-full lg:w-[410px] shrink-0 flex-col border-r border-hairline/80 bg-background/85 backdrop-blur-sm min-h-0 overflow-hidden`}
         >
+          <div className="lg:hidden max-h-[40%] shrink-0 overflow-y-auto">
+            {phase.kind === 'review' && (
+              <Link href={`${tripBase}/costs`} className="block tripmap-card p-3 text-sm font-semibold">
+                路线回顾 · {trip.days.length} 天 · {trip.days.reduce((sum, d) => sum + d.stops.length, 0)} 站
+                <span className="ml-2 text-accent">实际开销 {unit(trip.exchange?.currency)}{ledgerTotal(trip).toFixed(2)} →</span>
+              </Link>
+            )}
+            {current && (
+              <NextStopCard trip={trip} focusedDayId={focusedDayId} navigationUrl={buildAmapNavUrl}
+                places={Object.fromEntries(trip.places.map(p => [p.id, p]))}
+                preview={focusedDayId !== 'all' && focusedDayId !== current.id}
+                onOpenPlanB={openPlanB}
+                onToggleStopArrival={async (stopId, arrivedAt) => {
+                  await ws.applyMicroChange({ kind: 'stop_arrival', tripId: trip.id, stopId, arrivedAt });
+                }}
+                onResetDayArrivals={async ids => {
+                  for (const stopId of ids) {
+                    if (!await ws.applyMicroChange({ kind: 'stop_arrival', tripId: trip.id, stopId, arrivedAt: null })) break;
+                  }
+                }}
+              />
+            )}
+          </div>
           <ItineraryWorkbench
             trip={trip}
             focusedDayId={focusedDayId}
             selectedPlaceId={ws.selectedPlaceId}
             showPoolColumn={showPoolColumn}
-            onTogglePoolColumn={() => setShowPoolColumn((v) => !v)}
+            onTogglePoolColumn={() => showPane(showPoolColumn ? 'schedule' : 'pool')}
+            onCollapse={() => setCollapsed(true)}
             onChangeFocusedDay={(dayId) => ws.setSelectedDayId(dayId)}
             onSelectPlace={(id) => handleSelectPlaceOnMap(id)}
             onEditPlace={(place) => ws.openPlaceModal(place)}
@@ -283,20 +285,22 @@ export function PlanWorkspaceIsland({
             onRefreshAllRealRoutes={tripActions.handleRefreshAllRealRoutes}
             refreshingRoutes={tripActions.refreshingRoutes}
             hasAmapKey={ws.hasAmapKey}
-            onToggleHotelCircle={handleToggleHotelCircle}
+            onToggleHotelCircle={ws.toggleHotelCircle}
             onSetHotelAsDayEndpoint={tripActions.handleSetHotelAsDayEndpoint}
             config={config}
             onOpenFlightManager={ws.openFlightModal}
-            onInsert={(place, day) => void tripActions.handleQuickAddPlaceToDay(place.id, day.id)}
-            onOptimize={() => {
-              ws.openAssistant({ text: '请帮我优化今天这一天的游玩路线顺序', images: [], send: true });
-            }}
+            onInsert={(place, day) => setPreview({ trip, place, day })}
+            onOptimize={day => setPreview({ trip, day })}
             today={today}
             weatherByDate={weatherByDate}
-            onOpenPlanB={() => {
-              ws.openAssistant({ text: '请给今天准备一套室内/雨天 Plan B 方案', images: [], send: true });
+            onOpenPlanB={openPlanB}
+            onOpenAiPlanner={id => {
+              const day = trip.days.find(d => d.id === id);
+              ws.openAssistant(day ? {
+                text: `请帮我补全 Day ${day.dayNumber}（${day.date}）的空档：游玩时段、停留时长和交通方式。`,
+                send: true,
+              } : undefined);
             }}
-            onOpenAiPlanner={() => ws.openAssistant()}
             onOpenAddExpense={ws.openAddExpense}
             onOpenEditExpense={ws.openEditExpense}
             onOpenCostsTab={() => router.push(`/trip/${encodeURIComponent(trip.id)}/costs`)}
@@ -319,13 +323,14 @@ export function PlanWorkspaceIsland({
             onChangeFocusedDay={(dayId) => ws.setSelectedDayId(dayId)}
             onTogglePickMode={() => setPickMode((v) => !v)}
             onMapPickPoint={(lng, lat) => {
+              setPickMode(false);
               void tripActions.handleMapPickPoint(lng, lat);
               toast.success('已在地图选取新地点');
             }}
             onSelectPlace={(id) => handleSelectPlaceOnMap(id)}
             onEditPlace={(place) => ws.openPlaceModal(place)}
             onQuickAddToDay={(placeId, dayId) => void tripActions.handleQuickAddPlaceToDay(placeId, dayId)}
-            onToggleHotelCircle={handleToggleHotelCircle}
+            onToggleHotelCircle={ws.toggleHotelCircle}
           />
         </section>
       </div>

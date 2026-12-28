@@ -111,6 +111,7 @@ pnpm dev        # Start local dev server (with API middleware)
 pnpm build      # Generate Prisma Client, type-check and build frontend bundle
 pnpm typecheck  # TypeScript type-check only
 pnpm test       # Run regression tests (node --test tests/*.test.mjs, Node 26.x)
+pnpm test:e2e   # After pnpm build, run the workspace regression in local Chrome on port 5187 with an in-memory database
 pnpm lint       # Lint code with Biome (biome lint .)
 pnpm lint:fix   # Auto-fix fixable lint issues
 pnpm verify     # Run deployment checks, tests and build

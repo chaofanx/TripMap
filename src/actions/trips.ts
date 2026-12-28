@@ -6,7 +6,7 @@ import type { Prisma } from '@server/generated/prisma/client';
 import { getServerHeaders, getServerSession } from '@server/nextAuth.ts';
 import { getPrisma } from '@server/prismaClient.ts';
 import { checkRateLimit } from '@server/rateLimit.ts';
-import { mutateTripData } from '@server/storage.ts';
+import { loadSavedTrips, loadSingleTrip, mutateTripData } from '@server/storage.ts';
 import { leaveTripTx, TripCollabError } from '@server/tripCollaboration.ts';
 import { generateTripId } from '@/utils/tripId.ts';
 import { tripPlanSchema } from '@/types/tripSchema.ts';
@@ -233,4 +233,20 @@ export async function leaveTripAction(tripId: string): Promise<ActionResult> {
     if (err instanceof TripCollabError) return { ok: false, message: err.message };
     return { ok: false, message: '退出行程失败' };
   }
+}
+
+export async function exportTripsAction(tripId?: string): Promise<ActionResult<{ trips: TripPlan[]; activeTripId: string }>> {
+  const user = await requireUser();
+  if (!user) return { ok: false, message: '请先登录' };
+  const rl = await checkRateLimit(await getServerHeaders(), 'trips-export', 30, 60_000);
+  if (!rl.allowed) return { ok: false, message: '操作过于频繁，请稍后再试' };
+  if (tripId !== undefined) {
+    if (!z.string().min(1).max(200).safeParse(tripId).success) return { ok: false, message: '行程编号无效' };
+    const loaded = await loadSingleTrip(user.id, tripId);
+    if (!loaded) return { ok: false, message: '未找到行程' };
+    return { ok: true, trips: [loaded.trip], activeTripId: tripId };
+  }
+  const saved = await loadSavedTrips(user.id);
+  if (!saved) return { ok: false, message: '没有可备份的行程' };
+  return { ok: true, trips: saved.trips as TripPlan[], activeTripId: saved.activeTripId };
 }

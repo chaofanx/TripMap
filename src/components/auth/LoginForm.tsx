@@ -257,7 +257,7 @@ export function LoginForm({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {oauthProviders.includes('github') && (
                 <a
-                  href="/api/auth/oauth/github/start?mode=login"
+                  href={`/api/auth/oauth/github/start?mode=login&next=${encodeURIComponent(nextPath)}`}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-field-border bg-default px-3 py-2 text-xs font-semibold text-foreground hover:bg-default-hover transition-colors"
                 >
                   <GitHubIcon className="w-4 h-4" />
@@ -266,7 +266,7 @@ export function LoginForm({
               )}
               {oauthProviders.includes('google') && (
                 <a
-                  href="/api/auth/oauth/google/start?mode=login"
+                  href={`/api/auth/oauth/google/start?mode=login&next=${encodeURIComponent(nextPath)}`}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-field-border bg-default px-3 py-2 text-xs font-semibold text-foreground hover:bg-default-hover transition-colors"
                 >
                   <GoogleIcon className="w-4 h-4" />

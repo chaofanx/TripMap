@@ -1,11 +1,8 @@
 'use client';
 
-import { toast } from '@heroui/react';
 import { useRouter } from 'next/navigation';
-import { mutateBookingsAction } from '@/actions/workspace';
 import { BookingsView } from '@/components/BookingsView';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
-import type { TripBookingItem } from '@/types/trip';
 
 export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' | 'hotels' }) {
   const ws = useTripWorkspace();
@@ -14,16 +11,6 @@ export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' 
 
   const bookings = trip.bookings ?? [];
   const confirmedCount = bookings.filter((b) => b.status === 'booked').length;
-
-  const saveBookings = async (nextBookings: TripBookingItem[]) => {
-    ws.setTripLocal({ ...trip, bookings: nextBookings });
-    const res = await mutateBookingsAction(trip.id, nextBookings);
-    if (!res.ok) {
-      toast.danger(res.message);
-      return;
-    }
-    ws.setTripLocal({ ...trip, bookings: nextBookings }, res.version);
-  };
 
   return (
     <div className="max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
@@ -42,7 +29,8 @@ export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' 
             : `/trip/${encodeURIComponent(trip.id)}/bookings`;
           router.replace(nextUrl);
         }}
-        onSaveBookings={(nextBookings) => void saveBookings(nextBookings)}
+        onSaveBookings={(bookings) => ws.updateTrip(prev => ({ ...prev, bookings }))}
+        onToggleHotelCircle={ws.toggleHotelCircle}
         onUpdateDayMeta={(dayId, patch) => {
           ws.updateTrip((prev) => ({
             ...prev,
@@ -52,7 +40,7 @@ export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' 
         onEditPlace={(place) => ws.openPlaceModal(place)}
         onOpenFlightManager={ws.openFlightModal}
         onOpenAddExpense={ws.openAddExpense}
-        onQuickRecordBookings={saveBookings}
+        onQuickRecordBookings={ws.recordBookings}
         onSelectPlaceOnMap={(placeId) => {
           ws.setSelectedPlaceId(placeId);
           router.push(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);

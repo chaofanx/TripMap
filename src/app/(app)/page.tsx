@@ -1,3 +1,4 @@
+import { beijingTime } from '@/utils/nextStop';
 import { getConfiguredOAuthProviders } from '@server/betterAuth.ts';
 import { requireServerSession } from '@server/nextAuth.ts';
 import { sanitizeConfigForClient } from '@server/routeUtils.ts';
@@ -11,11 +12,6 @@ import type { AmapConfig } from '@/types/trip';
 
 export const dynamic = 'force-dynamic';
 
-function getBeijingToday(): string {
-  const now = new Date(Date.now() + 8 * 3600 * 1000);
-  return now.toISOString().slice(0, 10);
-}
-
 export default async function HomePage({
   searchParams,
 }: {
@@ -26,8 +22,11 @@ export default async function HomePage({
   const user = session.user;
   const isAdmin = user.role === 'admin';
 
-  const [{ summaries }, storedConfig, userPlanPrefs] = await Promise.all([
-    listTripSummaries(user.id),
+  const { today, minutes } = beijingTime(Date.now());
+  const hour = Math.floor(minutes / 60);
+  const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
+  const [{ summaries, activeTripId }, storedConfig, userPlanPrefs] = await Promise.all([
+    listTripSummaries(user.id, today),
     loadStoredConfig(),
     loadUserPlanPrefs(user.id),
   ]);
@@ -44,7 +43,8 @@ export default async function HomePage({
       currentUser={user}
       oauthProviders={getConfiguredOAuthProviders()}
       initialConfig={sanitizedConfig}
-      today={getBeijingToday()}
+      activeTripId={activeTripId}
+      greeting={greeting}
       initialLinked={Boolean(params.linked)}
     />
   );

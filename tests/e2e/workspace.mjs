@@ -1,0 +1,173 @@
+// Run pnpm build first. This starts a private instance against an in-memory database.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { hashPassword } from 'better-auth/crypto';
+import { chromium } from 'playwright';
+import { createInitialAdminUser } from '../../server/auth.ts';
+import { createSampleQuanzhouTrip } from '../../src/data/sampleTrip.ts';
+import { createTestDb } from '../helpers/pgliteDb.mjs';
+
+const origin = 'http://127.0.0.1:5187';
+
+async function startApp(db) {
+  const socket = new PGLiteSocketServer({ db, host: '127.0.0.1', port: 0, maxConnections: 20 });
+  await socket.start();
+  const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', '5187'], {
+    env: {
+      ...process.env, NODE_ENV: 'production', APP_ORIGIN: origin, BETTER_AUTH_URL: origin,
+      DATABASE_URL_POOLED: `postgresql://postgres@${socket.getServerConn()}/postgres?sslmode=disable`,
+      BETTER_AUTH_SECRET: crypto.randomUUID(), APP_ACCESS_CODE: crypto.randomUUID(),
+      GITHUB_CLIENT_ID: '', GOOGLE_CLIENT_ID: '',
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const stop = async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await once(child, 'exit');
+    }
+    await socket.stop();
+  };
+  for await (const chunk of child.stdout.iterator({ destroyOnReturn: false })) {
+    if (chunk.toString().includes('Ready')) return stop;
+  }
+  await stop();
+  throw new Error('Next.js 启动失败，请检查生产构建和 5187 端口');
+}
+
+test('homepage preview, responsive workspace, arrival, autosave and booking expenses', async t => {
+  const { db, prisma } = await createTestDb(t);
+  const password = crypto.randomUUID();
+  const user = await createInitialAdminUser({
+    username: 'tester', displayName: '旅客', credentialHash: await hashPassword(password),
+  });
+  for (const [id, city] of [['quanzhou', '泉州'], ['hangzhou', '杭州']]) {
+    const trip = createSampleQuanzhouTrip();
+    trip.days.forEach((day, i) => {
+      day.date = new Date(Date.now() + 8 * 3600000 + (i - 1) * 86400000).toISOString().slice(0, 10);
+    });
+    const fields = { id, name: `${city}三日游`, city, cities: [city], startDate: trip.days[0].date };
+    const bookings = [
+      { id: 'a', title: '酒店', status: 'booked', category: 'hotel', cost: 200, createdAt: 1 },
+      { id: 'b', title: '车票', status: 'pending', category: 'transport', cost: 90, createdAt: 2 },
+      { id: 'c', title: '门票', status: 'cancelled', category: 'ticket', cost: 90, createdAt: 3 },
+    ];
+    await prisma.tripRecord.create({ data: {
+      ...fields, workspaceId: user.id, data: { ...trip, ...fields, bookings, expenses: [] },
+    } });
+  }
+
+  const stop = await startApp(db);
+  try {
+    const browser = await chromium.launch({ channel: 'chrome' });
+    try {
+      await checkWorkspace(await browser.newPage({ viewport: { width: 1440, height: 844 } }), password);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await stop();
+  }
+});
+
+async function checkWorkspace(page, password) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(10000);
+  const button = name => page.getByRole('button', { name, exact: true }).first();
+  const link = name => page.getByRole('link', { name, exact: true }).first();
+  const go = path => page.goto(origin + path);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/api/city-cover' || url.pathname.startsWith('/api/amap/')) {
+      return route.fulfill({ json: { ok: true, forecastsByCity: {}, covers: {} } });
+    }
+    return route.continue();
+  });
+
+  await go('/login');
+  await page.locator('input[autocomplete~=username]').fill('tester');
+  await page.locator('input[autocomplete=current-password]').fill(password);
+  await button('登录').click();
+  for (const city of ['杭州', '泉州']) {
+    await button(`预览行程 ${city}三日游`).click();
+    await page.locator('main h1').filter({ hasText: city }).waitFor();
+  }
+  const hero = page.locator('main section a[href="/trip/quanzhou/plan"]').first();
+  assert.ok((await hero.boundingBox()).height >= 320);
+  const download = page.waitForEvent('download');
+  await button('备份全部行程').click();
+  const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  assert.equal(backup.trips.length, 2);
+
+  const path = '/trip/quanzhou/plan';
+  await button('继续规划').click();
+  await page.waitForURL(origin + path);
+  await page.locator('main aside').waitFor({ state: 'attached' });
+  const pool = page.locator('main aside');
+  const plan = page.locator('main aside + section');
+  const map = page.locator('main aside + section + section');
+  for (const width of [1440, 1024, 900, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const bottom = width < 1024 ? (await page.locator('nav[aria-label="移动端导航"]').boundingBox()).y : 844;
+    const fits = async panel => {
+      const box = await panel.boundingBox();
+      assert.ok(box && box.width > 0 && box.x + box.width <= width && box.y + box.height <= bottom + 1,
+        `${width}px: ${JSON.stringify(box)} exceeds viewport or navigation at ${bottom}`);
+    };
+    await fits(plan);
+    if (width >= 1024) await fits(map);
+    await button('添加地点').click();
+    await pool.waitFor();
+    await fits(pool);
+    await button('收起候选池').click();
+    await pool.waitFor({ state: 'hidden' });
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(path);
+  await button('标记已到达').click();
+  await page.getByText(/同行 1\//).first().waitFor();
+  await go(path);
+  await page.getByText(/同行 1\//).first().waitFor();
+  await link('地图').click();
+  await map.waitFor();
+  assert.equal((await map.boundingBox()).width, 390);
+
+  await page.setViewportSize({ width: 1440, height: 844 });
+  await go(path);
+  await button('AI 助手').click();
+  const assistant = page.locator('section[aria-label="AI 助手"]');
+  await assistant.waitFor();
+  const drawer = await assistant.boundingBox();
+  assert.equal(drawer.x + drawer.width, 1440);
+  assert.ok(drawer.width >= 399 && drawer.width <= 400 && drawer.height >= 780);
+  await button('收起 AI 助手').click();
+  await button('当日设置与路线工具').click();
+  await page.getByPlaceholder('当日主题...').first().fill('测试快速返回首页');
+  await page.route('**/api/trips/quanzhou/save', route => route.fulfill({
+    status: 503, json: { ok: false, error: '模拟暂时保存失败' },
+  }), { times: 1 });
+  await link('返回首页').click();
+  await button('重试保存').waitFor();
+  assert.equal(page.url(), origin + path);
+  await link('返回首页').click();
+  await page.waitForURL(origin + '/');
+  await go(path);
+  await page.getByText('测试快速返回首页').first().waitFor();
+
+  await go('/trip/quanzhou/bookings');
+  await page.getByRole('button', { name: /同步 .*笔已订费用入账/ }).click();
+  await page.getByText(/已将 1 笔/).first().waitFor();
+  await go('/trip/quanzhou/bookings');
+  await page.getByText(/共 3 条预订/).first().waitFor();
+  await page.getByText(/已计入账单/).first().waitFor();
+  await go('/trip/quanzhou/costs');
+  await page.getByText(/共 1 笔账目/).first().waitFor();
+  assert.deepEqual(errors, []);
+}

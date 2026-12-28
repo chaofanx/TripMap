@@ -331,19 +331,19 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     const res = await createAdminInvite({
       kind: 'recovery',
       targetUserId: target.id,
-      label: `${target.displayName} 快捷登录`,
+      label: `${target.displayName} 密码重置`,
       expiresHours: 24,
     });
     if (res.ok && res.invite) {
       setLatestCreatedUrl({
         url: res.invite.inviteUrl,
-        label: `${target.displayName} 的一次性快捷登录链接（24小时有效）`,
+        label: `${target.displayName} 的一次性密码重置链接（24小时有效）`,
         isRecovery: true,
       });
       void copyText(res.invite.inviteUrl, `recovery_${target.id}`);
       void loadAdminData();
     } else {
-      setNotice({ ok: false, text: res.message || '生成快捷登录链接失败' });
+      setNotice({ ok: false, text: res.message || '生成密码重置链接失败' });
     }
   };
 
@@ -860,6 +860,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       已生成：{latestCreatedUrl.label}
                     </div>
+                    {latestCreatedUrl.isRecovery && (
+                      <p className="text-xs text-muted">仅发给本人。对方设置新密码后，所有旧会话都会退出。</p>
+                    )}
                     <div className="flex items-center gap-2">
                       <code className="flex-1 text-[11px] bg-surface-secondary rounded-lg px-2.5 py-1.5 text-ink-secondary truncate select-all">
                         {latestCreatedUrl.url}
@@ -912,11 +915,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-semibold text-foreground truncate">
-                              {inv.label || (inv.kind === 'recovery' ? '快捷登录链接' : inv.kind === 'trip' ? inv.tripName || '行程邀请' : '新成员邀请')}
+                              {inv.kind === 'recovery' ? '密码重置链接' : inv.label || (inv.kind === 'trip' ? inv.tripName || '行程邀请' : '新成员邀请')}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-surface-tertiary text-muted text-[10px]">
                               {inv.kind === 'recovery'
-                                ? '找回登录'
+                                ? '重置密码'
                                 : inv.kind === 'trip'
                                 ? inv.travelerId
                                   ? '认领同行人'
@@ -1019,10 +1022,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                               <Button variant="secondary" size="sm"
                                 type="button"
                                 onPress={() => void handleCreateRecoveryLink(m)}
-                                aria-label="生成 24 小时有效的一次性免密登录链接（忘记密码或换设备时发给 TA）"
+                                aria-label="生成 24 小时有效的一次性密码重置链接"
                                 className="text-[11px] text-accent-soft-foreground"
                               >
-                                {copiedKey === `recovery_${m.id}` ? '已复制链接' : '发登录链接'}
+                                {copiedKey === `recovery_${m.id}` ? '已复制链接' : '生成重置链接'}
                               </Button>
                             )}
                             {!isSelf && (

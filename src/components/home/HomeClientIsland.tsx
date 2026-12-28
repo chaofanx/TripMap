@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   Copy,
-  Crown,
   Download,
   LogOut,
   MapPin,
@@ -16,7 +15,6 @@ import {
   TrainFront,
   Trash2,
   Upload,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -28,6 +26,7 @@ import {
   createTripAction,
   deleteTripAction,
   duplicateTripAction,
+  exportTripsAction,
   importTripsAction,
   leaveTripAction,
   renameTripAction,
@@ -45,7 +44,7 @@ import type { AuthUser, OAuthProvider } from '@/services/authService';
 import { logoutSession } from '@/services/authService';
 import type { AmapConfig, TripPlan } from '@/types/trip';
 import { formatTripDateRange } from '@/utils/dayFormat';
-import { readTripFile } from '@/utils/tripFiles';
+import { downloadAllTripsJson, downloadTripJson, readTripFile } from '@/utils/tripFiles';
 import { createSampleQuanzhouTrip } from '@/data/sampleTrip';
 import { generateTripId } from '@/utils/tripId';
 
@@ -60,11 +59,8 @@ const AccountModal = dynamic(
 
 type PhaseFilter = 'all' | 'plan' | 'road' | 'review';
 
-function summaryPhase(summary: TripSummaryDTO, today: string): 'plan' | 'road' | 'review' {
-  if (!summary.startDate) return 'plan';
-  if (today < summary.startDate) return 'plan';
-  if (summary.endDate && today > summary.endDate) return 'review';
-  return 'road';
+function dateRange(trip: TripSummaryDTO) {
+  return formatTripDateRange([{ date: trip.startDate }, { date: trip.endDate }]);
 }
 
 function formatUpdatedAt(ts: number): string {
@@ -86,14 +82,16 @@ export function HomeClientIsland({
   currentUser: initialUser,
   oauthProviders,
   initialConfig,
-  today,
+  activeTripId,
+  greeting,
   initialLinked,
 }: {
   summaries: TripSummaryDTO[];
   currentUser: AuthUser;
   oauthProviders: OAuthProvider[];
   initialConfig: AmapConfig;
-  today: string;
+  activeTripId: string;
+  greeting: string;
   initialLinked?: boolean;
 }) {
   const router = useRouter();
@@ -109,12 +107,41 @@ export function HomeClientIsland({
   const [renameDraft, setRenameDraft] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const heroSection = useRef<HTMLElement>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const featured = summaries.find(t => t.id === previewId)
+    ?? summaries.find(t => t.id === activeTripId)
+    ?? summaries.find(t => t.phase.kind === 'road')
+    ?? summaries.find(t => t.phase.kind === 'plan')
+    ?? summaries[0];
+  const counts = { plan: 0, road: 0, review: 0 };
+  for (const trip of summaries) counts[trip.phase.kind]++;
+
+  const preview = (id: string) => {
+    setPreviewId(id);
+    const el = heroSection.current;
+    if (el && el.getBoundingClientRect().bottom < 260) {
+      el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  };
+
+  async function backup(id?: string) {
+    try {
+      const result = await exportTripsAction(id);
+      if (!result.ok) return toast.danger(result.message);
+      if (id) downloadTripJson(result.trips[0]);
+      else downloadAllTripsJson(result.trips, result.activeTripId);
+    } catch {
+      toast.danger('备份下载失败，请重试');
+    }
+  }
+
   const isAdmin = user.role === 'admin';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return summaries.filter((s) => {
-      if (phaseFilter !== 'all' && summaryPhase(s, today) !== phaseFilter) return false;
+      if (phaseFilter !== 'all' && s.phase.kind !== phaseFilter) return false;
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
@@ -123,7 +150,7 @@ export function HomeClientIsland({
         s.departureCity.toLowerCase().includes(q)
       );
     });
-  }, [summaries, search, phaseFilter, today]);
+  }, [summaries, search, phaseFilter]);
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -269,11 +296,18 @@ export function HomeClientIsland({
               size="sm"
               type="button"
               onPress={() => fileInputRef.current?.click()}
-              className="hidden sm:inline-flex rounded-xl text-xs font-semibold gap-1.5"
+              aria-label="导入行程文件"
+              className="rounded-xl text-xs font-semibold gap-1.5 max-sm:min-w-8 max-sm:px-1"
             >
               <Upload className="w-3.5 h-3.5" />
-              导入 JSON
+              <span className="hidden sm:inline">导入 JSON</span>
             </Button>
+            {featured && (
+              <Button variant="ghost" size="sm" aria-label="备份全部行程" onPress={() => void backup()}
+                className="rounded-xl text-xs font-semibold gap-1.5 max-sm:min-w-8 max-sm:px-1">
+                <Download className="size-4" /><span className="hidden sm:inline">全部备份</span>
+              </Button>
+            )}
             <Button
               variant="primary"
               size="sm"
@@ -300,13 +334,76 @@ export function HomeClientIsland({
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {featured && (
+          <section ref={heroSection} className="space-y-5 scroll-mt-20">
+            <div>
+              <p className="text-sm text-muted">{greeting}，{user.displayName}</p>
+              <h1 className="mt-1.5 text-3xl sm:text-[44px] font-semibold tracking-tight leading-tight">
+                下一站，{featured.cities[0] || featured.city || featured.name}
+                <span className="text-muted"> · {featured.phase.label}</span>
+              </h1>
+            </div>
+            <div className="tripmap-card rounded-[28px] overflow-hidden grid lg:grid-cols-[1.45fr_1fr]">
+              <Link href={`/trip/${encodeURIComponent(featured.id)}/plan`}
+                className="relative min-h-[240px] sm:min-h-[320px] overflow-hidden group">
+                <CityCover key={featured.id} seed={featured.cities[0] || featured.city || featured.id}
+                  city={featured.cities[0] || featured.city} scrim showCredit
+                  className="absolute! inset-0 w-full h-full transition-transform duration-500 group-hover:scale-[1.03]" />
+                <div className="absolute inset-x-6 bottom-6 text-white">
+                  <div className="flex flex-wrap gap-2 text-xs font-medium">
+                    <span className="tm-glass-media px-3 py-1 rounded-full">{dateRange(featured)}</span>
+                    <span className="tm-glass-media px-3 py-1 rounded-full">{featured.dayCount} 天 · {featured.travelersCount} 人</span>
+                    {featured.departureCity && (
+                      <span className="tm-glass-media px-3 py-1 rounded-full">{featured.departureCity}出发</span>
+                    )}
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-semibold mt-3 drop-shadow-xs">{featured.name}</div>
+                </div>
+              </Link>
+              <div className="p-6 sm:p-7 flex flex-col justify-between gap-6">
+                <dl className="grid grid-cols-2 gap-5">
+                  {[
+                    ['已排站点数', featured.stopCount], ['收藏地点', featured.placeCount],
+                    ['天已排程', `${featured.plannedDays}/${featured.dayCount}`], ['备选/已订住宿', featured.hotelCount],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex flex-col-reverse">
+                      <dt className="mt-0.5 text-xs text-muted">{label}</dt>
+                      <dd className="text-2xl sm:text-3xl font-semibold tabular-nums">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div>
+                  <div className="flex justify-between text-xs text-muted mb-2">
+                    每日进度<span>更新于 {formatUpdatedAt(featured.updatedAt)}</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {featured.progress.map(day => (
+                      <div key={day.dayNumber}>
+                        <RatioMeter label={`第 ${day.dayNumber} 天`} valueText={`${day.stops} 站`}
+                          percent={day.stops * 20} color={day.color} background={`${day.color}22`} />
+                        <div className="mt-1.5 text-[11px] text-muted">D{day.dayNumber} · {day.stops}站</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Button variant="primary" className="flex-1 rounded-full h-11 gap-1.5"
+                    onPress={() => router.push(`/trip/${encodeURIComponent(featured.id)}/plan`)}>
+                    继续规划 <ArrowRight className="size-4" />
+                  </Button>
+                  <Button variant="secondary" className="rounded-full h-11 gap-1.5" onPress={() => void backup(featured.id)}>
+                    <Download className="size-4" />备份文件
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-              我的行程
-            </h1>
+            <h2 className="text-2xl font-extrabold tracking-tight text-foreground">全部行程</h2>
             <p className="text-xs text-muted">
-              共 {summaries.length} 个行程 · 点击卡片进入地图排程工作台
+              共 {summaries.length} 个行程 · 点击封面预览行程
             </p>
           </div>
 
@@ -328,10 +425,10 @@ export function HomeClientIsland({
               value={phaseFilter}
               onChange={setPhaseFilter}
             >
-              <ToggleButton id="all">全部</ToggleButton>
-              <ToggleButton id="plan">筹备</ToggleButton>
-              <ToggleButton id="road">进行中</ToggleButton>
-              <ToggleButton id="review">回顾</ToggleButton>
+              <ToggleButton id="all">全部 {summaries.length}</ToggleButton>
+              <ToggleButton id="plan">筹备 {counts.plan}</ToggleButton>
+              <ToggleButton id="road">进行中 {counts.road}</ToggleButton>
+              <ToggleButton id="review">回顾 {counts.review}</ToggleButton>
             </Segments>
           </div>
         </div>
@@ -379,7 +476,7 @@ export function HomeClientIsland({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.map((summary) => {
-              const phase = summaryPhase(summary, today);
+              const phase = summary.phase.kind;
               const phaseLabel =
                 phase === 'road' ? '进行中' : phase === 'review' ? '已结束' : '筹备中';
               const cityLabel = summary.cities.length > 0
@@ -394,12 +491,15 @@ export function HomeClientIsland({
               return (
                 <article
                   key={summary.id}
-                  className="group rounded-3xl bg-surface shadow-surface overflow-hidden flex flex-col border border-hairline/70 hover:border-accent/40 transition-colors"
+                  data-selected={summary.id === featured?.id}
+                  className="group data-[selected=true]:ring-2 ring-accent rounded-3xl bg-surface shadow-surface overflow-hidden flex flex-col border border-hairline/70 hover:border-accent/40 transition-colors"
                 >
-                  <Link href={tripHref} className="relative h-36 block overflow-hidden bg-media-bg">
+                  <button type="button" aria-label={`预览行程 ${summary.name}`} aria-pressed={summary.id === featured?.id}
+                    onClick={() => preview(summary.id)}
+                    className="relative h-36 text-left block overflow-hidden bg-media-bg cursor-pointer">
                     <CityCover
-                      seed={summary.id}
-                      city={summary.cities[0] || summary.city || summary.name}
+                      seed={summary.cities[0] || summary.city || summary.id}
+                      city={summary.cities[0] || summary.city}
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
@@ -425,7 +525,7 @@ export function HomeClientIsland({
                         {summary.name}
                       </div>
                     </div>
-                  </Link>
+                  </button>
 
                   <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                     {renamingId === summary.id ? (
@@ -457,11 +557,7 @@ export function HomeClientIsland({
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between text-xs text-muted">
                           <span className="truncate">
-                            {formatTripDateRange(
-                              summary.startDate
-                                ? [{ date: summary.startDate }, ...(summary.endDate && summary.endDate !== summary.startDate ? [{ date: summary.endDate }] : [])]
-                                : []
-                            )}
+                            {dateRange(summary)}
                           </span>
                           <span className="shrink-0 font-semibold text-ink-secondary">
                             {summary.dayCount} 天 · {summary.stopCount} 站
@@ -499,7 +595,7 @@ export function HomeClientIsland({
                             <RatioMeter
                               label="行前清单完成度"
                               percent={checklistRatio}
-                              color="bg-accent"
+                              color="var(--accent)"
                             />
                           </div>
                         )}
@@ -529,6 +625,10 @@ export function HomeClientIsland({
                           className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-secondary"
                         >
                           <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => void backup(summary.id)} aria-label="备份行程"
+                          className="p-1.5 rounded-lg text-muted hover:bg-surface-secondary">
+                          <Download className="size-3.5" />
                         </button>
                         {isOwner ? (
                           <ConfirmAction

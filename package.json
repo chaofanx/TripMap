@@ -33,6 +33,7 @@
     "db:deploy": "node scripts/deploy-db.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --import ./tests/helpers/env.mjs --import ./tests/helpers/registerAliases.mjs --test tests/*.test.mjs",
+    "test:e2e": "node --import ./tests/helpers/env.mjs --import ./tests/helpers/registerAliases.mjs --test tests/e2e/workspace.mjs",
     "lint": "biome lint .",
     "lint:fix": "biome lint . --write",
     "db:push": "prisma db push"
@@ -84,12 +85,14 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "0.3.4",
     "@types/leaflet": "^1.9.17",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.2",
     "dotenv": "^18.0.10",
     "pglite-prisma-adapter": "^0.7.2",
+    "playwright": "1.66.1",
     "prisma": "^7.10.1",
     "typescript": "~7.0.2"
   }

@@ -223,7 +223,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   );
 
   return (
-    <Surface className="tripmap-map-float w-[364px] lg:w-[410px] shrink-0 rounded-[24px] flex flex-col h-full overflow-hidden">
+    <Surface className="tripmap-map-float w-full flex-1 min-h-0 rounded-[24px] flex flex-col overflow-hidden">
           <DayTabs
             days={trip.days}
             focusedDayId={focusedDayId}
@@ -241,7 +241,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                     variant="ghost"
                     onPress={onCollapse}
                     aria-label="收起排程面板"
-                    className="h-[38px] w-[30px] rounded-xl text-subtle hover:text-foreground hover:bg-surface-secondary shrink-0"
+                    className="hidden! lg:flex! h-[38px] w-[30px] rounded-xl text-subtle hover:text-foreground hover:bg-surface-secondary shrink-0"
                   >
                     <PanelLeftClose className="w-4 h-4" />
                   </Button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { toast } from '@heroui/react';
 import {
   createContext,
@@ -12,12 +13,17 @@ import {
 } from 'react';
 import type { MicroChange } from '@server/schemas.ts';
 import type { TripListOption } from '@server/storage.ts';
-import { microChangeAction, saveExpenseAction } from '@/actions/workspace';
+import { normalizeAlternatives } from '@/utils/alternatives';
+import { mergeSharedFields } from '@/utils/tripSync';
+import { useTripWeather } from '@/hooks/useTripWeather';
+import { useTripActions } from '@/hooks/useTripActions';
+import { microChangeAction, recordBookingsAction, saveExpenseAction } from '@/actions/workspace';
 import { saveAmapConfig, saveSingleTripSnapshot } from '@/services/mapService';
 import type { AuthUser, OAuthProvider } from '@/services/authService';
 import type {
   AmapConfig,
   PlaceItem,
+  TripBookingItem,
   TripExpense,
   TripPlan,
   TripRole,
@@ -42,7 +48,11 @@ export interface TripWorkspaceContextValue {
   saving: boolean;
   saveError: string | null;
   conflict: boolean;
-  setTripLocal: (next: TripPlan, nextVersion?: number) => void;
+  acceptRemote: (next: TripPlan, nextVersion: number) => void;
+  recordBookings: (items: TripBookingItem[]) => Promise<void>;
+  weather: ReturnType<typeof useTripWeather>;
+  tripActions: ReturnType<typeof useTripActions>;
+  toggleHotelCircle: (placeId: string, km: number) => void;
   updateTrip: (updater: (prev: TripPlan) => TripPlan) => void;
   flushSave: () => Promise<boolean>;
   applyMicroChange: (change: MicroChange) => Promise<boolean>;
@@ -114,7 +124,7 @@ export function TripWorkspaceProvider({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
 
-  const [selectedDayId, setSelectedDayId] = useState<string | null>(initialTrip.days[0]?.id ?? null);
+  const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [editingPlaceState, setEditingPlaceState] = useState<{ place: PlaceItem; isNew: boolean } | null>(null);
   const [expenseModalState, setExpenseModalState] = useState<{ expense: TripExpense | null; prefill?: ExpensePrefill | null } | null>(null);
@@ -134,45 +144,40 @@ export function TripWorkspaceProvider({
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
 
-  useEffect(() => {
-    tripRef.current = trip;
-  }, [trip]);
-  useEffect(() => {
-    versionRef.current = version;
-  }, [version]);
+  const router = useRouter();
+  const pending = useRef(0);
+  const blocked = useRef(false);
 
-  // Keep local state in sync when switching trips
-  const prevTripIdRef = useRef(initialTrip.id);
-  useEffect(() => {
-    if (prevTripIdRef.current !== initialTrip.id) {
-      prevTripIdRef.current = initialTrip.id;
-      setTrip(initialTrip);
-      setVersion(initialVersion);
-      setIsShared(initialIsShared);
-      setSelectedDayId(initialTrip.days[0]?.id ?? null);
-      setSelectedPlaceId(null);
-      setConflict(false);
-      setSaveError(null);
-      dirtyRef.current = false;
+  const acceptRemote = useCallback((next: TripPlan, nextVersion: number) => {
+    if (nextVersion <= versionRef.current || next.id !== tripRef.current.id) return;
+    if (dirtyRef.current) {
+      blocked.current = true;
+      setConflict(true);
+      setSaveError('本地有未保存的编辑，云端行程已更新');
+      return;
     }
-  }, [initialTrip, initialVersion, initialIsShared]);
+    versionRef.current = nextVersion;
+    setVersion(nextVersion);
+    tripRef.current = next;
+    setTrip(next);
+  }, []);
 
-  const flushSave = useCallback((): Promise<boolean> => {
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    if (!dirtyRef.current || conflict) return Promise.resolve(!conflict);
+  useEffect(() => {
+    if (!dirtyRef.current && !pending.current) acceptRemote(initialTrip, initialVersion);
+  }, [initialTrip, initialVersion, acceptRemote]);
 
-    saveQueueRef.current = saveQueueRef.current.then(async () => {
-      if (!dirtyRef.current) return true;
-      setSaving(true);
-      try {
+  const runSave = useCallback((change?: (version: number) => ReturnType<typeof microChangeAction>) => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    pending.current++;
+    setSaving(true);
+    const task = saveQueueRef.current.then(async () => {
+      if (blocked.current) return false;
+      while (dirtyRef.current) {
         const snapshot = tripRef.current;
-        const expectedVersion = versionRef.current;
-        const res = await saveSingleTripSnapshot(snapshot.id, snapshot, expectedVersion);
+        const res = await saveSingleTripSnapshot(snapshot.id, snapshot, versionRef.current);
         if (!res.ok) {
-          if (res.conflict) setConflict(true);
+          blocked.current = Boolean(res.conflict);
+          setConflict(blocked.current);
           setSaveError(res.error);
           return false;
         }
@@ -180,75 +185,87 @@ export function TripWorkspaceProvider({
         setVersion(res.version);
         if (tripRef.current === snapshot) dirtyRef.current = false;
         setSaveError(null);
-        setConflict(false);
-        return true;
-      } finally {
-        setSaving(false);
       }
-    });
-    return saveQueueRef.current;
-  }, [conflict]);
-
-  const setTripLocal = useCallback((next: TripPlan, nextVersion?: number) => {
-    tripRef.current = next;
-    setTrip(next);
-    if (typeof nextVersion === 'number') {
-      versionRef.current = nextVersion;
-      setVersion(nextVersion);
-      dirtyRef.current = false;
-    }
-    setConflict(false);
-    setSaveError(null);
-  }, []);
-
-  const updateTrip = useCallback(
-    (updater: (prev: TripPlan) => TripPlan) => {
-      setTrip((prev) => {
-        const next = updater(prev);
-        if (next === prev) return prev;
-        const stamped = { ...next, updatedAt: Date.now() };
-        tripRef.current = stamped;
-        dirtyRef.current = true;
-        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => {
-          void flushSave();
-        }, 700);
-        return stamped;
-      });
-    },
-    [flushSave]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, []);
-
-  const applyMicroChange = useCallback(async (change: MicroChange): Promise<boolean> => {
-    const res = await microChangeAction(change);
-    if (!res.ok) {
-      toast.danger(res.message);
-      if (res.conflict) setConflict(true);
-      return false;
-    }
-    setTripLocal(res.trip, res.version);
-    return true;
-  }, [setTripLocal]);
-
-  const saveExpense = useCallback(
-    async (previous: TripExpense | null, expense: TripExpense | null): Promise<boolean> => {
-      const res = await saveExpenseAction({ tripId: tripRef.current.id, previous, expense });
+      if (!change) return true;
+      const res = await change(versionRef.current);
       if (!res.ok) {
         toast.danger(res.message);
-        if (res.conflict) setConflict(true);
+        if (res.conflict) {
+          blocked.current = true;
+          setConflict(true);
+          setSaveError(res.message);
+        }
         return false;
       }
-      setTripLocal(res.trip, res.version);
+      if (dirtyRef.current && res.previousVersion === versionRef.current) {
+        // Only merge the independently persisted fields into edits made during this request.
+        tripRef.current = mergeSharedFields(tripRef.current, res.trip);
+        setTrip(tripRef.current);
+        versionRef.current = res.version;
+        setVersion(res.version);
+      } else {
+        acceptRemote(res.trip, res.version);
+      }
       return true;
-    },
-    [setTripLocal]
-  );
+    }).catch(() => {
+      if (dirtyRef.current) setSaveError('保存请求失败，请重试');
+      else toast.danger('操作失败，请重试');
+      return false;
+    }).finally(() => {
+      if (--pending.current === 0) setSaving(false);
+    });
+    saveQueueRef.current = task;
+    return task;
+  }, [acceptRemote]);
+
+  const flushSave = useCallback(() => runSave(), [runSave]);
+
+  const updateTrip = useCallback((updater: (prev: TripPlan) => TripPlan) => {
+    const next = updater(tripRef.current);
+    if (next === tripRef.current) return;
+    tripRef.current = { ...normalizeAlternatives(next), updatedAt: Date.now() };
+    setTrip(tripRef.current);
+    dirtyRef.current = true;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(flushSave, 700);
+  }, [flushSave]);
+
+  useEffect(() => {
+    function warn(event: BeforeUnloadEvent) {
+      if (!dirtyRef.current && !pending.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    function refresh() {
+      if (!dirtyRef.current && !pending.current && !blocked.current &&
+          !document.querySelector('[data-trip-draft], [role="dialog"]')) router.refresh();
+    }
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('focus', refresh);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (dirtyRef.current && !blocked.current) void flushSave();
+    };
+  }, [flushSave, router]);
+
+  const weather = useTripWeather(trip);
+  const tripActions = useTripActions({
+    activeTrip: trip, config, focusedDayId: selectedDayId ?? 'all',
+    selectedPlaceId, setSelectedPlaceId, setSelectedDayId, setEditingPlaceState, updateActiveTrip: updateTrip,
+  });
+
+  function toggleHotelCircle(placeId: string, km: number) {
+    updateTrip(prev => ({
+      ...prev,
+      places: prev.places.map(place => {
+        if (place.id !== placeId) return place;
+        const circles = place.radiusCircles ?? [];
+        return { ...place, radiusCircles: circles.includes(km) ? circles.filter(r => r !== km) : [...circles, km] };
+      }),
+    }));
+  }
 
   const saveConfig = useCallback(async (nextCfg: AmapConfig) => {
     const saved = await saveAmapConfig(nextCfg);
@@ -276,11 +293,18 @@ export function TripWorkspaceProvider({
     saving,
     saveError,
     conflict,
-    setTripLocal,
+    acceptRemote,
+    tripActions,
+    weather,
+    toggleHotelCircle,
     updateTrip,
     flushSave,
-    applyMicroChange,
-    saveExpense,
+    applyMicroChange: change => runSave(() => microChangeAction(change)),
+    saveExpense: (previous, expense) => runSave(() => saveExpenseAction({ tripId: trip.id, previous, expense })),
+    recordBookings: async items => {
+      const ok = await runSave(version => recordBookingsAction(trip.id, items.map(item => item.id), version));
+      if (!ok) throw new Error('同步入账失败，请核对行程后重试');
+    },
     selectedDayId,
     setSelectedDayId,
     selectedPlaceId,

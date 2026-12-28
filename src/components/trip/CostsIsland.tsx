@@ -1,12 +1,10 @@
 'use client';
 
-import { toast } from '@heroui/react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { mutateBookingsAction, saveSettlementsAction } from '@/actions/workspace';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { unit } from '@/types/currency';
-import type { TripBookingItem, TripSettlement } from '@/types/trip';
+import { ledgerTotal } from '@/utils/ledger';
 
 const CostsView = dynamic(
   () => import('@/components/CostsView').then((m) => ({ default: m.CostsView })),
@@ -18,41 +16,15 @@ const CostsView = dynamic(
   }
 );
 
-function formatCny(amount: number): string {
-  return `${unit('CNY')}${Math.round(amount).toLocaleString('zh-CN')}`;
-}
-
 export function CostsIsland() {
   const ws = useTripWorkspace();
   const router = useRouter();
   const { trip } = ws;
 
   const expenses = trip.expenses ?? [];
-  const totalCny = expenses.reduce((sum, exp) => {
-    const val = exp.fx ? exp.amount / exp.fx.rate : exp.amount;
-    return sum + (Number.isFinite(val) ? val : 0);
-  }, 0);
-  const perPerson = totalCny / Math.max(1, trip.travelersCount || 1);
-
-  const saveSettlements = async (settlements: TripSettlement[]) => {
-    ws.setTripLocal({ ...trip, settlements });
-    const res = await saveSettlementsAction(trip.id, settlements);
-    if (!res.ok) {
-      toast.danger(res.message);
-      return;
-    }
-    ws.setTripLocal({ ...trip, settlements }, res.version);
-  };
-
-  const handleQuickImportBookings = async (bookings: TripBookingItem[]) => {
-    ws.setTripLocal({ ...trip, bookings });
-    const res = await mutateBookingsAction(trip.id, bookings);
-    if (!res.ok) {
-      toast.danger(res.message);
-      return;
-    }
-    ws.setTripLocal({ ...trip, bookings }, res.version);
-  };
+  const total = ledgerTotal(trip);
+  const perPerson = total / Math.max(1, trip.travelers?.length || trip.travelersCount || 1);
+  const currency = trip.exchange?.currency ?? 'CNY';
 
   return (
     <div className="max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
@@ -68,15 +40,15 @@ export function CostsIsland() {
         </div>
         <div className="flex items-center gap-5 text-right">
           <div>
-            <div className="text-[11px] text-muted">累计支出（CNY）</div>
+            <div className="text-[11px] text-muted">累计支出（{currency}）</div>
             <div className="text-xl font-extrabold text-foreground tabular-nums">
-              {formatCny(totalCny)}
+              {unit(currency)}{total.toFixed(2)}
             </div>
           </div>
           <div>
             <div className="text-[11px] text-muted">人均估算</div>
             <div className="text-base font-bold text-accent tabular-nums">
-              {formatCny(perPerson)}
+              {unit(currency)}{perPerson.toFixed(2)}
             </div>
           </div>
         </div>
@@ -85,12 +57,12 @@ export function CostsIsland() {
       <CostsView
         trip={trip}
         currentUser={ws.currentUser}
-        onExchange={() => {}}
+        onExchange={exchange => ws.updateTrip(prev => ({ ...prev, exchange }))}
         onAddSettlement={(settlement) => {
-          void saveSettlements([...(trip.settlements ?? []), settlement]);
+          ws.updateTrip(prev => ({ ...prev, settlements: [...(prev.settlements ?? []), settlement] }));
         }}
         onRemoveSettlement={(settlementId) => {
-          void saveSettlements((trip.settlements ?? []).filter((s) => s.id !== settlementId));
+          ws.updateTrip(prev => ({ ...prev, settlements: prev.settlements?.filter(s => s.id !== settlementId) }));
         }}
         onOpenAddExpense={ws.openAddExpense}
         onOpenEditExpense={ws.openEditExpense}
@@ -99,7 +71,7 @@ export function CostsIsland() {
           router.push(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);
         }}
         onOpenTravelerManager={ws.openTravelerModal}
-        onQuickImportBookings={handleQuickImportBookings}
+        onQuickImportBookings={ws.recordBookings}
       />
     </div>
   );

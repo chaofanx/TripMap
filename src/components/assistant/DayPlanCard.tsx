@@ -46,6 +46,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [applyError, setApplyError] = useState('');
   const { plan, resolved } = proposal;
 
   if (!day) return <p className="text-xs text-muted">Day {proposal.dayNumber} 已删除。</p>;
@@ -59,9 +60,12 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
     const payload = buildDayApplyPayload(trip, day, proposal, sel, choices);
     if (!payload) return;
     setApplying(true);
+    setApplyError('');
     try {
       await applyDayPlan([payload]);
       setApplied(true);
+    } catch (error) {
+      setApplyError(error instanceof Error ? error.message : '应用失败，请重试');
     } finally {
       setApplying(false);
     }
@@ -69,6 +73,7 @@ function DayPlanPreview({ proposal }: { proposal: DayPlanProposal }) {
 
   return (
     <div className="rounded-2xl border border-hairline bg-surface p-3 space-y-2.5 text-xs">
+      {applyError && <p role="alert" className="text-danger">{applyError}</p>}
       <div className="flex items-center gap-2">
         <span className="px-2 py-0.5 rounded-md text-white font-semibold" style={{ backgroundColor: day.color }}>
           Day {day.dayNumber}

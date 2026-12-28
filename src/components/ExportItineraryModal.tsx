@@ -86,7 +86,7 @@ interface ExportItineraryModalProps {
   shareActive?: boolean;
   onShareActiveChange?: (tripId: string, active: boolean) => void;
   onClose: () => void;
-  onImportTripJson: (imported: TripPlan[]) => void;
+  onImportTripJson: (imported: TripPlan[]) => Promise<void>;
 }
 
 type ExportViewMode = 'a4' | 'long' | 'share';
@@ -1292,7 +1292,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     e.target.value = '';
     try {
       const imported = await readTripFile(file, existingTripIds);
-      onImportTripJson(imported);
+      await onImportTripJson(imported);
       onClose();
     } catch (err) {
       toast.danger(err instanceof Error ? err.message : '行程文件格式不正确');

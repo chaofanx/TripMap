@@ -7,7 +7,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
-import { createContext, type PointerEvent, type ReactNode, useContext, useState } from 'react';
+import { createContext, type PointerEvent, type ReactNode, useContext, useId, useState } from 'react';
 
 type Item = { type: 'pool_place'; placeId: string } | { type: 'day_stop'; fromDayId: string; stopId: string };
 type Target = { dayId: string; index: number };
@@ -23,7 +23,7 @@ export function PlanDrag({ children, onMove }: {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   return (
-    <DndContext sensors={sensors} collisionDetection={args =>
+    <DndContext id={useId()} sensors={sensors} collisionDetection={args =>
       args.pointerCoordinates ? pointerWithin(args) : closestCenter(args)}
       onDragStart={({ active }) => setLabel(active.data.current?.label)}
       onDragCancel={() => setLabel('')}

@@ -33,9 +33,7 @@ interface UseTripActionsOptions {
   selectedPlaceId: string | null;
   setSelectedPlaceId: (id: string | null) => void;
   setSelectedDayId: (id: string | null) => void;
-  setPickMode: (v: boolean) => void;
   setEditingPlaceState: (v: { place: PlaceItem; isNew: boolean } | null) => void;
-  clearSearchUi: () => void;
   updateActiveTrip: (updater: (prev: TripPlan) => TripPlan) => void;
 }
 
@@ -46,9 +44,7 @@ export function useTripActions({
   selectedPlaceId,
   setSelectedPlaceId,
   setSelectedDayId,
-  setPickMode,
   setEditingPlaceState,
-  clearSearchUi,
   updateActiveTrip,
 }: UseTripActionsOptions) {
   const [refreshingRoutes, setRefreshingRoutes] = useState(false);
@@ -151,11 +147,9 @@ export function useTripActions({
     }
 
     setSelectedPlaceId(newPlace.id);
-    clearSearchUi();
   };
 
   const handleMapPickPoint = async (lng: number, lat: number) => {
-    setPickMode(false);
     const geo = await reverseGeocode(lng, lat, config);
     const draftPlace: PlaceItem = {
       id: `p_${Date.now()}_map`,
@@ -423,13 +417,10 @@ export function useTripActions({
     const placeMap = new Map(combinedPlaces.map((p) => [p.id, p]));
     const payloadMap = new Map(payloads.map((p) => [p.dayId, p]));
 
-    const nextDays: TripDay[] = [];
+    const changes = new Map<TripDay, TripDay>();
     for (const day of activeTrip.days) {
       const pl = payloadMap.get(day.id);
-      if (!pl) {
-        nextDays.push(day);
-        continue;
-      }
+      if (!pl) continue;
 
       const nextSegments: Record<string, RouteSegment> = {};
       for (let i = 0; i < pl.stops.length - 1; i++) {
@@ -466,7 +457,7 @@ export function useTripActions({
         }
       }
 
-      nextDays.push({
+      changes.set(day, {
         ...day,
         stops: pl.stops,
         segments: nextSegments,
@@ -474,18 +465,24 @@ export function useTripActions({
       });
     }
 
-    updateActiveTrip((prev) => ({
-      ...prev,
-      places: combinedPlaces,
-      days: nextDays,
-    }));
+    updateActiveTrip((prev) => {
+      if (prev.places !== activeTrip.places || changes.size !== payloadMap.size ||
+          [...changes.keys()].some(day => !prev.days.includes(day))) {
+        throw new Error('路线计算期间行程已变化，请重新核对方案');
+      }
+      return {
+        ...prev,
+        places: combinedPlaces,
+        days: prev.days.map(day => changes.get(day) ?? day),
+      };
+    });
   };
 
   const handleRefreshAllRealRoutes = async () => {
     if (!activeTrip) return;
     setRefreshingRoutes(true);
     try {
-      const updatedDays: TripDay[] = [];
+      const updatedDays = new Map<TripDay, TripDay>();
       for (const d of activeTrip.days) {
         const segs = await rebuildDaySegments(
           d,
@@ -494,9 +491,15 @@ export function useTripActions({
           config,
           true
         );
-        updatedDays.push({ ...d, segments: segs });
+        updatedDays.set(d, { ...d, segments: segs });
       }
-      updateActiveTrip((prev) => ({ ...prev, days: updatedDays }));
+      updateActiveTrip(prev => {
+        if (prev.places !== activeTrip.places) return prev;
+        return {
+          ...prev,
+          days: prev.days.map(day => updatedDays.get(day) ?? day),
+        };
+      });
     } finally {
       setRefreshingRoutes(false);
     }

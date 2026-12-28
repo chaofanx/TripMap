@@ -1,6 +1,6 @@
 import type { TripPlan } from '../types/trip';
-import { DAY_PALETTE, estimateFallbackSegment } from '../utils/geo';
-import { generateTripId } from '../utils/tripId';
+import { DAY_PALETTE, estimateFallbackSegment } from '@/utils/geo';
+import { generateTripId } from '@/utils/tripId';
 
 export function createSampleQuanzhouTrip(): TripPlan {
   const places = [

@@ -20,16 +20,21 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
-import { mutateTravelersAction } from '@/actions/workspace';
-import { leaveTripAction } from '@/actions/trips';
+import { useEffect, useMemo, useState } from 'react';
+import { importTripsAction, leaveTripAction } from '@/actions/trips';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { logoutSession } from '@/services/authService';
 import type { AssistantBridge } from '@/components/assistant/bridge';
-import type { PlaceItem, TripPlan } from '@/types/trip';
+import type { SmartImportResult } from '@/services/llmService';
+import { compressImageForLlm } from '@/utils/imageCompress';
+import { downloadTripJson } from '@/utils/tripFiles';
 import { useTripWorkspace } from './TripWorkspaceContext';
 
+const BatchImportModal = dynamic(
+  () => import('@/components/BatchImportModal').then(m => m.BatchImportModal),
+  { ssr: false }
+);
 const PlaceDetailModal = dynamic(
   () => import('@/components/PlaceDetailModal').then((m) => ({ default: m.PlaceDetailModal })),
   { ssr: false }
@@ -82,73 +87,62 @@ export function TripShell({ children }: { children: ReactNode }) {
   const activeTab = pendingNav && pendingNav.from === pathname ? pendingNav.tab : routeTab;
   const pane = searchParams.get('pane') || 'schedule';
 
+  const [review, setReview] = useState<{ result: SmartImportResult; images: string[] } | null>(null);
+  const { openAssistant } = ws;
+  useEffect(() => {
+    async function paste(event: ClipboardEvent) {
+      const data = event.clipboardData;
+      if (!data || event.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"]') ||
+          document.activeElement?.closest('input, textarea, select, [contenteditable]')) return;
+      const files = Array.from(data.files).filter(file => file.type.startsWith('image/')).slice(0, 3);
+      const text = data.getData('text/plain').trim();
+      if (!files.length && text.length < 20) return;
+      event.preventDefault();
+      try {
+        const images = await Promise.all(files.map(file => compressImageForLlm(file)));
+        openAssistant({ text: `请从下面的攻略、订单或截图中提取地点、交通和预订：\n${text}`, images, send: false });
+      } catch {
+        toast.danger('无法读取剪贴板图片，请重新选择');
+      }
+    }
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  }, [openAssistant]);
+
   const assistantBridge = useMemo<AssistantBridge>(
     () => ({
       trip,
       config,
       navigate: (section, dayId) => {
         if (dayId) ws.setSelectedDayId(dayId);
+        if (window.matchMedia('(width < 48rem)').matches) ws.closeAssistant();
         router.push(`${tripBase}/${section}`);
       },
-      applyDayPlan: async () => {
-        toast.info('请在排程页查看并应用 AI 规划方案');
+      applyDayPlan: async payloads => {
+        await ws.tripActions.handleApplyAiPlan(payloads);
+        if (!await ws.flushSave()) throw new Error('行程尚未保存，请处理保存提示');
       },
       saveChecklists: (groups) => {
         ws.updateTrip((prev) => ({ ...prev, checklists: groups }));
       },
-      openImport: () => {
-        router.push(`${tripBase}/plan`);
-      },
+      openImport: (result, images) => setReview({ result, images }),
     }),
     [trip, config, ws, router, tripBase]
   );
 
-  const handleSavePlace = (savedPlace: PlaceItem, addToDayId?: string | null) => {
-    ws.updateTrip((prev) => {
-      const exists = prev.places.some((p) => p.id === savedPlace.id);
-      const places = exists
-        ? prev.places.map((p) => (p.id === savedPlace.id ? savedPlace : p))
-        : [...prev.places, savedPlace];
-      const days =
-        addToDayId && !exists
-          ? prev.days.map((d) =>
-              d.id === addToDayId
-                ? {
-                    ...d,
-                    stops: [
-                      ...d.stops,
-                      { id: `stop_${Date.now()}`, placeId: savedPlace.id },
-                    ],
-                  }
-                : d
-            )
-          : prev.days;
-      return { ...prev, places, days };
-    });
-    ws.closePlaceModal();
-  };
-
-  const handleDeletePlace = (placeId: string) => {
-    ws.updateTrip((prev) => ({
-      ...prev,
-      places: prev.places.filter((p) => p.id !== placeId),
-      days: prev.days.map((d) => ({
-        ...d,
-        stops: d.stops.filter((s) => s.placeId !== placeId),
-        stayHotelId: d.stayHotelId === placeId ? null : d.stayHotelId,
-      })),
-    }));
-    if (ws.selectedPlaceId === placeId) ws.setSelectedPlaceId(null);
-    ws.closePlaceModal();
-  };
+  async function leaveWorkspace(url: string) {
+    if (await ws.flushSave()) router.push(url);
+  }
 
   const handleSignOut = async () => {
+    if (!await ws.flushSave()) return;
     await logoutSession();
     router.replace('/login');
     router.refresh();
   };
 
   const handleLeaveTrip = async () => {
+    if (!await ws.flushSave()) return;
     const res = await leaveTripAction(trip.id);
     if (!res.ok) {
       toast.danger(res.message);
@@ -159,50 +153,55 @@ export function TripShell({ children }: { children: ReactNode }) {
     router.refresh();
   };
 
+  const tripSwitcher = (
+    <Dropdown>
+      <Button
+        aria-label={`切换行程，当前 ${trip.name}`}
+        variant="ghost"
+        size="sm"
+        className="rounded-xl font-extrabold text-sm max-w-full md:max-w-[200px] lg:max-w-[260px] gap-1.5 px-2.5"
+      >
+        <span className="truncate">{trip.name}</span>
+        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-muted" />
+      </Button>
+      <Dropdown.Popover className="min-w-[220px]">
+        <Dropdown.Menu
+          aria-label="切换行程"
+          onAction={(key) => {
+            const id = String(key);
+            void leaveWorkspace(id === '__home__' ? '/' : `/trip/${encodeURIComponent(id)}/${routeTab}`);
+          }}
+        >
+          {tripsList.map((item) => (
+            <Dropdown.Item key={item.id} id={item.id} textValue={item.name}>
+              <span className="truncate font-medium">{item.name}</span>
+            </Dropdown.Item>
+          ))}
+          <Dropdown.Item id="__home__" textValue="全部行程">
+            <span className="text-accent font-semibold">返回全部行程</span>
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+
   const isAdmin = currentUser.role === 'admin';
 
   return (
-    <div className="min-h-dvh flex flex-col tripmap-ambient-bg">
+    <div className={`flex flex-col tripmap-ambient-bg ${routeTab === 'plan' ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
       {/* Unified Desktop Header (hidden on < md) */}
       <header className="hidden md:flex sticky top-0 z-30 h-14 px-4 items-center justify-between gap-3 border-b border-hairline/80 bg-background/85 backdrop-blur-md shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/"
+            onNavigate={event => { event.preventDefault(); void leaveWorkspace('/'); }}
             aria-label="返回首页"
             className="inline-flex items-center justify-center w-8 h-8 rounded-xl hover:bg-surface-secondary text-foreground shrink-0"
           >
             <Home className="w-4 h-4" />
           </Link>
 
-          <Dropdown>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="rounded-xl font-extrabold text-sm max-w-[200px] lg:max-w-[260px] gap-1.5 px-2.5"
-            >
-              <span className="truncate">{trip.name}</span>
-              <ChevronDown className="w-3.5 h-3.5 shrink-0 text-muted" />
-            </Button>
-            <Dropdown.Popover className="min-w-[220px]">
-              <Dropdown.Menu
-                aria-label="切换行程"
-                onAction={(key) => {
-                  const id = String(key);
-                  if (id === '__home__') router.push('/');
-                  else router.push(`/trip/${encodeURIComponent(id)}/${activeTab}`);
-                }}
-              >
-                {tripsList.map((item) => (
-                  <Dropdown.Item key={item.id} id={item.id} textValue={item.name}>
-                    <span className="truncate font-medium">{item.name}</span>
-                  </Dropdown.Item>
-                ))}
-                <Dropdown.Item id="__home__" textValue="全部行程">
-                  <span className="text-accent font-semibold">返回全部行程</span>
-                </Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
+          {tripSwitcher}
 
           {(ws.saving || ws.saveError) && (
             <span
@@ -289,13 +288,14 @@ export function TripShell({ children }: { children: ReactNode }) {
       <header className="flex md:hidden sticky top-0 z-30 h-13 px-3 items-center justify-between gap-2 border-b border-hairline/80 bg-background/85 backdrop-blur-md shrink-0">
         <Link
           href="/"
+          onNavigate={event => { event.preventDefault(); void leaveWorkspace('/'); }}
           aria-label="返回首页"
           className="inline-flex items-center justify-center w-8 h-8 rounded-xl text-foreground shrink-0"
         >
           <Home className="w-4 h-4" />
         </Link>
         <div className="min-w-0 flex-1 text-center">
-          <div className="text-sm font-extrabold text-foreground truncate">{trip.name}</div>
+          {tripSwitcher}
           {(ws.saving || ws.saveError) && (
             <div className="text-[10px] text-muted">
               {ws.saveError ? '保存失败，请重试' : '正在保存…'}
@@ -336,10 +336,13 @@ export function TripShell({ children }: { children: ReactNode }) {
             {ws.conflict ? (
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={() => {
+                  downloadTripJson(trip);
+                  window.location.reload();
+                }}
                 className="font-semibold underline"
               >
-                刷新页面
+                备份草稿并刷新
               </button>
             ) : (
               <button
@@ -355,14 +358,14 @@ export function TripShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-0 pb-16 md:pb-0 flex flex-col">
+      <main className="flex-1 min-h-0 pb-16 lg:pb-0 flex flex-col">
         {children}
       </main>
 
-      {/* Unified Mobile Bottom Navigation (hidden on md+) */}
+      {/* Bottom navigation for single-pane layouts */}
       <nav
         aria-label="移动端导航"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 pb-[env(safe-area-inset-bottom)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 pb-[env(safe-area-inset-bottom)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
       >
         <Link
           href={`${tripBase}/plan`}
@@ -435,14 +438,15 @@ export function TripShell({ children }: { children: ReactNode }) {
           place={ws.editingPlaceState.place}
           isNew={ws.editingPlaceState.isNew}
           onClose={ws.closePlaceModal}
-          onSave={(updated) => handleSavePlace(updated, ws.editingPlaceState?.isNew ? ws.selectedDayId || trip.days[0]?.id || null : null)}
-          onDelete={handleDeletePlace}
+          onSave={ws.tripActions.handleSavePlaceModal}
+          onDelete={ws.tripActions.handleDeletePlace}
         />
       )}
 
       {ws.expenseModalState && (
         <ExpenseFormModal
           isOpen
+          exchange={trip.exchange}
           expense={ws.expenseModalState.expense}
           prefill={ws.expenseModalState.prefill ?? null}
           days={trip.days}
@@ -453,7 +457,7 @@ export function TripShell({ children }: { children: ReactNode }) {
           onClose={ws.closeExpenseModal}
           onCommit={async (expense) => {
             const ok = await ws.saveExpense(ws.expenseModalState?.expense ?? null, expense);
-            if (ok) ws.closeExpenseModal();
+            if (!ok) throw new Error('账目未保存，请核对行程后重试');
           }}
         />
       )}
@@ -466,9 +470,8 @@ export function TripShell({ children }: { children: ReactNode }) {
           onClose={ws.closeFlightModal}
           onSaveTripFlightData={(patch) => {
             ws.updateTrip((prev) => ({ ...prev, ...patch }));
-            ws.closeFlightModal();
           }}
-          onSyncAirportToItinerary={() => {}}
+          onSyncAirportToItinerary={ws.tripActions.handleSyncAirportToItinerary}
           onOpenServiceConfig={isAdmin ? () => ws.openAccountModal('admin') : undefined}
         />
       )}
@@ -488,18 +491,10 @@ export function TripShell({ children }: { children: ReactNode }) {
             }));
           }}
           onFlushTravelers={async (travelers, count) => {
-            const res = await mutateTravelersAction(trip.id, travelers, count);
-            if (!res.ok) {
-              toast.danger(res.message);
-              return false;
-            }
-            ws.setTripLocal(
-              { ...trip, travelers, travelersCount: Math.max(1, count) },
-              res.version
-            );
-            return true;
+            ws.updateTrip(prev => ({ ...prev, travelers, travelersCount: Math.max(1, count) }));
+            return ws.flushSave();
           }}
-          onRemoteTripUpdated={(nextTrip, nextVer) => ws.setTripLocal(nextTrip, nextVer)}
+          onRemoteTripUpdated={ws.acceptRemote}
           onLeaveTrip={role !== 'owner' ? handleLeaveTrip : undefined}
         />
       )}
@@ -512,8 +507,12 @@ export function TripShell({ children }: { children: ReactNode }) {
           shareActive={ws.isShared}
           onShareActiveChange={(_id, active) => ws.setIsShared(active)}
           onClose={ws.closeExportModal}
-          onImportTripJson={() => {
-            router.push('/');
+          onImportTripJson={async imported => {
+            if (!await ws.flushSave()) throw new Error('请先处理当前行程的保存问题');
+            const result = await importTripsAction(imported);
+            if (!result.ok) throw new Error(result.message);
+            toast.success(`已导入 ${result.tripIds.length} 个行程`);
+            router.push(`/trip/${encodeURIComponent(result.tripIds[0])}/plan`);
           }}
         />
       )}
@@ -533,6 +532,23 @@ export function TripShell({ children }: { children: ReactNode }) {
         />
       )}
 
+      {review && (
+        <BatchImportModal
+          {...review}
+          cities={ws.weather.tripCities}
+          config={config}
+          days={trip.days}
+          onClose={() => setReview(null)}
+          onImportPlaces={ws.tripActions.handleBatchImportPlaces}
+          onImportTransports={legs => ws.updateTrip(prev => ({
+            ...prev, extraTransports: [...(prev.extraTransports ?? []), ...legs],
+          }))}
+          onImportBookings={items => ws.updateTrip(prev => ({
+            ...prev, bookings: [...(prev.bookings ?? []), ...items],
+          }))}
+        />
+      )}
+
       {ws.assistantMounted && (
         <div
           hidden={!ws.assistantOpen}
@@ -541,9 +557,11 @@ export function TripShell({ children }: { children: ReactNode }) {
           <TripAssistant
             key={`${currentUser.id}:${trip.id}`}
             bridge={assistantBridge}
-            section={activeTab as 'plan' | 'transports' | 'bookings' | 'lists' | 'costs'}
-            focusedDayId={ws.selectedDayId || trip.days[0]?.id || ''}
-            weatherByDate={{}}
+            section={activeTab === 'plan' && (pane === 'pool' || pane === 'map') ? pane
+              : activeTab === 'bookings' && searchParams.get('view') === 'hotels' ? 'hotels'
+              : activeTab as typeof DESKTOP_TABS[number]['id']}
+            focusedDayId={ws.selectedDayId ?? 'all'}
+            weatherByDate={ws.weather.weatherByDate}
             offline={false}
             request={ws.assistantRequest}
             onRequestHandled={ws.clearAssistantRequest}

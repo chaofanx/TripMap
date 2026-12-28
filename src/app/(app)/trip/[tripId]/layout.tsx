@@ -41,6 +41,7 @@ export default async function TripLayout({
 
   return (
     <TripWorkspaceProvider
+      key={tripId}
       initialTrip={loaded.trip}
       initialVersion={loaded.version}
       role={loaded.role}

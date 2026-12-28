@@ -111,6 +111,7 @@ pnpm dev        # 启动本地开发服务（含 API 中间件）
 pnpm build      # 生成 Prisma Client、类型检查并构建前端产物
 pnpm typecheck  # 仅执行 TypeScript 类型检查
 pnpm test       # 运行回归测试（node --test tests/*.test.mjs，需 Node 26.x）
+pnpm test:e2e   # 先执行 pnpm build，再用本机 Chrome 测试工作台（占用 5187 端口，使用独立内存数据库）
 pnpm lint       # 使用 Biome 检查代码（biome lint .）
 pnpm lint:fix   # 自动修复可修复的 lint 问题
 pnpm verify     # 按部署顺序运行检查、测试和构建

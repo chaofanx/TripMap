@@ -1,3 +1,6 @@
+import { buildExpenseFromBooking, findUnrecordedBookedItems } from '../src/utils/expense.ts';
+import type { TripPlan } from '../src/types/trip.ts';
+import { mutateTripData } from './storage.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { PrismaClient } from './generated/prisma/client';
 import type { ExpenseChange } from './schemas';
@@ -41,4 +44,28 @@ export async function saveExpenseChange(
     data: { data, updatedAt: new Date(version) },
   });
   return result.count === 1 ? { trip: data, previousVersion, version } : null;
+}
+
+export async function recordBookingExpenses(userId: string, tripId: string, ids: string[], version: number) {
+  const selected = new Set(ids);
+  let error = '';
+  const result = await mutateTripData(userId, tripId, current => {
+    const trip = current as TripPlan;
+    const expenses = findUnrecordedBookedItems(trip)
+      .filter(item => selected.has(item.id))
+      .map(item => buildExpenseFromBooking(item, trip, userId));
+    if (!expenses.length) {
+      error = '没有可入账的预订，请核对账单';
+      return null;
+    }
+    const all = [...expenses, ...(trip.expenses ?? [])];
+    if (all.length > 10000) {
+      error = '账单已达上限，未导入任何费用';
+      return null;
+    }
+    return { ...trip, expenses: all };
+  }, version);
+  if (error) return { ok: false as const, message: error };
+  if (!result.ok) return { ok: false as const, conflict: result.status === 409, message: result.message };
+  return { ok: true as const, trip: result.trip as TripPlan, previousVersion: version, version: result.version };
 }

@@ -17,7 +17,7 @@ import { DayTabs } from '@/components/DayTabs';
 import { CategoryIcon, TransportIcon } from '@/components/icons/TripIcons';
 import { ImagePreview } from '@/components/ImagePreview';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { CATEGORY_META, TRANSPORT_META } from '@/constants/ui';
+import { assessDayWorkload, CATEGORY_META, TRANSPORT_META } from '@/constants/ui';
 import { getStopMinutes, type PlaceItem, type TripPlan } from '@/types/trip';
 import { summarizeDay } from '@/utils/dayFormat';
 import { buildAmapNavUrl, formatDistance, formatDuration } from '@/utils/geo';
@@ -148,6 +148,7 @@ export function PublicShareInteractive({
           const dayNum = trip.days.findIndex((d) => d.id === day.id) + 1 || idx + 1;
           const placeRecord = Object.fromEntries(trip.places.map((p) => [p.id, p]));
           const summary = summarizeDay(day, placeRecord, Math.max(1, trip.travelersCount || 1));
+          const workload = assessDayWorkload(summary.visitMins, summary.transitMins, day.stops.length);
           return (
             <section
               key={day.id}
@@ -168,6 +169,9 @@ export function PublicShareInteractive({
                   </div>
                 </div>
                 <span className="text-xs text-muted">
+                  <span className={`mr-2 rounded-full px-2 py-1 text-xs ${workload.bgClass} ${workload.textClass}`}>
+                    {workload.badge}
+                  </span>
                   {day.stops.length} 站{summary.visitMins > 0 ? ` · 约 ${formatDuration(summary.visitMins)}` : ''}
                 </span>
               </div>

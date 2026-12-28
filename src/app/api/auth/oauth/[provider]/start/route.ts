@@ -1,6 +1,6 @@
 import { startOAuthFlow } from '@server/oauth.ts';
 import { enforceRateLimitResponse } from '@server/rateLimit.ts';
-import { jsonResponse, parseOrError, withPublicRoute } from '@server/routeUtils.ts';
+import { jsonResponse, parseOrError, safeNextPath, withPublicRoute } from '@server/routeUtils.ts';
 import { oauthModeSchema } from '@server/schemas.ts';
 
 export async function GET(
@@ -18,6 +18,6 @@ export async function GET(
     const mode = parseOrError(oauthModeSchema, url.searchParams.get('mode'));
     if (!mode.ok) return mode.response;
 
-    return startOAuthFlow(request, provider, mode.data);
+    return startOAuthFlow(request, provider, mode.data, safeNextPath(url.searchParams.get('next')));
   });
 }

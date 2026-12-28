@@ -133,7 +133,7 @@ export function InviteAcceptForm({
         </h1>
         <p className="text-xs text-muted">
           {isRecovery
-            ? `为账号 ${invite.targetDisplayName || ''}（${invite.targetUsername || ''}）设置新密码`
+            ? `为账号 ${invite.targetDisplayName || ''}（${invite.targetUsername || ''}）设置新密码。保存后，所有旧会话都会退出。`
             : `${invite.inviterName || '好友'} 邀请你协作规划${invite.travelerName ? `（绑定同行人：${invite.travelerName}）` : ''}`}
         </p>
       </div>
@@ -179,6 +179,12 @@ export function InviteAcceptForm({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
+          {invite.kind === 'trip' && (
+            <Link href={`/login?next=${encodeURIComponent(`/invite/${code}`)}`}
+              className="block text-center text-sm font-semibold text-accent">
+              已有账号？登录并加入行程
+            </Link>
+          )}
           {!isRecovery && caps.supported && (
             <Segments
               label="注册方式"
