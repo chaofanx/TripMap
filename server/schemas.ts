@@ -147,15 +147,19 @@ export const tripShareUpdateSchema = z.object({
 
 export const configSchema = z.object({
   amapWebServiceKey: shortText.optional(),
+  clearAmapWebServiceKey: z.boolean().optional(),
   amapJsKey: shortText.optional(),
   amapSecurityCode: shortText.optional(),
   airlabsApiKey: shortText.optional(),
+  clearAirlabsApiKey: z.boolean().optional(),
   aviationstackKey: shortText.optional(),
+  clearAviationstackKey: z.boolean().optional(),
   llmBaseUrl: z.string().max(2048).optional(),
   llmModel: z.string().max(300).optional(),
   llmApiKey: z.string().max(512).optional(),
   clearLlmApiKey: z.boolean().optional(),
   unsplashAccessKey: shortText.optional(),
+  clearUnsplashAccessKey: z.boolean().optional(),
   planPrefs: z.record(z.string(), z.unknown()).optional(),
 });
 

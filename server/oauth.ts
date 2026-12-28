@@ -1,30 +1,49 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import { authOrigin, forwardCookies, getAuth, requestOptions } from './betterAuth.js';
+import { authOrigin, authRequestOptions, extractSetCookies, getAuth } from './betterAuth.js';
 import { getSessionContext } from './auth.js';
 
-function redirect(res: ServerResponse, url: string) {
-  res.writeHead(302, { Location: url, 'Cache-Control': 'no-store' });
-  res.end();
+function redirectResponse(location: string, setCookies: string[] = []): Response {
+  const headers = new Headers({
+    Location: location,
+    'Cache-Control': 'no-store',
+  });
+  for (const cookie of setCookies) {
+    headers.append('Set-Cookie', cookie);
+  }
+  return new Response(null, { status: 302, headers });
 }
 
-export async function startOAuthFlow(req: IncomingMessage, res: ServerResponse, provider: string, mode: 'link' | 'login') {
+export async function startOAuthFlow(
+  req: Request,
+  provider: string,
+  mode: 'link' | 'login'
+): Promise<Response> {
   const link = mode === 'link';
-  if (link && !(await getSessionContext(req))) return redirect(res, '/?authError=oauth_failed');
-  const api = getAuth(req).api;
+  if (link && !(await getSessionContext(req.headers))) {
+    return redirectResponse('/login?authError=oauth_failed');
+  }
+  const api = getAuth(req.headers).api;
   const options = {
-    ...requestOptions(req),
-    body: { provider, callbackURL: link ? '/?linked=1' : '/', errorCallbackURL: '/?authError=oauth_failed', disableRedirect: true },
+    ...authRequestOptions(req.headers),
+    body: {
+      provider,
+      callbackURL: link ? '/?linked=1' : '/',
+      errorCallbackURL: '/login?authError=oauth_failed',
+      disableRedirect: true,
+    },
   };
   const response = link ? await api.linkSocialAccount(options) : await api.signInSocial(options);
-  forwardCookies(res, response);
-  const target = response.ok && (await response.json()).url;
-  redirect(res, target || '/?authError=oauth_failed');
+  const cookies = extractSetCookies(response);
+  const payload = response.ok ? ((await response.json().catch(() => null)) as { url?: string } | null) : null;
+  return redirectResponse(payload?.url || '/login?authError=oauth_failed', cookies);
 }
 
-export async function handleOAuthCallback(req: IncomingMessage, res: ServerResponse, provider: string, url: URL) {
-  const callback = new URL(`/api/auth/callback/${provider}`, authOrigin(req));
-  callback.search = url.search;
-  const response = await getAuth(req).handler(new Request(callback, { headers: requestOptions(req).headers }));
-  forwardCookies(res, response);
-  redirect(res, response.headers.get('location') || '/?authError=oauth_failed');
+export async function handleOAuthCallback(req: Request, provider: string): Promise<Response> {
+  const incomingUrl = new URL(req.url);
+  const callback = new URL(`/api/auth/callback/${provider}`, authOrigin(req.headers));
+  callback.search = incomingUrl.search;
+  const response = await getAuth(req.headers).handler(
+    new Request(callback, { headers: req.headers })
+  );
+  const cookies = extractSetCookies(response);
+  return redirectResponse(response.headers.get('location') || '/login?authError=oauth_failed', cookies);
 }

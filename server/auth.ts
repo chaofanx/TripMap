@@ -1,7 +1,6 @@
-import { getAuth, internalEmail, requestOptions, authOrigin } from './betterAuth.js';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import crypto from 'node:crypto';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { getAuth, internalEmail, authRequestOptions, authOrigin } from './betterAuth.js';
 import { getPrisma } from './prismaClient.js';
 
 export const WEBAUTHN_COOKIE_NAME = 'tripmap_webauthn';
@@ -42,25 +41,29 @@ export function isProductionRuntime(): boolean {
   return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 }
 
-export function isHttpsRequest(req: IncomingMessage): boolean {
-  const xfProto = String(req.headers['x-forwarded-proto'] || '')
+export function isHttpsHeaders(headers: Headers): boolean {
+  const xfProto = String(headers.get('x-forwarded-proto') || '')
     .split(',')[0]
     .trim()
     .toLowerCase();
   if (xfProto === 'https') return true;
   if (xfProto === 'http') return false;
-  return Boolean((req.socket as { encrypted?: boolean } | undefined)?.encrypted);
+  try {
+    return authOrigin(headers).startsWith('https://');
+  } catch {
+    return isProductionRuntime();
+  }
 }
 
-export function getRequestOrigin(req: IncomingMessage): string {
-  return authOrigin(req);
+export function getRequestOrigin(headers: Headers): string {
+  return authOrigin(headers);
 }
 
-export function getWebAuthnRpId(req: IncomingMessage): string {
+export function getWebAuthnRpId(headers: Headers): string {
   const configured = String(process.env.WEBAUTHN_RP_ID || '').trim();
   if (configured) return configured;
   try {
-    return new URL(getRequestOrigin(req)).hostname;
+    return new URL(getRequestOrigin(headers)).hostname;
   } catch {
     return 'localhost';
   }
@@ -70,8 +73,8 @@ export function getWebAuthnRpName(): string {
   return String(process.env.WEBAUTHN_RP_NAME || 'TripMap 旅行路书').trim();
 }
 
-export function getWebAuthnExpectedOrigins(req: IncomingMessage): string[] {
-  return [getRequestOrigin(req)];
+export function getWebAuthnExpectedOrigins(headers: Headers): string[] {
+  return [getRequestOrigin(headers)];
 }
 
 export function timingSafeEqualStr(a: string, b: string): boolean {
@@ -109,34 +112,32 @@ export function normalizeUsername(raw: string): string {
 
 export function isValidUsername(username: string): boolean {
   if (username.length < 2 || username.length > 40) return false;
-  // Allow Unicode letters/digits plus common identifier characters (., _, -, @)
   return /^[\p{L}\p{N}._@-]+$/u.test(username);
 }
 
-export function parseCookies(req: IncomingMessage) {
-  return parseCookie(req.headers.cookie ?? '');
+export function parseCookies(headers: Headers) {
+  return parseCookie(headers.get('cookie') ?? '');
 }
 
-export function setCookie(
-  req: IncomingMessage,
-  res: ServerResponse,
+export function buildSetCookieHeader(
+  headers: Headers,
   name: string,
   value: string,
   maxAgeSeconds: number
-): void {
-  res.appendHeader('Set-Cookie', stringifySetCookie({
+): string {
+  return stringifySetCookie({
     name,
     value,
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
     maxAge: maxAgeSeconds,
-    secure: isHttpsRequest(req),
-  }, { encode: encodeURIComponent }));
+    secure: isHttpsHeaders(headers),
+  }, { encode: encodeURIComponent });
 }
 
-export function clearCookie(req: IncomingMessage, res: ServerResponse, name: string): void {
-  setCookie(req, res, name, '', 0);
+export function buildClearCookieHeader(headers: Headers, name: string): string {
+  return buildSetCookieHeader(headers, name, '', 0);
 }
 
 export async function revokeAllUserSessions(userId: string): Promise<void> {
@@ -164,9 +165,9 @@ export function serializeUser(row: {
     role: row.role === 'admin' ? 'admin' : 'member',
     passkeyCount: row._count?.passkeys ?? 0,
     hasPassword: row.accounts.some(a => a.providerId === 'credential'),
-    oauthAccounts: row.accounts.filter(a => a.providerId !== 'credential').map(a => ({
-      provider: a.providerId,
-    })),
+    oauthAccounts: row.accounts
+      .filter(a => a.providerId !== 'credential')
+      .map(a => ({ provider: a.providerId })),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -185,10 +186,10 @@ export async function loadUserDtoById(userId: string): Promise<AuthUserDTO | nul
 }
 
 export async function getSessionContext(
-  req: IncomingMessage
+  headers: Headers
 ): Promise<AuthenticatedContext | null> {
-  if (!req.headers.cookie) return null;
-  const session = await getAuth(req).api.getSession({ headers: requestOptions(req).headers });
+  if (!headers.get('cookie')) return null;
+  const session = await getAuth(headers).api.getSession({ headers: authRequestOptions(headers).headers });
   if (!session) return null;
   const user = await loadUserDtoById(session.user.id);
   return user ? { sessionId: session.session.id, user } : null;
@@ -204,10 +205,6 @@ export async function getLegacyTripCount(): Promise<number> {
   return prisma.tripRecord.count({ where: { workspaceId: 'default' } });
 }
 
-/**
- * In production, before the first admin user is created, require APP_ACCESS_CODE
- * (unless ALLOW_UNAUTHENTICATED=true) so an uninitialized deployment cannot be claimed by strangers.
- */
 export async function getAuthBootstrapState(): Promise<{
   userCount: number;
   needsSetup: boolean;
@@ -231,10 +228,6 @@ export async function getAuthBootstrapState(): Promise<{
   };
 }
 
-/**
- * Atomically creates the very first admin user and migrates any legacy "default"
- * workspace trips & workspace state into that admin user's personal workspace.
- */
 export async function createInitialAdminUser(input: {
   username: string;
   displayName: string;
@@ -287,7 +280,6 @@ export async function createAuthChallenge(input: {
 }): Promise<string> {
   const prisma = getPrisma();
   const now = new Date();
-  // Opportunistic cleanup of expired challenges
   void prisma.authChallenge.deleteMany({ where: { expiresAt: { lt: now } } }).catch(() => {});
 
   const id = generateOpaqueToken(24);

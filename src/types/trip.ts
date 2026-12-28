@@ -411,18 +411,23 @@ export const DEFAULT_PLAN_PREFS: PlanPrefs = {
 };
 
 export interface AmapConfig {
-  /** Primary recommended: 高德 Web服务 Key (1 key only; hidden from non-admin members) */
+  /** Primary recommended: 高德 Web服务 Key (write-only; server never sends it back) */
   amapWebServiceKey: string;
-  /** True when the server has a configured Amap WebService Key (even if hidden from non-admins) */
+  /** True when the server has a configured Amap WebService Key */
   amapWebServiceConfigured?: boolean;
-  /** Optional fallback: 高德 Web端 (JS API) Key + 安全密钥 */
+  amapWebServiceKeyHint?: string;
+  /** Optional fallback: 高德 Web端 (JS API) Key + 安全密钥 (needed by browser SDK) */
   amapJsKey: string;
   amapSecurityCode: string;
-  /** Optional free flight schedule API key (AirLabs free 1000/month) */
+  /** Optional free flight schedule API key (AirLabs free 1000/month, write-only) */
   airlabsApiKey?: string;
-  /** Optional free flight schedule API key (Aviationstack free 100/month) */
+  airlabsApiKeyConfigured?: boolean;
+  airlabsApiKeyHint?: string;
+  /** Optional free flight schedule API key (Aviationstack free 100/month, write-only) */
   aviationstackKey?: string;
-  /** True when the server has a configured flight API key (even if hidden from non-admins) */
+  aviationstackKeyConfigured?: boolean;
+  aviationstackKeyHint?: string;
+  /** True when the server has a configured flight API key */
   flightApiConfigured?: boolean;
   /** True when keys are shared from admin and current user is read-only for API keys */
   sharedByAdmin?: boolean;
@@ -431,15 +436,16 @@ export interface AmapConfig {
   /** Selected model id */
   llmModel?: string;
   /**
-   * Write-only: only sent from the page to the local server when the user types a new key.
+   * Write-only: only sent from the page to the server when the user types a new key.
    * The server never sends it back; it reports llmApiKeyConfigured / llmApiKeyHint instead.
    */
   llmApiKey?: string;
   clearLlmApiKey?: boolean;
   llmApiKeyConfigured?: boolean;
   llmApiKeyHint?: string;
-  /** Optional Unsplash Access Key fallback for city cover images (hidden from non-admin members) */
+  /** Optional Unsplash Access Key fallback for city cover images (write-only) */
   unsplashAccessKey?: string;
+  unsplashAccessKeyHint?: string;
   /** True when the server has a configured Unsplash Access Key */
   unsplashConfigured?: boolean;
   planPrefs?: PlanPrefs;

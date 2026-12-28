@@ -79,6 +79,316 @@ export async function loadSavedTrips(workspaceId: string): Promise<SavedTripsPay
   };
 }
 
+export interface TripSummaryDTO {
+  id: string;
+  name: string;
+  departureCity: string;
+  city: string;
+  cities: string[];
+  startDate: string;
+  endDate: string;
+  dayCount: number;
+  stopCount: number;
+  placeCount: number;
+  travelersCount: number;
+  updatedAt: number;
+  role: TripRole;
+  isShared: boolean;
+  hasFlight: boolean;
+  hasTrain: boolean;
+  checkedCount: number;
+  totalChecklistCount: number;
+  sortOrder: number;
+}
+
+export interface TripListOption {
+  id: string;
+  name: string;
+  city: string;
+  startDate: string;
+  role: TripRole;
+  isShared: boolean;
+}
+
+export interface SingleTripPayload {
+  trip: import('../src/types/trip.ts').TripPlan;
+  version: number;
+  role: TripRole;
+  isShared: boolean;
+  tripsList: TripListOption[];
+}
+
+function summarizeTripRecord(row: {
+  id: string;
+  workspaceId: string;
+  name: string;
+  departureCity: string;
+  city: string;
+  cities: unknown;
+  startDate: string;
+  travelersCount: number;
+  sortOrder: number;
+  updatedAt: Date;
+  data: unknown;
+  members: Array<{ role: string }>;
+  shares: Array<{ id: string }>;
+}, workspaceId: string): TripSummaryDTO {
+  const data = (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, any>;
+  const days = Array.isArray(data.days) ? data.days : [];
+  const places = Array.isArray(data.places) ? data.places : [];
+  const transports = Array.isArray(data.transports) ? data.transports : [];
+  const checklist = Array.isArray(data.checklist) ? data.checklist : [];
+  let stopCount = 0;
+  let endDate = row.startDate || '';
+  for (const day of days) {
+    if (Array.isArray(day?.stops)) stopCount += day.stops.length;
+    if (typeof day?.date === 'string' && day.date > endDate) endDate = day.date;
+  }
+  let checkedCount = 0;
+  let totalChecklistCount = 0;
+  for (const group of checklist) {
+    const items = Array.isArray(group?.items) ? group.items : [];
+    totalChecklistCount += items.length;
+    for (const item of items) {
+      if (item?.done) checkedCount += 1;
+    }
+  }
+  const hasFlight = Boolean(data.outboundFlight?.flightNo || data.returnFlight?.flightNo) ||
+    transports.some((t: any) => t?.type === 'flight' || t?.kind === 'flight' || (!t?.type && t?.flightNo));
+  const hasTrain = transports.some((t: any) =>
+    t?.type === 'train' || t?.kind === 'train' || t?.mode === 'train' || /^[GDZTKCLY]\d+/i.test(String(t?.flightNo || t?.code || ''))
+  );
+  const cities = Array.isArray(row.cities)
+    ? row.cities.filter((c): c is string => typeof c === 'string' && Boolean(c))
+    : row.city ? [row.city] : [];
+  const role: TripRole = row.workspaceId === workspaceId
+    ? 'owner'
+    : row.members[0]?.role === 'admin'
+      ? 'admin'
+      : 'member';
+
+  return {
+    id: row.id,
+    name: row.name,
+    departureCity: row.departureCity || '',
+    city: row.city || cities[0] || '',
+    cities,
+    startDate: row.startDate || '',
+    endDate,
+    dayCount: days.length,
+    stopCount,
+    placeCount: places.length,
+    travelersCount: Math.max(1, row.travelersCount || 1),
+    updatedAt: row.updatedAt.getTime(),
+    role,
+    isShared: row.shares.length > 0,
+    hasFlight,
+    hasTrain,
+    checkedCount,
+    totalChecklistCount,
+    sortOrder: row.sortOrder,
+  };
+}
+
+export async function listTripSummaries(workspaceId: string): Promise<{
+  summaries: TripSummaryDTO[];
+  activeTripId: string;
+}> {
+  const prisma = getPrisma();
+  const [ws, rows] = await Promise.all([
+    prisma.workspaceState.findUnique({ where: { id: workspaceId }, select: { activeTripId: true } }),
+    prisma.tripRecord.findMany({
+      where: {
+        OR: [
+          { workspaceId },
+          { members: { some: { userId: workspaceId } } },
+        ],
+      },
+      include: {
+        members: { where: { userId: workspaceId }, select: { role: true } },
+        shares: { select: { id: true }, take: 1 },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
+    }),
+  ]);
+  const summaries = rows.map(row => summarizeTripRecord(row, workspaceId));
+  const activeTripId = ws?.activeTripId && summaries.some(s => s.id === ws.activeTripId)
+    ? ws.activeTripId
+    : summaries[0]?.id || '';
+  return { summaries, activeTripId };
+}
+
+export async function loadTripListOptions(workspaceId: string): Promise<TripListOption[]> {
+  const prisma = getPrisma();
+  const rows = await prisma.tripRecord.findMany({
+    where: {
+      OR: [
+        { workspaceId },
+        { members: { some: { userId: workspaceId } } },
+      ],
+    },
+    select: {
+      id: true,
+      name: true,
+      city: true,
+      startDate: true,
+      workspaceId: true,
+      members: { where: { userId: workspaceId }, select: { role: true } },
+      shares: { select: { id: true }, take: 1 },
+    },
+    orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
+  });
+  return rows.map(r => ({
+    id: r.id,
+    name: r.name,
+    city: r.city,
+    startDate: r.startDate,
+    role: r.workspaceId === workspaceId
+      ? 'owner'
+      : r.members[0]?.role === 'admin'
+        ? 'admin'
+        : 'member',
+    isShared: r.shares.length > 0,
+  }));
+}
+
+export async function loadSingleTrip(
+  workspaceId: string,
+  tripId: string
+): Promise<SingleTripPayload | null> {
+  const prisma = getPrisma();
+  const [row, tripsList] = await Promise.all([
+    prisma.tripRecord.findFirst({
+      where: {
+        id: tripId,
+        OR: [
+          { workspaceId },
+          { members: { some: { userId: workspaceId } } },
+        ],
+      },
+      include: {
+        members: { where: { userId: workspaceId }, select: { role: true } },
+        shares: { select: { id: true }, take: 1 },
+      },
+    }),
+    loadTripListOptions(workspaceId),
+  ]);
+  if (!row) return null;
+  const role: TripRole = row.workspaceId === workspaceId
+    ? 'owner'
+    : row.members[0]?.role === 'admin'
+      ? 'admin'
+      : 'member';
+  return {
+    trip: normalizeStoredTrip(row.data) as unknown as import('../src/types/trip.ts').TripPlan,
+    version: row.updatedAt.getTime(),
+    role,
+    isShared: row.shares.length > 0,
+    tripsList,
+  };
+}
+
+export async function saveSingleTrip(
+  workspaceId: string,
+  tripId: string,
+  trip: TripChanges['changes'][number]['trip'],
+  expectedVersion: number
+): Promise<{ ok: true; version: number } | { ok: false; status: 404 | 409; message: string }> {
+  const prisma = getPrisma();
+  try {
+    return await prisma.$transaction(async tx => {
+      const existing = await tx.tripRecord.findFirst({
+        where: {
+          id: tripId,
+          OR: [
+            { workspaceId },
+            { members: { some: { userId: workspaceId } } },
+          ],
+        },
+        select: { id: true, sortOrder: true, updatedAt: true },
+      });
+      if (!existing) {
+        return { ok: false as const, status: 404 as const, message: '行程不存在或无访问权限' };
+      }
+      if (existing.updatedAt.getTime() !== expectedVersion) {
+        return { ok: false as const, status: 409 as const, message: '行程已在其他设备更新，请核对后再保存' };
+      }
+      const versions = await applyTripChanges(tx.tripRecord, workspaceId, {
+        changes: [{ trip: { ...trip, id: tripId }, version: expectedVersion, sortOrder: existing.sortOrder }],
+        removed: [],
+        activeTripId: tripId,
+      });
+      await syncTripUploads(tx, workspaceId, { ...trip, id: tripId });
+      await tx.workspaceState.upsert({
+        where: { id: workspaceId },
+        create: { id: workspaceId, activeTripId: tripId },
+        update: { activeTripId: tripId },
+      });
+      return { ok: true as const, version: versions[tripId] ?? Date.now() };
+    }, { timeout: 30000 });
+  } catch (error) {
+    if (error instanceof TripConflict || (error as { code?: string }).code === 'P2002') {
+      return { ok: false, status: 409, message: '行程已变化，未覆盖云端更新' };
+    }
+    throw error;
+  }
+}
+
+export async function mutateTripData(
+  workspaceId: string,
+  tripId: string,
+  mutator: (current: Record<string, any>) => Record<string, any> | null,
+  expectedVersion?: number
+): Promise<{ ok: true; trip: Record<string, any>; version: number } | { ok: false; status: 404 | 409; message: string }> {
+  const prisma = getPrisma();
+  return prisma.$transaction(async tx => {
+    const row = await tx.tripRecord.findFirst({
+      where: {
+        id: tripId,
+        OR: [
+          { workspaceId },
+          { members: { some: { userId: workspaceId } } },
+        ],
+      },
+      select: { id: true, data: true, updatedAt: true },
+    });
+    if (!row) {
+      return { ok: false as const, status: 404 as const, message: '行程不存在或无权限' };
+    }
+    const prevVersion = row.updatedAt.getTime();
+    if (expectedVersion !== undefined && prevVersion !== expectedVersion) {
+      return { ok: false as const, status: 409 as const, message: '行程已被他人修改，请刷新后重试' };
+    }
+    const current = normalizeStoredTrip(row.data);
+    const next = mutator(current);
+    if (!next) {
+      return { ok: false as const, status: 404 as const, message: '目标记录不存在' };
+    }
+    const updatedAt = new Date(Math.max(Date.now(), prevVersion + 1));
+    const res = await tx.tripRecord.updateMany({
+      where: { id: tripId, updatedAt: row.updatedAt },
+      data: {
+        name: typeof next.name === 'string' && next.name.trim() ? next.name.trim() : undefined,
+        departureCity: typeof next.departureCity === 'string' ? next.departureCity : undefined,
+        city: typeof next.city === 'string' ? next.city : undefined,
+        cities: Array.isArray(next.cities) ? next.cities : undefined,
+        startDate: typeof next.startDate === 'string' ? next.startDate : undefined,
+        travelersCount: typeof next.travelersCount === 'number' ? Math.max(1, next.travelersCount) : undefined,
+        data: { ...next, id: tripId, updatedAt: updatedAt.getTime() } as Prisma.InputJsonValue,
+        updatedAt,
+      },
+    });
+    if (res.count === 0) {
+      return { ok: false as const, status: 409 as const, message: '行程已被他人修改，请刷新后重试' };
+    }
+    return {
+      ok: true as const,
+      trip: { ...next, id: tripId, updatedAt: updatedAt.getTime() },
+      version: updatedAt.getTime(),
+    };
+  }, { timeout: 15000 });
+}
+
 export async function saveTripsState(workspaceId: string, payload: TripChanges) {
   try {
     return await getPrisma().$transaction(async tx => {

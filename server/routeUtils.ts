@@ -1,46 +1,70 @@
-import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ZodType } from 'zod';
 import { formatZodIssues } from './schemas.js';
-import { checkRateLimit } from './rateLimit.js';
 import type { StoredConfig } from './storage.js';
+import { authOrigin, authSecret } from './betterAuth.js';
+import { type AuthenticatedContext, getAuthBootstrapState, getSessionContext } from './auth.js';
 
-/** Never send the LLM api key back to the page; hide all server-side API keys from non-admin members. */
+function keyHint(raw: unknown): string {
+  const key = typeof raw === 'string' ? raw.trim() : '';
+  return key ? `••••${key.slice(-4)}` : '';
+}
+
+/**
+ * Never send server-side API keys back to the browser — even for admins.
+ * Only `amapJsKey` and `amapSecurityCode` (required by the browser Amap JS SDK) are exposed.
+ */
 export function sanitizeConfigForClient(
   cfg: StoredConfig,
   isAdmin: boolean,
-  userPlanPrefs?: Record<string, any>
+  userPlanPrefs?: Record<string, unknown>
 ) {
-  const { llmApiKey, ...rest } = cfg;
-  const key = typeof llmApiKey === 'string' ? llmApiKey : '';
+  const amapWsConfigured = Boolean(cfg.amapWebServiceKey);
+  const flightConfigured = Boolean(cfg.airlabsApiKey || cfg.aviationstackKey);
+  const llmConfigured = Boolean(cfg.llmApiKey?.trim());
+  const unsplashConfigured = Boolean(cfg.unsplashAccessKey);
+
   if (!isAdmin) {
     return {
       amapWebServiceKey: '',
-      amapWebServiceConfigured: Boolean(cfg.amapWebServiceKey),
+      amapWebServiceConfigured: amapWsConfigured,
       amapJsKey: cfg.amapJsKey || '',
       amapSecurityCode: cfg.amapSecurityCode || '',
       airlabsApiKey: '',
       aviationstackKey: '',
-      flightApiConfigured: Boolean(cfg.airlabsApiKey || cfg.aviationstackKey),
+      flightApiConfigured: flightConfigured,
       llmBaseUrl: cfg.llmBaseUrl ? 'shared' : '',
       llmModel: cfg.llmModel || '',
-      llmApiKeyConfigured: Boolean(key),
+      llmApiKeyConfigured: llmConfigured,
       llmApiKeyHint: '',
       unsplashAccessKey: '',
-      unsplashConfigured: Boolean(cfg.unsplashAccessKey),
+      unsplashConfigured,
       planPrefs: userPlanPrefs,
       sharedByAdmin: true,
     };
   }
+
   return {
-    ...rest,
-    amapWebServiceConfigured: Boolean(cfg.amapWebServiceKey),
-    flightApiConfigured: Boolean(cfg.airlabsApiKey || cfg.aviationstackKey),
-    llmApiKeyConfigured: Boolean(key),
-    llmApiKeyHint: key ? `••••${key.slice(-4)}` : '',
-    unsplashConfigured: Boolean(cfg.unsplashAccessKey),
+    amapWebServiceKey: '',
+    amapWebServiceConfigured: amapWsConfigured,
+    amapWebServiceKeyHint: keyHint(cfg.amapWebServiceKey),
+    amapJsKey: cfg.amapJsKey || '',
+    amapSecurityCode: cfg.amapSecurityCode || '',
+    airlabsApiKey: '',
+    airlabsApiKeyConfigured: Boolean(cfg.airlabsApiKey),
+    airlabsApiKeyHint: keyHint(cfg.airlabsApiKey),
+    aviationstackKey: '',
+    aviationstackKeyConfigured: Boolean(cfg.aviationstackKey),
+    aviationstackKeyHint: keyHint(cfg.aviationstackKey),
+    flightApiConfigured: flightConfigured,
+    llmBaseUrl: cfg.llmBaseUrl || '',
+    llmModel: cfg.llmModel || '',
+    llmApiKeyConfigured: llmConfigured,
+    llmApiKeyHint: keyHint(cfg.llmApiKey),
+    unsplashAccessKey: '',
+    unsplashConfigured,
+    unsplashAccessKeyHint: keyHint(cfg.unsplashAccessKey),
     planPrefs: userPlanPrefs,
     sharedByAdmin: false,
   };
@@ -69,98 +93,198 @@ export class PayloadTooLargeError extends Error {
 const unzip = promisify(gunzip);
 const MAX_WIRE_BYTES = 4 * 1024 * 1024;
 
-export function requestMediaType(req: IncomingMessage) {
-  const type = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
-  const binaryType = req.headers['x-tripmap-content-type'];
-  return type === 'application/octet-stream' && typeof binaryType === 'string' ? binaryType : type;
+export function requestMediaType(headers: Headers): string {
+  const type = headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+  const binaryType = headers.get('x-tripmap-content-type');
+  return type === 'application/octet-stream' && binaryType ? binaryType.trim().toLowerCase() : type;
 }
 
-export async function readBytes(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
-  const body = (req as { body?: unknown }).body;
-  if (body != null) {
-    const bytes = Buffer.isBuffer(body) ? body :
-      Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-    if (bytes.length > maxBytes) throw new PayloadTooLargeError();
-    return bytes;
-  }
-  if (Number(req.headers['content-length']) > maxBytes) throw new PayloadTooLargeError();
-  const chunks: Buffer[] = [];
+export async function readRequestBytes(req: Request, maxBytes: number): Promise<Buffer> {
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > maxBytes) throw new PayloadTooLargeError();
+
+  if (!req.body) return Buffer.alloc(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
   let total = 0;
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    total += chunk.length;
-    if (total > maxBytes) {
-      req.resume();
-      throw new PayloadTooLargeError();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new PayloadTooLargeError();
+      }
+      chunks.push(value);
     }
-    chunks.push(chunk);
+  } finally {
+    reader.releaseLock();
   }
   return Buffer.concat(chunks);
 }
 
-export async function readJsonBody(
-  req: IncomingMessage,
+export async function readRequestJson<T = Record<string, unknown>>(
+  req: Request,
   maxBytes = 10 * 1024 * 1024
-): Promise<Record<string, any>> {
-  let bytes = await readBytes(req, Math.min(maxBytes, MAX_WIRE_BYTES));
-  if (requestMediaType(req) === 'application/gzip') {
+): Promise<T> {
+  let bytes = await readRequestBytes(req, Math.min(maxBytes, MAX_WIRE_BYTES));
+  if (requestMediaType(req.headers) === 'application/gzip') {
     try {
       bytes = await unzip(bytes, { maxOutputLength: maxBytes });
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new PayloadTooLargeError();
+      if ((err as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') {
+        throw new PayloadTooLargeError();
+      }
       throw new SyntaxError('Invalid compressed payload');
     }
   }
-  return bytes.length ? JSON.parse(bytes.toString('utf8')) : {};
+  return (bytes.length ? JSON.parse(bytes.toString('utf8')) : {}) as T;
 }
 
-function* jsonChunks(bytes: Buffer) {
-  const chunkSize = 64 * 1024;
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    yield bytes.subarray(offset, offset + chunkSize);
+export const API_SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self), payment=()',
+  'Cache-Control': 'no-store',
+};
+
+export function jsonResponse(
+  status: number,
+  body: unknown,
+  options?: { setCookies?: string[]; headers?: HeadersInit }
+): Response {
+  const headers = new Headers(API_SECURITY_HEADERS);
+  headers.set('Content-Type', 'application/json; charset=utf-8');
+  if (options?.headers) {
+    new Headers(options.headers).forEach((value, key) => {
+      headers.set(key, value);
+    });
+  }
+  if (options?.setCookies) {
+    for (const cookie of options.setCookies) {
+      headers.append('Set-Cookie', cookie);
+    }
+  }
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+export function parseOrError<T>(
+  schema: ZodType<T>,
+  raw: unknown
+): { ok: true; data: T } | { ok: false; response: Response; message: string } {
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    const message = formatZodIssues(result.error);
+    return {
+      ok: false,
+      message,
+      response: jsonResponse(400, { ok: false, error: message, message }),
+    };
+  }
+  return { ok: true, data: result.data };
+}
+
+export function safeNextPath(raw: string | null | undefined, fallback = '/'): string {
+  if (!raw || typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+/** Leave 20s of the 120s Vercel budget for startup, teardown and network overhead. */
+export function modelTimeoutMs(startedAt: number): number {
+  return process.env.VERCEL ? Math.max(1, 100_000 - (Date.now() - startedAt)) : 240_000;
+}
+
+export interface ApiRouteAuthContext {
+  startedAt: number;
+  req: Request;
+  url: URL;
+  auth: AuthenticatedContext;
+  currentUser: AuthenticatedContext['user'];
+  isAdmin: boolean;
+}
+
+export function checkOriginAndConfig(req: Request): Response | null {
+  try {
+    authSecret();
+    const origin = authOrigin(req.headers);
+    const reqOrigin = req.headers.get('origin');
+    if (req.method !== 'GET' && req.method !== 'HEAD' && reqOrigin && reqOrigin !== origin) {
+      return jsonResponse(403, { ok: false, error: '请求来源不匹配', message: '请求来源不匹配' });
+    }
+  } catch {
+    return jsonResponse(503, {
+      ok: false,
+      authMisconfigured: true,
+      message: '请检查 BETTER_AUTH_SECRET 和 APP_ORIGIN',
+    });
+  }
+  return null;
+}
+
+export function handleRouteError(err: unknown): Response {
+  if (err instanceof PayloadTooLargeError) {
+    return jsonResponse(413, { ok: false, error: '请求体积过大', message: '请求体积过大' });
+  }
+  if (err instanceof SyntaxError) {
+    return jsonResponse(400, { ok: false, error: '请求内容格式不正确', message: '请求内容格式不正确' });
+  }
+  console.error('[api] unhandled error', err);
+  return jsonResponse(500, { ok: false, error: '服务器内部错误', message: '服务器内部错误' });
+}
+
+export async function withPublicRoute(
+  req: Request,
+  handler: (req: Request, url: URL, startedAt: number) => Promise<Response>
+): Promise<Response> {
+  const startedAt = Date.now();
+  const guard = checkOriginAndConfig(req);
+  if (guard) return guard;
+  try {
+    return await handler(req, new URL(req.url), startedAt);
+  } catch (err) {
+    return handleRouteError(err);
   }
 }
 
-export function sendJson(res: ServerResponse, status: number, payload: unknown) {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  const json = JSON.stringify(payload);
-  if (Buffer.byteLength(json) <= MAX_WIRE_BYTES) {
-    res.end(json);
-    return;
+export async function withAuthRoute(
+  req: Request,
+  handler: (ctx: ApiRouteAuthContext) => Promise<Response>
+): Promise<Response> {
+  const startedAt = Date.now();
+  const guard = checkOriginAndConfig(req);
+  if (guard) return guard;
+  try {
+    const auth = await getSessionContext(req.headers);
+    if (!auth) {
+      const bootstrap = await getAuthBootstrapState();
+      return jsonResponse(bootstrap.misconfigured ? 503 : 401, {
+        ok: false,
+        authMisconfigured: bootstrap.misconfigured,
+        authRequired: true,
+        needsSetup: bootstrap.needsSetup,
+        message: bootstrap.misconfigured
+          ? '请配置 APP_ACCESS_CODE'
+          : bootstrap.needsSetup
+            ? '请先创建管理员账号以完成站点初始化'
+            : '请先登录账号后再访问',
+      });
+    }
+    return await handler({
+      startedAt,
+      req,
+      url: new URL(req.url),
+      auth,
+      currentUser: auth.user,
+      isAdmin: auth.user.role === 'admin',
+    });
+  } catch (err) {
+    return handleRouteError(err);
   }
-  // Use a streamed response for large workspaces. Buffer slices preserve UTF-8.
-  Readable.from(jsonChunks(Buffer.from(json)), { objectMode: false }).pipe(res);
-}
-
-export function parseOr400<T>(res: ServerResponse, schema: ZodType<T>, data: unknown): T | null {
-  const parsed = schema.safeParse(data);
-  if (!parsed.success) {
-    const message = `请求参数无效：${formatZodIssues(parsed.error)}`;
-    sendJson(res, 400, { ok: false, error: message, message });
-    return null;
-  }
-  return parsed.data;
-}
-
-export function queryObject(url: URL): Record<string, string> {
-  return Object.fromEntries(url.searchParams);
-}
-
-export async function enforceRateLimit(
-  req: IncomingMessage,
-  res: ServerResponse,
-  name: string,
-  limit: number,
-  windowMs: number
-): Promise<boolean> {
-  const result = await checkRateLimit(req, name, limit, windowMs);
-  res.setHeader('X-RateLimit-Limit', String(result.limit));
-  res.setHeader('X-RateLimit-Remaining', String(result.remaining));
-  if (!result.allowed) {
-    res.setHeader('Retry-After', String(result.retryAfterSeconds));
-    const message = `请求过于频繁，请 ${result.retryAfterSeconds} 秒后再试`;
-    sendJson(res, 429, { ok: false, error: message, message });
-    return false;
-  }
-  return true;
 }

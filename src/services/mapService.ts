@@ -94,88 +94,37 @@ const EMPTY_CONFIG: AmapConfig = {
   amapSecurityCode: '',
 };
 
-export async function loadInitialState(expectedWorkspace?: string): Promise<{
-  ok: boolean;
-  authRequired?: boolean;
-  offline?: boolean;
-  error?: string;
-  savedTrips: {
-    versions: Record<string, number>;
-    roles?: Record<string, TripRole>;
-    sharedTripIds?: string[];
-    trips: TripPlan[];
-    activeTripId: string;
-  } | null;
-  config: AmapConfig;
-}> {
-  const result = await api.get<StateResponse>('/api/state', { cache: 'no-store' });
+export async function saveSingleTripSnapshot(
+  tripId: string,
+  trip: TripPlan,
+  version: number
+): Promise<{ ok: true; version: number } | { ok: false; conflict?: boolean; error: string }> {
+  const result = await api.post<{ ok?: boolean; version?: number; error?: string; message?: string }>(
+    `/api/trips/${encodeURIComponent(tripId)}/save`,
+    { trip, version }
+  );
   if (result.status === 401) {
+    return { ok: false, error: '登录状态已过期，请重新登录' };
+  }
+  if (!result.ok || !result.data.ok || typeof result.data.version !== 'number') {
     return {
       ok: false,
-      authRequired: true,
-      savedTrips: null,
-      config: { ...EMPTY_CONFIG },
-    };
-  }
-  const data = result.data;
-  if (!result.ok || (data.savedTrips !== null && !Array.isArray(data.savedTrips?.trips)) ||
-    (expectedWorkspace && data.workspaceId !== expectedWorkspace)) {
-    return {
-      ok: false,
-      offline: result.offline,
-      error: result.offline
-        ? '网络异常，请检查网络后重试'
-        : data.error || data.message || '无法确认云端工作区，请检查登录状态后重试。',
-      savedTrips: null,
-      config: { ...EMPTY_CONFIG },
-    };
-  }
-  return {
-    ok: true,
-    savedTrips: data.savedTrips || null,
-    config: data.config || { ...EMPTY_CONFIG },
-  };
-}
-
-export async function persistTripsState(
-  payload: {
-    changes: { trip: TripPlan; version: number | null; sortOrder: number }[];
-    removed: { id: string; version: number }[];
-    activeTripId: string;
-  }
-): Promise<{ ok: boolean; versions?: Record<string, number>; offline?: boolean; conflict?: boolean; error?: string; authRequired?: boolean }> {
-  const result = await api.post<SaveStateResponse>('/api/state', payload);
-  if (result.status === 401) {
-    return { ok: false, authRequired: true, error: '访问会话已过期，请重新验证口令' };
-  }
-  const data = result.data;
-  if (!result.ok || !data.ok || !data.versions) {
-    return {
-      ok: false,
-      offline: result.offline,
       conflict: result.status === 409,
       error: result.offline
         ? '保存失败：网络异常'
-        : data.error || data.message || '保存行程失败，请稍后重试',
+        : result.data.error || result.data.message || '保存行程失败，请稍后重试',
     };
   }
-  return { ok: true, versions: data.versions };
+  return { ok: true, version: result.data.version };
 }
 
 export async function saveAmapConfig(config: AmapConfig): Promise<AmapConfig> {
-  const result = await api.post<SaveConfigResponse>('/api/config', config);
-  if (result.status === 401) {
-    throw new Error('访问会话已过期，请重新验证口令');
+  const { saveServiceConfigAction } = await import('@/actions/account');
+  const result = await saveServiceConfigAction(config as unknown as Record<string, unknown>);
+  if (!result.ok) {
+    throw new Error(result.message || '保存设置失败，请稍后重试');
   }
-  const data = result.data;
-  if (!result.ok || data.ok === false) {
-    throw new Error(
-      result.offline
-        ? '保存配置失败：网络异常'
-        : data.error || data.message || '保存设置失败，请稍后重试'
-    );
-  }
-  return data.config;
+  return result.config as AmapConfig;
 }
 
 export async function testAmapWebServiceKey(key: string): Promise<{

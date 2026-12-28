@@ -1,9 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { betterAuth } from 'better-auth';
 import { createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
-import { fromNodeHeaders } from 'better-auth/node';
 import { prismaAdapter } from '@better-auth/prisma-adapter';
 import { passkey } from '@better-auth/passkey';
 import { z } from 'zod';
@@ -11,15 +9,17 @@ import { getPrisma } from './prismaClient.js';
 
 const devSecret = randomBytes(48).toString('hex');
 
-export function authOrigin(req: IncomingMessage) {
+export function authOrigin(headers: Headers): string {
   const configured = process.env.BETTER_AUTH_URL || process.env.APP_ORIGIN;
   if (configured) return new URL(configured).origin;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   if (process.env.NODE_ENV === 'production') throw new Error('请配置 APP_ORIGIN');
-  return `http://${req.headers.host || '127.0.0.1:5173'}`;
+  const host = headers.get('x-forwarded-host') || headers.get('host') || '127.0.0.1:5173';
+  const proto = headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase() || 'http';
+  return `${proto === 'https' ? 'https' : 'http'}://${host}`;
 }
 
-export function authSecret() {
+export function authSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET?.trim();
   if (!secret && !process.env.VERCEL && process.env.NODE_ENV !== 'production') return devSecret;
   if (!secret || secret.length < 32) throw new Error('请配置至少 32 位的 BETTER_AUTH_SECRET');
@@ -37,7 +37,7 @@ function provider(name: 'GITHUB' | 'GOOGLE') {
   return clientId && clientSecret ? { clientId, clientSecret, disableSignUp: true } : undefined;
 }
 
-export function getConfiguredOAuthProviders() {
+export function getConfiguredOAuthProviders(): Array<'github' | 'google'> {
   return (['github', 'google'] as const).filter(id => provider(id === 'github' ? 'GITHUB' : 'GOOGLE'));
 }
 
@@ -58,14 +58,19 @@ function buildAuth(origin: string) {
     // Passkey registration otherwise rejects sessions older than one day; ours last 30 days without refresh.
     session: { expiresIn: 30 * 86400, disableSessionRefresh: true, freshAge: 0 },
     databaseHooks: {
-      session: { create: { before: async session => {
-        const user = await db.user.findUnique({ where: { id: session.userId }, select: { disabled: true } });
-        return user && !user.disabled ? { data: session } : false;
-      } } },
+      session: {
+        create: {
+          before: async session => {
+            const user = await db.user.findUnique({ where: { id: session.userId }, select: { disabled: true } });
+            return user && !user.disabled ? { data: session } : false;
+          },
+        },
+      },
     },
     plugins: [
       passkey({
-        origin, rpID: process.env.WEBAUTHN_RP_ID || new URL(origin).hostname,
+        origin,
+        rpID: process.env.WEBAUTHN_RP_ID || new URL(origin).hostname,
         rpName: process.env.WEBAUTHN_RP_NAME || 'TripMap',
         authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
       }),
@@ -74,7 +79,8 @@ function buildAuth(origin: string) {
         endpoints: {
           // No HTTP path. Only trusted server flows (setup, redeemed invites) may issue sessions.
           issueTripSession: createAuthEndpoint({
-            method: 'POST', body: z.object({ id: z.string() }),
+            method: 'POST',
+            body: z.object({ id: z.string() }),
           }, async ctx => {
             const adapter = ctx.context.internalAdapter;
             const user = await adapter.findUserById(ctx.body.id);
@@ -91,27 +97,36 @@ function buildAuth(origin: string) {
 }
 
 let cached: { origin: string; auth: ReturnType<typeof buildAuth> } | undefined;
-export function getAuth(req: IncomingMessage) {
-  const origin = authOrigin(req);
+export function getAuth(headers: Headers) {
+  const origin = authOrigin(headers);
   if (cached?.origin !== origin) cached = { origin, auth: buildAuth(origin) };
   return cached.auth;
 }
 
-export function requestOptions(req: IncomingMessage) {
-  return { headers: fromNodeHeaders(req.headers), asResponse: true as const };
+export function authRequestOptions(headers: Headers) {
+  return { headers, asResponse: true as const };
 }
 
-export function forwardCookies(res: ServerResponse, response: Response) {
-  for (const cookie of response.headers.getSetCookie()) res.appendHeader('Set-Cookie', cookie);
+export function extractSetCookies(response: Response): string[] {
+  return response.headers.getSetCookie();
 }
 
-export async function createUserSession(req: IncomingMessage, res: ServerResponse, id: string) {
-  const response = await getAuth(req).api.issueTripSession({ ...requestOptions(req), body: { id } });
+export function appendSetCookies(target: Headers, setCookies: string[]) {
+  for (const cookie of setCookies) {
+    target.append('Set-Cookie', cookie);
+  }
+}
+
+export async function createUserSession(headers: Headers, id: string): Promise<string[]> {
+  const response = await getAuth(headers).api.issueTripSession({
+    ...authRequestOptions(headers),
+    body: { id },
+  });
   if (!response.ok) throw new Error('无法创建会话');
-  forwardCookies(res, response);
+  return extractSetCookies(response);
 }
 
-export async function revokeCurrentSession(req: IncomingMessage, res: ServerResponse) {
-  const response = await getAuth(req).api.signOut(requestOptions(req));
-  forwardCookies(res, response);
+export async function revokeCurrentSession(headers: Headers): Promise<string[]> {
+  const response = await getAuth(headers).api.signOut(authRequestOptions(headers));
+  return extractSetCookies(response);
 }
