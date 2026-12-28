@@ -1,13 +1,15 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { BookingsView } from '@/components/BookingsView';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
+import { navigateTripUrl } from '@/utils/tripRoute';
 
-export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' | 'hotels' }) {
+export function BookingsIsland() {
   const ws = useTripWorkspace();
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const { trip } = ws;
+  const initialSubView = searchParams.get('view') === 'hotels' ? 'hotels' : 'bookings';
 
   return (
     <BookingsView
@@ -17,7 +19,7 @@ export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' 
         const nextUrl = sub === 'hotels'
           ? `/trip/${encodeURIComponent(trip.id)}/bookings?view=hotels`
           : `/trip/${encodeURIComponent(trip.id)}/bookings`;
-        router.replace(nextUrl);
+        navigateTripUrl(nextUrl, { replace: true });
       }}
       onSaveBookings={(bookings) => ws.updateTrip(prev => ({ ...prev, bookings }))}
       onToggleHotelCircle={ws.toggleHotelCircle}
@@ -33,7 +35,7 @@ export function BookingsIsland({ initialSubView }: { initialSubView: 'bookings' 
       onQuickRecordBookings={ws.recordBookings}
       onSelectPlaceOnMap={(placeId) => {
         ws.setSelectedPlaceId(placeId);
-        router.push(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);
+        navigateTripUrl(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);
       }}
     />
   );

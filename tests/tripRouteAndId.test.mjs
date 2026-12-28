@@ -3,10 +3,12 @@ import test from 'node:test';
 import { generateTripId } from '../src/utils/tripId.ts';
 import { parseImportedTripsJson } from '../src/utils/tripImport.ts';
 import {
+  isPlainLeftClick,
   MOBILE_MORE_SECTIONS,
   normalizePlanPane,
   resolveMobileTab,
   resolveTripTab,
+  tripSectionHref,
 } from '../src/utils/tripRoute.ts';
 
 const SHORT_ID_RE = /^[a-z0-9]{8}$/;
@@ -51,6 +53,22 @@ test('resolveTripTab, normalizePlanPane, and resolveMobileTab handle all trip ro
   assert.equal(resolveMobileTab('transports', 'schedule'), 'more');
   assert.equal(resolveMobileTab('bookings', 'schedule'), 'more');
   assert.equal(resolveMobileTab('lists', 'schedule'), 'more');
+
+  assert.equal(tripSectionHref('/trip/k7m2p9x4', 'plan'), '/trip/k7m2p9x4/plan');
+  assert.equal(tripSectionHref('/trip/k7m2p9x4', 'map'), '/trip/k7m2p9x4/plan?pane=map');
+  assert.equal(tripSectionHref('/trip/k7m2p9x4', 'pool'), '/trip/k7m2p9x4/plan?pane=pool');
+  assert.equal(tripSectionHref('/trip/k7m2p9x4', 'hotels'), '/trip/k7m2p9x4/bookings?view=hotels');
+  assert.equal(tripSectionHref('/trip/k7m2p9x4', 'costs'), '/trip/k7m2p9x4/costs');
+  assert.equal(tripSectionHref('/trip/k7m2p9x4', 'transports'), '/trip/k7m2p9x4/transports');
+
+  const baseEvent = { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
+  assert.equal(isPlainLeftClick(baseEvent), true);
+  assert.equal(isPlainLeftClick({ ...baseEvent, defaultPrevented: true }), false);
+  assert.equal(isPlainLeftClick({ ...baseEvent, button: 1 }), false);
+  assert.equal(isPlainLeftClick({ ...baseEvent, metaKey: true }), false);
+  assert.equal(isPlainLeftClick({ ...baseEvent, ctrlKey: true }), false);
+  assert.equal(isPlainLeftClick({ ...baseEvent, shiftKey: true }), false);
+  assert.equal(isPlainLeftClick({ ...baseEvent, altKey: true }), false);
 });
 
 test('parseImportedTripsJson generates short random id on collision', () => {

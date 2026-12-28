@@ -2,16 +2,15 @@
 
 import { Button, toast } from '@heroui/react';
 import { CalendarDays, PanelLeftOpen } from 'lucide-react';
-import Link from 'next/link';
 import { NextStopCard } from '@/components/NextStopCard';
 import { unit } from '@/types/currency';
 import { ledgerTotal } from '@/utils/ledger';
 import { beijingTime } from '@/utils/nextStop';
 import { type PlanBPreset, planBPresets } from '@/utils/planning';
 import { resolveFocusedDayId, tripPhase } from '@/utils/tripPhase';
-import { normalizePlanPane } from '@/utils/tripRoute';
+import { isPlainLeftClick, navigateTripUrl, normalizePlanPane } from '@/utils/tripRoute';
 import dynamic from 'next/dynamic';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ItineraryWorkbench } from '@/components/ItineraryWorkbench';
 import { PlacePoolPanel, type PlacePoolSearchProps } from '@/components/PlacePoolPanel';
@@ -49,7 +48,6 @@ function getIsDesktop() {
 
 export function PlanWorkspaceIsland() {
   const ws = useTripWorkspace();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const isDesktop = useSyncExternalStore(subscribeDesktop, getIsDesktop, () => true);
   const { trip, config, tripActions, weather: { tripCities, weatherByDate, today } } = ws;
@@ -73,7 +71,7 @@ export function PlanWorkspaceIsland() {
   }, [current, ws.selectedDayId, setSelectedDayId]);
 
   function showPane(next: 'pool' | 'map' | 'schedule') {
-    router.replace(next === 'schedule' ? `${tripBase}/plan` : `${tripBase}/plan?pane=${next}`, { scroll: false });
+    navigateTripUrl(next === 'schedule' ? `${tripBase}/plan` : `${tripBase}/plan?pane=${next}`, { replace: true });
   }
 
   function openPlanB(dayId: string, preset?: PlanBPreset) {
@@ -277,10 +275,18 @@ export function PlanWorkspaceIsland() {
         >
           <div className="lg:hidden max-h-[40%] shrink-0 overflow-y-auto">
             {phase.kind === 'review' && (
-              <Link href={`${tripBase}/costs`} className="block tripmap-card p-3 text-sm font-semibold">
+              <a
+                href={`${tripBase}/costs`}
+                onClick={event => {
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                  navigateTripUrl(`${tripBase}/costs`);
+                }}
+                className="block tripmap-card p-3 text-sm font-semibold"
+              >
                 路线回顾 · {trip.days.length} 天 · {trip.days.reduce((sum, d) => sum + d.stops.length, 0)} 站
                 <span className="ml-2 text-accent">实际开销 {unit(trip.exchange?.currency)}{ledgerTotal(trip).toFixed(2)} →</span>
-              </Link>
+              </a>
             )}
             {current && (
               <NextStopCard trip={trip} focusedDayId={focusedDayId} navigationUrl={buildAmapNavUrl}
@@ -338,8 +344,8 @@ export function PlanWorkspaceIsland() {
             }}
             onOpenAddExpense={ws.openAddExpense}
             onOpenEditExpense={ws.openEditExpense}
-            onOpenCostsTab={() => router.push(`/trip/${encodeURIComponent(trip.id)}/costs`)}
-            onOpenHotelCompare={() => router.push(`/trip/${encodeURIComponent(trip.id)}/bookings?view=hotels`)}
+            onOpenCostsTab={() => navigateTripUrl(`${tripBase}/costs`)}
+            onOpenHotelCompare={() => navigateTripUrl(`${tripBase}/bookings?view=hotels`)}
           />
         </section>
 

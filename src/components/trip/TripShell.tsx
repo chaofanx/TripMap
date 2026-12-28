@@ -20,7 +20,7 @@ import {
 import dynamic from 'next/dynamic';
 import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { importTripsAction, leaveTripAction } from '@/actions/trips';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
@@ -31,12 +31,29 @@ import type { SmartImportResult } from '@/services/llmService';
 import { compressImageForLlm } from '@/utils/imageCompress';
 import { downloadTripJson } from '@/utils/tripFiles';
 import {
-  MOBILE_MORE_SECTIONS,
+  isPlainLeftClick,
+  navigateTripUrl,
   normalizePlanPane,
   resolveMobileTab,
   resolveTripTab,
+  tripSectionHref,
 } from '@/utils/tripRoute';
+import { CostsIsland } from './CostsIsland';
+import { PlanWorkspaceIsland } from './PlanWorkspaceIsland';
 import { useTripWorkspace } from './TripWorkspaceContext';
+
+const TransportsIsland = dynamic(
+  () => import('./TransportsIsland').then((m) => ({ default: m.TransportsIsland })),
+  { loading: () => <div className="p-6 text-center text-xs text-muted">正在加载…</div> }
+);
+const BookingsIsland = dynamic(
+  () => import('./BookingsIsland').then((m) => ({ default: m.BookingsIsland })),
+  { loading: () => <div className="p-6 text-center text-xs text-muted">正在加载…</div> }
+);
+const ListsIsland = dynamic(
+  () => import('./ListsIsland').then((m) => ({ default: m.ListsIsland })),
+  { loading: () => <div className="p-6 text-center text-xs text-muted">正在加载…</div> }
+);
 
 const BatchImportModal = dynamic(
   () => import('@/components/BatchImportModal').then(m => m.BatchImportModal),
@@ -98,12 +115,17 @@ export function TripShell({ children }: { children: ReactNode }) {
   const activeTab = useMemo(() => resolveTripTab(pathname), [pathname]);
   const pane = normalizePlanPane(searchParams.get('pane'));
   const mobileTab = resolveMobileTab(activeTab, pane);
-
-  useEffect(() => {
-    for (const section of MOBILE_MORE_SECTIONS) {
-      router.prefetch(`${tripBase}/${section}`);
-    }
-  }, [router, tripBase]);
+  const onTripLinkClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    navigateTripUrl(href);
+  };
+  const mobileTabClass = (active: boolean) =>
+    `flex h-full w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0 text-[10px] font-semibold transition-colors ${
+      active
+        ? 'bg-accent/12 dark:bg-accent/18 text-accent shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_18%,transparent)]'
+        : 'text-muted hover:text-foreground hover:bg-surface-secondary/70'
+    }`;
 
   const [review, setReview] = useState<{ result: SmartImportResult; images: string[] } | null>(null);
   const { openAssistant } = ws;
@@ -134,7 +156,7 @@ export function TripShell({ children }: { children: ReactNode }) {
       navigate: (section, dayId) => {
         if (dayId) ws.setSelectedDayId(dayId);
         if (window.matchMedia('(width < 64rem)').matches) ws.closeAssistant();
-        router.push(`${tripBase}/${section}`);
+        navigateTripUrl(tripSectionHref(tripBase, section));
       },
       applyDayPlan: async payloads => {
         await ws.tripActions.handleApplyAiPlan(payloads);
@@ -256,10 +278,12 @@ export function TripShell({ children }: { children: ReactNode }) {
         <nav aria-label="行程视图" className="flex items-center gap-1 bg-surface-secondary/80 p-1 rounded-2xl">
           {DESKTOP_TABS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
+            const href = `${tripBase}/${id}`;
             return (
-              <Link
+              <a
                 key={id}
-                href={`${tripBase}/${id}`}
+                href={href}
+                onClick={(event) => onTripLinkClick(event, href)}
                 aria-current={active ? 'page' : undefined}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   active
@@ -269,7 +293,7 @@ export function TripShell({ children }: { children: ReactNode }) {
               >
                 <Icon className="w-3.5 h-3.5" />
                 {label}
-              </Link>
+              </a>
             );
           })}
         </nav>
@@ -403,65 +427,63 @@ export function TripShell({ children }: { children: ReactNode }) {
           ws.assistantOpen && activeTab !== 'plan' ? 'lg:pr-[400px]' : ''
         }`}
       >
+        {activeTab === 'plan' && <PlanWorkspaceIsland />}
+        {activeTab === 'transports' && <TransportsIsland />}
+        {activeTab === 'bookings' && <BookingsIsland />}
+        {activeTab === 'lists' && <ListsIsland />}
+        {activeTab === 'costs' && <CostsIsland />}
         {children}
       </main>
 
       {/* Bottom navigation for single-pane layouts */}
       <nav
         aria-label="移动端导航"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-[1200] h-[calc(4rem+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[1200] h-[calc(4rem+env(safe-area-inset-bottom,0px))] px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center gap-1"
       >
-        <Link
+        <a
           href={`${tripBase}/plan`}
+          onClick={(event) => onTripLinkClick(event, `${tripBase}/plan`)}
           aria-current={mobileTab === 'schedule' ? 'page' : undefined}
-          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            mobileTab === 'schedule' ? 'text-accent' : 'text-muted'
-          }`}
+          className={mobileTabClass(mobileTab === 'schedule')}
         >
           <CalendarDays className="w-5 h-5" />
           日程
-        </Link>
-        <Link
+        </a>
+        <a
           href={`${tripBase}/plan?pane=map`}
+          onClick={(event) => onTripLinkClick(event, `${tripBase}/plan?pane=map`)}
           aria-current={mobileTab === 'map' ? 'page' : undefined}
-          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            mobileTab === 'map' ? 'text-accent' : 'text-muted'
-          }`}
+          className={mobileTabClass(mobileTab === 'map')}
         >
           <MapIcon className="w-5 h-5" />
           地图
-        </Link>
-        <Link
+        </a>
+        <a
           href={`${tripBase}/plan?pane=pool`}
+          onClick={(event) => onTripLinkClick(event, `${tripBase}/plan?pane=pool`)}
           aria-current={mobileTab === 'pool' ? 'page' : undefined}
-          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            mobileTab === 'pool' ? 'text-accent' : 'text-muted'
-          }`}
+          className={mobileTabClass(mobileTab === 'pool')}
         >
           <Compass className="w-5 h-5" />
           候选
-        </Link>
-        <Link
+        </a>
+        <a
           href={`${tripBase}/costs`}
+          onClick={(event) => onTripLinkClick(event, `${tripBase}/costs`)}
           aria-current={mobileTab === 'costs' ? 'page' : undefined}
-          className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            mobileTab === 'costs' ? 'text-accent' : 'text-muted'
-          }`}
+          className={mobileTabClass(mobileTab === 'costs')}
         >
           <Wallet className="w-5 h-5" />
           费用
-        </Link>
+        </a>
         <Dropdown>
-          <Button
-            variant="ghost"
+          <Dropdown.Trigger
             aria-current={mobileTab === 'more' ? 'page' : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 h-full w-full min-w-0 px-0 text-[10px] font-semibold ${
-              mobileTab === 'more' ? 'text-accent' : 'text-muted'
-            }`}
+            className={mobileTabClass(mobileTab === 'more')}
           >
             <Ellipsis className="w-5 h-5" />
             <span>更多</span>
-          </Button>
+          </Dropdown.Trigger>
           <Dropdown.Popover placement="top end" className="min-w-[160px] z-[1500]">
             <Dropdown.Menu
               aria-label="更多功能"
@@ -469,7 +491,7 @@ export function TripShell({ children }: { children: ReactNode }) {
                 const k = String(key);
                 if (k === 'travelers') ws.openTravelerModal();
                 else if (k === 'export') ws.openExportModal();
-                else router.push(`${tripBase}/${k}`);
+                else navigateTripUrl(`${tripBase}/${k}`);
               }}
             >
               <Dropdown.Item id="transports" textValue="交通">

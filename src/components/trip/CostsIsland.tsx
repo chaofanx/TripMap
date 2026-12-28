@@ -1,8 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
+import { navigateTripUrl } from '@/utils/tripRoute';
 
 const CostsView = dynamic(
   () => import('@/components/CostsView').then((m) => ({ default: m.CostsView })),
@@ -16,7 +16,6 @@ const CostsView = dynamic(
 
 export function CostsIsland() {
   const ws = useTripWorkspace();
-  const router = useRouter();
   const { trip } = ws;
 
   return (
@@ -34,7 +33,7 @@ export function CostsIsland() {
       onOpenEditExpense={ws.openEditExpense}
       onSelectPlace={(placeId) => {
         ws.setSelectedPlaceId(placeId);
-        router.push(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);
+        navigateTripUrl(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);
       }}
       onOpenTravelerManager={ws.openTravelerModal}
       onQuickImportBookings={ws.recordBookings}

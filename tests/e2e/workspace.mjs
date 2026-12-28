@@ -165,23 +165,35 @@ async function checkWorkspace(page, password) {
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const prefetched = new Set();
-  const onRequest = req => {
-    const u = new URL(req.url());
-    if (u.origin === origin && (req.headers()['next-router-prefetch'] || u.searchParams.has('_rsc'))) {
-      prefetched.add(u.pathname);
-    }
-  };
-  page.on('request', onRequest);
   await go(path);
   await page.waitForLoadState('networkidle');
-  page.off('request', onRequest);
-  for (const section of ['transports', 'bookings', 'lists']) {
-    assert.ok(
-      prefetched.has(`/trip/quanzhou/${section}`),
-      `expected /trip/quanzhou/${section} to be prefetched, got: ${[...prefetched].join(', ')}`
-    );
+  const rscRequests = [];
+  const onRsc = req => {
+    const u = new URL(req.url());
+    if (u.origin === origin && u.searchParams.has('_rsc')) rscRequests.push(u.pathname + u.search);
+  };
+  page.on('request', onRsc);
+  for (const label of ['地图', '候选', '日程', '费用']) {
+    await page.locator('nav[aria-label="移动端导航"] a', { hasText: label }).click();
   }
+  await page.locator('nav[aria-label="移动端导航"] button', { hasText: '更多' }).click();
+  await page.getByRole('menuitem', { name: '交通' }).click();
+  await page.waitForURL('**/transports');
+  await page.locator('nav[aria-label="移动端导航"] button', { hasText: '更多' }).click();
+  await page.getByRole('menuitem', { name: '预订与酒店' }).click();
+  await page.waitForURL('**/bookings');
+  await page.locator('nav[aria-label="移动端导航"] button', { hasText: '更多' }).click();
+  await page.getByRole('menuitem', { name: '行前清单' }).click();
+  await page.waitForURL('**/lists');
+  await page.locator('nav[aria-label="移动端导航"] a', { hasText: '日程' }).click();
+  await page.waitForURL('**/plan');
+  await page.goBack();
+  await page.waitForURL('**/lists');
+  await page.waitForTimeout(100);
+  page.off('request', onRsc);
+  assert.deepEqual(rscRequests, [], `in-trip tab switches should not trigger _rsc requests: ${JSON.stringify(rscRequests)}`);
+
+  await go(path);
   await button('标记已到达').click();
   await page.getByText(/同行 1\//).first().waitFor();
   await go(path);
@@ -298,12 +310,37 @@ async function checkWorkspace(page, password) {
   };
   const assertMobileActive = async expected => {
     await page.waitForFunction(exp => {
-      const active = Array.from(document.querySelectorAll('nav[aria-label="移动端导航"] a, nav[aria-label="移动端导航"] button'))
+      const items = Array.from(document.querySelectorAll('nav[aria-label="移动端导航"] a, nav[aria-label="移动端导航"] button'));
+      const active = items
         .filter(el => el.className.includes('text-accent') && el.getAttribute('aria-current') === 'page')
         .map(el => el.textContent?.trim());
-      return active.length === 1 && active[0] === exp;
+      if (active.length !== 1 || active[0] !== exp) return false;
+      return items.every(el => {
+        const cs = getComputedStyle(el);
+        const isActive = el.getAttribute('aria-current') === 'page';
+        return cs.borderRadius === '12px' && (isActive ? cs.backgroundColor !== 'rgba(0, 0, 0, 0)' : cs.backgroundColor === 'rgba(0, 0, 0, 0)');
+      });
     }, expected, { timeout: 3000 }).catch(() => {});
     assert.deepEqual(await getMobileActive(), [expected]);
+    const styles = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('nav[aria-label="移动端导航"] a, nav[aria-label="移动端导航"] button')).map(el => {
+        const cs = getComputedStyle(el);
+        return {
+          text: el.textContent?.trim(),
+          active: el.getAttribute('aria-current') === 'page',
+          bg: cs.backgroundColor,
+          radius: cs.borderRadius,
+        };
+      })
+    );
+    for (const item of styles) {
+      assert.equal(item.radius, '12px', `mobile tab ${item.text} radius mismatch: ${JSON.stringify(item)}`);
+      if (item.active) {
+        assert.notEqual(item.bg, 'rgba(0, 0, 0, 0)', `active tab ${item.text} should have pill bg: ${JSON.stringify(item)}`);
+      } else {
+        assert.equal(item.bg, 'rgba(0, 0, 0, 0)', `inactive tab ${item.text} should have transparent bg: ${JSON.stringify(item)}`);
+      }
+    }
   };
 
   await page.setViewportSize({ width: 1440, height: 844 });

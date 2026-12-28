@@ -1,12 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { TransportsView } from '@/components/TransportsView';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
+import { navigateTripUrl } from '@/utils/tripRoute';
 
 export function TransportsIsland() {
   const ws = useTripWorkspace();
-  const router = useRouter();
   const { trip } = ws;
 
   return (
@@ -36,7 +35,7 @@ export function TransportsIsland() {
       onOpenAddExpense={ws.openAddExpense}
       onJumpToDay={(dayId) => {
         ws.setSelectedDayId(dayId);
-        router.push(`/trip/${encodeURIComponent(trip.id)}/plan`);
+        navigateTripUrl(`/trip/${encodeURIComponent(trip.id)}/plan`);
       }}
     />
   );
