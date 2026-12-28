@@ -138,7 +138,7 @@ export function AssistantPanel({
           </AuiIf>
         </ThreadPrimitive.Viewport>
 
-        <div className="border-t border-separator p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shrink-0">
+        <div className="border-t border-separator p-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shrink-0">
           {unavailable ? (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-warning-soft p-3 text-xs text-warning-soft-foreground">
               <span>{unavailable}</span>

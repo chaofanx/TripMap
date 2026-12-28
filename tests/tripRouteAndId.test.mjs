@@ -3,10 +3,10 @@ import test from 'node:test';
 import { generateTripId } from '../src/utils/tripId.ts';
 import { parseImportedTripsJson } from '../src/utils/tripImport.ts';
 import {
-  buildTripPath,
-  parseTripRoute,
-  toDesktopTab,
-  toMobileView,
+  MOBILE_MORE_SECTIONS,
+  normalizePlanPane,
+  resolveMobileTab,
+  resolveTripTab,
 } from '../src/utils/tripRoute.ts';
 
 const SHORT_ID_RE = /^[a-z0-9]{8}$/;
@@ -22,57 +22,35 @@ test('generateTripId produces short lowercase alphanumeric ids without trip_ pre
   }
 });
 
-test('parseTripRoute, buildTripPath, toDesktopTab, and toMobileView handle all trip routes', () => {
-  assert.equal(parseTripRoute('/'), null);
-  assert.equal(parseTripRoute('/invite/abc123'), null);
+test('resolveTripTab, normalizePlanPane, and resolveMobileTab handle all trip routes', () => {
+  assert.deepEqual(MOBILE_MORE_SECTIONS, ['transports', 'bookings', 'lists']);
 
-  assert.deepEqual(parseTripRoute('/trip/k7m2p9x4/transports'), {
-    tripId: 'k7m2p9x4',
-    section: 'transports',
-    needsCanonicalize: false,
-  });
-  assert.deepEqual(parseTripRoute('/trip/k7m2p9x4/plan'), {
-    tripId: 'k7m2p9x4',
-    section: 'plan',
-    needsCanonicalize: false,
-  });
-  assert.deepEqual(parseTripRoute('/trip/k7m2p9x4'), {
-    tripId: 'k7m2p9x4',
-    section: 'plan',
-    needsCanonicalize: true,
-  });
-  assert.deepEqual(parseTripRoute('/trip/k7m2p9x4/unknown'), {
-    tripId: 'k7m2p9x4',
-    section: 'plan',
-    needsCanonicalize: true,
-  });
-  assert.deepEqual(parseTripRoute('/trip/k7m2p9x4/transports/'), {
-    tripId: 'k7m2p9x4',
-    section: 'transports',
-    needsCanonicalize: true,
-  });
-  assert.deepEqual(parseTripRoute('/trip/k7m2p9x4/transports/extra'), {
-    tripId: 'k7m2p9x4',
-    section: 'plan',
-    needsCanonicalize: true,
-  });
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/plan'), 'plan');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/transports'), 'transports');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/transports/'), 'transports');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/bookings'), 'bookings');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/hotels'), 'bookings');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/lists'), 'lists');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/costs'), 'costs');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4'), 'plan');
+  assert.equal(resolveTripTab('/trip/k7m2p9x4/unknown'), 'plan');
+  assert.equal(resolveTripTab('/'), 'plan');
 
-  assert.equal(buildTripPath('k7m2p9x4'), '/trip/k7m2p9x4/plan');
-  assert.equal(buildTripPath('k7m2p9x4', 'transports'), '/trip/k7m2p9x4/transports');
+  assert.equal(normalizePlanPane('map'), 'map');
+  assert.equal(normalizePlanPane('pool'), 'pool');
+  assert.equal(normalizePlanPane('schedule'), 'schedule');
+  assert.equal(normalizePlanPane('invalid'), 'schedule');
+  assert.equal(normalizePlanPane(null), 'schedule');
+  assert.equal(normalizePlanPane(undefined), 'schedule');
 
-  assert.equal(toDesktopTab('transports'), 'transports');
-  assert.equal(toDesktopTab('map'), 'plan');
-  assert.equal(toDesktopTab('pool'), 'plan');
-  assert.equal(toDesktopTab('hotels'), 'bookings');
-
-  assert.deepEqual(toMobileView('plan'), { tab: 'schedule', moreSection: null });
-  assert.deepEqual(toMobileView('map'), { tab: 'map', moreSection: null });
-  assert.deepEqual(toMobileView('pool'), { tab: 'pool', moreSection: null });
-  assert.deepEqual(toMobileView('costs'), { tab: 'costs', moreSection: null });
-  assert.deepEqual(toMobileView('transports'), { tab: 'more', moreSection: 'transports' });
-  assert.deepEqual(toMobileView('bookings'), { tab: 'more', moreSection: 'bookings' });
-  assert.deepEqual(toMobileView('lists'), { tab: 'more', moreSection: 'lists' });
-  assert.deepEqual(toMobileView('hotels'), { tab: 'more', moreSection: 'bookings' });
+  assert.equal(resolveMobileTab('plan', 'schedule'), 'schedule');
+  assert.equal(resolveMobileTab('plan', 'map'), 'map');
+  assert.equal(resolveMobileTab('plan', 'pool'), 'pool');
+  assert.equal(resolveMobileTab('costs', 'schedule'), 'costs');
+  assert.equal(resolveMobileTab('costs', 'map'), 'costs');
+  assert.equal(resolveMobileTab('transports', 'schedule'), 'more');
+  assert.equal(resolveMobileTab('bookings', 'schedule'), 'more');
+  assert.equal(resolveMobileTab('lists', 'schedule'), 'more');
 });
 
 test('parseImportedTripsJson generates short random id on collision', () => {

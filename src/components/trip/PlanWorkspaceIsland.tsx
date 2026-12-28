@@ -9,6 +9,7 @@ import { ledgerTotal } from '@/utils/ledger';
 import { beijingTime } from '@/utils/nextStop';
 import { type PlanBPreset, planBPresets } from '@/utils/planning';
 import { resolveFocusedDayId, tripPhase } from '@/utils/tripPhase';
+import { normalizePlanPane } from '@/utils/tripRoute';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -53,8 +54,7 @@ export function PlanWorkspaceIsland() {
   const isDesktop = useSyncExternalStore(subscribeDesktop, getIsDesktop, () => true);
   const { trip, config, tripActions, weather: { tripCities, weatherByDate, today } } = ws;
   const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
-  const pane = searchParams.get('pane');
-  const mobilePane = pane === 'map' || pane === 'pool' ? pane : 'schedule';
+  const mobilePane = normalizePlanPane(searchParams.get('pane'));
   const showPoolColumn = mobilePane === 'pool';
   const [collapsed, setCollapsed] = useState(false);
   const leftInsetPx = isDesktop && !collapsed ? 410 + 16 : 0;

@@ -142,7 +142,21 @@ async function checkWorkspace(page, password) {
         `${width}px: ${JSON.stringify(box)} exceeds viewport or navigation at ${bottom}`);
     };
     await fits(plan);
-    if (width >= 1024) await fits(map);
+    if (width >= 1024) {
+      await fits(map);
+      assert.equal(await page.locator('nav[aria-label="行程视图"]').isVisible(), true, `${width}px: desktop nav should be visible`);
+      assert.equal(await page.locator('nav[aria-label="移动端导航"]').isVisible(), false, `${width}px: mobile nav should be hidden`);
+      const headerOverflow = await page.evaluate(() => {
+        const header = document.querySelector('nav[aria-label="行程视图"]')?.closest('header');
+        return header ? header.scrollWidth > header.clientWidth : true;
+      });
+      assert.equal(headerOverflow, false, `${width}px: desktop header overflows horizontally`);
+    } else {
+      assert.equal(await page.locator('nav[aria-label="移动端导航"]').isVisible(), true, `${width}px: mobile nav should be visible`);
+      assert.equal(await page.locator('nav[aria-label="行程视图"]').isVisible(), false, `${width}px: desktop nav should be hidden`);
+      const navHeight = (await page.locator('nav[aria-label="移动端导航"]').boundingBox()).height;
+      assert.ok(navHeight >= 64, `${width}px: mobile nav height ${navHeight} < 64`);
+    }
     await button('添加地点').click();
     await pool.waitFor();
     await fits(pool);
@@ -151,7 +165,23 @@ async function checkWorkspace(page, password) {
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const prefetched = new Set();
+  const onRequest = req => {
+    const u = new URL(req.url());
+    if (u.origin === origin && (req.headers()['next-router-prefetch'] || u.searchParams.has('_rsc'))) {
+      prefetched.add(u.pathname);
+    }
+  };
+  page.on('request', onRequest);
   await go(path);
+  await page.waitForLoadState('networkidle');
+  page.off('request', onRequest);
+  for (const section of ['transports', 'bookings', 'lists']) {
+    assert.ok(
+      prefetched.has(`/trip/quanzhou/${section}`),
+      `expected /trip/quanzhou/${section} to be prefetched, got: ${[...prefetched].join(', ')}`
+    );
+  }
   await button('标记已到达').click();
   await page.getByText(/同行 1\//).first().waitFor();
   await go(path);

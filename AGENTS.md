@@ -27,7 +27,7 @@ pnpm db:push    # 同步 Prisma schema 到数据库
   - `(public)/s/[token]`：免登录公开只读分享页，RSC 使用 `projectPublicTrip` 脱敏直出 + `generateMetadata` 动态 OG + 按需地图/克隆岛。
   - `(app)/`：鉴权保护路由组，未登录由服务端 `requireServerSession()` 直接 307 跳转 `/login`：
     - `page.tsx`：首页，仅查询轻量 `TripSummaryDTO` 列表，绝不下发所有行程完整 JSON。
-    - `trip/[tripId]/layout.tsx`：单行程鉴权 + 统一 CSS 响应式 `TripShell`（桌面 `hidden md:flex` 顶栏 + 移动 `md:hidden` 顶/底栏，零 `useViewport` JS 分支）。
+    - `trip/[tripId]/layout.tsx`：单行程鉴权 + 统一 CSS 响应式 `TripShell`（桌面 `hidden lg:flex` 顶栏 + 移动 `lg:hidden` 顶/底栏，零 `useViewport` JS 分支）。
     - `trip/[tripId]/{plan,bookings,transports,lists,costs}/page.tsx`：各子视图 RSC 直出 + 薄客户端交互岛（地图 `TripMapCanvas` 与 Recharts `CostsView` 通过 `next/dynamic(..., { ssr: false })` 懒加载）；`/map`、`/pool`、`/hotels` 重定向兼容旧深链。
   - `api/**`：原生 Web Standard Route Handlers（AI 流式对话、LLM、高德代理、航班/高铁查询、城市封面、图片上传、单行程 4MB gzip 快照保存、Passkey/OAuth 回调、公开分享图片代理）。
   - `uploads/[filename]/route.ts`：严格鉴权私有图片代理（`Cache-Control: private, no-store`）。

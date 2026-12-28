@@ -30,6 +30,12 @@ import type { AssistantBridge } from '@/components/assistant/bridge';
 import type { SmartImportResult } from '@/services/llmService';
 import { compressImageForLlm } from '@/utils/imageCompress';
 import { downloadTripJson } from '@/utils/tripFiles';
+import {
+  MOBILE_MORE_SECTIONS,
+  normalizePlanPane,
+  resolveMobileTab,
+  resolveTripTab,
+} from '@/utils/tripRoute';
 import { useTripWorkspace } from './TripWorkspaceContext';
 
 const BatchImportModal = dynamic(
@@ -89,13 +95,15 @@ export function TripShell({ children }: { children: ReactNode }) {
   const [leaving, setLeaving] = useState(false);
 
   const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
-  const activeTab = useMemo(() => {
-    const seg = pathname.split('/').filter(Boolean)[2] || 'plan';
-    return seg === 'hotels' ? 'bookings' : seg;
-  }, [pathname]);
-  const rawPane = searchParams.get('pane');
-  const pane = rawPane === 'map' || rawPane === 'pool' ? rawPane : 'schedule';
-  const isMoreTab = activeTab === 'transports' || activeTab === 'bookings' || activeTab === 'lists';
+  const activeTab = useMemo(() => resolveTripTab(pathname), [pathname]);
+  const pane = normalizePlanPane(searchParams.get('pane'));
+  const mobileTab = resolveMobileTab(activeTab, pane);
+
+  useEffect(() => {
+    for (const section of MOBILE_MORE_SECTIONS) {
+      router.prefetch(`${tripBase}/${section}`);
+    }
+  }, [router, tripBase]);
 
   const [review, setReview] = useState<{ result: SmartImportResult; images: string[] } | null>(null);
   const { openAssistant } = ws;
@@ -125,7 +133,7 @@ export function TripShell({ children }: { children: ReactNode }) {
       config,
       navigate: (section, dayId) => {
         if (dayId) ws.setSelectedDayId(dayId);
-        if (window.matchMedia('(width < 48rem)').matches) ws.closeAssistant();
+        if (window.matchMedia('(width < 64rem)').matches) ws.closeAssistant();
         router.push(`${tripBase}/${section}`);
       },
       applyDayPlan: async payloads => {
@@ -181,7 +189,7 @@ export function TripShell({ children }: { children: ReactNode }) {
         aria-label={`切换行程，当前 ${trip.name}`}
         variant="ghost"
         size="sm"
-        className="rounded-xl font-extrabold text-sm max-w-full md:max-w-[200px] lg:max-w-[260px] gap-1.5 px-2.5"
+        className="rounded-xl font-extrabold text-sm max-w-full lg:max-w-[200px] xl:max-w-[260px] gap-1.5 px-2.5"
       >
         <span className="truncate">{trip.name}</span>
         {leaving || navPending
@@ -213,8 +221,8 @@ export function TripShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`flex flex-col tripmap-ambient-bg ${activeTab === 'plan' ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
-      {/* Unified Desktop Header (hidden on < md) */}
-      <header className="hidden md:flex sticky top-0 z-[1200] h-14 px-4 items-center justify-between gap-3 tripmap-topbar shrink-0">
+      {/* Unified Desktop Header (hidden on < lg) */}
+      <header className="hidden lg:flex sticky top-0 z-[1200] h-14 px-4 items-center justify-between gap-3 tripmap-topbar shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/"
@@ -275,7 +283,7 @@ export function TripShell({ children }: { children: ReactNode }) {
             className="rounded-xl text-xs font-semibold gap-1 px-2.5"
           >
             <Users className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">成员</span>
+            <span>成员</span>
           </Button>
           <Button
             type="button"
@@ -285,7 +293,7 @@ export function TripShell({ children }: { children: ReactNode }) {
             className="rounded-xl text-xs font-semibold gap-1 px-2.5"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">分享/导出</span>
+            <span>分享/导出</span>
           </Button>
           <Button
             type="button"
@@ -297,7 +305,7 @@ export function TripShell({ children }: { children: ReactNode }) {
             className="rounded-xl text-xs font-semibold gap-1 px-2.5"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">{ws.assistantRunning ? '规划中…' : 'AI 助手'}</span>
+            <span>{ws.assistantRunning ? '规划中…' : 'AI 助手'}</span>
           </Button>
           <ThemeToggle variant="icon" />
           <button
@@ -311,8 +319,8 @@ export function TripShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Unified Mobile Header (hidden on md+) */}
-      <header className="flex md:hidden sticky top-0 z-[1200] h-13 px-3 items-center justify-between gap-2 tripmap-topbar shrink-0">
+      {/* Unified Mobile Header (hidden on lg+) */}
+      <header className="flex lg:hidden sticky top-0 z-[1200] h-13 px-3 items-center justify-between gap-2 tripmap-topbar shrink-0">
         <Link
           href="/"
           prefetch={true}
@@ -391,12 +399,8 @@ export function TripShell({ children }: { children: ReactNode }) {
 
       {/* Main Content Area */}
       <main
-        className={`flex-1 min-h-0 pb-16 lg:pb-0 flex flex-col transition-[padding-right] duration-200 ${
-          ws.assistantOpen
-            ? activeTab === 'plan'
-              ? 'md:pr-[400px] lg:pr-0'
-              : 'md:pr-[400px]'
-            : ''
+        className={`flex-1 min-h-0 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] lg:pb-0 flex flex-col transition-[padding-right] duration-200 ${
+          ws.assistantOpen && activeTab !== 'plan' ? 'lg:pr-[400px]' : ''
         }`}
       >
         {children}
@@ -405,13 +409,13 @@ export function TripShell({ children }: { children: ReactNode }) {
       {/* Bottom navigation for single-pane layouts */}
       <nav
         aria-label="移动端导航"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-[1200] h-16 pb-[env(safe-area-inset-bottom)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[1200] h-[calc(4rem+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
       >
         <Link
           href={`${tripBase}/plan`}
-          aria-current={activeTab === 'plan' && pane === 'schedule' ? 'page' : undefined}
+          aria-current={mobileTab === 'schedule' ? 'page' : undefined}
           className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            activeTab === 'plan' && pane === 'schedule' ? 'text-accent' : 'text-muted'
+            mobileTab === 'schedule' ? 'text-accent' : 'text-muted'
           }`}
         >
           <CalendarDays className="w-5 h-5" />
@@ -419,9 +423,9 @@ export function TripShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={`${tripBase}/plan?pane=map`}
-          aria-current={activeTab === 'plan' && pane === 'map' ? 'page' : undefined}
+          aria-current={mobileTab === 'map' ? 'page' : undefined}
           className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            activeTab === 'plan' && pane === 'map' ? 'text-accent' : 'text-muted'
+            mobileTab === 'map' ? 'text-accent' : 'text-muted'
           }`}
         >
           <MapIcon className="w-5 h-5" />
@@ -429,9 +433,9 @@ export function TripShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={`${tripBase}/plan?pane=pool`}
-          aria-current={activeTab === 'plan' && pane === 'pool' ? 'page' : undefined}
+          aria-current={mobileTab === 'pool' ? 'page' : undefined}
           className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            activeTab === 'plan' && pane === 'pool' ? 'text-accent' : 'text-muted'
+            mobileTab === 'pool' ? 'text-accent' : 'text-muted'
           }`}
         >
           <Compass className="w-5 h-5" />
@@ -439,9 +443,9 @@ export function TripShell({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href={`${tripBase}/costs`}
-          aria-current={activeTab === 'costs' ? 'page' : undefined}
+          aria-current={mobileTab === 'costs' ? 'page' : undefined}
           className={`flex h-full flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-            activeTab === 'costs' ? 'text-accent' : 'text-muted'
+            mobileTab === 'costs' ? 'text-accent' : 'text-muted'
           }`}
         >
           <Wallet className="w-5 h-5" />
@@ -450,9 +454,9 @@ export function TripShell({ children }: { children: ReactNode }) {
         <Dropdown>
           <Button
             variant="ghost"
-            aria-current={isMoreTab ? 'page' : undefined}
+            aria-current={mobileTab === 'more' ? 'page' : undefined}
             className={`flex flex-col items-center justify-center gap-0.5 h-full w-full min-w-0 px-0 text-[10px] font-semibold ${
-              isMoreTab ? 'text-accent' : 'text-muted'
+              mobileTab === 'more' ? 'text-accent' : 'text-muted'
             }`}
           >
             <Ellipsis className="w-5 h-5" />
@@ -605,14 +609,14 @@ export function TripShell({ children }: { children: ReactNode }) {
       {ws.assistantMounted && (
         <div
           hidden={!ws.assistantOpen}
-          className="fixed inset-y-0 right-0 z-[1300] w-full bg-surface max-md:pt-[env(safe-area-inset-top,0px)] md:top-14 md:w-[400px] md:border-l md:border-separator md:shadow-xl"
+          className="fixed inset-y-0 right-0 z-[1300] w-full bg-surface max-lg:pt-[env(safe-area-inset-top,0px)] lg:top-14 lg:w-[400px] lg:border-l lg:border-separator lg:shadow-xl"
         >
           <TripAssistant
             key={`${currentUser.id}:${trip.id}`}
             bridge={assistantBridge}
             section={activeTab === 'plan' && (pane === 'pool' || pane === 'map') ? pane
               : activeTab === 'bookings' && searchParams.get('view') === 'hotels' ? 'hotels'
-              : activeTab as typeof DESKTOP_TABS[number]['id']}
+              : activeTab}
             focusedDayId={ws.selectedDayId ?? 'all'}
             weatherByDate={ws.weather.weatherByDate}
             offline={false}
