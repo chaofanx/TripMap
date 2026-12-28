@@ -183,7 +183,7 @@ export const PlacePoolPanel: React.FC<PlacePoolPanelProps> = ({
 
   return (
     <Surface
-      className="tripmap-map-float w-full shrink-0 rounded-[24px] flex flex-col h-full select-none overflow-hidden"
+      className="tripmap-map-float w-full shrink-0 rounded-none lg:rounded-[24px] flex flex-col h-full select-none overflow-hidden"
     >
       {/* Header + Integrated Search & Quick Add */}
       <div

@@ -223,7 +223,7 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   );
 
   return (
-    <Surface className="tripmap-map-float w-full flex-1 min-h-0 rounded-[24px] flex flex-col overflow-hidden">
+    <Surface className="tripmap-map-float w-full flex-1 min-h-0 rounded-none lg:rounded-[24px] flex flex-col overflow-hidden">
           <DayTabs
             days={trip.days}
             focusedDayId={focusedDayId}

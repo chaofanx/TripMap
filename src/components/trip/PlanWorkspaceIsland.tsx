@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, toast } from '@heroui/react';
+import { CalendarDays, PanelLeftOpen } from 'lucide-react';
 import Link from 'next/link';
 import { NextStopCard } from '@/components/NextStopCard';
 import { unit } from '@/types/currency';
@@ -10,7 +11,7 @@ import { type PlanBPreset, planBPresets } from '@/utils/planning';
 import { resolveFocusedDayId, tripPhase } from '@/utils/tripPhase';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ItineraryWorkbench } from '@/components/ItineraryWorkbench';
 import { PlacePoolPanel, type PlacePoolSearchProps } from '@/components/PlacePoolPanel';
 import { PlanDrag } from '@/components/PlanDrag';
@@ -33,16 +34,31 @@ const TripMapCanvas = dynamic(
   }
 );
 
+const DESKTOP_MEDIA = '(min-width: 1024px)';
+
+function subscribeDesktop(onChange: () => void) {
+  const mql = window.matchMedia(DESKTOP_MEDIA);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+
+function getIsDesktop() {
+  return window.matchMedia(DESKTOP_MEDIA).matches;
+}
+
 export function PlanWorkspaceIsland() {
   const ws = useTripWorkspace();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getIsDesktop, () => true);
   const { trip, config, tripActions, weather: { tripCities, weatherByDate, today } } = ws;
   const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
   const pane = searchParams.get('pane');
   const mobilePane = pane === 'map' || pane === 'pool' ? pane : 'schedule';
   const showPoolColumn = mobilePane === 'pool';
   const [collapsed, setCollapsed] = useState(false);
+  const leftInsetPx = isDesktop && !collapsed ? 410 + 16 : 0;
+  const rightInsetPx = isDesktop ? (showPoolColumn ? 320 + 16 : 0) + (ws.assistantOpen ? 400 : 0) : 0;
   const [pickMode, setPickMode] = useState(false);
   const [preview, setPreview] = useState<{ trip: TripPlan; day: TripDay; place?: PlaceItem } | null>(null);
   const [undo, setUndo] = useState<{ before: TripDay; after: TripDay; places: PlaceItem[] } | null>(null);
@@ -186,26 +202,45 @@ export function PlanWorkspaceIsland() {
           }}
         />
       )}
-      <div className="relative flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden isolate">
         {undo && trip.places === undo.places && trip.days.includes(undo.after) && (
-          <Button size="sm" className="absolute bottom-20 left-1/2 -translate-x-1/2 z-[800] shadow-lg"
+          <Button
+            size="sm"
+            className="absolute bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-[800] shadow-lg"
+            style={
+              isDesktop
+                ? { left: `calc(50% + ${(leftInsetPx - rightInsetPx) / 2}px)` }
+                : undefined
+            }
             onPress={() => {
               ws.updateTrip(prev => ({ ...prev, days: prev.days.map(day => day === undo.after ? undo.before : day) }));
               setUndo(null);
-            }}>
+            }}
+          >
             撤销 D{undo.after.dayNumber} 路线调整
           </Button>
         )}
         {collapsed && (
-          <Button className="hidden lg:flex absolute left-3 top-3 z-[800]" onPress={() => setCollapsed(false)}>
-            展开排程
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            aria-label="展开每日排程面板"
+            className="hidden lg:inline-flex absolute left-4 top-4 z-[900] tm-glass px-3 py-2 text-xs font-semibold text-foreground items-center gap-1.5 min-w-0 rounded-xl"
+            onPress={() => setCollapsed(false)}
+          >
+            <PanelLeftOpen className="w-4 h-4 text-accent" />
+            <CalendarDays className="w-3.5 h-3.5 text-accent" />
+            <span>展开排程</span>
           </Button>
         )}
-        {/* Candidate Pool Column: desktop collapsible (lg+), mobile visible when ?pane=pool */}
+        {/* Candidate Pool Column: desktop floating right (lg+), mobile visible when ?pane=pool */}
         <aside
           className={`${
             mobilePane === 'pool' ? 'flex' : 'hidden'
-          } w-full h-full lg:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-hairline/80 bg-background/85 backdrop-blur-sm min-h-0 overflow-hidden`}
+          } w-full h-full flex-col min-h-0 overflow-hidden lg:absolute lg:top-4 lg:bottom-4 lg:h-auto lg:w-[320px] lg:z-[900] lg:overflow-visible lg:transition-[right] lg:duration-200 ${
+            ws.assistantOpen ? 'lg:right-[416px]' : 'lg:right-4'
+          }`}
         >
           <PlacePoolPanel
             places={trip.places}
@@ -234,11 +269,11 @@ export function PlanWorkspaceIsland() {
           />
         </aside>
 
-        {/* Itinerary Workbench Column: desktop always visible (lg+), mobile visible when ?pane=schedule */}
+        {/* Itinerary Workbench Column: desktop floating left (lg+), mobile visible when ?pane=schedule */}
         <section
           className={`${
             mobilePane === 'schedule' ? 'flex' : 'hidden'
-          } ${collapsed ? 'lg:hidden' : 'lg:flex'} w-full h-full lg:w-[410px] shrink-0 flex-col border-r border-hairline/80 bg-background/85 backdrop-blur-sm min-h-0 overflow-hidden`}
+          } ${collapsed ? 'lg:hidden' : 'lg:flex'} w-full h-full flex-col min-h-0 overflow-hidden lg:absolute lg:top-4 lg:bottom-4 lg:left-4 lg:h-auto lg:w-[410px] lg:z-[900] lg:overflow-visible`}
         >
           <div className="lg:hidden max-h-[40%] shrink-0 overflow-y-auto">
             {phase.kind === 'review' && (
@@ -308,11 +343,11 @@ export function PlanWorkspaceIsland() {
           />
         </section>
 
-        {/* Interactive Map Column: desktop flex-1 (lg+), mobile visible when ?pane=map */}
+        {/* Interactive Map Column: desktop full-bleed background (lg+), mobile visible when ?pane=map */}
         <section
           className={`${
             mobilePane === 'map' ? 'flex' : 'hidden'
-          } lg:flex flex-1 min-w-0 min-h-0 relative bg-surface-secondary`}
+          } lg:flex flex-1 w-full h-full min-w-0 min-h-0 relative bg-surface-secondary lg:absolute lg:inset-0 lg:z-0 isolate`}
         >
           <TripMapCanvas
             trip={trip}
@@ -320,6 +355,10 @@ export function PlanWorkspaceIsland() {
             selectedPlaceId={ws.selectedPlaceId}
             flyTarget={poiSearch.flyTarget}
             pickMode={pickMode}
+            mobileLayout={!isDesktop}
+            leftInsetPx={leftInsetPx}
+            rightInsetPx={rightInsetPx}
+            topInsetPx={0}
             onChangeFocusedDay={(dayId) => ws.setSelectedDayId(dayId)}
             onTogglePickMode={() => setPickMode((v) => !v)}
             onMapPickPoint={(lng, lat) => {

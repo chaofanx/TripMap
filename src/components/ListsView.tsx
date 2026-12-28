@@ -22,7 +22,7 @@ export interface ListsViewProps {
 
 const input = 'min-w-0 text-sm';
 const remove =
-  'shrink-0 rounded-full p-1.5 text-muted hover:bg-danger-soft hover:text-danger';
+  'shrink-0 min-w-0 rounded-full p-1.5 text-muted hover:bg-danger-soft hover:text-danger';
 
 function newItem(text: string, quantity?: string, assigneeId?: string): TripChecklistItem {
   return {
@@ -131,7 +131,7 @@ function GroupCard({
         />
         <span
           className={
-            'rounded-full px-2 py-1 text-xs tabular-nums ' +
+            'shrink-0 rounded-full px-2 py-1 text-xs tabular-nums ' +
             (done && done === scopedItems.length
               ? 'bg-success-soft text-success-soft-foreground'
               : 'bg-accent/10 text-accent-soft-foreground')
@@ -197,7 +197,7 @@ function GroupCard({
               )}
               {travelers.length > 0 && (
                 <TripSelect
-                  className="w-28 shrink-0 text-xs"
+                  className={`w-24 shrink-0 text-xs ${!assignee ? 'opacity-75 hover:opacity-100' : ''}`}
                   aria-label={`${item.text}的负责人`}
                   value={assignee?.id ?? ''}
                   style={{ borderColor: assignee?.color }}
@@ -425,7 +425,7 @@ function Checklist({ trip, currentUserId, onSaveChecklists, onToggleChecklistIte
             </p>
           </div>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           {groups.map((group) => (
             <GroupCard
               key={group.id}

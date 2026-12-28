@@ -164,7 +164,7 @@ export function TripShell({ children }: { children: ReactNode }) {
         <span className="truncate">{trip.name}</span>
         <ChevronDown className="w-3.5 h-3.5 shrink-0 text-muted" />
       </Button>
-      <Dropdown.Popover className="min-w-[220px]">
+      <Dropdown.Popover className="min-w-[220px] z-[1500]">
         <Dropdown.Menu
           aria-label="切换行程"
           onAction={(key) => {
@@ -190,7 +190,7 @@ export function TripShell({ children }: { children: ReactNode }) {
   return (
     <div className={`flex flex-col tripmap-ambient-bg ${routeTab === 'plan' ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
       {/* Unified Desktop Header (hidden on < md) */}
-      <header className="hidden md:flex sticky top-0 z-30 h-14 px-4 items-center justify-between gap-3 border-b border-hairline/80 bg-background/85 backdrop-blur-md shrink-0">
+      <header className="hidden md:flex sticky top-0 z-[1200] h-14 px-4 items-center justify-between gap-3 tripmap-topbar shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/"
@@ -285,7 +285,7 @@ export function TripShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Unified Mobile Header (hidden on md+) */}
-      <header className="flex md:hidden sticky top-0 z-30 h-13 px-3 items-center justify-between gap-2 border-b border-hairline/80 bg-background/85 backdrop-blur-md shrink-0">
+      <header className="flex md:hidden sticky top-0 z-[1200] h-13 px-3 items-center justify-between gap-2 tripmap-topbar shrink-0">
         <Link
           href="/"
           onNavigate={event => { event.preventDefault(); void leaveWorkspace('/'); }}
@@ -358,14 +358,22 @@ export function TripShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-0 pb-16 lg:pb-0 flex flex-col">
+      <main
+        className={`flex-1 min-h-0 pb-16 lg:pb-0 flex flex-col transition-[padding-right] duration-200 ${
+          ws.assistantOpen
+            ? routeTab === 'plan'
+              ? 'md:pr-[400px] lg:pr-0'
+              : 'md:pr-[400px]'
+            : ''
+        }`}
+      >
         {children}
       </main>
 
       {/* Bottom navigation for single-pane layouts */}
       <nav
         aria-label="移动端导航"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 pb-[env(safe-area-inset-bottom)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[1200] h-16 pb-[env(safe-area-inset-bottom)] border-t border-hairline/80 bg-background/90 backdrop-blur-md grid grid-cols-5 items-center px-1"
       >
         <Link
           href={`${tripBase}/plan`}
@@ -411,7 +419,7 @@ export function TripShell({ children }: { children: ReactNode }) {
             <Ellipsis className="w-5 h-5" />
             <span>更多</span>
           </Button>
-          <Dropdown.Popover placement="top end" className="min-w-[160px]">
+          <Dropdown.Popover placement="top end" className="min-w-[160px] z-[1500]">
             <Dropdown.Menu
               aria-label="更多功能"
               onAction={(key) => {

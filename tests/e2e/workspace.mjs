@@ -56,8 +56,29 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
       { id: 'b', title: '车票', status: 'pending', category: 'transport', cost: 90, createdAt: 2 },
       { id: 'c', title: '门票', status: 'cancelled', category: 'ticket', cost: 90, createdAt: 3 },
     ];
+    const checklists = id === 'quanzhou'
+      ? [
+          {
+            id: 'g1',
+            title: '行前待办',
+            icon: '📋',
+            items: [
+              { id: 'i1', text: '预订去程和返程火车票并提前确认站台与检票口信息', done: false },
+              { id: 'i2', text: '检查身份证和驾驶证', done: true },
+            ],
+          },
+          {
+            id: 'g2',
+            title: '证件与随身物品',
+            icon: '🧳',
+            items: [
+              { id: 'i3', text: '晴雨两用伞与防晒霜', done: false },
+            ],
+          },
+        ]
+      : [];
     await prisma.tripRecord.create({ data: {
-      ...fields, workspaceId: user.id, data: { ...trip, ...fields, bookings, expenses: [] },
+      ...fields, workspaceId: user.id, data: { ...trip, ...fields, bookings, checklists, expenses: [] },
     } });
   }
 
@@ -141,13 +162,33 @@ async function checkWorkspace(page, password) {
 
   await page.setViewportSize({ width: 1440, height: 844 });
   await go(path);
+  await map.waitFor();
+  const mapBox = await map.boundingBox();
+  const planBox = await plan.boundingBox();
+  assert.equal(mapBox.x, 0);
+  assert.equal(mapBox.width, 1440);
+  assert.equal(planBox.x, 16);
+  assert.ok(planBox.y > mapBox.y);
+  assert.ok(planBox.y + planBox.height < mapBox.y + mapBox.height);
+
+  await button('添加地点').click();
+  await pool.waitFor();
+  const poolBox = await pool.boundingBox();
+  assert.ok(poolBox.x > planBox.x + planBox.width);
+  assert.equal(Math.round(poolBox.x + poolBox.width), 1440 - 16);
+
   await button('AI 助手').click();
   const assistant = page.locator('section[aria-label="AI 助手"]');
   await assistant.waitFor();
   const drawer = await assistant.boundingBox();
   assert.equal(drawer.x + drawer.width, 1440);
   assert.ok(drawer.width >= 399 && drawer.width <= 400 && drawer.height >= 780);
+  await page.waitForFunction(() => {
+    const el = document.querySelector('main aside');
+    return Boolean(el && el.getBoundingClientRect().right <= 1440 - 400 + 1);
+  });
   await button('收起 AI 助手').click();
+  await button('收起候选池').click();
   await button('当日设置与路线工具').click();
   await page.getByPlaceholder('当日主题...').first().fill('测试快速返回首页');
   await page.route('**/api/trips/quanzhou/save', route => route.fulfill({
@@ -161,13 +202,19 @@ async function checkWorkspace(page, password) {
   await go(path);
   await page.getByText('测试快速返回首页').first().waitFor();
 
+  await go('/trip/quanzhou/lists');
+  await page.locator('main h1').filter({ hasText: '旅行清单' }).waitFor();
+  assert.equal(await page.locator('main h1').count(), 1);
+  const firstCardBox = await page.locator('main .grid > *').first().boundingBox();
+  assert.ok(firstCardBox && firstCardBox.width >= 500, `checklist card too narrow: ${JSON.stringify(firstCardBox)}`);
+
   await go('/trip/quanzhou/bookings');
   await page.getByRole('button', { name: /同步 .*笔已订费用入账/ }).click();
   await page.getByText(/已将 1 笔/).first().waitFor();
   await go('/trip/quanzhou/bookings');
-  await page.getByText(/共 3 条预订/).first().waitFor();
+  await page.getByText(/正式预订清单 · 3/).first().waitFor();
   await page.getByText(/已计入账单/).first().waitFor();
   await go('/trip/quanzhou/costs');
-  await page.getByText(/共 1 笔账目/).first().waitFor();
+  await page.getByText(/1 笔/).first().waitFor();
   assert.deepEqual(errors, []);
 }

@@ -809,7 +809,12 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
               right: `${rightInsetPx > 0 ? rightInsetPx + 16 : 16}px`,
             }}
           >
-            <div className="tripmap-map-pill pointer-events-auto p-1.5 rounded-[14px] flex items-center gap-1 max-w-[calc(100vw-460px)]">
+            <div
+              className="tripmap-map-pill pointer-events-auto p-1.5 rounded-[14px] flex items-center gap-1"
+              style={{
+                maxWidth: `max(160px, calc(100vw - ${leftInsetPx + rightInsetPx + 48}px))`,
+              }}
+            >
               {onChangeFocusedDay && (
                 <>
                   <MapDayFilter days={trip.days} focusedDayId={focusedDayId} onChange={onChangeFocusedDay} />
