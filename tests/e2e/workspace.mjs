@@ -211,9 +211,8 @@ async function checkWorkspace(page, password) {
   await page.route(homeRsc, delayHomeRsc);
   let navStarted = Date.now();
   await link('返回首页').click();
-  await page.locator('[data-testid="app-loading"]').waitFor({ state: 'visible', timeout: 700 });
-  assert.ok(Date.now() - navStarted < 900, 'home icon should show loading skeleton immediately');
-  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor();
+  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor({ timeout: 700 });
+  assert.ok(Date.now() - navStarted < 700, 'home icon should render prefetched home immediately');
   assert.equal(page.url(), origin + '/');
   await page.unroute(homeRsc, delayHomeRsc);
 
@@ -223,9 +222,8 @@ async function checkWorkspace(page, password) {
   await page.getByRole('button', { name: /切换行程/ }).first().click();
   navStarted = Date.now();
   await page.getByText('返回全部行程').click();
-  await page.locator('[data-testid="app-loading"]').waitFor({ state: 'visible', timeout: 700 });
-  assert.ok(Date.now() - navStarted < 900, 'switcher home item should show loading skeleton immediately');
-  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor();
+  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor({ timeout: 700 });
+  assert.ok(Date.now() - navStarted < 700, 'switcher home item should render prefetched home immediately');
   assert.equal(page.url(), origin + '/');
   await page.unroute(homeRsc, delayHomeRsc);
 
@@ -234,6 +232,12 @@ async function checkWorkspace(page, password) {
   assert.equal(await page.locator('main h1').count(), 1);
   const firstCardBox = await page.locator('main .grid > *').first().boundingBox();
   assert.ok(firstCardBox && firstCardBox.width >= 500, `checklist card too narrow: ${JSON.stringify(firstCardBox)}`);
+  await page.waitForLoadState('networkidle');
+  await page.locator('[data-slot="checkbox"]').filter({ has: page.getByRole('checkbox', { name: '晴雨两用伞与防晒霜' }) }).click();
+  await page.getByText('1/1').first().waitFor();
+  await link('返回首页').click();
+  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor();
+  await page.getByText('2/3 (67%)').waitFor();
 
   await go('/trip/quanzhou/bookings');
   await page.getByRole('button', { name: /同步 .*笔已订费用入账/ }).click();

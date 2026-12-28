@@ -1,6 +1,6 @@
 import { parseCookie, stringifySetCookie } from 'cookie';
 import crypto from 'node:crypto';
-import { getAuth, internalEmail, authRequestOptions, authOrigin } from './betterAuth.ts';
+import { authOrigin, extractVerifiedSessionToken, internalEmail } from './betterAuth.ts';
 import { getPrisma } from './prismaClient.ts';
 
 export const WEBAUTHN_COOKIE_NAME = 'tripmap_webauthn';
@@ -185,14 +185,66 @@ export async function loadUserDtoById(userId: string): Promise<AuthUserDTO | nul
   return serializeUser(row);
 }
 
+interface SessionUserRawRow {
+  sessionId: string;
+  id: string;
+  passkeyUserId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string;
+  role: string;
+  createdAt: Date | string;
+  passkeyCount: number;
+  providers: unknown;
+}
+
 export async function getSessionContext(
   headers: Headers
 ): Promise<AuthenticatedContext | null> {
   if (!headers.get('cookie')) return null;
-  const session = await getAuth(headers).api.getSession({ headers: authRequestOptions(headers).headers });
-  if (!session) return null;
-  const user = await loadUserDtoById(session.user.id);
-  return user ? { sessionId: session.session.id, user } : null;
+  const token = await extractVerifiedSessionToken(headers);
+  if (!token) return null;
+  const rows = await getPrisma().$queryRaw<SessionUserRawRow[]>`
+    SELECT
+      s.id AS "sessionId",
+      u.id,
+      u."passkeyUserId",
+      u.username,
+      u."displayName",
+      u."avatarUrl",
+      u.role,
+      u."createdAt",
+      (SELECT COUNT(*)::int FROM "Passkey" p WHERE p."userId" = u.id) AS "passkeyCount",
+      COALESCE(
+        (SELECT json_agg(a."providerId") FROM "Account" a WHERE a."userId" = u.id),
+        '[]'::json
+      ) AS "providers"
+    FROM "Session" s
+    JOIN "User" u ON u.id = s."userId"
+    WHERE s.token = ${token}
+      AND s."expiresAt" > ${new Date()}
+      AND u.disabled = FALSE
+    LIMIT 1
+  `;
+  const row = rows[0];
+  if (!row) return null;
+  const providers = Array.isArray(row.providers)
+    ? row.providers.filter((p): p is string => typeof p === 'string')
+    : [];
+  return {
+    sessionId: row.sessionId,
+    user: serializeUser({
+      id: row.id,
+      passkeyUserId: row.passkeyUserId,
+      username: row.username,
+      displayName: row.displayName,
+      avatarUrl: row.avatarUrl,
+      role: row.role,
+      createdAt: row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt),
+      _count: { passkeys: Number(row.passkeyCount) || 0 },
+      accounts: providers.map(providerId => ({ providerId })),
+    }),
+  };
 }
 
 export async function getUserCount(): Promise<number> {

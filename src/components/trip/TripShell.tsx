@@ -218,6 +218,7 @@ export function TripShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/"
+            prefetch={true}
             onNavigate={event => {
               if (!ws.hasPendingSave()) return;
               event.preventDefault();
@@ -316,6 +317,7 @@ export function TripShell({ children }: { children: ReactNode }) {
       <header className="flex md:hidden sticky top-0 z-[1200] h-13 px-3 items-center justify-between gap-2 tripmap-topbar shrink-0">
         <Link
           href="/"
+          prefetch={true}
           onNavigate={event => {
             if (!ws.hasPendingSave()) return;
             event.preventDefault();

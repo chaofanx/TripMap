@@ -21,7 +21,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type React from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createTripAction,
   deleteTripAction,
@@ -46,6 +46,7 @@ import type { AmapConfig, TripPlan } from '@/types/trip';
 import { formatTripDateRange } from '@/utils/dayFormat';
 import { downloadAllTripsJson, downloadTripJson, readTripFile } from '@/utils/tripFiles';
 import { createSampleQuanzhouTrip } from '@/data/sampleTrip';
+import { consumeHomeNeedsRefresh } from '@/utils/homeRefresh';
 import { generateTripId } from '@/utils/tripId';
 
 const NewTripModal = dynamic(
@@ -106,6 +107,12 @@ export function HomeClientIsland({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (consumeHomeNeedsRefresh()) {
+      router.refresh();
+    }
+  }, [router]);
 
   const heroSection = useRef<HTMLElement>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);

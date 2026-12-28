@@ -87,6 +87,13 @@ test('Web Standard Better Auth enforces setup, invite-only access, origin guard,
   const sessionHeaders = new Headers({ origin, host: '127.0.0.1:5173', cookie });
   const ctx = await getSessionContext(sessionHeaders);
   assert.equal(ctx?.user.id, admin.id);
+  assert.equal(ctx?.user.hasPassword, true);
+  assert.equal(ctx?.user.passkeyCount, 0);
+  assert.deepEqual(ctx?.user.oauthAccounts, []);
+  assert.equal(
+    await getSessionContext(new Headers({ origin, host: '127.0.0.1:5173', cookie: `${cookie}x` })),
+    null
+  );
 
   // Passkey registration options (both fresh and >1 day old session)
   const optRes1 = await passkeyRegisterOptions(
@@ -147,6 +154,21 @@ test('Web Standard Better Auth enforces setup, invite-only access, origin guard,
 
   // Revoking all sessions invalidates every session
   const newCookie = cookieHeaderFromSetCookies(await createUserSession(baseHeaders, admin.id));
+  const newSessionHeaders = new Headers({ origin, host: '127.0.0.1:5173', cookie: newCookie });
+  assert.equal((await getSessionContext(newSessionHeaders))?.user.id, admin.id);
+
+  // Disabled users and expired sessions return null immediately from single-query lookup
+  await prisma.user.update({ where: { id: admin.id }, data: { disabled: true } });
+  assert.equal(await getSessionContext(newSessionHeaders), null);
+  await prisma.user.update({ where: { id: admin.id }, data: { disabled: false } });
+  assert.equal((await getSessionContext(newSessionHeaders))?.user.id, admin.id);
+
+  await prisma.session.updateMany({
+    where: { userId: admin.id },
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  assert.equal(await getSessionContext(newSessionHeaders), null);
+
   await revokeAllUserSessions(admin.id);
   assert.equal(await getSessionContext(new Headers({ origin, cookie: newCookie })), null);
 });

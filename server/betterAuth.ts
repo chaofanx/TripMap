@@ -89,6 +89,16 @@ function buildAuth(origin: string, db = getPrisma()) {
             await setSessionCookie(ctx, { user, session });
             return ctx.json({ ok: true });
           }),
+          verifySessionToken: createAuthEndpoint({
+            method: 'GET',
+            requireHeaders: true,
+          }, async ctx => {
+            const token = await ctx.getSignedCookie(
+              ctx.context.authCookies.sessionToken.name,
+              ctx.context.secret
+            );
+            return ctx.json({ token: typeof token === 'string' && token ? token : null });
+          }),
         },
       },
     ],
@@ -133,4 +143,9 @@ export async function createUserSession(headers: Headers, id: string): Promise<s
 export async function revokeCurrentSession(headers: Headers): Promise<string[]> {
   const response = await getAuth(headers).api.signOut(authRequestOptions(headers));
   return extractSetCookies(response);
+}
+
+export async function extractVerifiedSessionToken(headers: Headers): Promise<string | null> {
+  const res = await getAuth(headers).api.verifySessionToken({ headers });
+  return typeof res?.token === 'string' && res.token ? res.token : null;
 }

@@ -14,6 +14,7 @@ import {
 import type { MicroChange } from '@server/schemas.ts';
 import type { TripListOption } from '@server/storage.ts';
 import { normalizeAlternatives } from '@/utils/alternatives';
+import { markHomeNeedsRefresh } from '@/utils/homeRefresh';
 import { mergeSharedFields } from '@/utils/tripSync';
 import { useTripWeather } from '@/hooks/useTripWeather';
 import { useTripActions } from '@/hooks/useTripActions';
@@ -185,6 +186,7 @@ export function TripWorkspaceProvider({
         }
         versionRef.current = res.version;
         setVersion(res.version);
+        markHomeNeedsRefresh();
         if (tripRef.current === snapshot) dirtyRef.current = false;
         setSaveError(null);
       }
@@ -199,6 +201,7 @@ export function TripWorkspaceProvider({
         }
         return false;
       }
+      markHomeNeedsRefresh();
       if (dirtyRef.current && res.previousVersion === versionRef.current) {
         // Only merge the independently persisted fields into edits made during this request.
         tripRef.current = mergeSharedFields(tripRef.current, res.trip);
