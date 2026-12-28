@@ -1,0 +1,19 @@
+src/components/trip/TripShell.tsx
+  s_8609fde2800684::t_22f990c660c3a3 268-270,536-557
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "67c8c72d1f0241ad4404e180a2fd98b5d1f66b58",
+  "prompts": {},
+  "sessions": {
+    "s_8609fde2800684": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb50-6e33-7470-b3c8-7298a539a1d3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
