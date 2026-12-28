@@ -265,7 +265,9 @@ export function TripShell({ children }: { children: ReactNode }) {
             type="button"
             variant={ws.assistantOpen ? 'primary' : 'outline'}
             size="sm"
-            onPress={() => ws.openAssistant()}
+            aria-label="AI 助手"
+            aria-expanded={ws.assistantOpen}
+            onPress={() => ws.assistantOpen ? ws.closeAssistant() : ws.openAssistant()}
             className="rounded-xl text-xs font-semibold gap-1 px-2.5"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -531,22 +533,28 @@ export function TripShell({ children }: { children: ReactNode }) {
         />
       )}
 
-      {ws.assistantMounted && ws.assistantOpen && (
-        <TripAssistant
-          bridge={assistantBridge}
-          section={activeTab as 'plan' | 'transports' | 'bookings' | 'lists' | 'costs'}
-          focusedDayId={ws.selectedDayId || trip.days[0]?.id || ''}
-          weatherByDate={{}}
-          offline={false}
-          request={ws.assistantRequest}
-          onRequestHandled={ws.clearAssistantRequest}
-          onRunningChange={ws.setAssistantRunning}
-          onSavePrefs={async (prefs) => {
-            await ws.saveConfig({ ...config, planPrefs: prefs });
-          }}
-          onOpenLlmSettings={isAdmin ? () => ws.openAccountModal('admin') : undefined}
-          onClose={ws.closeAssistant}
-        />
+      {ws.assistantMounted && (
+        <div
+          hidden={!ws.assistantOpen}
+          className="fixed inset-y-0 right-0 z-[1300] w-full bg-surface max-md:pt-[env(safe-area-inset-top,0px)] md:top-14 md:w-[400px] md:border-l md:border-separator md:shadow-xl"
+        >
+          <TripAssistant
+            key={`${currentUser.id}:${trip.id}`}
+            bridge={assistantBridge}
+            section={activeTab as 'plan' | 'transports' | 'bookings' | 'lists' | 'costs'}
+            focusedDayId={ws.selectedDayId || trip.days[0]?.id || ''}
+            weatherByDate={{}}
+            offline={false}
+            request={ws.assistantRequest}
+            onRequestHandled={ws.clearAssistantRequest}
+            onRunningChange={ws.setAssistantRunning}
+            onSavePrefs={async (prefs) => {
+              await ws.saveConfig({ ...config, planPrefs: prefs });
+            }}
+            onOpenLlmSettings={isAdmin ? () => ws.openAccountModal('admin') : undefined}
+            onClose={ws.closeAssistant}
+          />
+        </div>
       )}
     </div>
   );
