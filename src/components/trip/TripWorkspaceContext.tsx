@@ -54,6 +54,7 @@ export interface TripWorkspaceContextValue {
   tripActions: ReturnType<typeof useTripActions>;
   toggleHotelCircle: (placeId: string, km: number) => void;
   updateTrip: (updater: (prev: TripPlan) => TripPlan) => void;
+  hasPendingSave: () => boolean;
   flushSave: () => Promise<boolean>;
   applyMicroChange: (change: MicroChange) => Promise<boolean>;
   saveExpense: (previous: TripExpense | null, expense: TripExpense | null) => Promise<boolean>;
@@ -167,11 +168,12 @@ export function TripWorkspaceProvider({
   }, [initialTrip, initialVersion, acceptRemote]);
 
   const runSave = useCallback((change?: (version: number) => ReturnType<typeof microChangeAction>) => {
+    if (!change && !dirtyRef.current && pending.current === 0) return Promise.resolve(true);
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     pending.current++;
     setSaving(true);
     const task = saveQueueRef.current.then(async () => {
-      if (blocked.current) return false;
+      if (blocked.current && (dirtyRef.current || change)) return false;
       while (dirtyRef.current) {
         const snapshot = tripRef.current;
         const res = await saveSingleTripSnapshot(snapshot.id, snapshot, versionRef.current);
@@ -217,6 +219,8 @@ export function TripWorkspaceProvider({
     saveQueueRef.current = task;
     return task;
   }, [acceptRemote]);
+
+  const hasPendingSave = useCallback(() => dirtyRef.current || pending.current > 0, []);
 
   const flushSave = useCallback(() => runSave(), [runSave]);
 
@@ -298,6 +302,7 @@ export function TripWorkspaceProvider({
     weather,
     toggleHotelCircle,
     updateTrip,
+    hasPendingSave,
     flushSave,
     applyMicroChange: change => runSave(() => microChangeAction(change)),
     saveExpense: (previous, expense) => runSave(() => saveExpenseAction({ tripId: trip.id, previous, expense })),

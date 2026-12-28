@@ -202,6 +202,33 @@ async function checkWorkspace(page, password) {
   await go(path);
   await page.getByText('测试快速返回首页').first().waitFor();
 
+  const homeRsc = url => url.origin === origin && url.pathname === '/' && url.searchParams.has('_rsc');
+  const delayHomeRsc = async route => {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    await route.continue().catch(() => {});
+  };
+  await page.waitForLoadState('networkidle');
+  await page.route(homeRsc, delayHomeRsc);
+  let navStarted = Date.now();
+  await link('返回首页').click();
+  await page.locator('[data-testid="app-loading"]').waitFor({ state: 'visible', timeout: 700 });
+  assert.ok(Date.now() - navStarted < 900, 'home icon should show loading skeleton immediately');
+  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor();
+  assert.equal(page.url(), origin + '/');
+  await page.unroute(homeRsc, delayHomeRsc);
+
+  await go(path);
+  await page.waitForLoadState('networkidle');
+  await page.route(homeRsc, delayHomeRsc);
+  await page.getByRole('button', { name: /切换行程/ }).first().click();
+  navStarted = Date.now();
+  await page.getByText('返回全部行程').click();
+  await page.locator('[data-testid="app-loading"]').waitFor({ state: 'visible', timeout: 700 });
+  assert.ok(Date.now() - navStarted < 900, 'switcher home item should show loading skeleton immediately');
+  await page.locator('main h1').filter({ hasText: /下一站/ }).waitFor();
+  assert.equal(page.url(), origin + '/');
+  await page.unroute(homeRsc, delayHomeRsc);
+
   await go('/trip/quanzhou/lists');
   await page.locator('main h1').filter({ hasText: '旅行清单' }).waitFor();
   assert.equal(await page.locator('main h1').count(), 1);

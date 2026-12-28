@@ -124,7 +124,14 @@ export interface SingleTripPayload {
   tripsList: TripListOption[];
 }
 
-function summarizeTripRecord(row: {
+interface TripSummaryDayRaw {
+  date: unknown;
+  dayNumber: unknown;
+  color: unknown;
+  stopCount: unknown;
+}
+
+interface TripSummaryRawRow {
   id: string;
   workspaceId: string;
   name: string;
@@ -134,41 +141,57 @@ function summarizeTripRecord(row: {
   startDate: string;
   travelersCount: number;
   sortOrder: number;
-  updatedAt: Date;
-  data: unknown;
-  members: Array<{ role: string }>;
-  shares: Array<{ id: string }>;
-}, workspaceId: string, today: string): TripSummaryDTO {
-  const data = (row.data && typeof row.data === 'object' ? row.data : {}) as Record<string, any>;
-  const days = Array.isArray(data.days) ? data.days : [];
-  const places = Array.isArray(data.places) ? data.places : [];
-  const transports = Array.isArray(data.extraTransports) ? data.extraTransports : [];
-  const mainLegs = [data.outboundFlight, data.returnFlight].filter(leg => leg?.flightNo);
-  const { kind, label } = tripPhase(days, today);
-  const checklist = Array.isArray(data.checklists) ? data.checklists : [];
+  updatedAt: Date | string;
+  memberRole: string | null;
+  isShared: boolean;
+  daysSummary: unknown;
+  placeCount: number;
+  hotelCount: number;
+  outboundFlightNo: string | null;
+  outboundKind: string | null;
+  returnFlightNo: string | null;
+  returnKind: string | null;
+  extraHasFlight: boolean;
+  extraHasTrain: boolean;
+  totalChecklistCount: number;
+  checkedCount: number;
+}
+
+function mapTripSummaryRow(
+  row: TripSummaryRawRow,
+  workspaceId: string,
+  today: string
+): TripSummaryDTO {
+  const days = Array.isArray(row.daysSummary)
+    ? (row.daysSummary as TripSummaryDayRaw[]).map((d) => ({
+        date: typeof d?.date === 'string' ? d.date : '',
+        dayNumber: typeof d?.dayNumber === 'number' ? d.dayNumber : 0,
+        color: typeof d?.color === 'string' ? d.color : '',
+        stopCount: Math.max(0, Number(d?.stopCount) || 0),
+      }))
+    : [];
+  const { kind, label } = tripPhase(
+    days as unknown as Parameters<typeof tripPhase>[0],
+    today
+  );
   let stopCount = 0;
   let endDate = row.startDate || '';
   for (const day of days) {
-    if (Array.isArray(day?.stops)) stopCount += day.stops.length;
-    if (typeof day?.date === 'string' && day.date > endDate) endDate = day.date;
+    stopCount += day.stopCount;
+    if (day.date && day.date > endDate) endDate = day.date;
   }
-  let checkedCount = 0;
-  let totalChecklistCount = 0;
-  for (const group of checklist) {
-    const items = Array.isArray(group?.items) ? group.items : [];
-    totalChecklistCount += items.length;
-    for (const item of items) {
-      if (item?.done) checkedCount += 1;
-    }
-  }
-  const hasFlight = mainLegs.some(leg => leg.kind !== 'train') || transports.some(leg => leg.kind === 'flight');
-  const hasTrain = [...mainLegs, ...transports].some(leg => leg.kind === 'train');
+  const mainLegs = [
+    row.outboundFlightNo ? { kind: row.outboundKind ?? undefined } : null,
+    row.returnFlightNo ? { kind: row.returnKind ?? undefined } : null,
+  ].filter((leg): leg is { kind: string | undefined } => leg !== null);
+  const hasFlight = mainLegs.some(leg => leg.kind !== 'train') || Boolean(row.extraHasFlight);
+  const hasTrain = mainLegs.some(leg => leg.kind === 'train') || Boolean(row.extraHasTrain);
   const cities = Array.isArray(row.cities)
     ? row.cities.filter((c): c is string => typeof c === 'string' && Boolean(c))
     : row.city ? [row.city] : [];
   const role: TripRole = row.workspaceId === workspaceId
     ? 'owner'
-    : row.members[0]?.role === 'admin'
+    : row.memberRole === 'admin'
       ? 'admin'
       : 'member';
 
@@ -181,52 +204,126 @@ function summarizeTripRecord(row: {
     startDate: days[0]?.date || row.startDate || '',
     endDate,
     phase: { kind, label },
-    plannedDays: days.filter(day => day.stops?.length).length,
-    hotelCount: places.filter(place => place.category === 'hotel').length,
+    plannedDays: days.filter(day => day.stopCount > 0).length,
+    hotelCount: Number(row.hotelCount) || 0,
     progress: days.slice(0, 5).map(day => ({
-      dayNumber: day.dayNumber, color: day.color, stops: day.stops?.length ?? 0,
+      dayNumber: day.dayNumber,
+      color: day.color,
+      stops: day.stopCount,
     })),
     dayCount: days.length,
     stopCount,
-    placeCount: places.length,
+    placeCount: Number(row.placeCount) || 0,
     travelersCount: Math.max(1, row.travelersCount || 1),
-    updatedAt: row.updatedAt.getTime(),
+    updatedAt: row.updatedAt instanceof Date ? row.updatedAt.getTime() : new Date(row.updatedAt).getTime(),
     role,
-    isShared: row.shares.length > 0,
+    isShared: Boolean(row.isShared),
     hasFlight,
     hasTrain,
-    checkedCount,
-    totalChecklistCount,
+    checkedCount: Number(row.checkedCount) || 0,
+    totalChecklistCount: Number(row.totalChecklistCount) || 0,
     sortOrder: row.sortOrder,
   };
 }
 
-export async function listTripSummaries(workspaceId: string, today = beijingTime(Date.now()).today): Promise<{
+export async function listTripSummaries(
+  workspaceId: string,
+  today = beijingTime(Date.now()).today
+): Promise<{
   summaries: TripSummaryDTO[];
   activeTripId: string;
+  planPrefs: Record<string, any> | undefined;
 }> {
   const prisma = getPrisma();
   const [ws, rows] = await Promise.all([
-    prisma.workspaceState.findUnique({ where: { id: workspaceId }, select: { activeTripId: true } }),
-    prisma.tripRecord.findMany({
-      where: {
-        OR: [
-          { workspaceId },
-          { members: { some: { userId: workspaceId } } },
-        ],
-      },
-      include: {
-        members: { where: { userId: workspaceId }, select: { role: true } },
-        shares: { select: { id: true }, take: 1 },
-      },
-      orderBy: [{ sortOrder: 'asc' }, { updatedAt: 'desc' }],
+    prisma.workspaceState.findUnique({
+      where: { id: workspaceId },
+      select: { activeTripId: true, planPrefs: true },
     }),
+    prisma.$queryRaw<TripSummaryRawRow[]>`
+      SELECT
+        t.id,
+        t."workspaceId",
+        t.name,
+        t."departureCity",
+        t.city,
+        t.cities,
+        t."startDate",
+        t."travelersCount",
+        t."sortOrder",
+        t."updatedAt",
+        (SELECT m.role FROM "TripMember" m WHERE m."tripId" = t.id AND m."userId" = ${workspaceId} LIMIT 1) AS "memberRole",
+        EXISTS (SELECT 1 FROM "TripShare" s WHERE s."tripId" = t.id) AS "isShared",
+        CASE WHEN jsonb_typeof(t.data->'days') = 'array' THEN (
+          SELECT COALESCE(jsonb_agg(
+            jsonb_build_object(
+              'date', CASE WHEN jsonb_typeof(d) = 'object' THEN d->>'date' ELSE NULL END,
+              'dayNumber', CASE WHEN jsonb_typeof(d) = 'object' AND jsonb_typeof(d->'dayNumber') = 'number' THEN d->'dayNumber' ELSE NULL END,
+              'color', CASE WHEN jsonb_typeof(d) = 'object' THEN d->>'color' ELSE NULL END,
+              'stopCount', CASE WHEN jsonb_typeof(d) = 'object' AND jsonb_typeof(d->'stops') = 'array' THEN jsonb_array_length(d->'stops') ELSE 0 END
+            ) ORDER BY ord
+          ), '[]'::jsonb)
+          FROM jsonb_array_elements(t.data->'days') WITH ORDINALITY AS arr(d, ord)
+        ) ELSE '[]'::jsonb END AS "daysSummary",
+        CASE WHEN jsonb_typeof(t.data->'places') = 'array'
+          THEN jsonb_array_length(t.data->'places')
+          ELSE 0
+        END::int AS "placeCount",
+        CASE WHEN jsonb_typeof(t.data->'places') = 'array' THEN (
+          SELECT COUNT(*)::int
+          FROM jsonb_array_elements(t.data->'places') AS p
+          WHERE jsonb_typeof(p) = 'object' AND p->>'category' = 'hotel'
+        ) ELSE 0 END AS "hotelCount",
+        CASE WHEN jsonb_typeof(t.data->'outboundFlight') = 'object' THEN t.data->'outboundFlight'->>'flightNo' ELSE NULL END AS "outboundFlightNo",
+        CASE WHEN jsonb_typeof(t.data->'outboundFlight') = 'object' THEN t.data->'outboundFlight'->>'kind' ELSE NULL END AS "outboundKind",
+        CASE WHEN jsonb_typeof(t.data->'returnFlight') = 'object' THEN t.data->'returnFlight'->>'flightNo' ELSE NULL END AS "returnFlightNo",
+        CASE WHEN jsonb_typeof(t.data->'returnFlight') = 'object' THEN t.data->'returnFlight'->>'kind' ELSE NULL END AS "returnKind",
+        CASE WHEN jsonb_typeof(t.data->'extraTransports') = 'array' THEN EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements(t.data->'extraTransports') AS tr
+          WHERE jsonb_typeof(tr) = 'object' AND tr->>'kind' = 'flight'
+        ) ELSE FALSE END AS "extraHasFlight",
+        CASE WHEN jsonb_typeof(t.data->'extraTransports') = 'array' THEN EXISTS (
+          SELECT 1
+          FROM jsonb_array_elements(t.data->'extraTransports') AS tr
+          WHERE jsonb_typeof(tr) = 'object' AND tr->>'kind' = 'train'
+        ) ELSE FALSE END AS "extraHasTrain",
+        CASE WHEN jsonb_typeof(t.data->'checklists') = 'array' THEN (
+          SELECT COUNT(*)::int
+          FROM jsonb_array_elements(t.data->'checklists') AS g
+          CROSS JOIN LATERAL jsonb_array_elements(
+            CASE WHEN jsonb_typeof(g) = 'object' AND jsonb_typeof(g->'items') = 'array'
+              THEN g->'items'
+              ELSE '[]'::jsonb
+            END
+          ) AS i
+        ) ELSE 0 END AS "totalChecklistCount",
+        CASE WHEN jsonb_typeof(t.data->'checklists') = 'array' THEN (
+          SELECT COUNT(*)::int
+          FROM jsonb_array_elements(t.data->'checklists') AS g
+          CROSS JOIN LATERAL jsonb_array_elements(
+            CASE WHEN jsonb_typeof(g) = 'object' AND jsonb_typeof(g->'items') = 'array'
+              THEN g->'items'
+              ELSE '[]'::jsonb
+            END
+          ) AS i
+          WHERE jsonb_typeof(i) = 'object' AND i->'done' = 'true'::jsonb
+        ) ELSE 0 END AS "checkedCount"
+      FROM "TripRecord" t
+      WHERE t."workspaceId" = ${workspaceId}
+         OR EXISTS (
+           SELECT 1 FROM "TripMember" m
+           WHERE m."tripId" = t.id AND m."userId" = ${workspaceId}
+         )
+      ORDER BY t."sortOrder" ASC, t."updatedAt" DESC
+    `,
   ]);
-  const summaries = rows.map(row => summarizeTripRecord(row, workspaceId, today));
+  const summaries = rows.map(row => mapTripSummaryRow(row, workspaceId, today));
   const activeTripId = ws?.activeTripId && summaries.some(s => s.id === ws.activeTripId)
     ? ws.activeTripId
     : '';
-  return { summaries, activeTripId };
+  const planPrefs = (ws?.planPrefs as Record<string, any> | null) ?? undefined;
+  return { summaries, activeTripId, planPrefs };
 }
 
 export async function loadTripListOptions(workspaceId: string): Promise<TripListOption[]> {

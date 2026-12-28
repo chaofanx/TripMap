@@ -5,7 +5,6 @@ import { sanitizeConfigForClient } from '@server/routeUtils.ts';
 import {
   listTripSummaries,
   loadStoredConfig,
-  loadUserPlanPrefs,
 } from '@server/storage.ts';
 import { HomeClientIsland } from '@/components/home/HomeClientIsland';
 import type { AmapConfig } from '@/types/trip';
@@ -25,10 +24,9 @@ export default async function HomePage({
   const { today, minutes } = beijingTime(Date.now());
   const hour = Math.floor(minutes / 60);
   const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
-  const [{ summaries, activeTripId }, storedConfig, userPlanPrefs] = await Promise.all([
+  const [{ summaries, activeTripId, planPrefs: userPlanPrefs }, storedConfig] = await Promise.all([
     listTripSummaries(user.id, today),
     loadStoredConfig(),
-    loadUserPlanPrefs(user.id),
   ]);
 
   const sanitizedConfig = sanitizeConfigForClient(

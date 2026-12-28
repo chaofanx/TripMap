@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
@@ -10,9 +11,13 @@ export async function getServerHeaders(): Promise<Headers> {
   return new Headers(h);
 }
 
-export async function getServerSession(): Promise<AuthenticatedContext | null> {
+const loadCachedServerSession = cache(async (): Promise<AuthenticatedContext | null> => {
   const h = await getServerHeaders();
   return getSessionContext(h);
+});
+
+export async function getServerSession(): Promise<AuthenticatedContext | null> {
+  return loadCachedServerSession();
 }
 
 export async function requireServerSession(nextPath?: string): Promise<AuthenticatedContext> {

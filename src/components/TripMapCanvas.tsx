@@ -184,15 +184,24 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
     mapRef.current = map;
     lastTripIdRef.current = trip.id;
 
+    let disposed = false;
     const resizeObserver = new ResizeObserver(() => {
-      map.invalidateSize();
+      if (!disposed && mapRef.current === map && mapContainerRef.current?.isConnected) {
+        map.invalidateSize(false);
+      }
     });
     resizeObserver.observe(mapContainerRef.current);
 
     return () => {
+      disposed = true;
       resizeObserver.disconnect();
-      map.remove();
       mapRef.current = null;
+      baseLayerRef.current = null;
+      circlesLayerRef.current = null;
+      routesLayerRef.current = null;
+      markersLayerRef.current = null;
+      map.stop();
+      map.remove();
     };
   }, []);
 
@@ -239,6 +248,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       if (trip.places.length > 1) {
         const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
         map.fitBounds(bounds, {
+          animate: false,
           paddingTopLeft: [leftInsetPx + 40, topInsetPx + 64],
           paddingBottomRight: [rightInsetPx + 48, mobileLayout ? 124 : 56],
           maxZoom: 15,
@@ -267,6 +277,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       if (trip.places.length > 1) {
         const bounds = L.latLngBounds(trip.places.map((p) => [p.lat, p.lng]));
         map.fitBounds(bounds, {
+          animate: false,
           paddingTopLeft: [leftInsetPx + 40, topInsetPx + 64],
           paddingBottomRight: [rightInsetPx + 48, mobileLayout ? 124 : 56],
           maxZoom: 14,
@@ -284,6 +295,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
       map.setView(pts[0], 14, { animate: true });
     } else if (pts.length > 1) {
       map.fitBounds(L.latLngBounds(pts), {
+        animate: false,
         paddingTopLeft: [leftInsetPx + 48, topInsetPx + 68],
         paddingBottomRight: [rightInsetPx + 48, mobileLayout ? 124 : 60],
         maxZoom: 15,

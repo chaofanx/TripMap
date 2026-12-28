@@ -9,6 +9,7 @@ import {
   Ellipsis,
   Home,
   ListChecks,
+  Loader2,
   Map as MapIcon,
   PlaneTakeoff,
   Share2,
@@ -17,10 +18,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { importTripsAction, leaveTripAction } from '@/actions/trips';
 import { PersonAvatar } from '@/components/ui/PersonAvatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -71,12 +72,21 @@ const DESKTOP_TABS = [
   { id: 'costs', label: '费用', icon: Wallet },
 ] as const;
 
+function HomeLinkIcon({ busy }: { busy: boolean }) {
+  const { pending } = useLinkStatus();
+  return pending || busy
+    ? <Loader2 className="w-4 h-4 animate-spin text-accent" />
+    : <Home className="w-4 h-4" />;
+}
+
 export function TripShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
   const ws = useTripWorkspace();
   const { trip, tripsList, currentUser, role, config } = ws;
+  const [navPending, startNavTransition] = useTransition();
+  const [leaving, setLeaving] = useState(false);
 
   const tripBase = `/trip/${encodeURIComponent(trip.id)}`;
   const routeTab = useMemo(() => {
@@ -131,7 +141,19 @@ export function TripShell({ children }: { children: ReactNode }) {
   );
 
   async function leaveWorkspace(url: string) {
-    if (await ws.flushSave()) router.push(url);
+    if (ws.hasPendingSave()) {
+      setLeaving(true);
+      const ok = await ws.flushSave();
+      setLeaving(false);
+      if (!ok) {
+        toast.danger('当前行程还有未保存的修改，请先处理顶部的保存提示');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+    }
+    startNavTransition(() => {
+      router.push(url);
+    });
   }
 
   const handleSignOut = async () => {
@@ -162,7 +184,9 @@ export function TripShell({ children }: { children: ReactNode }) {
         className="rounded-xl font-extrabold text-sm max-w-full md:max-w-[200px] lg:max-w-[260px] gap-1.5 px-2.5"
       >
         <span className="truncate">{trip.name}</span>
-        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-muted" />
+        {leaving || navPending
+          ? <Loader2 className="w-3.5 h-3.5 shrink-0 text-accent animate-spin" />
+          : <ChevronDown className="w-3.5 h-3.5 shrink-0 text-muted" />}
       </Button>
       <Dropdown.Popover className="min-w-[220px] z-[1500]">
         <Dropdown.Menu
@@ -194,11 +218,15 @@ export function TripShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/"
-            onNavigate={event => { event.preventDefault(); void leaveWorkspace('/'); }}
+            onNavigate={event => {
+              if (!ws.hasPendingSave()) return;
+              event.preventDefault();
+              void leaveWorkspace('/');
+            }}
             aria-label="返回首页"
             className="inline-flex items-center justify-center w-8 h-8 rounded-xl hover:bg-surface-secondary text-foreground shrink-0"
           >
-            <Home className="w-4 h-4" />
+            <HomeLinkIcon busy={leaving || navPending} />
           </Link>
 
           {tripSwitcher}
@@ -288,11 +316,15 @@ export function TripShell({ children }: { children: ReactNode }) {
       <header className="flex md:hidden sticky top-0 z-[1200] h-13 px-3 items-center justify-between gap-2 tripmap-topbar shrink-0">
         <Link
           href="/"
-          onNavigate={event => { event.preventDefault(); void leaveWorkspace('/'); }}
+          onNavigate={event => {
+            if (!ws.hasPendingSave()) return;
+            event.preventDefault();
+            void leaveWorkspace('/');
+          }}
           aria-label="返回首页"
           className="inline-flex items-center justify-center w-8 h-8 rounded-xl text-foreground shrink-0"
         >
-          <Home className="w-4 h-4" />
+          <HomeLinkIcon busy={leaving || navPending} />
         </Link>
         <div className="min-w-0 flex-1 text-center">
           {tripSwitcher}
