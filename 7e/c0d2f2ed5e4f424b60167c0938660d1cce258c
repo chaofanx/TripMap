@@ -1,0 +1,99 @@
+src/app/(app)/trip/[tripId]/layout.tsx
+  s_8609fde2800684::t_a551b54d0857d3 44
+src/components/home/HomeClientIsland.tsx
+  s_8609fde2800684::t_2d11e9e8a0f055 501-502
+  s_8609fde2800684::t_d4f9824873af40 29,47,62-63,85-86,93-94,110-138,144,153,299-300,303,305-310,337-401,404,406,428-431,479,494-495,497-499,528,560,598,629-631
+src/app/(app)/trip/[tripId]/plan/page.tsx
+  s_8609fde2800684::t_88936bf801fe63 3-4
+src/actions/trips.ts
+  s_8609fde2800684::t_a6a52541672625 9,237-251
+tests/workspaceSave.test.mjs
+  s_8609fde2800684::t_688413941f2411 32,34
+  s_8609fde2800684::t_126da21c849b0c 46-66
+  s_8609fde2800684::t_1e326448be1728 1-31,33,35-45
+src/components/PlacePoolPanel.tsx
+  s_8609fde2800684::t_88936bf801fe63 186
+tests/e2e/workspace.mjs
+  s_8609fde2800684::t_d38d92baffa22f 35,147-149,153-158
+  s_8609fde2800684::t_846ec2533c9cc4 1-34,36-100,103-110,112-146,150-152,159-173
+  s_8609fde2800684::t_992fc79839a4a5 101-102,111
+src/actions/workspace.ts
+  s_8609fde2800684::t_0f770bcce6b92a 4-5,15-16,78,80-90
+src/data/sampleTrip.ts
+  s_8609fde2800684::t_078f538d9b4293 2-3
+src/components/trip/TripShell.tsx
+  s_8609fde2800684::t_f64fdbc13a1a2d 23-24,29-31,34-37,90-111,118,121-123,128,133-135,145,156-187,191,197,204,291,298,339-342,345,361,365,368,441-442,449,460,474,494-495,497,510-515,535-551,560-564
+  s_8609fde2800684::t_2680e1892332fd 138
+server/storage.ts
+  s_8609fde2800684::t_a6a52541672625 1-2,94-97,141,145-147,164-165,181,183-188,204,225
+  s_8609fde2800684::t_2d11e9e8a0f055 228
+src/components/ItineraryWorkbench.tsx
+  s_8609fde2800684::t_88936bf801fe63 226,244
+src/components/trip/CostsIsland.tsx
+  s_8609fde2800684::t_0f770bcce6b92a 7,25-27,43,45,51,60,62,65,74
+server/oauth.ts
+  s_8609fde2800684::t_d11917d80c22fc 18-19,30
+README.md
+  s_8609fde2800684::t_126da21c849b0c 114
+server/expenseChange.ts
+  s_8609fde2800684::t_688413941f2411 51,57-60,63,68
+  s_8609fde2800684::t_0f770bcce6b92a 1-3,48-50,52-54,56,61-62,64-67,69-70
+  s_8609fde2800684::t_992fc79839a4a5 55
+src/components/ExportItineraryModal.tsx
+  s_8609fde2800684::t_f64fdbc13a1a2d 89,1295
+src/components/auth/LoginForm.tsx
+  s_8609fde2800684::t_d11917d80c22fc 260,269
+src/components/trip/PlanWorkspaceIsland.tsx
+  s_8609fde2800684::t_88936bf801fe63 3-10,13,20-22,36,40-45,47-52,54-55,57,59,61,63-77,79,146,166-169,174-203,221-225,229,243-265,271-272,288,292-293,296-302,326,333
+  s_8609fde2800684::t_2d11e9e8a0f055 60,208,241
+src/components/auth/InviteAcceptForm.tsx
+  s_8609fde2800684::t_d11917d80c22fc 136,182-187
+src/components/trip/TransportsIsland.tsx
+  s_8609fde2800684::t_0f770bcce6b92a 27,29,46
+  s_8609fde2800684::t_688413941f2411 12,21
+src/components/AccountModal.tsx
+  s_8609fde2800684::t_d11917d80c22fc 334,340,346,863-865,918,922,1025,1028
+src/components/PlanDrag.tsx
+  s_8609fde2800684::t_88936bf801fe63 10,26
+package.json
+  s_8609fde2800684::t_078f538d9b4293 36
+src/components/assistant/DayPlanCard.tsx
+  s_8609fde2800684::t_f64fdbc13a1a2d 49,63,67-68,76
+src/components/trip/ListsIsland.tsx
+  s_8609fde2800684::t_0f770bcce6b92a 25-28
+src/hooks/useTripActions.ts
+  s_8609fde2800684::t_688413941f2411 468,471-475,477-478,496-499,501-502
+  s_8609fde2800684::t_992fc79839a4a5 420,423,460,469-470,476,485,494,500
+src/components/share/PublicShareInteractive.tsx
+  s_8609fde2800684::t_d11917d80c22fc 20,151,172-174
+src/components/trip/BookingsIsland.tsx
+  s_8609fde2800684::t_0f770bcce6b92a 32-33,43
+src/components/trip/TripWorkspaceContext.tsx
+  s_8609fde2800684::t_a551b54d0857d3 3,16-17,19-20,26,51-52,54-55,127,147-149,151-157,159-163,165-167,169-175,177,179-180,189-215,217-219,221,223-231,234-244,246-247,249,251,254-257,259-268,296-297,299,302-307
+  s_8609fde2800684::t_88936bf801fe63 18,53,253,298
+src/app/(app)/page.tsx
+  s_8609fde2800684::t_a6a52541672625 1,25-29,46-47
+README.zh.md
+  s_8609fde2800684::t_126da21c849b0c 114
+src/hooks/useTripWeather.ts
+  s_8609fde2800684::t_2680e1892332fd 3,12,27,31-32,34-55
+  s_8609fde2800684::t_88936bf801fe63 1-2,4-11,13-26,28-30,33,56-58
+src/app/api/auth/oauth/[provider]/start/route.ts
+  s_8609fde2800684::t_d11917d80c22fc 3,21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "7ec0d2f2ed5e4f424b60167c0938660d1cce258c",
+  "prompts": {},
+  "sessions": {
+    "s_8609fde2800684": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bb50-6e33-7470-b3c8-7298a539a1d3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
