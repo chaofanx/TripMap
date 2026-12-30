@@ -41,6 +41,7 @@ import {
   getTransportEmoji,
   isTrainTransport,
   type FlightInfo,
+  type PlaceCategory,
   type PlaceItem,
   type RouteSegment,
   type TripPlan,
@@ -62,7 +63,11 @@ import {
   A4_HEIGHT_PX,
   A4_TOP_H,
   A4_WIDTH_PX,
+  BOOKLET_PADDING,
+  FOLIO_HEIGHT,
   buildA4PrintablePages,
+  routeNote,
+  type PrintLayout,
   type A4SheetPage,
   type CardSizeOverride,
   type DayCardData,
@@ -93,6 +98,7 @@ type ExportViewMode = 'a4' | 'long' | 'share';
 
 /** Solid canvas behind the long poster; also the PNG background so rounded corners blend. */
 const POSTER_BG = '#f4f6f9';
+const PRINT_CATEGORIES = Object.keys(CATEGORY_META) as PlaceCategory[];
 
 interface RoundTripRow {
   tag: string;
@@ -142,8 +148,9 @@ function renderSegmentSummary(
     parts.push(`¥${seg.cost}`);
   }
   const base = parts.join(' · ');
-  if (detailMode === 'full' && seg.transportNote?.trim()) {
-    return `${base}（${seg.transportNote.trim()}）`;
+  const note = routeNote(seg, detailMode);
+  if (note) {
+    return `${base}（${note}）`;
   }
   return base;
 }
@@ -173,6 +180,7 @@ const OverviewCardView: React.FC<
   trip,
   citiesLabel,
   totalSummary,
+  detailMode,
   colorTheme,
   showMemoBox,
   showCost,
@@ -222,7 +230,7 @@ const OverviewCardView: React.FC<
                     <span className="font-semibold text-slate-900 truncate">
                       {f.flightNo}
                     </span>
-                    {f.airline && (
+                    {detailMode === 'full' && f.airline && (
                       <span className="text-slate-500 truncate text-[9px]">
                         {f.airline}
                       </span>
@@ -277,7 +285,7 @@ const OverviewCardView: React.FC<
         每日速览（共 {trip.days.length} 天）
       </div>
       <div className="space-y-0.5">
-        {trip.days.map((d) => (
+        {card.indexDays.map((d) => (
           <div
             key={d.id}
             className="flex items-center gap-1.5 text-[10px] leading-snug text-slate-700"
@@ -392,7 +400,7 @@ const OverviewCardView: React.FC<
           }`}
         >
           <span className="text-[11px] font-semibold">
-            行程总览 · 行前预约清单（续{partSuffix}）
+            行程总览 · {card.indexDays.length ? '每日速览' : '行前预约清单'}（续{partSuffix}）
           </span>
           <span className="text-[9px] opacity-80 truncate max-w-[140px]">
             {trip.name}
@@ -425,7 +433,7 @@ const OverviewCardView: React.FC<
               {renderAlertList(card.bookingAlerts, '行前预约提醒')}
             </div>
           )
-        ) : isWide ? (
+        ) : card.indexDays.length ? renderDayIndex() : isWide ? (
           <div className="grid grid-cols-2 gap-3.5 h-full">
             <div className="overflow-hidden">
               {renderAlertList(card.bookingAlerts)}
@@ -479,7 +487,7 @@ const DayStopColumnView: React.FC<{
             ↳ {incomingLabel}：
           </span>
           <TransportIcon mode={firstIncoming.mode} className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-          <span className="truncate">
+          <span className="min-w-0 break-words">
             {renderSegmentSummary(firstIncoming, detailMode, showCost)}
           </span>
         </div>
@@ -514,11 +522,11 @@ const DayStopColumnView: React.FC<{
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-[1.3]">
                   {stop.timeSlot && (
-                    <span className="text-[9.5px] font-semibold px-1 py-0 rounded bg-slate-100 text-slate-700 border border-slate-200/80">
+                    <span className="text-[10.5px] tabular-nums font-semibold px-1 py-0 rounded bg-slate-100 text-slate-700 border border-slate-200/80">
                       {stop.timeSlot}
                     </span>
                   )}
-                  <span className="text-[11px] font-semibold text-slate-900 break-words">
+                  <span className={`font-semibold text-slate-900 break-words ${detailMode === 'full' ? 'text-[11px]' : 'text-[12px]'}`}>
                     <CategoryIcon
                       category={place.category}
                       className="inline w-2.5 h-2.5 mr-0.5 align-[-1px] text-slate-500"
@@ -537,7 +545,7 @@ const DayStopColumnView: React.FC<{
                   )}
                 </div>
 
-                {detailMode === 'full' ? (
+                {detailMode === 'full' && (
                   <>
                     {place.openingHours?.trim() && (
                       <div className="text-[9.5px] text-slate-500 leading-[1.3] mt-0.5">
@@ -556,14 +564,6 @@ const DayStopColumnView: React.FC<{
                       </div>
                     )}
                   </>
-                ) : (
-                  place.bookingRequired &&
-                  place.bookingNote?.trim() && (
-                    <div className="text-[9px] text-amber-800 leading-[1.25] mt-0.5 truncate">
-                      <AlertCircle className="inline w-2.5 h-2.5 mr-0.5 align-[-1px] text-amber-600" />
-                      {place.bookingNote.trim()}
-                    </div>
-                  )
                 )}
               </div>
             </div>
@@ -586,7 +586,7 @@ const DayStopColumnView: React.FC<{
         );
       })}
 
-      {dayNote && dayNote.trim() && (
+      {dayNote?.trim() && (
         <div className="mt-1.5 pt-1 border-t border-slate-200/80 text-[9.5px] text-slate-700 leading-[1.3] break-words">
           <span className="whitespace-pre-line">{dayNote}</span>
         </div>
@@ -651,7 +651,7 @@ const DayCardView: React.FC<
           </div>
         </div>
 
-        {isFirstPart && (
+        {isFirstPart && detailMode === 'full' && (
           <div
             className={`text-right shrink-0 px-2 py-0.5 rounded-lg text-[9px] leading-tight ${
               isEco
@@ -759,12 +759,14 @@ const DayCardView: React.FC<
 const A4SheetView: React.FC<
   CardRenderSharedProps & {
     page: A4SheetPage;
+    cards: PrintableCard[];
     showCutLines: boolean;
     sheetRef?: (el: HTMLDivElement | null) => void;
     forPrint?: boolean;
   }
 > = ({
   page,
+  cards,
   showCutLines,
   sheetRef,
   forPrint = false,
@@ -772,6 +774,7 @@ const A4SheetView: React.FC<
 }) => {
   const cellPadding = showCutLines ? 20 : 12;
   const [topRow, bottomRow] = page.rows;
+  const booklet = topRow.kind === 'spread';
   const topNeedsVertCut = topRow.kind === 'pair';
   const bottomNeedsVertCut = bottomRow !== null && bottomRow.kind === 'pair';
 
@@ -789,6 +792,25 @@ const A4SheetView: React.FC<
           style={{ width: A4_WIDTH_PX, height: heightPx }}
           className="box-border"
         />
+      );
+    }
+
+    if (row.kind === 'spread') {
+      return (
+        <div className="flex" style={{ height: heightPx }}>
+          {[row.left, row.right].map(number => {
+            const card = cards[number - 1];
+            return (
+              <div key={number} className="flex flex-col box-border" style={{ width: A4_HALF_W, padding: BOOKLET_PADDING }}>
+                <div className="flex-1 min-h-0">{card && renderCard(card)}</div>
+                <div className="flex items-end justify-between text-[10px] text-slate-500 tabular-nums" style={{ height: FOLIO_HEIGHT }}>
+                  <span>TripMap · 第 {row.layer} 层{row.side}面</span>
+                  {card && <span className="font-semibold text-slate-700">{number} / {cards.length}</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       );
     }
 
@@ -843,7 +865,7 @@ const A4SheetView: React.FC<
       className={`relative bg-white shrink-0 box-border overflow-hidden select-none ${
         forPrint
           ? 'tripmap-a4-print-page'
-          : 'shadow-lg border border-slate-300/90'
+          : 'shadow-lg ring-1 ring-slate-300/90'
       }`}
     >
       {/* 2 Rows filling exact 794x1123 A4 portrait canvas */}
@@ -872,6 +894,17 @@ const A4SheetView: React.FC<
           >
             ✂
           </span>
+
+          {booklet && (
+            <div style={{ left: A4_HALF_W }} className="absolute inset-y-0 border-l border-dotted border-slate-400">
+              {[25, 75].map(top => (
+                <span key={top} style={{ top: `${top}%`, writingMode: 'vertical-rl' }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 bg-white py-2 text-[9px] tracking-widest text-slate-500">
+                  对折装订
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Vertical center cut line for TOP row (only when it has 2 quarter cards) */}
           {topNeedsVertCut && (
@@ -914,12 +947,46 @@ const A4SheetView: React.FC<
       )}
 
       {/* Discreet page footer tucked into bottom safe margin */}
-      <div className="pointer-events-none absolute bottom-1 right-5 text-[8.5px] text-slate-400">
+      {!booklet && <div className="pointer-events-none absolute bottom-1 right-5 text-[8.5px] text-slate-400">
         TripMap · A4 便携行程卡 · 第 {page.pageNumber}/{page.totalPages} 页
-      </div>
+      </div>}
     </div>
   );
 };
+
+function tripCost(trip: TripPlan, placeById: Record<string, PlaceItem>) {
+  const n = Math.max(1, trip.travelersCount || 1);
+  let hotelSum = 0;
+  let transSum = 0;
+  const visited = new Set<string>();
+
+  if (trip.outboundFlight?.cost) transSum += trip.outboundFlight.cost * n;
+  if (trip.returnFlight?.cost) transSum += trip.returnFlight.cost * n;
+
+  trip.days.forEach((d) => {
+    if (d.stayHotelId && placeById[d.stayHotelId]) {
+      hotelSum += placeById[d.stayHotelId].cost || 0;
+    }
+    d.stops.forEach((s) => { visited.add(s.placeId); });
+    for (let i = 0; i < d.stops.length - 1; i++) {
+      const seg = d.segments[`${d.stops[i].id}__${d.stops[i + 1].id}`];
+      if (seg?.cost) {
+        transSum += seg.mode === 'taxi' ? seg.cost : seg.cost * n;
+      }
+    }
+  });
+
+  let ticketSum = 0;
+  visited.forEach((pid) => {
+    const p = placeById[pid];
+    if (p && p.category !== 'hotel' && p.cost) {
+      ticketSum += p.cost * n;
+    }
+  });
+
+  const total = hotelSum + transSum + ticketSum;
+  return { total, perPerson: Math.round(total / n) };
+}
 
 export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   isOpen,
@@ -934,6 +1001,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const [viewMode, setViewMode] = useState<ExportViewMode>('a4');
+  const [layout, setLayout] = useState<PrintLayout>('duplex');
+  const [categories, setCategories] = useState(PRINT_CATEGORIES);
   const [detailMode, setDetailMode] = useState<ExportDetailMode>('full');
   const [colorTheme, setColorTheme] = useState<PrintColorTheme>('eco');
   const [showCutLines, setShowCutLines] = useState(true);
@@ -946,6 +1015,18 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   const [exportingImg, setExportingImg] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
+
+  // Scale only the preview wrapper. PNG capture and print keep the original A4 dimensions.
+  const [preview, setPreview] = useState<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    if (!preview) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setScale(Math.min(1, entry.contentRect.width / A4_WIDTH_PX));
+    });
+    observer.observe(preview);
+    return () => observer.disconnect();
+  }, [preview]);
 
   // Cleanup print class on unmount or afterprint
   useEffect(() => {
@@ -968,63 +1049,36 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   const roundTripRows = getRoundTripRows(trip);
   const roundTripHeading = getRoundTripHeading(roundTripRows);
 
-  // Compute total per-person cost
-  const totalSummary = useMemo(() => {
-    const n = Math.max(1, trip.travelersCount || 1);
-    let hotelSum = 0;
-    let transSum = 0;
-    const visited = new Set<string>();
-
-    if (trip.outboundFlight?.cost) transSum += trip.outboundFlight.cost * n;
-    if (trip.returnFlight?.cost) transSum += trip.returnFlight.cost * n;
-
-    trip.days.forEach((d) => {
-      if (d.stayHotelId && placeById[d.stayHotelId]) {
-        hotelSum += placeById[d.stayHotelId].cost || 0;
-      }
-      d.stops.forEach((s) => { visited.add(s.placeId); });
-      for (let i = 0; i < d.stops.length - 1; i++) {
-        const seg = d.segments[`${d.stops[i].id}__${d.stops[i + 1].id}`];
-        if (seg?.cost) {
-          transSum += seg.mode === 'taxi' ? seg.cost : seg.cost * n;
-        }
-      }
-    });
-
-    let ticketSum = 0;
-    visited.forEach((pid) => {
-      const p = placeById[pid];
-      if (p && p.category !== 'hotel' && p.cost) {
-        ticketSum += p.cost * n;
-      }
-    });
-
-    const total = hotelSum + transSum + ticketSum;
-    return { total, perPerson: Math.round(total / n) };
-  }, [trip, placeById]);
+  const totalSummary = useMemo(() => tripCost(trip, placeById), [trip, placeById]);
 
   const citiesLabel = useMemo(
     () => formatTripCitiesLabel(getTripCities(trip)),
     [trip]
   );
 
+  const printMemo = detailMode === 'full' && showMemoBox;
+  const printCost = detailMode === 'full' && showCost;
   const a4Plan = useMemo(
     () =>
       buildA4PrintablePages(trip, placeById, bookingAlerts, {
+        layout,
+        categories,
         detailMode,
         showCutLines,
-        showMemoBox,
-        showCost,
+        showMemoBox: printMemo,
+        showCost: printCost,
         sizeOverrides,
       }),
     [
       trip,
       placeById,
       bookingAlerts,
+      layout,
+      categories,
       detailMode,
       showCutLines,
-      showMemoBox,
-      showCost,
+      printMemo,
+      printCost,
       sizeOverrides,
     ]
   );
@@ -1174,7 +1228,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       });
       const suffix =
         a4Plan.pages.length > 1 ? `_P${pageIdx + 1}` : '';
-      triggerDownload(dataUrl, `${safeTripName}_A4行程卡${suffix}.png`);
+      triggerDownload(dataUrl, `${safeTripName}_${a4Name}${suffix}.png`);
     } catch (err) {
       console.error('Export A4 PNG failed:', err);
       toast.danger('导出 A4 图片失败，请重试或改用「打印 / 另存 PDF」');
@@ -1204,7 +1258,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
           backgroundColor: '#ffffff',
         });
         const suffix = a4Plan.pages.length > 1 ? `_P${i + 1}` : '';
-        triggerDownload(dataUrl, `${safeTripName}_A4行程卡${suffix}.png`);
+        triggerDownload(dataUrl, `${safeTripName}_${a4Name}${suffix}.png`);
         if (i < a4Plan.pages.length - 1) {
           await new Promise((r) => setTimeout(r, 280));
         }
@@ -1295,14 +1349,17 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     }
   };
 
-  const sharedCardProps: CardRenderSharedProps = {
-    trip,
+  const a4Name = layout === 'cards' ? 'A4行程卡' : layout === 'duplex' ? 'A4双面路书' : 'A4单面路书';
+  const sheetCount = a4Plan.pages.length / (layout === 'duplex' ? 2 : 1);
+  const sharedCardProps = {
+    cards: a4Plan.cards,
+    trip: a4Plan.trip,
     citiesLabel,
-    totalSummary,
+    totalSummary: printCost ? tripCost(a4Plan.trip, placeById) : totalSummary,
     detailMode,
     colorTheme,
-    showMemoBox,
-    showCost,
+    showMemoBox: printMemo,
+    showCost: printCost,
   };
 
   return (
@@ -1317,7 +1374,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               <div>
                 <h2 className="text-base font-semibold text-foreground">导出便携行程单</h2>
                 <p className="text-[11px] text-muted">
-                  A4 四等分裁切卡方便打印随身带，或切至手机长图存相册
+                  打印 A6 随身路书、裁切卡，或保存手机长图
                 </p>
               </div>
             </div>
@@ -1415,13 +1472,14 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
             </div>
           </div>
 
+        <div className="flex min-h-0 flex-1 flex-col max-sm:block max-sm:overflow-auto">
           {/* Mode & Print Options Toolbar */}
-          <div className="border-b border-slate-900/[0.06] px-5 py-2.5 space-y-2 shrink-0">
+          <div className="border-b border-separator px-5 py-2.5 space-y-2 shrink-0 sm:max-h-[40dvh] sm:overflow-y-auto">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Segments label="导出方式" value={viewMode} onChange={setViewMode} className="max-w-full overflow-x-auto no-scrollbar gap-0">
                 <ToggleButton id="a4" className="font-semibold shrink-0">
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  A4 四分格打印卡
+                  A4 打印路书
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                       viewMode === 'a4'
@@ -1429,7 +1487,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                         : 'bg-slate-200 text-slate-600'
                     }`}
                   >
-                    {a4Plan.pages.length}页
+                    {sheetCount} 张纸
                   </span>
                 </ToggleButton>
                 <ToggleButton id="long" className="font-semibold shrink-0">
@@ -1449,6 +1507,12 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {viewMode === 'a4' && (
                   <>
+                    <Segments label="打印布局" value={layout} onChange={setLayout} className="gap-0">
+                      <ToggleButton id="duplex">双面小册</ToggleButton>
+                      <ToggleButton id="single">单面小册</ToggleButton>
+                      <ToggleButton id="cards">裁切卡</ToggleButton>
+                    </Segments>
+
                     <Segments label="信息密度" value={detailMode} onChange={setDetailMode} className="gap-0">
                       <ToggleButton id="full" className="px-2 text-[11px] font-semibold">
                         完整信息
@@ -1456,6 +1520,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       <ToggleButton id="compact" className="px-2 text-[11px] font-semibold">
                         精简版
                       </ToggleButton>
+                      <ToggleButton id="routes">精简＋换乘</ToggleButton>
                     </Segments>
 
                     <Segments label="打印配色" value={colorTheme} onChange={setColorTheme} className="gap-0">
@@ -1474,37 +1539,78 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       <Checkbox.Content>
                         <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
                         <Scissors className="w-3 h-3 text-slate-500" />
-                      裁切线与白边
+                        {layout === 'cards' ? '裁切线与白边' : '裁切线与折线'}
                       </Checkbox.Content>
                     </Checkbox>
 
-                    <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
-                      isSelected={showMemoBox}
-                      onChange={selected => setShowMemoBox(selected)}
-                    >
-                      <Checkbox.Content>
-                        <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                        手写备忘区
-                      </Checkbox.Content>
-                    </Checkbox>
+                    {detailMode === 'full' && (
+                      <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
+                        isSelected={showMemoBox}
+                        onChange={selected => setShowMemoBox(selected)}
+                      >
+                        <Checkbox.Content>
+                          <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                          手写备忘区
+                        </Checkbox.Content>
+                      </Checkbox>
+                    )}
                   </>
                 )}
 
-                <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
-                  isSelected={showCost}
-                  onChange={selected => setShowCost(selected)}
-                >
-                  <Checkbox.Content>
-                    <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                    显示费用
-                  </Checkbox.Content>
-                </Checkbox>
+                {(viewMode !== 'a4' || detailMode === 'full') && (
+                  <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
+                    isSelected={showCost}
+                    onChange={selected => setShowCost(selected)}
+                  >
+                    <Checkbox.Content>
+                      <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                      显示费用
+                    </Checkbox.Content>
+                  </Checkbox>
+                )}
               </div>
               )}
             </div>
 
-            {/* Per-card 1/4 vs Wide horizontal toggle bar */}
             {viewMode === 'a4' && (
+              <>
+                <div role="group" aria-label="保留地标" className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-muted mr-1">保留地标（可多选）</span>
+                  {PRINT_CATEGORIES.map(category => {
+                    const selected = categories.includes(category);
+                    return (
+                      <button type="button" key={category} aria-pressed={selected}
+                        disabled={selected && categories.length === 1}
+                        onClick={() => setCategories(selected ? categories.filter(c => c !== category) : [...categories, category])}
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 border border-separator text-muted aria-pressed:border-accent/30 aria-pressed:bg-accent/10 aria-pressed:text-accent-soft-foreground">
+                        <CategoryIcon category={category} className="size-3.5" />
+                        {category === 'food' ? '餐厅' : CATEGORY_META[category].shortLabel}
+                        {selected && <Check className="size-3" />}
+                      </button>
+                    );
+                  })}
+                  <button type="button" className="px-2 py-1 text-accent disabled:text-muted"
+                    disabled={categories.length === PRINT_CATEGORIES.length} onClick={() => setCategories(PRINT_CATEGORIES)}>
+                    全选
+                  </button>
+                  {detailMode !== 'full' && (
+                    <span className="text-muted">{detailMode === 'compact' ? '仅保留时间、地点和停留时长' : '含相邻站点间的交通方式、用时和换乘路线'}</span>
+                  )}
+                </div>
+                {layout !== 'cards' && (
+                  <div className="rounded-lg bg-surface-secondary px-3 py-2 text-[11px] leading-relaxed text-muted">
+                    <strong className="text-foreground">{a4Plan.cards.length} 页 A6 · A4 纵向，原尺寸打印。</strong>
+                    {layout === 'duplex'
+                      ? '选双面、长边翻转。沿横向中线裁开，丢弃空白半张。'
+                      : '选单面。沿横向中线裁开，将同一层的上下两半顶边对齐，空白面相贴。'}
+                    按层号从外到内套叠，沿竖向中线对折装订，第 1 页朝外。
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Per-card 1/4 vs Wide horizontal toggle bar */}
+            {viewMode === 'a4' && layout === 'cards' && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 text-[11px]">
                 <span className="text-slate-500 font-semibold flex items-center gap-1 mr-1">
                   <Columns2 className="w-3.5 h-3.5 text-slate-400" />
@@ -1579,16 +1685,18 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 onShareActiveChange={onShareActiveChange}
               />
             ) : viewMode === 'a4' ? (
-              <div className="flex flex-col items-center gap-6 min-w-fit">
+              <div ref={setPreview} className="mx-auto flex w-full flex-col gap-6" style={{ maxWidth: A4_WIDTH_PX }}>
                 {a4Plan.pages.map((page, idx) => (
                   <div
                     key={page.pageNumber}
                     className="flex flex-col items-center gap-2"
                   >
-                    <div className="w-[794px] flex items-center justify-between text-xs text-slate-600 px-1">
+                    <div className="w-full flex items-center justify-between gap-2 text-xs text-slate-600 px-1">
                       <span className="font-semibold text-slate-700 inline-flex items-center gap-1">
                         <FileText className="w-3.5 h-3.5 text-slate-500" />
-                        A4 第 {page.pageNumber} / {page.totalPages} 页（竖版 210×297mm · 300DPI）
+                        A4 第 {layout === 'duplex' ? Math.ceil(page.pageNumber / 2) : page.pageNumber} / {sheetCount} 张
+                        {layout === 'duplex' && (idx % 2 ? ' · 反面' : ' · 正面')}
+                        {layout === 'single' && ' · 上半正面 / 下半反面'}
                       </span>
                       <Button variant="secondary" size="sm"
                         type="button"
@@ -1601,14 +1709,18 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       </Button>
                     </div>
 
-                    <A4SheetView
-                      {...sharedCardProps}
-                      page={page}
-                      showCutLines={showCutLines}
-                      sheetRef={(el) => {
-                        pageRefs.current[idx] = el;
-                      }}
-                    />
+                    <div className="w-full overflow-clip" style={{ height: A4_HEIGHT_PX * scale }}>
+                      <div className="origin-top-left" style={{ transform: `scale(${scale})` }}>
+                        <A4SheetView
+                          {...sharedCardProps}
+                          page={page}
+                          showCutLines={showCutLines}
+                          sheetRef={(el) => {
+                            pageRefs.current[idx] = el;
+                          }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1963,6 +2075,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               </div>
             )}
           </div>
+        </div>
       </Modal>
 
       {/* Dedicated Print-Only A4 Portal (rendered cleanly to body for 1:1 A4 printing / Save as PDF) */}

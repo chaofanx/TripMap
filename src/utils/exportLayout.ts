@@ -1,6 +1,7 @@
 import {
   getStopMinutes,
   type DayStop,
+  type PlaceCategory,
   type PlaceItem,
   type RouteSegment,
   type TripDay,
@@ -10,7 +11,8 @@ import { alternativeNames } from './alternatives.ts';
 
 export type CardSpan = 'quarter' | 'wide';
 export type CardSizeOverride = 'auto' | CardSpan;
-export type ExportDetailMode = 'full' | 'compact';
+export type ExportDetailMode = 'full' | 'compact' | 'routes';
+export type PrintLayout = 'cards' | 'single' | 'duplex';
 export type PrintColorTheme = 'eco' | 'vivid';
 
 /** Standard A4 Portrait @ 96 CSS DPI (210mm x 297mm) */
@@ -21,6 +23,8 @@ export const A4_TOP_H = 561;
 export const A4_BOT_H = 562;
 
 export interface ExportLayoutOptions {
+  layout?: PrintLayout;
+  categories?: PlaceCategory[];
   detailMode: ExportDetailMode;
   showCutLines: boolean;
   showMemoBox: boolean;
@@ -50,6 +54,7 @@ export interface OverviewCardData {
   totalParts: number;
   /** Only on part 0: show title, flights, and compact day index */
   showHeaderMeta: boolean;
+  indexDays: TripDay[];
   /** Booking alerts slice for this card */
   bookingAlerts: PlaceItem[];
   /** Optional split of booking alerts into left/right when span === 'wide' and partIndex > 0 */
@@ -78,7 +83,16 @@ export interface DayCardData {
 
 export type PrintableCard = OverviewCardData | DayCardData;
 
+interface BookletSpread {
+  kind: 'spread';
+  layer: number;
+  side: '正' | '反';
+  left: number;
+  right: number;
+}
+
 export type A4PageRow =
+  | BookletSpread
   | { kind: 'pair'; left: PrintableCard; right: PrintableCard | null }
   | { kind: 'wide'; card: PrintableCard };
 
@@ -99,6 +113,8 @@ export interface CardControlMeta {
 }
 
 export interface BuiltA4Plan {
+  trip: TripPlan;
+  cards: PrintableCard[];
   pages: A4SheetPage[];
   controls: CardControlMeta[];
 }
@@ -114,7 +130,7 @@ function weightedLength(text: string): number {
 }
 
 function estimateLines(text: string | undefined, charsPerLine: number): number {
-  if (!text || !text.trim()) return 0;
+  if (!text?.trim()) return 0;
   const paragraphs = text.split(/\r?\n/);
   let lines = 0;
   for (const p of paragraphs) {
@@ -123,9 +139,28 @@ function estimateLines(text: string | undefined, charsPerLine: number): number {
   return lines;
 }
 
-function getCardInnerHeight(showCutLines: boolean): number {
-  const pad = showCutLines ? 20 : 12;
-  return A4_TOP_H - pad * 2;
+export const BOOKLET_PADDING = 24;
+export const FOLIO_HEIGHT = 18;
+
+function isBooklet(options: ExportLayoutOptions) {
+  return options.layout === 'single' || options.layout === 'duplex';
+}
+
+function getCardInnerHeight(options: ExportLayoutOptions): number {
+  if (isBooklet(options)) return A4_TOP_H - BOOKLET_PADDING * 2 - FOLIO_HEIGHT;
+  return A4_TOP_H - (options.showCutLines ? 40 : 24);
+}
+
+export function routeNote(segment: RouteSegment, mode: ExportDetailMode) {
+  // Taxi and walking summaries are generic estimates and may include a fare.
+  const summary = segment.mode === 'transit' && segment.isRealRoute !== false
+    ? segment.autoSummary?.trim() : '';
+  const note = segment.transportNote?.trim();
+  if (mode === 'routes') {
+    if (segment.mode === 'taxi' || segment.mode === 'walk') return '';
+    return summary || (segment.aiPlanned ? '' : note);
+  }
+  return note || summary;
 }
 
 function estimateStopBlockHeight(
@@ -145,7 +180,7 @@ function estimateStopBlockHeight(
   ].join('');
 
   const titleLines = Math.max(1, estimateLines(titleParts, charsPerLine));
-  let h = titleLines * 15 + 5;
+  let h = titleLines * 16 + 9;
 
   if (options.detailMode === 'full') {
     if (place.openingHours?.trim()) {
@@ -157,22 +192,12 @@ function estimateStopBlockHeight(
     if (place.notes?.trim()) {
       h += estimateLines(place.notes, charsPerLine - 3) * 13 + 9;
     }
-  } else {
-    // Compact mode: if booking required, show a short inline/sub-line cue
-    if (place.bookingRequired && place.bookingNote?.trim()) {
-      h += 13;
-    }
   }
 
   if (outgoingSegment) {
-    let segH = 19;
-    if (options.detailMode === 'full' && outgoingSegment.transportNote?.trim()) {
-      const segText = `打车 12.5km · 约30m (${outgoingSegment.transportNote})`;
-      const segLines = estimateLines(segText, charsPerLine - 3);
-      if (segLines > 1) {
-        segH += (segLines - 1) * 13;
-      }
-    }
+    const note = routeNote(outgoingSegment, options.detailMode);
+    const lines = estimateLines(`打车 12.5km · 约30m (${note || ''})`, charsPerLine - 3);
+    const segH = 23 + (lines - 1) * 13;
     h += segH;
   } else {
     h += 4;
@@ -244,7 +269,7 @@ function buildDayCards(
         ?.durationMinutes || 0;
   }
 
-  const cardInnerH = getCardInnerHeight(options.showCutLines);
+  const cardInnerH = getCardInnerHeight(options);
   const memoH = options.showMemoBox ? 42 : 0;
   const part1HeaderH = 44;
   const contHeaderH = 36;
@@ -263,7 +288,7 @@ function buildDayCards(
   );
 
   // Measure stops at quarter width first to decide autoSpan
-  const quarterChars = 24;
+  const quarterChars = options.detailMode === 'full' ? 27 : 24;
   const wideColChars = 27;
 
   const buildEntries = (charsPerLine: number): DayCardStopEntry[] => {
@@ -304,7 +329,7 @@ function buildDayCards(
   const names = alternativeNames(day, placeById);
   const footer = [
     day.dayNote?.trim() && `今日备忘 · ${day.dayNote.trim()}`,
-    names && '当天备选 · ' + names,
+    names && `当天备选 · ${names}`,
   ].filter(Boolean).join('\n');
   const dayNoteQuarterH = footer
     ? estimateLines(footer, quarterChars - 2) * 14 + 16
@@ -318,7 +343,9 @@ function buildDayCards(
     totalQuarterH > quarterPart1Cap ? 'wide' : 'quarter';
 
   const override: CardSizeOverride = options.sizeOverrides[day.id] || 'auto';
-  const effectiveSpan: CardSpan = override === 'auto' ? autoSpan : override;
+  const effectiveSpan: CardSpan = isBooklet(options)
+    ? 'quarter'
+    : override === 'auto' ? autoSpan : override;
 
   const entries =
     effectiveSpan === 'wide' ? buildEntries(wideColChars) : quarterEntries;
@@ -496,15 +523,17 @@ function buildOverviewCards(
   bookingAlerts: PlaceItem[],
   options: ExportLayoutOptions
 ): { cards: OverviewCardData[]; meta: CardControlMeta } {
-  const cardInnerH = getCardInnerHeight(options.showCutLines);
+  const cardInnerH = getCardInnerHeight(options);
   const memoH = options.showMemoBox ? 42 : 0;
-  const headerH = 62;
+  const headerH = 76;
   const flightsCount =
     (trip.outboundFlight ? 1 : 0) + (trip.returnFlight ? 1 : 0);
-  const flightsH = flightsCount > 0 ? 22 + flightsCount * 42 : 0;
-  const dayIndexH = trip.days.length > 0 ? 20 + Math.min(trip.days.length, 6) * 16 : 0;
+  const flightsH = flightsCount > 0 ? 28 + flightsCount * 48 : 0;
+  const indexSize = 12;
+  const firstDays = trip.days.slice(0, indexSize);
+  const dayIndexH = firstDays.length > 0 ? 24 + firstDays.length * 16 : 0;
   const alertHeights = bookingAlerts.map(
-    (p) => estimateLines(`${p.name}：${p.bookingNote || '需提前预约'}`, 24) * 14 + 6
+    (p) => estimateLines(`${p.name}：${p.bookingNote || '需提前预约'}`, 24) * 14 + 14
   );
   const totalAlertsH =
     bookingAlerts.length > 0
@@ -516,7 +545,9 @@ function buildOverviewCards(
 
   const autoSpan: CardSpan = quarterTotal > quarterAvail ? 'wide' : 'quarter';
   const override: CardSizeOverride = options.sizeOverrides.overview || 'auto';
-  const effectiveSpan: CardSpan = override === 'auto' ? autoSpan : override;
+  const effectiveSpan: CardSpan = isBooklet(options)
+    ? 'quarter'
+    : override === 'auto' ? autoSpan : override;
 
   // Determine how many alerts fit on part 0
   const alertsCapPart0 =
@@ -548,9 +579,20 @@ function buildOverviewCards(
       partIndex: 0,
       totalParts: 1,
       showHeaderMeta: true,
+      indexDays: firstDays,
       bookingAlerts: part0Alerts,
     },
   ];
+
+  for (let start = indexSize; start < trip.days.length; start += indexSize) {
+    cards.push({
+      ...cards[0],
+      partIndex: cards.length,
+      showHeaderMeta: false,
+      indexDays: trip.days.slice(start, start + indexSize),
+      bookingAlerts: [],
+    });
+  }
 
   // Continuation overview cards if there are remaining booking alerts
   const contColCap = Math.max(200, cardInnerH - 40 - memoH - 30);
@@ -585,6 +627,7 @@ function buildOverviewCards(
       partIndex: cards.length,
       totalParts: 1,
       showHeaderMeta: false,
+      indexDays: [],
       bookingAlerts: leftChunk,
       rightAlerts: rightChunk.length > 0 ? rightChunk : undefined,
     });
@@ -609,12 +652,75 @@ function buildOverviewCards(
   };
 }
 
+// A folded A5 strip has four A6 pages. Number layers from the cover inward.
+// Long-edge duplex keeps the two strips in the same vertical positions.
+function imposeBooklet(count: number, layout: 'single' | 'duplex'): A4SheetPage[] {
+  const layers = Math.ceil(count / 4);
+  const pages: A4SheetPage[] = [];
+  const step = layout === 'duplex' ? 2 : 1;
+  const totalPages = Math.ceil(layers / step) * step;
+  function spread(index: number, side: BookletSpread['side']): BookletSpread {
+    const first = 2 * index + 1;
+    const last = 4 * layers - 2 * index;
+    return {
+      kind: 'spread', layer: index + 1, side,
+      left: side === '正' ? last : first + 1,
+      right: side === '正' ? first : last - 1,
+    };
+  }
+  for (let i = 0; i < layers; i += step) {
+    if (layout === 'single') {
+      pages.push({ pageNumber: pages.length + 1, totalPages, rows: [spread(i, '正'), spread(i, '反')] });
+    } else {
+      for (const side of ['正', '反'] as const) {
+        const bottom = i + 1 < layers ? spread(i + 1, side) : null;
+        pages.push({ pageNumber: pages.length + 1, totalPages, rows: [spread(i, side), bottom] });
+      }
+    }
+  }
+  return pages;
+}
+
+// Filter before measuring, counting or paginating. Only original edges survive,
+// even if the segment cache still has a route between now-adjacent stops.
+function printableTrip(source: TripPlan, places: Record<string, PlaceItem>, options: ExportLayoutOptions): TripPlan {
+  const full = options.detailMode === 'full';
+  const included = (id: string) => places[id] && (!options.categories || options.categories.includes(places[id].category));
+  const days = source.days.map(day => {
+    const segments: TripDay['segments'] = {};
+    if (options.detailMode !== 'compact') {
+      for (let i = 1; i < day.stops.length; i++) {
+        const from = day.stops[i - 1];
+        const to = day.stops[i];
+        const key = `${from.id}__${to.id}`;
+        if (included(from.placeId) && included(to.placeId) && day.segments[key]) {
+          segments[key] = day.segments[key];
+        }
+      }
+    }
+    return {
+      ...day,
+      stops: day.stops.filter(stop => included(stop.placeId)),
+      segments,
+      alternativeIds: full ? day.alternativeIds?.filter(included) : [],
+      stayHotelId: day.stayHotelId && included(day.stayHotelId) ? day.stayHotelId : null,
+      luggageNote: full && (!options.categories || options.categories.includes('hotel')) ? day.luggageNote : '',
+      dayNote: full ? day.dayNote : '',
+    };
+  });
+  return { ...source, days, places: source.places.filter(p => included(p.id)) };
+}
+
 export function buildA4PrintablePages(
-  trip: TripPlan,
+  source: TripPlan,
   placeById: Record<string, PlaceItem>,
-  bookingAlerts: PlaceItem[],
+  alerts: PlaceItem[],
   options: ExportLayoutOptions
 ): BuiltA4Plan {
+  const trip = printableTrip(source, placeById, options);
+  const bookingAlerts = options.detailMode === 'full'
+    ? alerts.filter(p => !options.categories || options.categories.includes(p.category))
+    : [];
   const allCards: PrintableCard[] = [];
   const controls: CardControlMeta[] = [];
 
@@ -626,6 +732,10 @@ export function buildA4PrintablePages(
     const built = buildDayCards(day, placeById, options);
     allCards.push(...built.cards);
     controls.push(built.meta);
+  }
+
+  if (options.layout === 'single' || options.layout === 'duplex') {
+    return { trip, cards: allCards, pages: imposeBooklet(allCards.length, options.layout), controls: [] };
   }
 
   // Pack cards in strict chronological order into A4 rows (each row = 2 quarter slots or 1 wide slot)
@@ -654,5 +764,5 @@ export function buildA4PrintablePages(
     });
   }
 
-  return { pages, controls };
+  return { trip, cards: allCards, pages, controls };
 }
