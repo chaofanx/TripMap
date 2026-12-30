@@ -660,7 +660,7 @@ body {
     print-color-adjust: exact !important;
   }
 
-  body.tripmap-printing-a4 #root {
+  body.tripmap-printing-a4 > :not(#tripmap-a4-print-root) {
     display: none !important;
   }
 
