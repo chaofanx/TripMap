@@ -47,7 +47,7 @@ pnpm test:e2e   # pnpm build 后用本机 Chrome 运行浏览器回归
 - **数据库迁移**：提交 `prisma/migrations` 中的新迁移，禁止改动已发布的迁移 SQL 或冻结基线；不要用 `db:push` 更新生产数据库。运行时优先连接池，迁移优先 `DIRECT_URL`；`pnpm verify` 本身不迁移。
 - **私有上传**：绝不能把上传文件写入 `public/`，必须经 `/uploads/[filename]/route.ts` 鉴权返回；公开分享图片必须经 `/api/public/shares/[token]/image/[imageId]` 白名单校验。
 - **代码风格**：Biome 只做 lint，formatter 关闭；遵循现有 2 空格缩进与单引号风格。
-- **提交**：使用 Conventional Commits 前缀（`feat` / `fix` / `chore` / `docs` / `style` / `refactor` / `test`）。
+- **提交与推送**：使用 Conventional Commits 前缀（`feat` / `fix` / `chore` / `docs` / `style` / `refactor` / `test`）。每次完成代码改动并通过验证（`pnpm verify`，涉及页面交互时含 `pnpm test:e2e`）后，直接提交并 `git push` 到当前远端分支，除非用户明确要求暂不提交或仅做方案设计。
 
 <!-- BEGIN:nextjs-agent-rules -->
 
