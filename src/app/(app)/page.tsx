@@ -7,6 +7,7 @@ import {
   loadStoredConfig,
 } from '@server/storage.ts';
 import { HomeClientIsland } from '@/components/home/HomeClientIsland';
+import { HomeTelemetry } from '@/components/home/HomeTelemetry';
 import type { AmapConfig } from '@/types/trip';
 
 export const dynamic = 'force-dynamic';
@@ -36,14 +37,17 @@ export default async function HomePage({
   ) as AmapConfig;
 
   return (
-    <HomeClientIsland
-      summaries={summaries}
-      currentUser={user}
-      oauthProviders={getConfiguredOAuthProviders()}
-      initialConfig={sanitizedConfig}
-      activeTripId={activeTripId}
-      greeting={greeting}
-      initialLinked={Boolean(params.linked)}
-    />
+    <>
+      <HomeClientIsland
+        summaries={summaries}
+        currentUser={user}
+        oauthProviders={getConfiguredOAuthProviders()}
+        initialConfig={sanitizedConfig}
+        activeTripId={activeTripId}
+        greeting={greeting}
+        initialLinked={Boolean(params.linked)}
+      />
+      <HomeTelemetry />
+    </>
   );
 }

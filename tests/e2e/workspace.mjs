@@ -102,19 +102,59 @@ async function checkWorkspace(page, password) {
   const button = name => page.getByRole('button', { name, exact: true }).first();
   const link = name => page.getByRole('link', { name, exact: true }).first();
   const go = path => page.goto(origin + path);
-  await page.route('**/*', route => {
+  const telemetryScripts = [];
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/_vercel/insights/script.js' || url.pathname === '/_vercel/speed-insights/script.js') {
+      // Keep the real SDK registration queues, but don't execute or contact Vercel's collectors.
+      telemetryScripts.push({ path: url.pathname, referer: (await route.request().allHeaders()).referer });
+      return route.fulfill({ contentType: 'application/javascript', body: '/* local telemetry fixture */' });
+    }
     if (url.pathname === '/api/city-cover' || url.pathname.startsWith('/api/amap/')) {
       return route.fulfill({ json: { ok: true, forecastsByCity: {}, covers: {} } });
     }
     return route.continue();
   });
 
-  await go('/login');
+  for (const entry of ['/s/fixture-share-token', '/invite/fixture-invite-code', '/login']) {
+    const response = await go(entry);
+    assert.equal(response.headers()['referrer-policy'], 'strict-origin');
+    await page.waitForLoadState('networkidle');
+    assert.equal(telemetryScripts.length, 0, `no telemetry scripts on ${entry}`);
+    assert.equal(await page.evaluate(() => Boolean(window.va || window.si)), false);
+  }
   await page.locator('input[autocomplete~=username]').fill('tester');
   await page.locator('input[autocomplete=current-password]').fill(password);
   await button('登录').click();
+  await page.waitForURL(origin + '/');
+  await go('/?fixture=private-query#private-fragment');
+  await page.waitForFunction(() => window.vaq?.some(([action]) => action === 'beforeSend')
+    && window.siq?.some(([action]) => action === 'beforeSend'));
+  await page.waitForLoadState('networkidle');
+  assert.ok(telemetryScripts.some(script => script.path === '/_vercel/insights/script.js'));
+  assert.ok(telemetryScripts.some(script => script.path === '/_vercel/speed-insights/script.js'));
+  assert.ok(telemetryScripts.every(script => !script.referer || script.referer === origin + '/'),
+    'telemetry script Referer must be origin-only');
+  const filtered = await page.evaluate(() => {
+    const analytics = window.vaq.findLast(([action]) => action === 'beforeSend')[1];
+    const speed = window.siq.findLast(([action]) => action === 'beforeSend')[1];
+    return {
+      analyticsHome: analytics({ type: 'pageview', url: location.href }),
+      speedHome: speed({ type: 'vital', url: location.href, route: '/' }),
+      analyticsShare: analytics({ type: 'pageview', url: location.origin + '/s/fixture-share' }),
+      speedShare: speed({ type: 'vital', url: location.origin + '/s/fixture-share', route: '/s/[token]' }),
+      analyticsCustom: analytics({ type: 'event', url: location.href }),
+    };
+  });
+  assert.deepEqual(filtered, {
+    analyticsHome: { type: 'pageview', url: origin + '/' },
+    speedHome: { type: 'vital', url: origin + '/', route: '/' },
+    analyticsShare: null,
+    speedShare: null,
+    analyticsCustom: null,
+  });
+
   for (const city of ['杭州', '泉州']) {
     await button(`预览行程 ${city}三日游`).click();
     await page.locator('main h1').filter({ hasText: city }).waitFor();
@@ -129,6 +169,13 @@ async function checkWorkspace(page, password) {
   const path = '/trip/quanzhou/plan';
   await button('继续规划').click();
   await page.waitForURL(origin + path);
+  // Even if the scripts survived a client navigation, their live-location guard blocks stale home events.
+  assert.equal(await page.evaluate(() => {
+    const analytics = window.vaq?.findLast(([action]) => action === 'beforeSend')?.[1];
+    const speed = window.siq?.findLast(([action]) => action === 'beforeSend')?.[1];
+    return (analytics?.({ type: 'pageview', url: location.origin + '/' }) ?? null) === null
+      && (speed?.({ type: 'vital', url: location.origin + '/', route: '/' }) ?? null) === null;
+  }), true);
   await page.locator('main aside').waitFor({ state: 'attached' });
   const pool = page.locator('main aside');
   const plan = page.locator('main aside + section');
