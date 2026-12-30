@@ -83,12 +83,15 @@ export interface DayCardData {
 
 export type PrintableCard = OverviewCardData | DayCardData;
 
+// Numbers refer to the body only. Covers and padding never consume a folio.
+type BookletPanel = 'front' | 'back' | 'blank' | number;
+
 interface BookletSpread {
   kind: 'spread';
   layer: number;
   side: '正' | '反';
-  left: number;
-  right: number;
+  left: BookletPanel;
+  right: BookletPanel;
 }
 
 export type A4PageRow =
@@ -652,29 +655,44 @@ function buildOverviewCards(
   };
 }
 
-// A folded A5 strip has four A6 pages. Number layers from the cover inward.
-// Long-edge duplex keeps the two strips in the same vertical positions.
+// Keep the first opening on two separate A5 strips, even for a one-day trip.
+// Fill unused panels immediately before the back cover.
+export function bookletLayers(bodyPages: number): number {
+  return Math.max(2, Math.ceil((bodyPages + 2) / 4));
+}
+
 function imposeBooklet(count: number, layout: 'single' | 'duplex'): A4SheetPage[] {
-  const layers = Math.ceil(count / 4);
-  const pages: A4SheetPage[] = [];
-  const step = layout === 'duplex' ? 2 : 1;
-  const totalPages = Math.ceil(layers / step) * step;
+  const layers = bookletLayers(count);
+  const panels: BookletPanel[] = ['front'];
+  for (let n = 1; n <= count; n++) panels.push(n);
+  while (panels.length < layers * 4 - 1) panels.push('blank');
+  panels.push('back');
+
+  // The outer face opens flat as [back | front]. Its reverse has page 1
+  // on the left, opposite page 2 on the right of the next folded strip.
   function spread(index: number, side: BookletSpread['side']): BookletSpread {
-    const first = 2 * index + 1;
-    const last = 4 * layers - 2 * index;
+    const first = index * 2;
+    const last = panels.length - 1 - first;
     return {
       kind: 'spread', layer: index + 1, side,
-      left: side === '正' ? last : first + 1,
-      right: side === '正' ? first : last - 1,
+      left: panels[side === '正' ? last : first + 1],
+      right: panels[side === '正' ? first : last - 1],
     };
   }
-  for (let i = 0; i < layers; i += step) {
-    if (layout === 'single') {
-      pages.push({ pageNumber: pages.length + 1, totalPages, rows: [spread(i, '正'), spread(i, '反')] });
-    } else {
+
+  const pages: A4SheetPage[] = [];
+  if (layout === 'single') {
+    for (let i = 0; i < layers; i++) {
+      pages.push({ pageNumber: i + 1, totalPages: layers, rows: [spread(i, '正'), spread(i, '反')] });
+    }
+  } else {
+    // Long-edge flip keeps top/bottom aligned. After cutting the stack,
+    // all top halves come first, followed by the stack of bottom halves.
+    const sheets = Math.ceil(layers / 2);
+    for (let i = 0; i < sheets; i++) {
       for (const side of ['正', '反'] as const) {
-        const bottom = i + 1 < layers ? spread(i + 1, side) : null;
-        pages.push({ pageNumber: pages.length + 1, totalPages, rows: [spread(i, side), bottom] });
+        const bottom = i + sheets < layers ? spread(i + sheets, side) : null;
+        pages.push({ pageNumber: pages.length + 1, totalPages: sheets * 2, rows: [spread(i, side), bottom] });
       }
     }
   }

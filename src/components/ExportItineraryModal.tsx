@@ -65,6 +65,7 @@ import {
   A4_WIDTH_PX,
   BOOKLET_PADDING,
   FOLIO_HEIGHT,
+  bookletLayers,
   buildA4PrintablePages,
   routeNote,
   type PrintLayout,
@@ -756,6 +757,61 @@ const DayCardView: React.FC<
   );
 };
 
+function BookletCover({ trip, citiesLabel, colorTheme, back }: CardRenderSharedProps & { back: boolean }) {
+  const vivid = colorTheme === 'vivid';
+  const start = trip.startDate || trip.days[0]?.date;
+  const end = trip.days.at(-1)?.date;
+  const dates = [start, end !== start && end].filter(Boolean).join(' — ');
+  const title = trip.name.trim() || '旅行路书';
+  const titleSize = title.length > 96 ? 11 : title.length > 42 ? 16 : title.length > 20 ? 22 : 30;
+  return (
+    <section
+      aria-label={back ? '封底' : '封面'}
+      className={`relative flex h-full flex-col overflow-hidden rounded-xl border p-6 ${vivid
+        ? 'border-teal-950 bg-teal-950 text-white'
+        : 'border-slate-400 bg-white text-slate-900'}`}
+    >
+      <div className="flex items-center justify-between border-b border-current/25 pb-3 text-[11px] font-semibold tracking-[0.18em]">
+        <span>TRIPMAP</span>
+        <span>{back ? '旅行手记' : '随身路书'}</span>
+      </div>
+      {back ? (
+        <div className="mt-8 space-y-8">
+          {['足迹', '同行', '留念'].map(label => (
+            <div key={label} className="border-b border-dotted border-current/40 pb-1 text-[11px] tracking-widest">
+              {label}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-7">
+          <div className="text-[12px] font-medium tracking-widest">{citiesLabel}</div>
+          <h2 className="mt-3 line-clamp-6 break-all font-bold leading-snug" style={{ fontSize: titleSize }}>{title}</h2>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-[11px] font-semibold tabular-nums">
+            <span className="rounded border border-current/40 px-2 py-1">{trip.days.length} 天</span>
+            {dates}
+          </div>
+        </div>
+      )}
+      <svg viewBox="0 0 348 170" aria-hidden="true"
+        className={`absolute bottom-0 left-0 w-full ${vivid ? 'text-teal-200' : 'text-teal-800'}`}>
+        <circle cx={back ? 90 : 260} cy="39" r="21" fill={vivid ? '#fcb970' : '#f8c88c'} />
+        <g transform={back ? 'translate(348 0) scale(-1 1)' : undefined} fill="none" stroke="currentColor">
+          <path d="M-2 78 54 36 75 54 141 8 204 62 228 43 285 86 350 57" strokeWidth="1.7" />
+          <path d="m111 29 22 3 7 -8 10 11 12 -9 M36 50 53 51 61 42" />
+          {[0, 11, 22, 33, 44, 55, 66, 77, 88].map(offset => (
+            <path key={offset} transform={`translate(0 ${offset})`}
+              d="M-2 107 Q62 43 156 81 T350 72" strokeOpacity={1 - offset / 120} />
+          ))}
+          <path d="M34 105 C60 68 133 136 180 95 S284 156 319 89" strokeWidth="2" strokeDasharray="4 4" />
+          <circle cx="34" cy="105" r="4" fill="currentColor" />
+          <circle cx="319" cy="89" r="4" fill="currentColor" />
+        </g>
+      </svg>
+    </section>
+  );
+}
+
 const A4SheetView: React.FC<
   CardRenderSharedProps & {
     page: A4SheetPage;
@@ -798,15 +854,22 @@ const A4SheetView: React.FC<
     if (row.kind === 'spread') {
       return (
         <div className="flex" style={{ height: heightPx }}>
-          {[row.left, row.right].map(number => {
-            const card = cards[number - 1];
+          {(['left', 'right'] as const).map(position => {
+            const panel = row[position];
             return (
-              <div key={number} className="flex flex-col box-border" style={{ width: A4_HALF_W, padding: BOOKLET_PADDING }}>
-                <div className="flex-1 min-h-0">{card && renderCard(card)}</div>
-                <div className="flex items-end justify-between text-[10px] text-slate-500 tabular-nums" style={{ height: FOLIO_HEIGHT }}>
-                  <span>TripMap · 第 {row.layer} 层{row.side}面</span>
-                  {card && <span className="font-semibold text-slate-700">{number} / {cards.length}</span>}
-                </div>
+              <div key={position} className="flex flex-col box-border" style={{ width: A4_HALF_W, padding: BOOKLET_PADDING }}>
+                {typeof panel === 'number' ? (
+                  <>
+                    <div className="flex-1 min-h-0">{renderCard(cards[panel - 1])}</div>
+                    <div className={`flex items-end gap-2 text-[10px] text-slate-500 tabular-nums ${position === 'right' ? 'flex-row-reverse' : ''}`}
+                      style={{ height: FOLIO_HEIGHT }}>
+                      <span className="font-semibold text-slate-700">{panel} / {cards.length}</span>
+                      <span>TripMap</span>
+                    </div>
+                  </>
+                ) : panel !== 'blank' && (
+                  <BookletCover {...cardSharedProps} back={panel === 'back'} />
+                )}
               </div>
             );
           })}
@@ -895,16 +958,16 @@ const A4SheetView: React.FC<
             ✂
           </span>
 
-          {booklet && (
-            <div style={{ left: A4_HALF_W }} className="absolute inset-y-0 border-l border-dotted border-slate-400">
-              {[25, 75].map(top => (
-                <span key={top} style={{ top: `${top}%`, writingMode: 'vertical-rl' }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 bg-white py-2 text-[9px] tracking-widest text-slate-500">
-                  对折装订
-                </span>
-              ))}
+          {page.rows.map((row, index) => row?.kind === 'spread' && (
+            <div key={row.layer + row.side}
+              style={{ left: A4_HALF_W, top: index === 0 ? 0 : A4_TOP_H, height: index === 0 ? A4_TOP_H : A4_BOT_H }}
+              className="absolute border-l border-dotted border-slate-400">
+              <span style={{ writingMode: 'vertical-rl' }}
+                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white py-2 text-[9px] tracking-widest text-slate-500">
+                第 {row.layer} 层{row.side}面 · 对折装订
+              </span>
             </div>
-          )}
+          ))}
 
           {/* Vertical center cut line for TOP row (only when it has 2 quarter cards) */}
           {topNeedsVertCut && (
@@ -1350,6 +1413,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   };
 
   const a4Name = layout === 'cards' ? 'A4行程卡' : layout === 'duplex' ? 'A4双面路书' : 'A4单面路书';
+  const layers = bookletLayers(a4Plan.cards.length);
   const sheetCount = a4Plan.pages.length / (layout === 'duplex' ? 2 : 1);
   const sharedCardProps = {
     cards: a4Plan.cards,
@@ -1574,7 +1638,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
             {viewMode === 'a4' && (
               <>
-                <div role="group" aria-label="保留地标" className="flex flex-wrap items-center gap-1.5 text-xs">
+                <fieldset aria-label="保留地标" className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="text-muted mr-1">保留地标（可多选）</span>
                   {PRINT_CATEGORIES.map(category => {
                     const selected = categories.includes(category);
@@ -1596,14 +1660,15 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   {detailMode !== 'full' && (
                     <span className="text-muted">{detailMode === 'compact' ? '仅保留时间、地点和停留时长' : '含相邻站点间的交通方式、用时和换乘路线'}</span>
                   )}
-                </div>
+                </fieldset>
                 {layout !== 'cards' && (
                   <div className="rounded-lg bg-surface-secondary px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    <strong className="text-foreground">{a4Plan.cards.length} 页 A6 · A4 纵向，原尺寸打印。</strong>
+                    <strong className="text-foreground">A6 小册 · 含封面封底共 {layers * 4} 面，正文 {a4Plan.cards.length} 页。</strong>
+                    A4 纵向按原尺寸打印，
                     {layout === 'duplex'
-                      ? '选双面、长边翻转。沿横向中线裁开，丢弃空白半张。'
-                      : '选单面。沿横向中线裁开，将同一层的上下两半顶边对齐，空白面相贴。'}
-                    按层号从外到内套叠，沿竖向中线对折装订，第 1 页朝外。
+                      ? '选双面长边翻转。沿横向中线裁开，先取各张上半，再取各张下半，跳过空白半张。'
+                      : '选单面。沿横向中线裁开，同一张的上下两半顶边对齐，空白面贴合。'}
+                    每层沿竖线对折，按层号由外向内套叠，中缝装订。封面在右，封底在左，翻开即为第 1、2 页。
                   </div>
                 )}
               </>

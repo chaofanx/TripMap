@@ -12,34 +12,59 @@ function booklet(count, layout) {
   return buildA4PrintablePages({ days, places: [] }, {}, [], { ...options, layout });
 }
 
-test('long-edge duplex keeps each layer on the same half of the reverse and pads to four', () => {
+test('long-edge duplex: cut across the middle, stack top halves before bottom halves', () => {
   const { pages, cards } = booklet(9, 'duplex');
   assert.equal(cards.length, 9);
   assert.deepEqual(pages.map(p => p.rows.map(row => row && [row.left, row.right])), [
-    [[12, 1], [10, 3]],
-    [[2, 11], [4, 9]],
-    [[8, 5], null],
-    [[6, 7], null],
+    [['back', 'front'], [7, 4]],
+    [[1, 'blank'], [5, 6]],
+    [[9, 2], null],
+    [[3, 8], null],
   ]);
   assert.deepEqual(pages.map(p => [p.pageNumber, p.totalPages]), [[1, 4], [2, 4], [3, 4], [4, 4]]);
 });
 
-test('simplex puts both faces of the same layer on one sheet', () => {
-  for (const count of [2, 4, 5, 8, 11, 12]) {
-    const { pages } = booklet(count, 'single');
-    const duplex = booklet(count, 'duplex');
-    assert.equal(pages.length, Math.ceil(count / 4));
-    const firstHalf = [];
-    const secondHalf = [];
-    for (const [i, { rows: [front, back] }] of pages.entries()) {
-      const sheet = Math.floor(i / 2) * 2;
-      assert.deepEqual(front, duplex.pages[sheet].rows[i % 2]);
-      assert.deepEqual(back, duplex.pages[sheet + 1].rows[i % 2]);
-      firstHalf.push(front.right, back.left);
-      secondHalf.unshift(back.right, front.left);
+test('simplex: cut and pair the two printed halves back to back before folding', () => {
+  const { pages } = booklet(6, 'single');
+  assert.deepEqual(pages.map(p => p.rows.map(row => [row.left, row.right])), [
+    [['back', 'front'], [1, 6]],
+    [[5, 2], [3, 4]],
+  ]);
+});
+
+test('folding and nesting yields covers, consecutive body pages and padding only at the end', () => {
+  for (const layout of ['single', 'duplex']) {
+    for (const count of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 32]) {
+      const { pages, cards } = booklet(count, layout);
+      const strips = layout === 'single'
+        ? pages.map(page => page.rows)
+        : [0, 1].flatMap(half => pages.filter((_, i) => i % 2 === 0)
+          .map((page, sheet) => [page.rows[half], pages[2 * sheet + 1].rows[half]])
+          .filter(([front, back]) => front || back));
+      assert.equal(strips[0][1].left, 1);
+      assert.equal(strips[1][0].right, 2);
+      const firstHalf = [];
+      const secondHalf = [];
+      for (const [i, [outside, inside]] of strips.entries()) {
+        assert.equal(outside.layer, i + 1);
+        assert.equal(inside.layer, i + 1);
+        assert.equal(outside.side, '正');
+        assert.equal(inside.side, '反');
+        firstHalf.push(outside.right, inside.left);
+        secondHalf.unshift(inside.right, outside.left);
+      }
+      assert.deepEqual([...firstHalf, ...secondHalf], [
+        'front', ...cards.map((_, i) => i + 1),
+        ...Array(strips.length * 4 - cards.length - 2).fill('blank'), 'back',
+      ]);
     }
-    assert.deepEqual([...firstHalf, ...secondHalf], Array.from({ length: pages.length * 4 }, (_, i) => i + 1));
   }
+});
+
+test('loose cut cards still start at the overview without covers', () => {
+  const { pages } = booklet(4, 'cards');
+  assert.equal(pages[0].rows[0].left.kind, 'overview');
+  assert.equal(pages[0].rows[0].right.day.dayNumber, 1);
 });
 
 const places = ['spot', 'food', 'transport_hub', 'photo', 'hotel'].map((category, i) => ({
