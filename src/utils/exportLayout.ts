@@ -12,7 +12,9 @@ import { alternativeNames } from './alternatives.ts';
 export type CardSpan = 'quarter' | 'wide';
 export type CardSizeOverride = 'auto' | CardSpan;
 export type ExportDetailMode = 'full' | 'compact' | 'routes';
-export type PrintLayout = 'cards' | 'single' | 'duplex';
+export type PrintLayout = 'cards' | 'single' | 'duplex' | 'journal-single' | 'journal-duplex';
+export type JournalPaperSize = 'a6' | 'a5';
+export type JournalLeftStyle = 'frame' | 'grid' | 'minimal';
 export type PrintColorTheme = 'eco' | 'mono' | 'vivid';
 export type DayPagination = 'daily' | 'continuous';
 
@@ -23,8 +25,17 @@ export const A4_HALF_W = 397;
 export const A4_TOP_H = 561;
 export const A4_BOT_H = 562;
 
+/** Standard A4 Landscape @ 96 CSS DPI (297mm x 210mm) */
+export const A4_LANDSCAPE_WIDTH_PX = A4_HEIGHT_PX;
+export const A4_LANDSCAPE_HEIGHT_PX = A4_WIDTH_PX;
+/** 30 + 18 === BOOKLET_PADDING * 2 (48px), preserving exact 349x495 inner card dimensions. */
+export const JOURNAL_SPINE_PAD = 30;
+export const JOURNAL_OUTER_PAD = 18;
+export const A5_PANEL_SCALE = A4_TOP_H / A4_HALF_W;
+
 export interface ExportLayoutOptions {
   layout?: PrintLayout;
+  paperSize?: JournalPaperSize;
   pagination?: DayPagination;
   /** Unscaled stop content heights by day and stop order in the filtered itinerary. */
   stopHeights?: ReadonlyMap<string, number[]>;
@@ -104,14 +115,30 @@ interface BookletSpread {
   right: BookletPanel;
 }
 
+export type JournalPanel =
+  | { kind: 'front'; spine: 'left' }
+  | { kind: 'back'; spine: 'right' }
+  | { kind: 'body'; pageNumber: number; spine: 'left' }
+  | { kind: 'leftNote'; forPage: number; spine: 'right' }
+  | { kind: 'blank' };
+
+export interface JournalRow {
+  kind: 'journal';
+  side: '正' | '反';
+  left: JournalPanel;
+  right: JournalPanel;
+}
+
 export type A4PageRow =
   | BookletSpread
+  | JournalRow
   | { kind: 'pair'; left: PrintableCard; right: PrintableCard | null }
   | { kind: 'wide'; card: PrintableCard };
 
 export interface A4SheetPage {
   pageNumber: number;
   totalPages: number;
+  orientation?: 'portrait' | 'landscape';
   rows: [A4PageRow, A4PageRow | null];
 }
 
@@ -155,8 +182,12 @@ function estimateLines(text: string | undefined, charsPerLine: number): number {
 export const BOOKLET_PADDING = 24;
 export const FOLIO_HEIGHT = 18;
 
+export function isJournalLayout(layout?: PrintLayout): layout is 'journal-single' | 'journal-duplex' {
+  return layout === 'journal-single' || layout === 'journal-duplex';
+}
+
 function isBooklet(options: ExportLayoutOptions) {
-  return options.layout === 'single' || options.layout === 'duplex';
+  return options.layout === 'single' || options.layout === 'duplex' || isJournalLayout(options.layout);
 }
 
 function getCardInnerHeight(options: ExportLayoutOptions): number {
@@ -752,6 +783,114 @@ function imposeBooklet(count: number, layout: 'single' | 'duplex'): A4SheetPage[
   return pages;
 }
 
+const BLANK_JOURNAL_PANEL: JournalPanel = { kind: 'blank' };
+
+function imposeJournal(
+  count: number,
+  layout: 'journal-single' | 'journal-duplex',
+  paperSize: JournalPaperSize
+): A4SheetPage[] {
+  const orientation = paperSize === 'a5' ? 'landscape' : 'portrait';
+  const pages: A4SheetPage[] = [];
+
+  if (layout === 'journal-single') {
+    const panels: JournalPanel[] = [{ kind: 'front', spine: 'left' }];
+    for (let n = 1; n <= count; n++) {
+      panels.push({ kind: 'body', pageNumber: n, spine: 'left' });
+    }
+    panels.push({ kind: 'back', spine: 'right' });
+
+    const perSheet = paperSize === 'a5' ? 2 : 4;
+    const totalPages = Math.ceil(panels.length / perSheet);
+    for (let i = 0; i < panels.length; i += perSheet) {
+      const topRow: JournalRow = {
+        kind: 'journal',
+        side: '正',
+        left: panels[i],
+        right: panels[i + 1] ?? BLANK_JOURNAL_PANEL,
+      };
+      const bottomRow: JournalRow | null =
+        perSheet === 4 && panels[i + 2]
+          ? {
+              kind: 'journal',
+              side: '正',
+              left: panels[i + 2],
+              right: panels[i + 3] ?? BLANK_JOURNAL_PANEL,
+            }
+          : null;
+      pages.push({
+        pageNumber: pages.length + 1,
+        totalPages,
+        orientation,
+        rows: [topRow, bottomRow],
+      });
+    }
+    return pages;
+  }
+
+  const leaves: { recto: JournalPanel; verso: JournalPanel }[] =
+    count === 0
+      ? [{ recto: { kind: 'front', spine: 'left' }, verso: { kind: 'back', spine: 'right' } }]
+      : [
+          { recto: { kind: 'front', spine: 'left' }, verso: { kind: 'leftNote', forPage: 1, spine: 'right' } },
+          ...Array.from({ length: count - 1 }, (_, i) => ({
+            recto: { kind: 'body' as const, pageNumber: i + 1, spine: 'left' as const },
+            verso: { kind: 'leftNote' as const, forPage: i + 2, spine: 'right' as const },
+          })),
+          { recto: { kind: 'body', pageNumber: count, spine: 'left' }, verso: { kind: 'back', spine: 'right' } },
+        ];
+
+  const perSheet = paperSize === 'a5' ? 2 : 4;
+  const sheets = Math.ceil(leaves.length / perSheet);
+  const totalPages = sheets * 2;
+
+  for (let s = 0; s < sheets; s++) {
+    const base = s * perSheet;
+    const l0 = leaves[base];
+    const l1 = leaves[base + 1];
+
+    if (paperSize === 'a5') {
+      // A4 landscape short-edge flip mirrors left and right panels.
+      pages.push({
+        pageNumber: pages.length + 1,
+        totalPages,
+        orientation,
+        rows: [{ kind: 'journal', side: '正', left: l0.recto, right: l1?.recto ?? BLANK_JOURNAL_PANEL }, null],
+      });
+      pages.push({
+        pageNumber: pages.length + 1,
+        totalPages,
+        orientation,
+        rows: [{ kind: 'journal', side: '反', left: l1?.verso ?? BLANK_JOURNAL_PANEL, right: l0.verso }, null],
+      });
+    } else {
+      // A4 portrait long-edge flip mirrors left and right within each row.
+      const l2 = leaves[base + 2];
+      const l3 = leaves[base + 3];
+      pages.push({
+        pageNumber: pages.length + 1,
+        totalPages,
+        orientation,
+        rows: [
+          { kind: 'journal', side: '正', left: l0.recto, right: l1?.recto ?? BLANK_JOURNAL_PANEL },
+          l2 ? { kind: 'journal', side: '正', left: l2.recto, right: l3?.recto ?? BLANK_JOURNAL_PANEL } : null,
+        ],
+      });
+      pages.push({
+        pageNumber: pages.length + 1,
+        totalPages,
+        orientation,
+        rows: [
+          { kind: 'journal', side: '反', left: l1?.verso ?? BLANK_JOURNAL_PANEL, right: l0.verso },
+          l2 ? { kind: 'journal', side: '反', left: l3?.verso ?? BLANK_JOURNAL_PANEL, right: l2.verso } : null,
+        ],
+      });
+    }
+  }
+
+  return pages;
+}
+
 // Filter before measuring, counting or paginating. Only original edges survive,
 // even if the segment cache still has a route between now-adjacent stops.
 function printableTrip(source: TripPlan, places: Record<string, PlaceItem>, options: ExportLayoutOptions): TripPlan {
@@ -811,6 +950,15 @@ export function buildA4PrintablePages(
 
   if (options.layout === 'single' || options.layout === 'duplex') {
     return { trip, cards: allCards, pages: imposeBooklet(allCards.length, options.layout), controls: [] };
+  }
+
+  if (isJournalLayout(options.layout)) {
+    return {
+      trip,
+      cards: allCards,
+      pages: imposeJournal(allCards.length, options.layout, options.paperSize ?? 'a6'),
+      controls: [],
+    };
   }
 
   // Pack cards in strict chronological order into A4 rows (each row = 2 quarter slots or 1 wide slot)

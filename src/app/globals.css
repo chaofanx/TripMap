@@ -654,6 +654,11 @@ body {
   margin: 0;
 }
 
+@page tripmap-a4-landscape {
+  size: A4 landscape;
+  margin: 0;
+}
+
 @media print {
   :root,
   html,
@@ -686,6 +691,10 @@ body {
     padding: 0 !important;
   }
 
+  body.tripmap-printing-a4.tripmap-printing-a4-landscape #tripmap-a4-print-root {
+    width: 297mm !important;
+  }
+
   .tripmap-a4-print-page {
     width: 210mm !important;
     height: 297mm !important;
@@ -695,6 +704,12 @@ body {
     page-break-after: always;
     break-after: page;
     box-sizing: border-box !important;
+  }
+
+  .tripmap-a4-print-page--landscape {
+    page: tripmap-a4-landscape;
+    width: 297mm !important;
+    height: 210mm !important;
   }
 
   .tripmap-a4-print-page:last-child {

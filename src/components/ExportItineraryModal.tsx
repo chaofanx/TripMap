@@ -61,12 +61,18 @@ import {
   A4_BOT_H,
   A4_HALF_W,
   A4_HEIGHT_PX,
+  A4_LANDSCAPE_HEIGHT_PX,
+  A4_LANDSCAPE_WIDTH_PX,
   A4_TOP_H,
   A4_WIDTH_PX,
+  A5_PANEL_SCALE,
   BOOKLET_PADDING,
   FOLIO_HEIGHT,
+  JOURNAL_OUTER_PAD,
+  JOURNAL_SPINE_PAD,
   bookletLayers,
   buildA4PrintablePages,
+  isJournalLayout,
   routeNote,
   type PrintLayout,
   type DayPagination,
@@ -75,6 +81,9 @@ import {
   type DayCardData,
   type DayCardStopEntry,
   type ExportDetailMode,
+  type JournalLeftStyle,
+  type JournalPanel,
+  type JournalPaperSize,
   type OverviewCardData,
   type PrintableCard,
   type PrintColorTheme,
@@ -759,7 +768,13 @@ const DayCardView: React.FC<
   );
 };
 
-function BookletCover({ trip, citiesLabel, colorTheme, back }: CardRenderSharedProps & { back: boolean }) {
+function BookletCover({
+  trip,
+  citiesLabel,
+  colorTheme,
+  back,
+  journal = false,
+}: CardRenderSharedProps & { back: boolean; journal?: boolean }) {
   const vivid = colorTheme === 'vivid';
   const start = trip.startDate || trip.days[0]?.date;
   const end = trip.days.at(-1)?.date;
@@ -775,7 +790,7 @@ function BookletCover({ trip, citiesLabel, colorTheme, back }: CardRenderSharedP
     >
       <div className="flex items-center justify-between border-b border-current/25 pb-3 text-[11px] font-semibold tracking-[0.18em]">
         <span>TRIPMAP</span>
-        <span>{back ? '旅行手记' : '随身路书'}</span>
+        <span>{back ? '旅行手记' : journal ? '贴票手账' : '随身路书'}</span>
       </div>
       {back ? (
         <div className="mt-8 space-y-8">
@@ -814,11 +829,213 @@ function BookletCover({ trip, citiesLabel, colorTheme, back }: CardRenderSharedP
   );
 }
 
+const JOURNAL_CARD_W = A4_HALF_W - JOURNAL_SPINE_PAD - JOURNAL_OUTER_PAD; // 349
+const JOURNAL_CARD_H = A4_TOP_H - BOOKLET_PADDING * 2 - FOLIO_HEIGHT; // 495
+
+function buildDotGridPath(width: number, height: number, step: number): string {
+  const cols = Math.floor((width - step) / step);
+  const startX = (width - cols * step) / 2;
+  const startY = step * 0.7;
+  const segments: string[] = [];
+  for (let y = startY; y <= height - 6; y += step) {
+    for (let x = startX; x <= width - 6; x += step) {
+      segments.push(`M${x.toFixed(1)} ${y.toFixed(1)}h.01`);
+    }
+  }
+  return segments.join('');
+}
+
+const DOT_GRID_PATHS: Record<JournalPaperSize, string> = {
+  a6: buildDotGridPath(JOURNAL_CARD_W, JOURNAL_CARD_H, 18.9),
+  a5: buildDotGridPath(JOURNAL_CARD_W, JOURNAL_CARD_H, 13.4),
+};
+
+function JournalBindingMarks({ spine, label = '装订位' }: { spine: 'left' | 'right'; label?: string }) {
+  return (
+    <div
+      data-binding-marks={spine}
+      style={spine === 'left' ? { left: 4, width: 20 } : { right: 4, width: 20 }}
+      className="pointer-events-none absolute inset-y-0 flex items-center justify-center"
+    >
+      <svg viewBox="0 0 20 561" aria-hidden="true" className="h-full w-full text-slate-400">
+        <line
+          x1="10"
+          y1="24"
+          x2="10"
+          y2="537"
+          stroke="currentColor"
+          strokeOpacity="0.22"
+          strokeWidth="1"
+          strokeDasharray="2 4"
+        />
+        {[135, 426].map((cy) => (
+          <g key={cy} stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.3" strokeLinecap="round">
+            <line x1="10" y1={cy - 8} x2="10" y2={cy + 8} />
+            <line x1="8.5" y1={cy - 8} x2="11.5" y2={cy - 8} />
+            <line x1="8.5" y1={cy + 8} x2="11.5" y2={cy + 8} />
+          </g>
+        ))}
+      </svg>
+      <span
+        style={{ writingMode: 'vertical-rl' }}
+        className="absolute bg-white py-1.5 text-[8px] tracking-widest text-slate-400"
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function getFacingHeader(card: PrintableCard | undefined): {
+  dotColor: string;
+  title: string;
+  subtitle: string;
+} | null {
+  if (!card) return null;
+  if (card.kind === 'overview') {
+    return { dotColor: '#0f172a', title: '行程总览', subtitle: '车票 · 机票 · 留念' };
+  }
+  if (card.kind === 'day') {
+    const partSuffix = card.totalParts > 1 ? ` (${card.partIndex + 1}/${card.totalParts})` : '';
+    const dateSuffix = card.day.date ? ` · ${formatShortDate(card.day.date)}` : '';
+    return {
+      dotColor: card.day.color,
+      title: `DAY ${card.day.dayNumber}${partSuffix}${dateSuffix}`,
+      subtitle: card.day.title || '票据 · 印章',
+    };
+  }
+  const first = card.sections[0];
+  const last = card.sections.at(-1);
+  if (!first || !last) return null;
+  if (first.day.dayNumber === last.day.dayNumber) {
+    const dateSuffix = first.day.date ? ` · ${formatShortDate(first.day.date)}` : '';
+    return {
+      dotColor: first.day.color,
+      title: `DAY ${first.day.dayNumber}${dateSuffix}`,
+      subtitle: first.day.title || '票据 · 印章',
+    };
+  }
+  return {
+    dotColor: first.day.color,
+    title: `DAY ${first.day.dayNumber}–${last.day.dayNumber}`,
+    subtitle: '票据 · 印章',
+  };
+}
+
+function JournalLeftPanel({
+  card,
+  leftStyle,
+  showHeader,
+  paperSize,
+  colorTheme,
+}: {
+  card: PrintableCard | undefined;
+  leftStyle: JournalLeftStyle;
+  showHeader: boolean;
+  paperSize: JournalPaperSize;
+  colorTheme: PrintColorTheme;
+}) {
+  const header = showHeader ? getFacingHeader(card) : null;
+  const vivid = colorTheme === 'vivid';
+  const borderClass =
+    leftStyle === 'frame'
+      ? vivid
+        ? 'border border-dashed border-slate-400/90'
+        : 'border border-dashed border-slate-300/95'
+      : leftStyle === 'grid'
+      ? 'border border-slate-300/85'
+      : 'border border-slate-200/95';
+
+  return (
+    <section
+      aria-label="左侧票据页"
+      data-left-style={leftStyle}
+      className={`relative flex h-full w-full flex-col overflow-hidden rounded-xl bg-white ${borderClass}`}
+    >
+      {header && (
+        <div
+          className={`shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-dashed ${
+            vivid ? 'border-slate-300/90 bg-slate-50/70' : 'border-slate-200/90'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className="tripmap-day-dot w-2 h-2 rounded-full shrink-0"
+              style={{ backgroundColor: header.dotColor }}
+            />
+            <span className="text-[9.5px] font-semibold text-slate-700 shrink-0 tabular-nums">
+              {header.title}
+            </span>
+          </div>
+          <span className="text-[9px] text-slate-400 truncate">
+            {header.subtitle}
+          </span>
+        </div>
+      )}
+
+      <div className="relative flex-1 min-h-0 overflow-hidden">
+        {leftStyle === 'frame' && [
+          { key: 'tl', className: 'top-3 left-3', d: 'M1 15V1H15' },
+          { key: 'tr', className: 'top-3 right-3', d: 'M1 1H15V15' },
+          { key: 'bl', className: 'bottom-3 left-3', d: 'M1 1V15H15' },
+          { key: 'br', className: 'bottom-3 right-3', d: 'M15 1V15H1' },
+        ].map((corner) => (
+          <svg
+            key={corner.key}
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className={`pointer-events-none absolute w-4 h-4 text-slate-400 ${corner.className}`}
+          >
+            <path
+              d={corner.d}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity="0.45"
+              strokeWidth="1.25"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ))}
+
+        {leftStyle === 'grid' && (
+          <svg
+            width={JOURNAL_CARD_W}
+            height={JOURNAL_CARD_H}
+            viewBox={`0 0 ${JOURNAL_CARD_W} ${JOURNAL_CARD_H}`}
+            aria-hidden="true"
+            className="pointer-events-none block text-slate-400"
+          >
+            <path
+              d={DOT_GRID_PATHS[paperSize]}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity="0.28"
+              strokeLinecap="round"
+              strokeWidth={paperSize === 'a5' ? 1.15 : 1.5}
+            />
+          </svg>
+        )}
+      </div>
+
+      {showHeader && leftStyle === 'frame' && (
+        <div className="shrink-0 pb-2 text-center text-[8.5px] tracking-widest text-slate-400/70">
+          贴票 · 盖章 · 随记
+        </div>
+      )}
+    </section>
+  );
+}
+
 const A4SheetView: React.FC<
   CardRenderSharedProps & {
     page: A4SheetPage;
     cards: PrintableCard[];
     showCutLines: boolean;
+    journalLeftStyle?: JournalLeftStyle;
+    showJournalLeftHeader?: boolean;
+    paperSize?: JournalPaperSize;
+    singleSidedJournal?: boolean;
     sheetRef?: (el: HTMLDivElement | null) => void;
     forPrint?: boolean;
   }
@@ -826,15 +1043,23 @@ const A4SheetView: React.FC<
   page,
   cards,
   showCutLines,
+  journalLeftStyle = 'frame',
+  showJournalLeftHeader = true,
+  paperSize = 'a6',
+  singleSidedJournal = false,
   sheetRef,
   forPrint = false,
   ...cardSharedProps
 }) => {
   const cellPadding = showCutLines ? 20 : 12;
   const [topRow, bottomRow] = page.rows;
+  const isLandscape = page.orientation === 'landscape';
+  const sheetW = isLandscape ? A4_LANDSCAPE_WIDTH_PX : A4_WIDTH_PX;
+  const sheetH = isLandscape ? A4_LANDSCAPE_HEIGHT_PX : A4_HEIGHT_PX;
   const booklet = topRow.kind === 'spread';
-  const topNeedsVertCut = topRow.kind === 'pair';
-  const bottomNeedsVertCut = bottomRow !== null && bottomRow.kind === 'pair';
+  const journal = topRow.kind === 'journal';
+  const topNeedsVertCut = topRow.kind === 'pair' || topRow.kind === 'journal';
+  const bottomNeedsVertCut = bottomRow !== null && (bottomRow.kind === 'pair' || bottomRow.kind === 'journal');
 
   const renderCard = (card: PrintableCard) => {
     if (card.kind === 'overview') return <OverviewCardView {...cardSharedProps} card={card} />;
@@ -851,11 +1076,68 @@ const A4SheetView: React.FC<
     );
   };
 
+  const renderJournalPanel = (panel: JournalPanel, panelHeight: number) => {
+    if (panel.kind === 'blank') return null;
+
+    const spinePad = panel.spine === 'left'
+      ? { paddingLeft: JOURNAL_SPINE_PAD, paddingRight: JOURNAL_OUTER_PAD }
+      : { paddingLeft: JOURNAL_OUTER_PAD, paddingRight: JOURNAL_SPINE_PAD };
+
+    const markLabel = singleSidedJournal && panel.kind === 'back' ? '反扣装订' : '装订位';
+
+    return (
+      <div
+        className="relative box-border flex shrink-0 flex-col"
+        style={{
+          width: A4_HALF_W,
+          height: panelHeight,
+          paddingTop: BOOKLET_PADDING,
+          paddingBottom: BOOKLET_PADDING,
+          ...spinePad,
+        }}
+      >
+        {panel.kind === 'front' || panel.kind === 'back' ? (
+          <BookletCover {...cardSharedProps} back={panel.kind === 'back'} journal />
+        ) : panel.kind === 'body' ? (
+          <>
+            <div className="flex-1 min-h-0">{renderCard(cards[panel.pageNumber - 1])}</div>
+            <div
+              className="flex flex-row-reverse items-end gap-2 text-[10px] text-slate-500 tabular-nums"
+              style={{ height: FOLIO_HEIGHT }}
+            >
+              <span className="font-semibold text-slate-700">{panel.pageNumber} / {cards.length}</span>
+              <span>TripMap</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex-1 min-h-0">
+              <JournalLeftPanel
+                card={cards[panel.forPage - 1]}
+                leftStyle={journalLeftStyle}
+                showHeader={showJournalLeftHeader}
+                paperSize={paperSize}
+                colorTheme={cardSharedProps.colorTheme}
+              />
+            </div>
+            <div
+              className="flex items-end gap-2 text-[10px] text-slate-500 tabular-nums"
+              style={{ height: FOLIO_HEIGHT }}
+            >
+              {showJournalLeftHeader && <span>P{panel.forPage} · 留念</span>}
+            </div>
+          </>
+        )}
+        {showCutLines && <JournalBindingMarks spine={panel.spine} label={markLabel} />}
+      </div>
+    );
+  };
+
   const renderRow = (row: A4SheetPage['rows'][number], heightPx: number) => {
     if (!row) {
       return (
         <div
-          style={{ width: A4_WIDTH_PX, height: heightPx }}
+          style={{ width: sheetW, height: heightPx }}
           className="box-border"
         />
       );
@@ -879,6 +1161,46 @@ const A4SheetView: React.FC<
                   </>
                 ) : panel !== 'blank' && (
                   <BookletCover {...cardSharedProps} back={panel === 'back'} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    if (row.kind === 'journal') {
+      const slotH = isLandscape ? A4_LANDSCAPE_HEIGHT_PX : heightPx;
+      return (
+        <div className="flex box-border" style={{ width: sheetW, height: slotH }}>
+          {(['left', 'right'] as const).map(position => {
+            const panel = row[position];
+            const slotW = isLandscape
+              ? position === 'left'
+                ? A4_TOP_H
+                : A4_BOT_H
+              : position === 'left'
+              ? A4_HALF_W
+              : A4_WIDTH_PX - A4_HALF_W;
+            const inner = renderJournalPanel(panel, isLandscape ? A4_TOP_H : slotH);
+            return (
+              <div
+                key={position}
+                className="box-border flex shrink-0 items-center justify-center overflow-hidden"
+                style={{ width: slotW, height: slotH }}
+              >
+                {isLandscape && inner ? (
+                  <div
+                    className="shrink-0"
+                    style={{
+                      transform: `scale(${A5_PANEL_SCALE})`,
+                      transformOrigin: 'center center',
+                    }}
+                  >
+                    {inner}
+                  </div>
+                ) : (
+                  inner
                 )}
               </div>
             );
@@ -935,80 +1257,109 @@ const A4SheetView: React.FC<
     <div
       ref={sheetRef}
       data-print-color={cardSharedProps.colorTheme}
-      style={{ width: A4_WIDTH_PX, height: A4_HEIGHT_PX }}
+      data-print-orientation={isLandscape ? 'landscape' : 'portrait'}
+      style={{ width: sheetW, height: sheetH }}
       className={`relative bg-white shrink-0 box-border overflow-hidden select-none ${
         forPrint
-          ? 'tripmap-a4-print-page'
+          ? `tripmap-a4-print-page${isLandscape ? ' tripmap-a4-print-page--landscape' : ''}`
           : 'shadow-lg ring-1 ring-slate-300/90'
       }`}
     >
-      {/* 2 Rows filling exact 794x1123 A4 portrait canvas */}
-      <div className="flex flex-col w-full h-full">
-        {renderRow(topRow, A4_TOP_H)}
-        {renderRow(bottomRow, A4_BOT_H)}
-      </div>
+      {isLandscape ? (
+        <div className="flex w-full h-full">
+          {renderRow(topRow, A4_LANDSCAPE_HEIGHT_PX)}
+        </div>
+      ) : (
+        <div className="flex flex-col w-full h-full">
+          {renderRow(topRow, A4_TOP_H)}
+          {renderRow(bottomRow, A4_BOT_H)}
+        </div>
+      )}
 
       {/* Cut lines & safe-margin registration guides */}
       {showCutLines && (
         <div className="pointer-events-none absolute inset-0">
-          {/* Horizontal center cut line (between top half & bottom half) */}
-          <div
-            style={{ top: A4_TOP_H }}
-            className="absolute left-0 right-0 border-t border-dashed border-slate-300"
-          />
-          <span
-            style={{ top: A4_TOP_H - 7, left: 4 }}
-            className="absolute text-[10px] leading-none text-slate-400 bg-white px-0.5"
-          >
-            ✂
-          </span>
-          <span
-            style={{ top: A4_TOP_H - 7, right: 4 }}
-            className="absolute text-[10px] leading-none text-slate-400 bg-white px-0.5"
-          >
-            ✂
-          </span>
-
-          {page.rows.map((row, index) => row?.kind === 'spread' && (
-            <div key={row.layer + row.side}
-              style={{ left: A4_HALF_W, top: index === 0 ? 0 : A4_TOP_H, height: index === 0 ? A4_TOP_H : A4_BOT_H }}
-              className="absolute border-l border-dotted border-slate-400">
-              <span style={{ writingMode: 'vertical-rl' }}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white py-2 text-[9px] tracking-widest text-slate-500">
-                第 {row.layer} 层{row.side}面 · 对折装订
-              </span>
-            </div>
-          ))}
-
-          {/* Vertical center cut line for TOP row (only when it has 2 quarter cards) */}
-          {topNeedsVertCut && (
+          {isLandscape ? (
             <>
               <div
-                style={{ left: A4_HALF_W, top: 0, height: A4_TOP_H }}
+                style={{ left: A4_TOP_H, top: 0, height: A4_LANDSCAPE_HEIGHT_PX }}
                 className="absolute border-l border-dashed border-slate-300"
               />
               <span
-                style={{ left: A4_HALF_W - 5, top: 3 }}
+                style={{ left: A4_TOP_H - 5, top: 3 }}
+                className="absolute text-[10px] leading-none text-slate-400 bg-white"
+              >
+                ✂
+              </span>
+              <span
+                style={{ left: A4_TOP_H - 5, bottom: 3 }}
                 className="absolute text-[10px] leading-none text-slate-400 bg-white"
               >
                 ✂
               </span>
             </>
-          )}
-
-          {/* Vertical center cut line for BOTTOM row (only when it has 2 quarter cards) */}
-          {bottomNeedsVertCut && (
+          ) : (
             <>
+              {/* Horizontal center cut line (between top half & bottom half) */}
               <div
-                style={{ left: A4_HALF_W, top: A4_TOP_H, height: A4_BOT_H }}
-                className="absolute border-l border-dashed border-slate-300"
+                style={{ top: A4_TOP_H }}
+                className="absolute left-0 right-0 border-t border-dashed border-slate-300"
               />
               <span
-                style={{ left: A4_HALF_W - 5, bottom: 3 }}
-                className="absolute text-[10px] leading-none text-slate-400 bg-white"
+                style={{ top: A4_TOP_H - 7, left: 4 }}
+                className="absolute text-[10px] leading-none text-slate-400 bg-white px-0.5"
               >
                 ✂
               </span>
+              <span
+                style={{ top: A4_TOP_H - 7, right: 4 }}
+                className="absolute text-[10px] leading-none text-slate-400 bg-white px-0.5"
+              >
+                ✂
+              </span>
+
+              {page.rows.map((row, index) => row?.kind === 'spread' && (
+                <div key={row.layer + row.side}
+                  style={{ left: A4_HALF_W, top: index === 0 ? 0 : A4_TOP_H, height: index === 0 ? A4_TOP_H : A4_BOT_H }}
+                  className="absolute border-l border-dotted border-slate-400">
+                  <span style={{ writingMode: 'vertical-rl' }}
+                    className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white py-2 text-[9px] tracking-widest text-slate-500">
+                    第 {row.layer} 层{row.side}面 · 对折装订
+                  </span>
+                </div>
+              ))}
+
+              {/* Vertical center cut line for TOP row (only when it has 2 quarter cards or journal panels) */}
+              {topNeedsVertCut && (
+                <>
+                  <div
+                    style={{ left: A4_HALF_W, top: 0, height: A4_TOP_H }}
+                    className="absolute border-l border-dashed border-slate-300"
+                  />
+                  <span
+                    style={{ left: A4_HALF_W - 5, top: 3 }}
+                    className="absolute text-[10px] leading-none text-slate-400 bg-white"
+                  >
+                    ✂
+                  </span>
+                </>
+              )}
+
+              {/* Vertical center cut line for BOTTOM row (only when it has 2 quarter cards or journal panels) */}
+              {bottomNeedsVertCut && (
+                <>
+                  <div
+                    style={{ left: A4_HALF_W, top: A4_TOP_H, height: A4_BOT_H }}
+                    className="absolute border-l border-dashed border-slate-300"
+                  />
+                  <span
+                    style={{ left: A4_HALF_W - 5, bottom: 3 }}
+                    className="absolute text-[10px] leading-none text-slate-400 bg-white"
+                  >
+                    ✂
+                  </span>
+                </>
+              )}
             </>
           )}
 
@@ -1021,7 +1372,7 @@ const A4SheetView: React.FC<
       )}
 
       {/* Discreet page footer tucked into bottom safe margin */}
-      {!booklet && <div className="pointer-events-none absolute bottom-1 right-5 text-[8.5px] text-slate-400">
+      {!booklet && !journal && <div className="pointer-events-none absolute bottom-1 right-5 text-[8.5px] text-slate-400">
         TripMap · A4 便携行程卡 · 第 {page.pageNumber}/{page.totalPages} 页
       </div>}
     </div>
@@ -1076,6 +1427,11 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
   const [viewMode, setViewMode] = useState<ExportViewMode>('a4');
   const [layout, setLayout] = useState<PrintLayout>('duplex');
+  const [bookletSide, setBookletSide] = useState<'duplex' | 'single'>('duplex');
+  const [journalSide, setJournalSide] = useState<'single' | 'duplex'>('single');
+  const [paperSize, setPaperSize] = useState<JournalPaperSize>('a6');
+  const [journalLeftStyle, setJournalLeftStyle] = useState<JournalLeftStyle>('frame');
+  const [showJournalLeftHeader, setShowJournalLeftHeader] = useState(true);
   const [categories, setCategories] = useState(PRINT_CATEGORIES);
   const [detailMode, setDetailMode] = useState<ExportDetailMode>('full');
   const [pagination, setPagination] = useState<DayPagination>('daily');
@@ -1091,27 +1447,39 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   const [exportStatus, setExportStatus] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
 
+  const layoutFamily: 'booklet' | 'journal' | 'cards' =
+    layout === 'cards' ? 'cards' : isJournalLayout(layout) ? 'journal' : 'booklet';
+  const printSide: 'duplex' | 'single' =
+    layout === 'single' || layout === 'journal-single' ? 'single' : 'duplex';
+  const isJournal = isJournalLayout(layout);
+  const isDuplex = layout === 'duplex' || layout === 'journal-duplex';
+  const isLandscape = isJournal && paperSize === 'a5';
+  const sheetWidthPx = isLandscape ? A4_LANDSCAPE_WIDTH_PX : A4_WIDTH_PX;
+  const sheetHeightPx = isLandscape ? A4_LANDSCAPE_HEIGHT_PX : A4_HEIGHT_PX;
+
   // Scale only the preview wrapper. PNG capture and print keep the original A4 dimensions.
   const [preview, setPreview] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1);
   useEffect(() => {
     if (!preview) return;
+    const update = () => setScale(Math.min(1, preview.clientWidth / sheetWidthPx));
+    update();
     const observer = new ResizeObserver(([entry]) => {
-      setScale(Math.min(1, entry.contentRect.width / A4_WIDTH_PX));
+      setScale(Math.min(1, entry.contentRect.width / sheetWidthPx));
     });
     observer.observe(preview);
     return () => observer.disconnect();
-  }, [preview]);
+  }, [preview, sheetWidthPx]);
 
   // Cleanup print class on unmount or afterprint
   useEffect(() => {
     const handleAfterPrint = () => {
-      document.body.classList.remove('tripmap-printing-a4');
+      document.body.classList.remove('tripmap-printing-a4', 'tripmap-printing-a4-landscape');
     };
     window.addEventListener('afterprint', handleAfterPrint);
     return () => {
       window.removeEventListener('afterprint', handleAfterPrint);
-      document.body.classList.remove('tripmap-printing-a4');
+      document.body.classList.remove('tripmap-printing-a4', 'tripmap-printing-a4-landscape');
     };
   }, []);
 
@@ -1134,9 +1502,9 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   const printMemo = detailMode === 'full' && showMemoBox;
   const printCost = detailMode === 'full' && showCost;
   const printOptions = useMemo(() => ({
-    layout, pagination, categories, detailMode, showCutLines,
+    layout, paperSize, pagination, categories, detailMode, showCutLines,
     showMemoBox: printMemo, showCost: printCost, sizeOverrides,
-  }), [layout, pagination, categories, detailMode, showCutLines, printMemo, printCost, sizeOverrides]);
+  }), [layout, paperSize, pagination, categories, detailMode, showCutLines, printMemo, printCost, sizeOverrides]);
 
   const [stopHeights, setStopHeights] = useState<Map<string, number[]>>();
   // The preview uses a fixed print width. Measure once per content change so wrapped
@@ -1300,8 +1668,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       const dataUrl = await toPng(el, {
         cacheBust: true,
         pixelRatio: 3,
-        width: A4_WIDTH_PX,
-        height: A4_HEIGHT_PX,
+        width: sheetWidthPx,
+        height: sheetHeightPx,
         backgroundColor: '#ffffff',
       });
       const suffix =
@@ -1331,8 +1699,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
         const dataUrl = await toPng(el, {
           cacheBust: true,
           pixelRatio: 3,
-          width: A4_WIDTH_PX,
-          height: A4_HEIGHT_PX,
+          width: sheetWidthPx,
+          height: sheetHeightPx,
           backgroundColor: '#ffffff',
         });
         const suffix = a4Plan.pages.length > 1 ? `_P${i + 1}` : '';
@@ -1352,10 +1720,27 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
   const handlePrintA4 = () => {
     document.body.classList.add('tripmap-printing-a4');
+    document.body.classList.toggle('tripmap-printing-a4-landscape', isLandscape);
     // Allow browser a frame to paint portal before invoking print dialog
     requestAnimationFrame(() => {
       window.print();
     });
+  };
+
+  const handleLayoutFamilyChange = (family: 'booklet' | 'journal' | 'cards') => {
+    if (family === 'cards') setLayout('cards');
+    else if (family === 'booklet') setLayout(bookletSide);
+    else setLayout(journalSide === 'duplex' ? 'journal-duplex' : 'journal-single');
+  };
+
+  const handlePrintSideChange = (side: 'duplex' | 'single') => {
+    if (layoutFamily === 'booklet') {
+      setBookletSide(side);
+      setLayout(side);
+    } else if (layoutFamily === 'journal') {
+      setJournalSide(side);
+      setLayout(side === 'duplex' ? 'journal-duplex' : 'journal-single');
+    }
   };
 
   const handleDownloadLongPng = async () => {
@@ -1427,9 +1812,18 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
     }
   };
 
-  const a4Name = layout === 'cards' ? 'A4行程卡' : layout === 'duplex' ? 'A4双面路书' : 'A4单面路书';
+  const a4Name =
+    layout === 'cards'
+      ? 'A4行程卡'
+      : layout === 'duplex'
+      ? 'A4双面路书'
+      : layout === 'single'
+      ? 'A4单面路书'
+      : layout === 'journal-duplex'
+      ? `${paperSize.toUpperCase()}双面手账路书`
+      : `${paperSize.toUpperCase()}单面手账路书`;
   const layers = bookletLayers(a4Plan.cards.length);
-  const sheetCount = a4Plan.pages.length / (layout === 'duplex' ? 2 : 1);
+  const sheetCount = a4Plan.pages.length / (isDuplex ? 2 : 1);
   const sharedCardProps = {
     cards: a4Plan.cards,
     trip: a4Plan.trip,
@@ -1453,7 +1847,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               <div>
                 <h2 className="text-base font-semibold text-foreground">导出便携行程单</h2>
                 <p className="text-[11px] text-muted">
-                  打印 A6 随身路书、裁切卡，或保存手机长图
+                  打印随身路书、贴票手账、裁切卡，或保存手机长图
                 </p>
               </div>
             </div>
@@ -1583,11 +1977,19 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               </Segments>
 
               {viewMode === 'a4' && (
-                <Segments label="打印布局" value={layout} onChange={setLayout} className="gap-0">
-                  <ToggleButton id="duplex">双面小册</ToggleButton>
-                  <ToggleButton id="single">单面小册</ToggleButton>
-                  <ToggleButton id="cards">裁切卡</ToggleButton>
-                </Segments>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Segments label="打印布局" value={layoutFamily} onChange={handleLayoutFamilyChange} className="gap-0">
+                    <ToggleButton id="booklet">对折小册</ToggleButton>
+                    <ToggleButton id="journal">贴票手账</ToggleButton>
+                    <ToggleButton id="cards">裁切卡</ToggleButton>
+                  </Segments>
+                  {layoutFamily !== 'cards' && (
+                    <Segments label="单双面" value={printSide} onChange={handlePrintSideChange} className="gap-0">
+                      <ToggleButton id="duplex">双面打印</ToggleButton>
+                      <ToggleButton id="single">单面打印</ToggleButton>
+                    </Segments>
+                  )}
+                </div>
               )}
             </div>
 
@@ -1595,6 +1997,32 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {viewMode === 'a4' && (
                   <>
+                    {isJournal && (
+                      <Segments label="成品尺寸" value={paperSize} onChange={setPaperSize} className="gap-0">
+                        <ToggleButton id="a6">A6 口袋</ToggleButton>
+                        <ToggleButton id="a5">A5 手账</ToggleButton>
+                      </Segments>
+                    )}
+
+                    {layout === 'journal-duplex' && (
+                      <>
+                        <Segments label="左页样式" value={journalLeftStyle} onChange={setJournalLeftStyle} className="gap-0">
+                          <ToggleButton id="frame">票据框</ToggleButton>
+                          <ToggleButton id="grid">点阵</ToggleButton>
+                          <ToggleButton id="minimal">纯框</ToggleButton>
+                        </Segments>
+                        <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
+                          isSelected={showJournalLeftHeader}
+                          onChange={selected => setShowJournalLeftHeader(selected)}
+                        >
+                          <Checkbox.Content>
+                            <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                            左页页眉
+                          </Checkbox.Content>
+                        </Checkbox>
+                      </>
+                    )}
+
                     <Segments label="分页方式" value={pagination} onChange={setPagination} className="gap-0">
                       <ToggleButton id="daily">按天分页</ToggleButton>
                       <ToggleButton id="continuous">连续排版</ToggleButton>
@@ -1619,7 +2047,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       <Checkbox.Content>
                         <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
                         <Scissors className="w-3 h-3 text-slate-500" />
-                        {layout === 'cards' ? '裁切线' : '裁切与折线'}
+                        {layout === 'cards' ? '裁切线' : isJournal ? '裁切与装订位' : '裁切与折线'}
                       </Checkbox.Content>
                     </Checkbox>
 
@@ -1678,12 +2106,34 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 </fieldset>
                 {layout !== 'cards' && (
                   <div className="rounded-lg bg-surface-secondary px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    <strong className="text-foreground">正文 {a4Plan.cards.length} 页 · 含封面、封底和补白共 {layers * 4} 面。</strong>
-                    A4 纵向按原尺寸打印，
-                    {layout === 'duplex'
-                      ? '双面长边翻转。横裁后先取上半叠，再取下半叠，跳过空白半张。'
-                      : '单面横裁后，将同一张的上下两半顶边对齐，空白面贴合。'}
-                    沿竖线对折，按层号由外向内套叠，中缝装订。
+                    {isJournal ? (
+                      layout === 'journal-single' ? (
+                        <>
+                          <strong className="text-foreground">正文 {a4Plan.cards.length} 页 · 含封面、封底共 {a4Plan.cards.length + 2} 面。</strong>
+                          {paperSize === 'a5'
+                            ? 'A4 横向按原尺寸单面打印，沿中线裁开为 A5 竖页。'
+                            : 'A4 纵向按原尺寸单面打印，十字裁开为 A6 竖页。'}
+                          将最后一张「封底」图案朝外反扣于最底，按页序叠放后沿左侧装订位钉合或打孔穿活页环；翻开后纸背自然留空贴票。
+                        </>
+                      ) : (
+                        <>
+                          <strong className="text-foreground">正文 {a4Plan.cards.length} 页 · 含封面、封底与左页贴票区共 {a4Plan.cards.length + 1} 张内页。</strong>
+                          {paperSize === 'a5'
+                            ? 'A4 横向按原尺寸双面打印（短边翻转），沿中线裁开为 A5 竖页。'
+                            : 'A4 纵向按原尺寸双面打印（长边翻转），十字裁开为 A6 竖页。'}
+                          按页序叠放后沿左侧装订位钉合或打孔穿活页环，翻开即左页贴票、右页看行程。
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <strong className="text-foreground">正文 {a4Plan.cards.length} 页 · 含封面、封底和补白共 {layers * 4} 面。</strong>
+                        A4 纵向按原尺寸打印，
+                        {layout === 'duplex'
+                          ? '双面长边翻转。横裁后先取上半叠，再取下半叠，跳过空白半张。'
+                          : '单面横裁后，将同一张的上下两半顶边对齐，空白面贴合。'}
+                        沿竖线对折，按层号由外向内套叠，中缝装订。
+                      </>
+                    )}
                   </div>
                 )}
               </>
@@ -1765,7 +2215,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 onShareActiveChange={onShareActiveChange}
               />
             ) : viewMode === 'a4' ? (
-              <div ref={setPreview} className="mx-auto flex w-full flex-col gap-6" style={{ maxWidth: A4_WIDTH_PX }}>
+              <div ref={setPreview} className="mx-auto flex w-full flex-col gap-6" style={{ maxWidth: sheetWidthPx }}>
                 {a4Plan.pages.map((page, idx) => (
                   <div
                     key={page.pageNumber}
@@ -1774,9 +2224,11 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     <div className="w-full flex items-center justify-between gap-2 text-xs text-slate-600 px-1">
                       <span className="font-semibold text-slate-700 inline-flex items-center gap-1">
                         <FileText className="w-3.5 h-3.5 text-slate-500" />
-                        A4 第 {layout === 'duplex' ? Math.ceil(page.pageNumber / 2) : page.pageNumber} / {sheetCount} 张
-                        {layout === 'duplex' && (idx % 2 ? ' · 反面' : ' · 正面')}
+                        {isLandscape ? 'A4 横向' : 'A4'} 第 {isDuplex ? Math.ceil(page.pageNumber / 2) : page.pageNumber} / {sheetCount} 张
+                        {isDuplex && (idx % 2 ? ' · 反面' : ' · 正面')}
                         {layout === 'single' && ' · 上半正面 / 下半反面'}
+                        {layout === 'journal-single' && ' · 单面 · 左侧装订'}
+                        {layout === 'journal-duplex' && (idx % 2 ? '（左页贴票 / 封底）' : '（封面 / 右页行程）')}
                       </span>
                       <Button variant="secondary" size="sm"
                         type="button"
@@ -1789,12 +2241,16 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       </Button>
                     </div>
 
-                    <div className="w-full overflow-clip" style={{ height: A4_HEIGHT_PX * scale }}>
+                    <div className="w-full overflow-clip" style={{ height: sheetHeightPx * scale }}>
                       <div className="origin-top-left" style={{ transform: `scale(${scale})` }}>
                         <A4SheetView
                           {...sharedCardProps}
                           page={page}
                           showCutLines={showCutLines}
+                          journalLeftStyle={journalLeftStyle}
+                          showJournalLeftHeader={showJournalLeftHeader}
+                          paperSize={paperSize}
+                          singleSidedJournal={layout === 'journal-single'}
                           sheetRef={(el) => {
                             pageRefs.current[idx] = el;
                           }}
@@ -2161,12 +2617,17 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
       {/* Dedicated Print-Only A4 Portal (rendered cleanly to body for 1:1 A4 printing / Save as PDF) */}
       {createPortal(
         <div id="tripmap-a4-print-root">
+          {isLandscape && <style>{'@page { size: A4 landscape; margin: 0; }'}</style>}
           {a4Plan.pages.map((page) => (
             <A4SheetView
               key={`print-p-${page.pageNumber}`}
               {...sharedCardProps}
               page={page}
               showCutLines={showCutLines}
+              journalLeftStyle={journalLeftStyle}
+              showJournalLeftHeader={showJournalLeftHeader}
+              paperSize={paperSize}
+              singleSidedJournal={layout === 'journal-single'}
               forPrint
             />
           ))}
