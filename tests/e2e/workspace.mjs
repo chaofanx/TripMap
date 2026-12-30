@@ -232,8 +232,18 @@ async function checkWorkspace(page, password) {
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await go(path);
-  await page.waitForLoadState('networkidle');
+  const homeRsc = url => url.origin === origin && url.pathname === '/' && url.searchParams.has('_rsc');
+  // Network idle can precede hydration. Wait for the home payload, not just
+  // Next's route-tree probe, before measuring tab requests or return latency.
+  const openPlanWithHomePrefetched = async () => {
+    // The previous page may still have a home request in flight.
+    await page.goto(origin + path, { waitUntil: 'commit' });
+    const home = await page.waitForEvent('requestfinished', request =>
+      homeRsc(new URL(request.url())) && !request.headers()['next-router-segment-prefetch']);
+    assert.ok((await home.response())?.ok(), 'home prefetch should succeed');
+    await page.waitForLoadState('networkidle');
+  };
+  await openPlanWithHomePrefetched();
   const rscRequests = [];
   const onRsc = req => {
     const u = new URL(req.url());
@@ -308,15 +318,13 @@ async function checkWorkspace(page, password) {
   assert.equal(page.url(), origin + path);
   await link('返回首页').click();
   await page.waitForURL(origin + '/');
-  await go(path);
+  await openPlanWithHomePrefetched();
   await page.getByText('测试快速返回首页').first().waitFor();
 
-  const homeRsc = url => url.origin === origin && url.pathname === '/' && url.searchParams.has('_rsc');
   const delayHomeRsc = async route => {
     await new Promise(resolve => setTimeout(resolve, 1200));
     await route.continue().catch(() => {});
   };
-  await page.waitForLoadState('networkidle');
   await page.route(homeRsc, delayHomeRsc);
   let navStarted = Date.now();
   await link('返回首页').click();
@@ -325,8 +333,7 @@ async function checkWorkspace(page, password) {
   assert.equal(page.url(), origin + '/');
   await page.unroute(homeRsc, delayHomeRsc);
 
-  await go(path);
-  await page.waitForLoadState('networkidle');
+  await openPlanWithHomePrefetched();
   await page.route(homeRsc, delayHomeRsc);
   await page.getByRole('button', { name: /切换行程/ }).first().click();
   navStarted = Date.now();

@@ -19,6 +19,7 @@ pnpm test:e2e   # pnpm build 后用本机 Chrome 运行浏览器回归
 
 - 包管理器为 `pnpm`（`packageManager: pnpm@10.11.1`），Node 目标版本为 `26.x`（`engines.node`）。
 - 改动后运行 `pnpm verify`；涉及页面交互时补充 `pnpm test:e2e`。生产部署执行 `pnpm build:vercel`，通过验证后才迁移数据库。
+- 发现测试失败时，查明原因、修复并重新验证，包括改动前已存在的失败。保留测试覆盖和有效断言。遇到需要用户决定的取舍时，说明影响并询问用户。
 
 ## 项目结构
 
