@@ -634,6 +634,21 @@ body {
   display: none;
 }
 
+/* Use neutral ink directly so PDF text stays selectable and PNG matches the preview. */
+[data-print-color="mono"] :is(div, section, span, h2, svg) {
+  color: #161616 !important;
+  border-color: #888 !important;
+  background-color: transparent !important;
+}
+
+[data-print-color="mono"] .tripmap-day-dot {
+  background-color: #333 !important;
+}
+
+[data-print-color="mono"] span.bg-white {
+  background-color: white !important;
+}
+
 @page {
   size: A4 portrait;
   margin: 0;

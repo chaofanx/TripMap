@@ -84,7 +84,9 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
 
   const stop = await startApp(db);
   try {
-    const browser = await chromium.launch({ channel: 'chrome' });
+    const browser = await chromium.launch(process.env.CHROMIUM_EXECUTABLE
+      ? { executablePath: process.env.CHROMIUM_EXECUTABLE }
+      : { channel: 'chrome' });
     try {
       await checkWorkspace(await browser.newPage({ viewport: { width: 1440, height: 844 } }), password);
     } finally {
@@ -177,6 +179,24 @@ async function checkWorkspace(page, password) {
       && (speed?.({ type: 'vital', url: location.origin + '/', route: '/' }) ?? null) === null;
   }), true);
   await page.locator('main aside').waitFor({ state: 'attached' });
+  await button('分享/导出').click();
+  const printDialog = page.getByRole('dialog', { name: '导出行程' });
+  const pickPrintOption = label => printDialog.getByText(label, { exact: true }).click();
+  await pickPrintOption('精简');
+  await pickPrintOption('黑白');
+  const preview = printDialog.locator('[data-print-color="mono"]');
+  const front = preview.locator('[aria-label="封面"]');
+  await front.waitFor();
+  assert.equal(await front.locator('circle').first().evaluate(el => getComputedStyle(el).fill), 'rgb(119, 119, 119)');
+  await pickPrintOption('连续排版');
+  await preview.locator('[data-flow-day] + [data-flow-day]').first().waitFor();
+  const printRoot = page.locator('#tripmap-a4-print-root');
+  assert.equal(await printRoot.locator('[data-print-color="mono"]').count(), await preview.count());
+  await pickPrintOption('按天分页');
+  assert.equal(await preview.locator('[data-flow-day]').count(), 0);
+  await button('关闭导出弹窗').click();
+  await printDialog.waitFor({ state: 'hidden' });
+
   const pool = page.locator('main aside');
   const plan = page.locator('main aside + section');
   const map = page.locator('main aside + section + section');

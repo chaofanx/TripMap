@@ -122,3 +122,46 @@ test('booklet paginates long day indexes and stop lists without wide cards or lo
   assert.ok(long.cards.length > 2);
   assert.deepEqual(long.cards.slice(1).flatMap(c => c.leftStops.map(s => s.stop)), stops);
 });
+
+test('continuous pagination shares a panel across short days in both booklets and loose cards', () => {
+  const days = [1, 2, 3].map(n => ({
+    ...empty, id: String(n), dayNumber: n, stops: [{ id: 'start', placeId: '0' }],
+  }));
+  for (const layout of ['single', 'duplex', 'cards']) {
+    const build = pagination => buildA4PrintablePages({ days, places }, byId, [], {
+      ...options, layout, pagination, showMemoBox: true,
+    });
+    assert.deepEqual(build('daily').cards.map(c => c.kind), ['overview', 'day', 'day', 'day']);
+    const { cards } = build('continuous');
+    assert.equal(cards.length, 2);
+    assert.equal(cards[1].kind, 'continuous');
+    assert.deepEqual(cards[1].sections.map(s => s.day.dayNumber), [1, 2, 3]);
+    assert.ok(cards[1].sections.every(s => s.leftStops[0].orderNumber === 1));
+  }
+});
+
+test('continuous pagination carries routes over page breaks and keeps each footer with its last stop', () => {
+  const stops = Array.from({ length: 30 }, (_, i) => ({ id: String(i), placeId: '0' }));
+  const segments = Object.fromEntries(stops.slice(1).map((stop, i) => [`${i}__${stop.id}`, transit]));
+  const days = [
+    { ...empty, id: 'a', dayNumber: 1, stops: stops.slice(0, 1) },
+    { ...day, id: 'b', dayNumber: 2, stops, segments },
+    { ...empty, id: 'c', dayNumber: 3, dayNote: '休息' },
+  ];
+  const { cards } = buildA4PrintablePages({ places, days }, byId, [], {
+    ...options, pagination: 'continuous', showMemoBox: true,
+  });
+  assert.deepEqual(cards[1].sections.map(s => s.cardKey), ['a', 'b']);
+  const sections = cards.slice(1).flatMap(c => c.sections);
+  const parts = sections.filter(s => s.cardKey === 'b');
+  assert.ok(parts.length > 1);
+  assert.deepEqual(parts.flatMap(p => p.leftStops.map(s => s.stop)), stops);
+  parts.forEach((p, index) => {
+    assert.equal(p.partIndex, index);
+    assert.equal(p.totalParts, parts.length);
+    assert.equal(p.showDayNote, index === parts.length - 1);
+    assert.equal(p.leftStops[0].incomingSegment, index === 0 ? null : transit);
+  });
+  assert.equal(sections.at(-1).footer, '今日备忘 · 休息');
+  assert.equal(sections.at(-1).leftStops.length, 0);
+});

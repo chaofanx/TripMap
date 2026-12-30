@@ -13,7 +13,8 @@ export type CardSpan = 'quarter' | 'wide';
 export type CardSizeOverride = 'auto' | CardSpan;
 export type ExportDetailMode = 'full' | 'compact' | 'routes';
 export type PrintLayout = 'cards' | 'single' | 'duplex';
-export type PrintColorTheme = 'eco' | 'vivid';
+export type PrintColorTheme = 'eco' | 'mono' | 'vivid';
+export type DayPagination = 'daily' | 'continuous';
 
 /** Standard A4 Portrait @ 96 CSS DPI (210mm x 297mm) */
 export const A4_WIDTH_PX = 794;
@@ -24,6 +25,9 @@ export const A4_BOT_H = 562;
 
 export interface ExportLayoutOptions {
   layout?: PrintLayout;
+  pagination?: DayPagination;
+  /** Unscaled stop content heights by day and stop order in the filtered itinerary. */
+  stopHeights?: ReadonlyMap<string, number[]>;
   categories?: PlaceCategory[];
   detailMode: ExportDetailMode;
   showCutLines: boolean;
@@ -81,7 +85,13 @@ export interface DayCardData {
   showDayNote: boolean;
 }
 
-export type PrintableCard = OverviewCardData | DayCardData;
+interface ContinuousCard {
+  kind: 'continuous';
+  span: 'quarter';
+  sections: DayCardData[];
+}
+
+export type PrintableCard = OverviewCardData | DayCardData | ContinuousCard;
 
 // Numbers refer to the body only. Covers and padding never consume a folio.
 type BookletPanel = 'front' | 'back' | 'blank' | number;
@@ -169,7 +179,6 @@ export function routeNote(segment: RouteSegment, mode: ExportDetailMode) {
 function estimateStopBlockHeight(
   stop: DayStop,
   place: PlaceItem,
-  outgoingSegment: RouteSegment | null,
   options: ExportLayoutOptions,
   charsPerLine: number
 ): number {
@@ -197,16 +206,13 @@ function estimateStopBlockHeight(
     }
   }
 
-  if (outgoingSegment) {
-    const note = routeNote(outgoingSegment, options.detailMode);
-    const lines = estimateLines(`打车 12.5km · 约30m (${note || ''})`, charsPerLine - 3);
-    const segH = 23 + (lines - 1) * 13;
-    h += segH;
-  } else {
-    h += 4;
-  }
-
   return h;
+}
+
+function segmentHeight(segment: RouteSegment, options: ExportLayoutOptions, charsPerLine: number) {
+  const note = routeNote(segment, options.detailMode);
+  const lines = estimateLines(`打车 12.5km · 约30m (${note || ''})`, charsPerLine - 3);
+  return 23 + (lines - 1) * 13;
 }
 
 function splitStopsIntoBalancedColumns(
@@ -254,11 +260,11 @@ function splitStopsIntoBalancedColumns(
   };
 }
 
-function buildDayCards(
+function prepareDay(
   day: TripDay,
   placeById: Record<string, PlaceItem>,
   options: ExportLayoutOptions
-): { cards: DayCardData[]; meta: CardControlMeta } {
+) {
   const stayHotel = day.stayHotelId ? placeById[day.stayHotelId] ?? null : null;
 
   let visitMinutes = 0;
@@ -272,58 +278,32 @@ function buildDayCards(
         ?.durationMinutes || 0;
   }
 
-  const cardInnerH = getCardInnerHeight(options);
-  const memoH = options.showMemoBox ? 42 : 0;
-  const part1HeaderH = 44;
-  const contHeaderH = 36;
   const hotelBarLines =
     (stayHotel ? 1 : 0) + (day.luggageNote?.trim() ? 1 : 0);
   const hotelBarH = hotelBarLines > 0 ? hotelBarLines * 17 + 12 : 0;
-  const bodyChromeH = 18 + 18; // vertical padding + conservative safety buffer
-
-  const quarterPart1Cap = Math.max(
-    180,
-    cardInnerH - part1HeaderH - hotelBarH - memoH - bodyChromeH
-  );
-  const quarterContCap = Math.max(
-    200,
-    cardInnerH - contHeaderH - memoH - bodyChromeH
-  );
-
-  // Measure stops at quarter width first to decide autoSpan
   const quarterChars = options.detailMode === 'full' ? 27 : 24;
-  const wideColChars = 27;
 
   const buildEntries = (charsPerLine: number): DayCardStopEntry[] => {
-    const validStops = day.stops
-      .map((stop, rawIdx) => ({ stop, place: placeById[stop.placeId], rawIdx }))
-      .filter((x): x is { stop: DayStop; place: PlaceItem; rawIdx: number } =>
-        Boolean(x.place)
-      );
-
-    return validStops.map((item, idx) => {
-      const prev = validStops[idx - 1];
-      const next = validStops[idx + 1];
+    const continuous = options.pagination === 'continuous';
+    const heights = continuous ? options.stopHeights?.get(day.id) : undefined;
+    return day.stops.map((stop, idx) => {
+      const place = placeById[stop.placeId];
+      const prev = day.stops[idx - 1];
+      const next = day.stops[idx + 1];
       const incomingSegment = prev
-        ? day.segments[`${prev.stop.id}__${item.stop.id}`] ?? null
+        ? day.segments[`${prev.id}__${stop.id}`] ?? null
         : null;
       const outgoingSegment = next
-        ? day.segments[`${item.stop.id}__${next.stop.id}`] ?? null
+        ? day.segments[`${stop.id}__${next.id}`] ?? null
         : null;
 
+      // In continuous flow a connection travels with its destination on page breaks.
+      const segment = continuous ? incomingSegment : outgoingSegment;
+      const height = heights?.[idx];
+      const content = height ? height + 5 : estimateStopBlockHeight(stop, place, options, charsPerLine);
       return {
-        stop: item.stop,
-        place: item.place,
-        orderNumber: idx + 1,
-        incomingSegment,
-        outgoingSegment,
-        estimatedHeight: estimateStopBlockHeight(
-          item.stop,
-          item.place,
-          outgoingSegment,
-          options,
-          charsPerLine
-        ),
+        stop, place, orderNumber: idx + 1, incomingSegment, outgoingSegment,
+        estimatedHeight: content + (segment ? segmentHeight(segment, options, charsPerLine) : continuous ? 0 : 4),
       };
     });
   };
@@ -337,6 +317,84 @@ function buildDayCards(
   const dayNoteQuarterH = footer
     ? estimateLines(footer, quarterChars - 2) * 14 + 16
     : 0;
+  return { stayHotel, visitMinutes, transitMinutes, hotelBarH, footer, dayNoteQuarterH, quarterEntries, buildEntries };
+}
+
+// Each section carries its own day heading. Keep it with at least one stop,
+// reserve a single memo strip per page, and only print a day's footer once.
+function buildContinuousDays(
+  days: TripDay[],
+  places: Record<string, PlaceItem>,
+  options: ExportLayoutOptions
+): ContinuousCard[] {
+  const pages: ContinuousCard[] = [];
+  const capacity = getCardInnerHeight(options) - (options.showMemoBox ? 42 : 0) - 8;
+  let remaining = 0;
+
+  for (const day of days) {
+    const { stayHotel, visitMinutes, transitMinutes, hotelBarH, footer, dayNoteQuarterH,
+      quarterEntries: entries } = prepareDay(day, places, options);
+    const parts: DayCardData[] = [];
+    const stopHeight = (i: number) => (entries[i]?.estimatedHeight ?? 22)
+      + (i >= entries.length - 1 ? dayNoteQuarterH : 0);
+    let cursor = 0;
+
+    do {
+      // Header, hotel/luggage on the first section, body padding and borders.
+      const overhead = (cursor === 0 ? 44 + hotelBarH : 40) + 20;
+      if (remaining < 8 + overhead + stopHeight(cursor)) {
+        pages.push({ kind: 'continuous', span: 'quarter', sections: [] });
+        remaining = capacity;
+      } else {
+        remaining -= 8; // space between days
+      }
+
+      remaining -= overhead;
+      const start = cursor;
+      // Always advance for a single oversized stop or an empty day.
+      do {
+        remaining -= stopHeight(cursor);
+        cursor++;
+      } while (cursor < entries.length && stopHeight(cursor) <= remaining);
+
+      const section: DayCardData = {
+        kind: 'day', cardKey: day.id, day, span: 'quarter', autoSpan: 'quarter',
+        partIndex: parts.length, totalParts: 1, stayHotel, visitMinutes, transitMinutes,
+        leftStops: entries.slice(start, cursor), rightStops: [],
+        footer, showDayNote: cursor >= entries.length && Boolean(footer),
+      };
+      parts.push(section);
+      pages[pages.length - 1].sections.push(section);
+      if (cursor < entries.length) remaining = 0;
+    } while (cursor < entries.length);
+    for (const part of parts) part.totalParts = parts.length;
+  }
+  return pages;
+}
+
+function buildDayCards(
+  day: TripDay,
+  placeById: Record<string, PlaceItem>,
+  options: ExportLayoutOptions
+): { cards: DayCardData[]; meta: CardControlMeta } {
+  const { stayHotel, visitMinutes, transitMinutes, hotelBarH, footer, dayNoteQuarterH,
+    quarterEntries, buildEntries } = prepareDay(day, placeById, options);
+  const wideColChars = 27;
+  const cardInnerH = getCardInnerHeight(options);
+  const memoH = options.showMemoBox ? 42 : 0;
+  const part1HeaderH = 44;
+  const contHeaderH = 36;
+  const bodyChromeH = 18 + 18; // vertical padding + conservative safety buffer
+
+  const quarterPart1Cap = Math.max(
+    180,
+    cardInnerH - part1HeaderH - hotelBarH - memoH - bodyChromeH
+  );
+  const quarterContCap = Math.max(
+    200,
+    cardInnerH - contHeaderH - memoH - bodyChromeH
+  );
+
   const totalQuarterH =
     quarterEntries.reduce((sum, e) => sum + e.estimatedHeight, 0) +
     dayNoteQuarterH;
@@ -352,14 +410,9 @@ function buildDayCards(
 
   const entries =
     effectiveSpan === 'wide' ? buildEntries(wideColChars) : quarterEntries;
-  const dayNoteH = footer
-    ? estimateLines(
-        footer,
-        (effectiveSpan === 'wide' ? wideColChars : quarterChars) - 2
-      ) *
-        14 +
-      16
-    : 0;
+  const dayNoteH = effectiveSpan === 'wide' && footer
+    ? estimateLines(footer, wideColChars - 2) * 14 + 16
+    : dayNoteQuarterH;
 
   if (entries.length === 0) {
     const singleCard: DayCardData = {
@@ -746,10 +799,14 @@ export function buildA4PrintablePages(
   allCards.push(...overview.cards);
   controls.push(overview.meta);
 
-  for (const day of trip.days) {
-    const built = buildDayCards(day, placeById, options);
-    allCards.push(...built.cards);
-    controls.push(built.meta);
+  if (options.pagination === 'continuous') {
+    allCards.push(...buildContinuousDays(trip.days, placeById, options));
+  } else {
+    for (const day of trip.days) {
+      const built = buildDayCards(day, placeById, options);
+      allCards.push(...built.cards);
+      controls.push(built.meta);
+    }
   }
 
   if (options.layout === 'single' || options.layout === 'duplex') {

@@ -3,7 +3,7 @@
 import { Button, Checkbox, Spinner, ToggleButton, toast } from '@heroui/react';
 import { Segments } from '@/components/ui/ChoiceGroup';
 import { Modal } from '@/components/ui/Modal';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toPng } from 'html-to-image';
 import { alternativeNames, bookingPlaces } from '../utils/alternatives';
@@ -69,6 +69,7 @@ import {
   buildA4PrintablePages,
   routeNote,
   type PrintLayout,
+  type DayPagination,
   type A4SheetPage,
   type CardSizeOverride,
   type DayCardData,
@@ -187,7 +188,7 @@ const OverviewCardView: React.FC<
   showCost,
   card,
 }) => {
-  const isEco = colorTheme === 'eco';
+  const isEco = colorTheme !== 'vivid';
   const isWide = card.span === 'wide';
   const partSuffix =
     card.totalParts > 1 ? ` (${card.partIndex + 1}/${card.totalParts})` : '';
@@ -292,7 +293,7 @@ const OverviewCardView: React.FC<
             className="flex items-center gap-1.5 text-[10px] leading-snug text-slate-700"
           >
             <span
-              className="w-2 h-2 rounded-full shrink-0"
+              className="tripmap-day-dot w-2 h-2 rounded-full shrink-0"
               style={{ backgroundColor: d.color }}
             />
             <span className="font-semibold text-slate-900 shrink-0">
@@ -474,7 +475,7 @@ const DayStopColumnView: React.FC<{
   incomingLabel,
   dayNote,
 }) => {
-  const isEco = colorTheme === 'eco';
+  const isEco = colorTheme !== 'vivid';
   const firstIncoming = entries[0]?.incomingSegment;
 
   return (
@@ -501,7 +502,7 @@ const DayStopColumnView: React.FC<{
 
         return (
           <React.Fragment key={stop.id}>
-            <div className="flex items-start gap-1.5">
+            <div data-stop-order={orderNumber} className="flex items-start gap-1.5">
               <span
                 className="w-[17px] h-[17px] rounded-full text-[9.5px] font-semibold flex items-center justify-center shrink-0 mt-[1px]"
                 style={
@@ -597,10 +598,10 @@ const DayStopColumnView: React.FC<{
 };
 
 const DayCardView: React.FC<
-  CardRenderSharedProps & { card: DayCardData }
-> = ({ detailMode, colorTheme, showMemoBox, showCost, card }) => {
+  CardRenderSharedProps & { card: DayCardData; continuous?: boolean }
+> = ({ detailMode, colorTheme, showMemoBox, showCost, card, continuous }) => {
   const { day, stayHotel, visitMinutes, transitMinutes } = card;
-  const isEco = colorTheme === 'eco';
+  const isEco = colorTheme !== 'vivid';
   const isWide = card.span === 'wide';
   const isFirstPart = card.partIndex === 0;
   const partLabel =
@@ -609,7 +610,8 @@ const DayCardView: React.FC<
 
   return (
     <div
-      className="h-full w-full rounded-xl bg-white border flex flex-col overflow-hidden"
+      data-flow-day={continuous ? day.id : undefined}
+      className={`w-full rounded-xl bg-white border flex flex-col overflow-hidden ${continuous ? 'shrink-0' : 'h-full'}`}
       style={{
         borderColor: isEco ? `${day.color}55` : '#cbd5e1',
       }}
@@ -692,7 +694,7 @@ const DayCardView: React.FC<
         </div>
       )}
 
-      <div className="flex-1 min-h-0 px-3 py-2 overflow-hidden">
+      <div className={`px-3 py-2 ${continuous ? '' : 'flex-1 min-h-0 overflow-hidden'}`}>
         {card.leftStops.length === 0 ? (
           <div className="h-full flex flex-col justify-between">
             <div className="text-[10.5px] text-slate-400 italic pt-1">
@@ -713,7 +715,7 @@ const DayCardView: React.FC<
                 colorTheme={colorTheme}
                 detailMode={detailMode}
                 showCost={showCost}
-                incomingLabel={card.partIndex > 0 ? '接上卡' : null}
+                incomingLabel={card.partIndex > 0 ? '接上页' : null}
                 dayNote={
                   card.showDayNote && card.rightStops.length === 0
                     ? card.footer
@@ -743,7 +745,7 @@ const DayCardView: React.FC<
               colorTheme={colorTheme}
               detailMode={detailMode}
               showCost={showCost}
-              incomingLabel={card.partIndex > 0 ? '接上卡' : null}
+              incomingLabel={card.partIndex > 0 ? '接上页' : null}
               dayNote={card.showDayNote ? card.footer : null}
             />
           </div>
@@ -795,7 +797,7 @@ function BookletCover({ trip, citiesLabel, colorTheme, back }: CardRenderSharedP
       )}
       <svg viewBox="0 0 348 170" aria-hidden="true"
         className={`absolute bottom-0 left-0 w-full ${vivid ? 'text-teal-200' : 'text-teal-800'}`}>
-        <circle cx={back ? 90 : 260} cy="39" r="21" fill={vivid ? '#fcb970' : '#f8c88c'} />
+        <circle cx={back ? 90 : 260} cy="39" r="21" fill={colorTheme === 'mono' ? '#777' : vivid ? '#fcb970' : '#f8c88c'} />
         <g transform={back ? 'translate(348 0) scale(-1 1)' : undefined} fill="none" stroke="currentColor">
           <path d="M-2 78 54 36 75 54 141 8 204 62 228 43 285 86 350 57" strokeWidth="1.7" />
           <path d="m111 29 22 3 7 -8 10 11 12 -9 M36 50 53 51 61 42" />
@@ -834,12 +836,20 @@ const A4SheetView: React.FC<
   const topNeedsVertCut = topRow.kind === 'pair';
   const bottomNeedsVertCut = bottomRow !== null && bottomRow.kind === 'pair';
 
-  const renderCard = (card: PrintableCard) =>
-    card.kind === 'overview' ? (
-      <OverviewCardView {...cardSharedProps} card={card} />
-    ) : (
-      <DayCardView {...cardSharedProps} card={card} />
+  const renderCard = (card: PrintableCard) => {
+    if (card.kind === 'overview') return <OverviewCardView {...cardSharedProps} card={card} />;
+    if (card.kind === 'day') return <DayCardView {...cardSharedProps} card={card} />;
+    return (
+      <div className="flex h-full flex-col gap-2">
+        {card.sections.map(section => (
+          <DayCardView key={section.cardKey} {...cardSharedProps} card={section} continuous showMemoBox={false} />
+        ))}
+        {cardSharedProps.showMemoBox && (
+          <div className="mt-auto"><HandwrittenMemoStrip label="手写备忘" /></div>
+        )}
+      </div>
     );
+  };
 
   const renderRow = (row: A4SheetPage['rows'][number], heightPx: number) => {
     if (!row) {
@@ -924,6 +934,7 @@ const A4SheetView: React.FC<
   return (
     <div
       ref={sheetRef}
+      data-print-color={cardSharedProps.colorTheme}
       style={{ width: A4_WIDTH_PX, height: A4_HEIGHT_PX }}
       className={`relative bg-white shrink-0 box-border overflow-hidden select-none ${
         forPrint
@@ -1067,6 +1078,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   const [layout, setLayout] = useState<PrintLayout>('duplex');
   const [categories, setCategories] = useState(PRINT_CATEGORIES);
   const [detailMode, setDetailMode] = useState<ExportDetailMode>('full');
+  const [pagination, setPagination] = useState<DayPagination>('daily');
   const [colorTheme, setColorTheme] = useState<PrintColorTheme>('eco');
   const [showCutLines, setShowCutLines] = useState(true);
   const [showMemoBox, setShowMemoBox] = useState(true);
@@ -1121,29 +1133,32 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
 
   const printMemo = detailMode === 'full' && showMemoBox;
   const printCost = detailMode === 'full' && showCost;
+  const printOptions = useMemo(() => ({
+    layout, pagination, categories, detailMode, showCutLines,
+    showMemoBox: printMemo, showCost: printCost, sizeOverrides,
+  }), [layout, pagination, categories, detailMode, showCutLines, printMemo, printCost, sizeOverrides]);
+
+  const [stopHeights, setStopHeights] = useState<Map<string, number[]>>();
+  // The preview uses a fixed print width. Measure once per content change so wrapped
+  // names and notes use their actual height, independent of screen zoom and page order.
+  useLayoutEffect(() => {
+    if (!preview || !trip.days.length || printOptions.pagination !== 'continuous') return;
+    const heights = new Map<string, number[]>();
+    for (const section of preview.querySelectorAll<HTMLElement>('[data-flow-day]')) {
+      const id = section.dataset.flowDay;
+      if (id === undefined) continue;
+      const day = heights.get(id) ?? [];
+      for (const stop of section.querySelectorAll<HTMLElement>('[data-stop-order]')) {
+        day[Number(stop.dataset.stopOrder) - 1] = stop.offsetHeight;
+      }
+      heights.set(id, day);
+    }
+    setStopHeights(heights);
+  }, [preview, printOptions, trip]);
+
   const a4Plan = useMemo(
-    () =>
-      buildA4PrintablePages(trip, placeById, bookingAlerts, {
-        layout,
-        categories,
-        detailMode,
-        showCutLines,
-        showMemoBox: printMemo,
-        showCost: printCost,
-        sizeOverrides,
-      }),
-    [
-      trip,
-      placeById,
-      bookingAlerts,
-      layout,
-      categories,
-      detailMode,
-      showCutLines,
-      printMemo,
-      printCost,
-      sizeOverrides,
-    ]
+    () => buildA4PrintablePages(trip, placeById, bookingAlerts, { ...printOptions, stopHeights }),
+    [trip, placeById, bookingAlerts, printOptions, stopHeights]
   );
 
   const hasManualOverride = useMemo(
@@ -1543,7 +1558,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
               <Segments label="导出方式" value={viewMode} onChange={setViewMode} className="max-w-full overflow-x-auto no-scrollbar gap-0">
                 <ToggleButton id="a4" className="font-semibold shrink-0">
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  A4 打印路书
+                  A4 路书
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                       viewMode === 'a4'
@@ -1556,7 +1571,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 </ToggleButton>
                 <ToggleButton id="long" className="font-semibold shrink-0">
                   <Smartphone className="w-3.5 h-3.5" />
-                  手机高清长图
+                  手机长图
                 </ToggleButton>
                 <ToggleButton id="share" className="font-semibold shrink-0">
                   <Globe className="w-3.5 h-3.5" />
@@ -1567,33 +1582,34 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 </ToggleButton>
               </Segments>
 
-              {viewMode !== 'share' && (
+              {viewMode === 'a4' && (
+                <Segments label="打印布局" value={layout} onChange={setLayout} className="gap-0">
+                  <ToggleButton id="duplex">双面小册</ToggleButton>
+                  <ToggleButton id="single">单面小册</ToggleButton>
+                  <ToggleButton id="cards">裁切卡</ToggleButton>
+                </Segments>
+              )}
+            </div>
+
+            {viewMode !== 'share' && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {viewMode === 'a4' && (
                   <>
-                    <Segments label="打印布局" value={layout} onChange={setLayout} className="gap-0">
-                      <ToggleButton id="duplex">双面小册</ToggleButton>
-                      <ToggleButton id="single">单面小册</ToggleButton>
-                      <ToggleButton id="cards">裁切卡</ToggleButton>
+                    <Segments label="分页方式" value={pagination} onChange={setPagination} className="gap-0">
+                      <ToggleButton id="daily">按天分页</ToggleButton>
+                      <ToggleButton id="continuous">连续排版</ToggleButton>
                     </Segments>
 
                     <Segments label="信息密度" value={detailMode} onChange={setDetailMode} className="gap-0">
-                      <ToggleButton id="full" className="px-2 text-[11px] font-semibold">
-                        完整信息
-                      </ToggleButton>
-                      <ToggleButton id="compact" className="px-2 text-[11px] font-semibold">
-                        精简版
-                      </ToggleButton>
+                      <ToggleButton id="full">完整</ToggleButton>
+                      <ToggleButton id="compact">精简</ToggleButton>
                       <ToggleButton id="routes">精简＋换乘</ToggleButton>
                     </Segments>
 
                     <Segments label="打印配色" value={colorTheme} onChange={setColorTheme} className="gap-0">
-                      <ToggleButton id="eco" className="px-2 text-[11px] font-semibold">
-                        省墨浅色
-                      </ToggleButton>
-                      <ToggleButton id="vivid" className="px-2 text-[11px] font-semibold">
-                        彩色标题
-                      </ToggleButton>
+                      <ToggleButton id="eco">省墨</ToggleButton>
+                      <ToggleButton id="mono">黑白</ToggleButton>
+                      <ToggleButton id="vivid">彩色</ToggleButton>
                     </Segments>
 
                     <Checkbox className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer select-none"
@@ -1603,7 +1619,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       <Checkbox.Content>
                         <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
                         <Scissors className="w-3 h-3 text-slate-500" />
-                        {layout === 'cards' ? '裁切线与白边' : '裁切线与折线'}
+                        {layout === 'cards' ? '裁切线' : '裁切与折线'}
                       </Checkbox.Content>
                     </Checkbox>
 
@@ -1614,7 +1630,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       >
                         <Checkbox.Content>
                           <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                          手写备忘区
+                          手写区
                         </Checkbox.Content>
                       </Checkbox>
                     )}
@@ -1628,13 +1644,12 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   >
                     <Checkbox.Content>
                       <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
-                      显示费用
+                      费用
                     </Checkbox.Content>
                   </Checkbox>
                 )}
               </div>
-              )}
-            </div>
+            )}
 
             {viewMode === 'a4' && (
               <>
@@ -1663,19 +1678,19 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 </fieldset>
                 {layout !== 'cards' && (
                   <div className="rounded-lg bg-surface-secondary px-3 py-2 text-[11px] leading-relaxed text-muted">
-                    <strong className="text-foreground">A6 小册 · 含封面封底共 {layers * 4} 面，正文 {a4Plan.cards.length} 页。</strong>
+                    <strong className="text-foreground">正文 {a4Plan.cards.length} 页 · 含封面、封底和补白共 {layers * 4} 面。</strong>
                     A4 纵向按原尺寸打印，
                     {layout === 'duplex'
-                      ? '选双面长边翻转。沿横向中线裁开，先取各张上半，再取各张下半，跳过空白半张。'
-                      : '选单面。沿横向中线裁开，同一张的上下两半顶边对齐，空白面贴合。'}
-                    每层沿竖线对折，按层号由外向内套叠，中缝装订。封面在右，封底在左，翻开即为第 1、2 页。
+                      ? '双面长边翻转。横裁后先取上半叠，再取下半叠，跳过空白半张。'
+                      : '单面横裁后，将同一张的上下两半顶边对齐，空白面贴合。'}
+                    沿竖线对折，按层号由外向内套叠，中缝装订。
                   </div>
                 )}
               </>
             )}
 
             {/* Per-card 1/4 vs Wide horizontal toggle bar */}
-            {viewMode === 'a4' && layout === 'cards' && (
+            {viewMode === 'a4' && layout === 'cards' && pagination === 'daily' && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 text-[11px]">
                 <span className="text-slate-500 font-semibold flex items-center gap-1 mr-1">
                   <Columns2 className="w-3.5 h-3.5 text-slate-400" />
