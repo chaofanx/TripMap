@@ -7,13 +7,12 @@
  * Z-index layers:
  *   400-600   Map overlays (count pill, day legend, zoom rail, selected callout)
  *   800-1200  Floating panels, bottom scrim, mobile bottom nav, top bar
- *   1400      Minimized floating AI planner window
+ *   1300      Trip assistant panel
  *   1500      Top bar dropdown menus
  *   2100      Modal backdrop & dialog
  *   2400      Popover / Select / ComboBox / Dropdown inside overlays
  *   2500      ConfirmAction (AlertDialog)
  *   2600      DatePicker / TimeField popovers
- *   3000      Global route-updating blocker
  */
 
 @theme inline {
@@ -80,7 +79,7 @@
     --surface-tertiary-foreground: var(--foreground);
     --surface-hover: #ffffff;
 
-    /* Overlays (modal / popover / select) are frosted glass */
+    /* Overlay colors; desktop-capable browsers may apply backdrop blur. */
     --overlay: var(--glass-bg-thick);
     --overlay-foreground: var(--foreground);
     --backdrop: rgba(19, 34, 61, 0.26);
@@ -313,7 +312,7 @@
     background-color: var(--glass-bg-thick);
   }
 
-  /* Inset sections and toolbars share their panel's blur. */
+  /* Insets and toolbars use their surrounding panel's surface treatment. */
   .tm-glass-bar {
     background: var(--glass-bar-bg);
     border-color: var(--separator);
@@ -436,7 +435,7 @@
     box-shadow: var(--glass-shadow);
   }
 
-  /* Buttons are flat: color carries emphasis, never a colored glow */
+  /* Button emphasis uses surface colors rather than a colored glow. */
   .button--primary {
     box-shadow: none;
   }

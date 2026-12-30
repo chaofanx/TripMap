@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈问题！请尽量填写以下信息以便复现与排查（请勿粘贴任何 API Key、数据库连接串或访问口令）。
+        感谢反馈问题！请尽量填写以下信息以便复现与排查（请勿粘贴任何 API Key、数据库连接串、访问口令、邀请/分享令牌或私人行程信息）。
   - type: textarea
     id: description
     attributes:
@@ -40,7 +40,7 @@ body:
     id: browser
     attributes:
       label: 浏览器与设备
-      placeholder: 例如：Chrome 131 / macOS 或 Safari / iOS
+      placeholder: 例如：Chrome / macOS（具体版本）或 Safari / iOS
   - type: textarea
     id: logs
     attributes:

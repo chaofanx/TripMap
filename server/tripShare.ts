@@ -83,9 +83,9 @@ function projectStop(stop: DayStop): DayStop {
 }
 
 /**
- * Strict whitelist projection for public read-only sharing.
- * Strips all private data: expenses, settlements, bookings, flights/trains,
- * departure city, travelers, and checklists.
+ * Whitelist for public read-only sharing. Omits expenses, settlements, bookings,
+ * flights/trains, departure city, traveler profiles and checklists. It retains
+ * itinerary/place notes, guide links, estimated costs and opted-in images.
  */
 export function projectPublicTrip(
   rawTrip: unknown,
@@ -192,8 +192,8 @@ function shortRand(): string {
 
 /**
  * Clones a shared trip into a fresh template for a logged-in user.
- * Always passes through whitelist projection with dates & images stripped
- * so no private data or foreign upload references leak across accounts.
+ * Reuses the public projection, without dates or images, to exclude private
+ * records and foreign upload references; itinerary notes remain.
  */
 export function cloneSharedTripForUser(rawTrip: unknown): TripPlan {
   const sanitized = projectPublicTrip(rawTrip, {

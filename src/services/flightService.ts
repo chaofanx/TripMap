@@ -175,10 +175,9 @@ export async function testFlightApiKey(
 }
 
 /**
- * Unified lookup:
- * 1. If user pasted a ticket/SMS text containing dep+arr times -> instant local parse!
- * 2. Else if flight API key (AirLabs / Aviationstack) is configured -> live exact schedule lookup!
- * 3. Else -> smart decode of airline + departure/arrival airports + geodesic flight duration estimate.
+ * Parse pasted booking text first, then query scheduled flight data through
+ * the server. When the server returns no exact schedule, offer a draft with
+ * estimated duration and leave departure/arrival times blank.
  */
 export async function lookupFlightSchedule(
   rawInput: string,
@@ -300,7 +299,7 @@ export async function lookupFlightSchedule(
       };
     }
   } catch {
-    // offline fallback
+    // No usable response; the caller can keep editing the transport manually.
   }
 
   return null;

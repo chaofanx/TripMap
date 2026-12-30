@@ -11,7 +11,7 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
-/** Catches render/lifecycle errors so a single broken view never leaves a blank page. */
+/** Renders a recovery screen when a descendant throws a render or lifecycle error. */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { error: null };
 

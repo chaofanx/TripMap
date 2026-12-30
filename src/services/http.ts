@@ -42,12 +42,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// Vercel's Node helper decodes application/octet-stream as Buffer.
+// Preserve the logical media type for binary uploads and compressed JSON.
 export function binaryHeaders(type: string) {
   return { 'Content-Type': 'application/octet-stream', 'X-TripMap-Content-Type': type };
 }
 
-// Preserve one atomic state save. Vercel counts bytes before the handler runs.
+// Keep a large JSON write atomic while staying under the request body limit.
 export async function fetchJson(path: RequestInfo | URL, init: RequestInit, json: string): Promise<Response> {
   const limit = 4 * 1024 * 1024;
   if (json.length > limit / 3) {
@@ -87,8 +87,8 @@ async function request<T>(
   const isObject = isRecord(raw);
   const data: ApiPayload = isObject ? raw : {};
 
-  // Sign-in routes also answer 401 for a wrong password or access code; only the
-  // session check (which sets authRequired) may lock the page.
+  // Wrong-password JSON responses should not lock the page; an explicit
+  // authRequired flag or a non-JSON 401 indicates an expired session.
   const authRequired = response.status === 401 && (!isObject || data.authRequired === true);
   if (authRequired) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
 

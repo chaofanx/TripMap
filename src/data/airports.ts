@@ -52,7 +52,7 @@ export const CHINA_AIRLINES: Record<string, string> = {
   NX: '澳门航空',
 };
 
-/** 65+ Major Chinese Civil Airports in GCJ-02 coordinates */
+/** Preset Chinese civil airports in GCJ-02 coordinates. */
 export const CHINA_AIRPORTS: AirportInfo[] = [
   { iata: 'SHA', name: '上海虹桥国际机场', city: '上海', lng: 121.3363, lat: 31.1979 },
   { iata: 'PVG', name: '上海浦东国际机场', city: '上海', lng: 121.8052, lat: 31.1434 },

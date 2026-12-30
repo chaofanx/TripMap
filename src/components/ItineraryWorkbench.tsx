@@ -641,7 +641,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             ))}
                           </div>
 
-                          {/* Day Memo */}
                           <div className="flex items-center gap-1.5 tm-inset rounded-xl px-2.5 py-1.5">
                             <StickyNote className="w-3.5 h-3.5 text-subtle shrink-0" />
                             <Input
@@ -708,7 +707,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             >
                               {/* Stop Row: Two-column [52px time | dot + card] */}
                               <div className="grid grid-cols-[52px_minmax(0,1fr)] items-stretch">
-                                {/* Left Time Column */}
                                 <div className="pt-3 pr-1.5 text-left">
                                   <TimeSlotField
                                     value={stop.timeSlot || ''}
@@ -750,7 +748,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       }}
                                     />
                                   )}
-                                  {/* Colored Dot */}
                                   <span
                                     aria-hidden="true"
                                     className="absolute -left-[5px] top-[19px] w-3 h-3 rounded-full border-[2.5px] border-white z-10"
@@ -760,7 +757,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                     }}
                                   />
 
-                                  {/* Stop Item Surface */}
                                   <div
                                     className={`group relative flex items-center gap-3 p-2.5 rounded-2xl transition cursor-pointer ${
                                       isSelected ? '' : 'hover:bg-surface-secondary'
@@ -796,7 +792,6 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       />
                                     </span>
 
-                                    {/* Title + Subtitle + Risks */}
                                     <div className="flex-1 min-w-0">
                                       <div className="flex items-start gap-1.5 min-w-0">
                                         <span
@@ -958,11 +953,9 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                       )}
                                     </Disclosure.Trigger>
 
-                                    {/* Expanded Segment Editor */}
                                     <Disclosure.Content>
                                       {isSegExpanded && (
                                         <div className="bg-surface-secondary rounded-2xl p-2.5 space-y-2 border border-hairline text-xs mr-1">
-                                          {/* Mode Switcher */}
                                           <ChoiceGroup label="交通方式" value={seg.mode} className="gap-0.5 p-0.5 rounded-full tm-inset"
                                             onChange={mode => onChangeSegmentMode(day.id, segKey, stop.placeId, nextStop.placeId, mode)}>
                                             {(

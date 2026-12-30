@@ -11,6 +11,6 @@
 
 ## 检查清单
 
-- [ ] 已运行 `pnpm typecheck` 与 `pnpm build` 且无报错
-- [ ] 确认未包含任何 `.env`、API Key、数据库连接串或个人行程数据
-- [ ] 如涉及数据库模型修改，已说明需要的 Prisma 迁移或 `db:push` 操作
+- [ ] 已运行 `pnpm verify`（build、typecheck、lint、test）并说明结果
+- [ ] 确认未包含任何真实 `.env`、API Key、数据库连接串、邀请/分享令牌或个人行程数据
+- [ ] 如涉及数据库模型修改，已提交 Prisma 迁移，并说明兼容性与回滚注意事项；不修改已有迁移

@@ -253,7 +253,6 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
         </div>
 
         <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain">
-          {/* Departure City Picker */}
           <div className="space-y-2 bg-surface-secondary rounded-xl p-3.5">
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -273,7 +272,6 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
             </ChoiceGroup>
           </div>
 
-          {/* 1-5 Destination Cities Picker */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -291,7 +289,6 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               </span>
             </div>
 
-            {/* Selected Cities Chips + Custom Add Input */}
             <div className="p-2.5 rounded-xl border border-separator bg-surface-secondary focus-within:bg-field-focus focus-within:ring-2 focus-within:ring-accent transition space-y-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {cities.map((c, idx) => (
@@ -355,7 +352,6 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               </div>
             )}
 
-            {/* Quick Multi-City Route Combos */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <span className="text-[11px] text-subtle font-medium">
                 热门联游路线：
@@ -372,7 +368,6 @@ export const NewTripModal: React.FC<NewTripModalProps> = ({
               ))}
             </div>
 
-            {/* Multi-toggle Hot Cities */}
             <div>
               <div className="text-[11px] text-subtle mb-1.5">
                 点击点亮/取消热门城市（可多选 1～5 个）：

@@ -34,7 +34,7 @@ export const TRAIN_SPEED_PROFILES: Record<
   Y: { speedKmh: 85, bufferMin: 20 },
 };
 
-/** 100+ Major Chinese HSR & Railway Stations in GCJ-02 coordinates */
+/** Preset Chinese high-speed rail and railway stations in GCJ-02 coordinates. */
 export const CHINA_TRAIN_STATIONS: TrainStationInfo[] = [
   // 上海
   { name: '上海虹桥站', city: '上海', lng: 121.3204, lat: 31.1941, isPrimary: true },

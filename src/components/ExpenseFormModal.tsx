@@ -565,7 +565,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
         closeDisabled={saving}
       />
 
-      {/* Form Body */}
       <form
         onSubmit={handleSubmit}
         className="flex flex-col flex-1 min-h-0"
@@ -585,7 +584,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                   <span className="text-xs text-muted">选图或粘贴小票交给 AI 识别，核对后保存</span>
                 </div>
               )}
-              {/* Amount Input */}
               <div className="space-y-1.5">
                 <label
                   htmlFor={`${titleId}-amount`}
@@ -676,7 +674,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 )}
               </div>
 
-              {/* Category Grid */}
               <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-ink-secondary">
                   消费分类
@@ -731,7 +728,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 </ChoiceGroup>
               </div>
 
-              {/* Custom Emoji Picker for 'other' category */}
               {category === 'other' && (
                 <div className="space-y-1.5 bg-surface-secondary rounded-xl p-3">
                   <div className="flex items-center justify-between text-[11px] text-muted font-medium">
@@ -778,7 +774,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 />
               )}
 
-              {/* Date & Time */}
               <div className="space-y-2">
                 <span className="block text-xs font-semibold text-ink-secondary">
                   日期与时间
@@ -847,7 +842,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
                 </div>
               </div>
 
-              {/* Remark */}
               <div className="space-y-1.5">
                 <label
                   htmlFor={`${titleId}-note`}
@@ -911,7 +905,6 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
               )}
             </div>
 
-            {/* Footer Actions */}
             {errorMsg && <p role="alert" className="px-5 py-2 text-xs text-danger font-medium">{errorMsg}</p>}
             <Modal.Footer className="flex items-center gap-2.5">
               <Button variant="secondary" size="sm"

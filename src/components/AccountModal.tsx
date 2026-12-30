@@ -110,18 +110,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const backToAccount = () => setServicePage('closed');
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Profile state
   const [displayName, setDisplayName] = useState(user.displayName);
   const [username, setUsername] = useState(user.username);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Password state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  // Passkeys state
   const [caps, setCaps] = useState<PasskeyCapabilities>({
     supported: false,
     platformAuthenticator: false,
@@ -133,7 +130,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [renamingCredId, setRenamingCredId] = useState<string | null>(null);
   const [renameCredDraft, setRenameCredDraft] = useState('');
 
-  // Admin state
   const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>([]);
   const [adminInvites, setAdminInvites] = useState<AdminInviteItem[]>([]);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
@@ -381,7 +377,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       closeOnBackdrop={!inServices}
       className={`w-full max-w-2xl ${isAdmin ? 'h-[42rem]' : ''}`}
     >
-      {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-separator shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <PersonAvatar name={user.displayName} src={user.avatarUrl} className="size-10 rounded-2xl text-sm shadow-sm" />
@@ -415,7 +410,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </Button>
       </div>
 
-      {/* Tabs */}
       {isAdmin && (
         <div className="px-4 sm:px-6 py-3 border-b border-separator shrink-0">
           <Segments<'profile' | 'admin' | 'services'>
@@ -458,7 +452,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </div>
       )}
       <div className={inServices ? 'hidden' : 'contents'}>
-        {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {notice && (
             <div
@@ -668,7 +661,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </section>
               )}
 
-              {/* Profile Rename */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <h3 className="text-sm font-semibold text-foreground">基本资料</h3>
                 <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -722,7 +714,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </form>
               </section>
 
-              {/* Password Management */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
@@ -960,7 +951,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 </section>
               )}
 
-              {/* Members List */}
               <section className="rounded-2xl bg-surface-secondary p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-foreground">
@@ -1081,7 +1071,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           onConfirm={() => void onLogout()}
         />
 
-        {/* Footer */}
         <Modal.Footer className="flex items-center justify-between">
           <Button variant="secondary" size="sm"
             type="button"

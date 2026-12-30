@@ -84,7 +84,6 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [noticeMsg, setNoticeMsg] = useState('');
 
-  // Collaboration state
   const [collabLoading, setCollabLoading] = useState(false);
   const [collabBusy, setCollabBusy] = useState<string | null>(null);
   const [effectiveRole, setEffectiveRole] = useState<TripRole>(tripRole);
@@ -469,7 +468,6 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
       closeOnBackdrop
       className="w-full max-w-2xl"
     >
-      {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-separator shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-xl bg-accent/12 text-accent flex items-center justify-center shrink-0">
@@ -503,7 +501,6 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
         </Button>
       </div>
 
-      {/* Body */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
         {noticeMsg && (
           <div className="rounded-2xl bg-emerald-500/8 px-3.5 py-2 text-xs font-medium text-emerald-900 flex items-center justify-between gap-2">
@@ -1006,7 +1003,6 @@ export const TravelerManagerModal: React.FC<TravelerManagerModalProps> = ({
         </form>
       </div>
 
-      {/* Footer */}
       <Modal.Footer className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-muted">

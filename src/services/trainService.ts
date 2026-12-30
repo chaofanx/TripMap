@@ -444,11 +444,10 @@ async function parseTrainTextWithLlm(
 }
 
 /**
- * Unified train lookup:
- * 1. Pasted ticket/SMS text containing dep+arr times -> instant local regex parse!
- * 2. Messy pasted Chinese booking text + configured LLM -> LLM JSON extraction!
- * 3. Train number -> backend /api/train/lookup (12306 stop list -> AMap v3 cross-city railway fallback).
- * 4. Offline/blocked fallback -> built-in station DB + speed-profile (or AMap hint) draft.
+ * Parse booking text locally, then optionally use the configured LLM. For a
+ * train number, query the server (12306 stop list or AMap railway fallback).
+ * If no schedule is available, propose stations and estimated duration without
+ * inventing departure/arrival times.
  */
 interface TrainLookupResponse {
   ok?: boolean;

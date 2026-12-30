@@ -50,7 +50,7 @@ const TimeRange: React.FC<{
   </div>
 );
 
-// Both hosts (assistant side panel, config modal) are under 600px wide, so every field gets its own row.
+// Stack fields vertically to fit both the assistant panel and service settings.
 export const PlanPrefsForm: React.FC<PlanPrefsFormProps> = ({ value, onChange }) => {
   const set = <K extends keyof PlanPrefs>(k: K, v: PlanPrefs[K]) =>
     onChange({ ...value, [k]: v });

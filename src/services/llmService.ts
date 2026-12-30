@@ -16,9 +16,7 @@ import { getStopMinutes, isTrainTransport } from '../types/trip.ts';
 import { calcStraightDistanceMeters, estimateFallbackSegment } from '../utils/geo.ts';
 import { api } from './http.ts';
 
-/* -------------------------------------------------------------------------- */
-/*  Connection helpers (all calls go through the local proxy: /api/llm/*)     */
-/* -------------------------------------------------------------------------- */
+// Connection helpers (all calls go through the local proxy: /api/llm/*)
 
 export function isLlmConfigured(cfg: AmapConfig): boolean {
   return Boolean(cfg.llmBaseUrl && cfg.llmApiKeyConfigured && cfg.llmModel);
@@ -101,9 +99,7 @@ export function parseJsonLoose(text: string): Record<string, unknown> {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Small time helpers                                                        */
-/* -------------------------------------------------------------------------- */
+// Small time helpers
 
 const HHMM = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
@@ -132,9 +128,7 @@ function weekdayOf(date: string): string {
 const MODES: TransportMode[] = ['taxi', 'transit', 'walk', 'train', 'flight'];
 const CATEGORIES: PlaceCategory[] = ['spot', 'hotel', 'transport_hub', 'food', 'photo'];
 
-/* -------------------------------------------------------------------------- */
-/*  Context builders                                                          */
-/* -------------------------------------------------------------------------- */
+// Context builders
 
 function brief(p: PlaceItem, votes: TripPlan['placeVotes']) {
   const votesCount = votes?.[p.id]?.length ?? 0;
@@ -364,9 +358,7 @@ export function prefsText(p: PlanPrefs): Record<string, string> {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Day plan normalization                                                    */
-/* -------------------------------------------------------------------------- */
+// Day plan normalization
 
 export interface PlanItem {
   /** stopId for existing stops, `new:N` for suggested additions */
@@ -397,7 +389,7 @@ export interface DayPlanResult {
   dayNote: string;
 }
 
-/** Validate + repair the model output so the UI can trust it */
+/** Validate and normalize model output into a preview; factual claims still need review. */
 export function normalizeDayPlan(
   raw: Record<string, unknown>,
   day: PlanningDay,

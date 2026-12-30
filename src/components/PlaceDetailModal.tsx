@@ -128,7 +128,6 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
       />
 
       <Modal.Body className="p-5 sm:p-6 space-y-4">
-          {/* Name & Category & Priority */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-6">
               <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -187,7 +186,6 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Address */}
           <div>
             <label className="block text-xs font-semibold text-ink-secondary mb-1 flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-subtle" /> 详细地址
@@ -306,7 +304,6 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Reservation Reminder */}
           <div className="bg-warning-soft rounded-xl p-3 space-y-2">
             <Checkbox className="flex items-center gap-2 cursor-pointer"
               isSelected={draft.bookingRequired}
@@ -370,7 +367,6 @@ export const PlaceDetailModal: React.FC<PlaceDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Guide Screenshots (Paste or Upload) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-ink-secondary">

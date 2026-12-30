@@ -293,8 +293,8 @@ export function computeSmartSplit(
 }
 
 /**
- * Greedy min-cash-flow settlement: pairs the largest debtor with the largest
- * creditor to minimize the number of transfer operations.
+ * Greedy settlement: pair the largest debtor and creditor to reduce transfer
+ * operations. This does not guarantee the global minimum number of transfers.
  */
 export function computeMinimalTransfers(
   balances: Pick<TravelerBalance, 'traveler' | 'netCents'>[]

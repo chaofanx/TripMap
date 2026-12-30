@@ -934,7 +934,7 @@ export const TripMapCanvas: React.FC<TripMapCanvasProps> = ({
             </div>
           </div>
 
-          {/* Desktop Bottom-Right Pure White Zoom Control + Locate */}
+          {/* Desktop zoom and locate controls */}
           <div
             className="absolute bottom-4 z-[500] pointer-events-auto flex flex-col items-end gap-2 transition-[right] duration-200"
             style={{

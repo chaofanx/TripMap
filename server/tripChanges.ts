@@ -48,7 +48,7 @@ function sanitizeTravelerBindings(
     return t;
   });
 
-  // Never allow /api/state to silently drop a traveler that is currently bound to an account.
+  // A trip save must not drop an account-bound traveler; unbinding is explicit.
   for (const [id, bound] of existingBoundTravelers) {
     if (!seenIds.has(id)) {
       result.push(bound);

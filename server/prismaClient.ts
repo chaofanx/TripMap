@@ -15,7 +15,7 @@ export function resolvePostgresUrl(): string {
   for (const c of candidates) {
     const val = String(c || '').trim();
     if (val.startsWith('postgres://') || val.startsWith('postgresql://')) {
-      // Keep pg 8's certificate and hostname checks when pg 9 changes SSL defaults.
+      // Require certificate and hostname verification when a TLS mode is specified.
       const url = new URL(val);
       const mode = url.searchParams.get('sslmode');
       if (mode && ['prefer', 'require', 'verify-ca'].includes(mode)) {

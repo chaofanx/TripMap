@@ -24,9 +24,9 @@ export interface PlaceItem {
   bookingNote: string;
   /** Opening hours */
   openingHours: string;
-  /** Xiaohongshu guide tips / pitfall notes */
+  /** Travel-guide tips and notes. */
   notes: string;
-  /** Xiaohongshu original post link */
+  /** Original guide URL. */
   sourceUrl: string;
   /** Uploaded/pasted guide screenshot URLs */
   images: string[];
@@ -36,7 +36,6 @@ export interface PlaceItem {
 }
 
 export interface RouteSegment {
-  /** Keyed by `${fromStopId}__${toStopId}` within a day */
   mode: TransportMode;
   /** Distance in meters */
   distanceMeters: number;
@@ -155,7 +154,7 @@ export interface FlightInfo {
   seatInfo?: string;
   /** Optional full stop list from 12306 for re-picking boarding/alighting stations */
   stops?: TrainStopInfo[];
-  /** True when queried from a recent reference date (>15d pre-sale window) */
+  /** True when the result uses a reference schedule rather than the requested date. */
   isReferenceSchedule?: boolean;
   source?:
     | 'airlabs'
@@ -419,11 +418,11 @@ export interface AmapConfig {
   /** Optional fallback: 高德 Web端 (JS API) Key + 安全密钥 (needed by browser SDK) */
   amapJsKey: string;
   amapSecurityCode: string;
-  /** Optional free flight schedule API key (AirLabs free 1000/month, write-only) */
+  /** Optional AirLabs flight schedule API key (write-only). */
   airlabsApiKey?: string;
   airlabsApiKeyConfigured?: boolean;
   airlabsApiKeyHint?: string;
-  /** Optional free flight schedule API key (Aviationstack free 100/month, write-only) */
+  /** Optional Aviationstack flight schedule API key (write-only). */
   aviationstackKey?: string;
   aviationstackKeyConfigured?: boolean;
   aviationstackKeyHint?: string;

@@ -16,9 +16,7 @@ import { searchPoisAcrossCities } from './mapService.ts';
 
 export const DEFAULT_REPLAN_NOTE = '根据当前时间、天气和已到站点调整剩余行程。';
 
-/* -------------------------------------------------------------------------- */
-/*  Tool parameters (what the model fills in)                                 */
-/* -------------------------------------------------------------------------- */
+// Tool parameters (what the model fills in)
 
 const SECTIONS = ['plan', 'transports', 'bookings', 'lists', 'costs', 'map', 'pool', 'hotels'] as const;
 export type AssistantSection = (typeof SECTIONS)[number];
@@ -121,9 +119,7 @@ export const checklistArgs = z.object({
   })).min(1).max(10),
 });
 
-/* -------------------------------------------------------------------------- */
-/*  Day plan proposal                                                         */
-/* -------------------------------------------------------------------------- */
+// Day plan proposal
 
 export interface ResolvedSearch {
   options: SearchPoiResult[];
@@ -134,13 +130,13 @@ export interface DayPlanProposal {
   dayId: string;
   dayNumber: number;
   replanNote?: string;
-  /** Stop order the plan was made against; a different order means the day changed since. */
+  /** Ordered stop IDs used for the preview's order check; not a full day version. */
   stopsKey: string;
   plan: DayPlanResult;
   resolved: Record<string, ResolvedSearch>;
 }
 
-/** What the App needs in order to write one day's accepted plan into the trip */
+/** Confirmed day-plan changes to apply to the trip workspace. */
 export interface DayApplyPayload {
   dayId: string;
   stops: DayStop[];
@@ -337,9 +333,7 @@ export function buildDayApplyPayload(
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Import and checklist proposals                                            */
-/* -------------------------------------------------------------------------- */
+// Import and checklist proposals
 
 export function proposeImport(args: unknown): SmartImportResult {
   const result = cleanSmartImport(args as Record<string, unknown>);

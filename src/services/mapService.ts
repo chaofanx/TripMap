@@ -297,7 +297,7 @@ export async function searchPois(
     }
   }
 
-  // 3. Built-in hot city fallback if searching city names offline
+  // Preset city centers are the last fallback when providers return no results.
   const cityMatches = CHINA_HOT_CITIES.filter(
     (c) => c.name.includes(q) || q.includes(c.name)
   ).map((c) => ({

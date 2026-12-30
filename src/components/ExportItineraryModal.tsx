@@ -333,7 +333,6 @@ const OverviewCardView: React.FC<
 
   return (
     <div className="h-full w-full rounded-xl bg-white border border-slate-300 flex flex-col overflow-hidden">
-      {/* Header */}
       {card.showHeaderMeta ? (
         <div
           className={`px-3 py-2 shrink-0 ${
@@ -401,7 +400,6 @@ const OverviewCardView: React.FC<
         </div>
       )}
 
-      {/* Body */}
       <div className="flex-1 min-h-0 px-3 py-2 overflow-hidden">
         {card.showHeaderMeta ? (
           isWide ? (
@@ -615,7 +613,6 @@ const DayCardView: React.FC<
         borderColor: isEco ? `${day.color}55` : '#cbd5e1',
       }}
     >
-      {/* Day Card Header */}
       <div
         className={`px-3 shrink-0 flex items-center justify-between gap-2 ${
           isFirstPart ? 'py-1.5' : 'py-1'
@@ -694,7 +691,6 @@ const DayCardView: React.FC<
         </div>
       )}
 
-      {/* Stops Body */}
       <div className="flex-1 min-h-0 px-3 py-2 overflow-hidden">
         {card.leftStops.length === 0 ? (
           <div className="h-full flex flex-col justify-between">
@@ -1316,7 +1312,6 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
         onDismiss={() => { if (!exportingImg) onClose(); }}
         className="w-full max-w-5xl max-h-[94dvh]"
       >
-          {/* Top Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 border-b border-separator shrink-0">
             <div className="flex items-center gap-3">
               <div>
@@ -1423,7 +1418,6 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
           {/* Mode & Print Options Toolbar */}
           <div className="border-b border-slate-900/[0.06] px-5 py-2.5 space-y-2 shrink-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {/* View Mode Tabs */}
               <Segments label="导出方式" value={viewMode} onChange={setViewMode} className="max-w-full overflow-x-auto no-scrollbar gap-0">
                 <ToggleButton id="a4" className="font-semibold shrink-0">
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -1451,12 +1445,10 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                 </ToggleButton>
               </Segments>
 
-              {/* Options Controls */}
               {viewMode !== 'share' && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {viewMode === 'a4' && (
                   <>
-                    {/* Detail Mode */}
                     <Segments label="信息密度" value={detailMode} onChange={setDetailMode} className="gap-0">
                       <ToggleButton id="full" className="px-2 text-[11px] font-semibold">
                         完整信息
@@ -1466,7 +1458,6 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                       </ToggleButton>
                     </Segments>
 
-                    {/* Color Theme */}
                     <Segments label="打印配色" value={colorTheme} onChange={setColorTheme} className="gap-0">
                       <ToggleButton id="eco" className="px-2 text-[11px] font-semibold">
                         省墨浅色
@@ -1581,7 +1572,6 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
             )}
           </div>
 
-          {/* Scrollable Preview Area */}
           <div className="flex-1 overflow-auto p-5 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] bg-surface-tertiary">
             {viewMode === 'share' ? (
               <TripSharePanel
@@ -1630,7 +1620,6 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                   className="w-[640px] shrink-0 self-start h-fit rounded-3xl p-6 space-y-3"
                   style={{ backgroundColor: POSTER_BG }}
                 >
-                  {/* Poster Hero */}
                   <div className="bg-white rounded-2xl p-5 flex items-center gap-4">
                     <span className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
                       <CityCover seed={getTripCities(trip)[0] || trip.id} staticOnly />
@@ -1769,7 +1758,6 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
                     </div>
                   )}
 
-                  {/* Day-by-Day Cards */}
                   {trip.days.map((day) => {
                     const stayHotel = day.stayHotelId
                       ? placeById[day.stayHotelId]
