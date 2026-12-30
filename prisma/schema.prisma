@@ -152,8 +152,38 @@ model TripRecord {
   invites        InviteToken[]
   shares         TripShare[]
   uploads        TripUpload[]
+  travelogueLink UsefulTravelogueLink?
+  travelogueQr   UsefulTraveloguePendingQr?
 
   @@index([workspaceId, sortOrder])
+}
+
+model UsefulTravelogueLink {
+  tripId       String     @id
+  trip         TripRecord @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  apiBaseUrl   String
+  token        String
+  bookId       Int
+  bookTitle    String
+  startDate    String
+  endDate      String
+  lastSyncedAt DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model UsefulTraveloguePendingQr {
+  tripId     String     @id
+  trip       TripRecord @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  requestId  String     @unique
+  apiBaseUrl String
+  code       String
+  pollToken  String
+  tripName   String
+  startDate  String
+  endDate    String
+  expiresAt  DateTime
+  createdAt  DateTime   @default(now())
 }
 
 model TripShare {

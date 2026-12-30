@@ -50,7 +50,7 @@ test('compare and swap on owner and row version rejects stale saves and deletes'
       return { count: 1 };
     },
     async deleteMany({ where }) {
-      assert.deepEqual(where, { id: 'a', workspaceId: 'owner', updatedAt: new Date(1) });
+      assert.deepEqual(where, { id: 'a', workspaceId: 'owner', updatedAt: new Date(1), travelogueLink: { is: null }, travelogueQr: { is: null } });
       return { count: 0 };
     },
   };

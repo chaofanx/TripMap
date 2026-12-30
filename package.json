@@ -34,6 +34,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --import ./tests/helpers/env.mjs --import ./tests/helpers/registerAliases.mjs --test tests/*.test.mjs",
     "test:e2e": "node --import ./tests/helpers/env.mjs --import ./tests/helpers/registerAliases.mjs --test tests/e2e/workspace.mjs",
+    "test:e2e:travelogue": "node --import ./tests/helpers/env.mjs --import ./tests/helpers/registerAliases.mjs --test tests/e2e/travelogue.mjs",
     "lint": "biome lint .",
     "lint:fix": "biome lint . --write",
     "db:push": "prisma db push"
@@ -76,6 +77,7 @@
     "next": "^16.5.3",
     "openai": "^7.79.0",
     "postcss": "^8.5.35",
+    "qrcode.react": "4.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-is": "^19.3.1",

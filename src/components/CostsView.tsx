@@ -14,7 +14,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveConta
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
-  Download, MapPin, Pencil, Plus, ReceiptText, RefreshCw, Users, Wallet,
+  Download, Link2, MapPin, Pencil, Plus, ReceiptText, RefreshCw, Users, Wallet,
 } from 'lucide-react';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
@@ -42,6 +42,7 @@ export interface CostsViewProps {
   onOpenEditExpense: (expense: TripExpense) => void;
   onSelectPlace?: (placeId: string) => void;
   onOpenTravelerManager?: () => void;
+  onOpenTravelogue?: () => void;
   onQuickImportBookings?: (bookings: TripBookingItem[]) => Promise<void>;
 }
 
@@ -576,7 +577,7 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
   );
 }
 
-function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onQuickImportBookings }: CostsViewProps) {
+function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onOpenTravelogue, onQuickImportBookings }: CostsViewProps) {
   const money = useMoney();
   const trip = useMemo(() => settlementLedger(source), [source]);
   const [switching, setSwitching] = useState(false);
@@ -667,6 +668,11 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
             <ToggleButton id="estimate">预算预估对比</ToggleButton>
           </Segments>
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenTravelogue && (
+              <Button type="button" variant="secondary" size="sm" onPress={onOpenTravelogue}>
+                <Link2 className="size-3.5" />好用旅记
+              </Button>
+            )}
             {onOpenTravelerManager && (
               <Button type="button" variant="secondary" size="sm" onPress={onOpenTravelerManager}>
                 <Pencil className="size-3.5" />管理同行人

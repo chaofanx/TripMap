@@ -65,7 +65,7 @@ export async function applyTripChanges(
   const versions: Record<string, number> = Object.create(null);
   for (const { id, version } of payload.removed) {
     // Only the trip owner (workspaceId) can delete a trip.
-    const result = await records.deleteMany({ where: { workspaceId, id, updatedAt: new Date(version) } });
+    const result = await records.deleteMany({ where: { workspaceId, id, updatedAt: new Date(version), travelogueLink: { is: null }, travelogueQr: { is: null } } });
     if (result.count !== 1) throw new TripConflict();
   }
   for (const { trip, version, sortOrder } of payload.changes) {

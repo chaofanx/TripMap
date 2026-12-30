@@ -157,9 +157,21 @@ export async function deleteTripAction(tripId: string): Promise<ActionResult> {
 
   const prisma = getPrisma();
   const deleted = await prisma.tripRecord.deleteMany({
-    where: { id: tripId, workspaceId: user.id },
+    where: { id: tripId, workspaceId: user.id, travelogueLink: { is: null }, travelogueQr: { is: null } },
+  }).catch(err => {
+    // A concurrent link may be inserted after the conditional delete begins.
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'P2003') return { count: 0 };
+    throw err;
   });
-  if (!deleted.count) return { ok: false, message: '仅行程创建者可删除行程' };
+  if (!deleted.count) {
+    const linked = await prisma.tripRecord.findFirst({
+      where: { id: tripId, workspaceId: user.id },
+      select: { travelogueLink: { select: { tripId: true } }, travelogueQr: { select: { tripId: true } } },
+    });
+    return { ok: false, message: linked?.travelogueLink || linked?.travelogueQr
+      ? '请先在费用页解除好用旅记关联或取消扫码关联'
+      : '仅行程创建者可删除行程' };
+  }
 
   revalidatePath('/');
   return { ok: true };

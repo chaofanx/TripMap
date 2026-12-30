@@ -1,6 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useState } from 'react';
+import { TravelogueModal } from './TravelogueModal';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { navigateTripUrl } from '@/utils/tripRoute';
 
@@ -17,8 +19,10 @@ const CostsView = dynamic(
 export function CostsIsland() {
   const ws = useTripWorkspace();
   const { trip } = ws;
+  const [showTravelogue, setShowTravelogue] = useState(false);
 
   return (
+    <>
     <CostsView
       trip={trip}
       currentUser={ws.currentUser}
@@ -36,7 +40,12 @@ export function CostsIsland() {
         navigateTripUrl(`/trip/${encodeURIComponent(trip.id)}/plan?pane=map`);
       }}
       onOpenTravelerManager={ws.openTravelerModal}
+      onOpenTravelogue={ws.role === 'owner' ? () => setShowTravelogue(true) : undefined}
       onQuickImportBookings={ws.recordBookings}
     />
+    {ws.role === 'owner' && showTravelogue && (
+      <TravelogueModal tripId={trip.id} flushSave={ws.flushSave} onClose={() => setShowTravelogue(false)} />
+    )}
+    </>
   );
 }
