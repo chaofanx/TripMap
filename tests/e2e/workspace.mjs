@@ -47,6 +47,10 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
   });
   for (const [id, city] of [['quanzhou', '泉州'], ['hangzhou', '杭州']]) {
     const trip = createSampleQuanzhouTrip();
+    trip.travelers = [
+      { id: 't1', name: '小泉', color: '#1977DA', userId: user.id },
+      { id: 't2', name: '小舟', color: '#D97757' },
+    ];
     trip.days.forEach((day, i) => {
       day.date = new Date(Date.now() + 8 * 3600000 + (i - 1) * 86400000).toISOString().slice(0, 10);
     });
@@ -89,6 +93,10 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
       : { channel: 'chrome' });
     try {
       await checkWorkspace(await browser.newPage({ viewport: { width: 1440, height: 844 } }), password);
+      const saved = await prisma.tripRecord.findUniqueOrThrow({ where: { id: 'quanzhou' } });
+      const imported = saved.data.expenses.find(e => e.note === '泉州游览门票');
+      assert.equal(imported.paidBy, 't2');
+      assert.deepEqual(imported.splits, [{ travelerId: 't1', amount: 30.5 }]);
     } finally {
       await browser.close();
     }
@@ -96,6 +104,64 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
     await stop();
   }
 });
+
+async function checkBillImport(page) {
+  const modal = page.getByRole('dialog', { name: '导入账单' });
+  const open = () => page.getByRole('button', { name: '导入账单', exact: true }).click();
+  const file = modal.locator('input[type=file]');
+  const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const csv = {
+    name: 'bill.csv', mimeType: 'text/csv',
+    buffer: Buffer.from([
+      '微信支付账单明细',
+      '交易时间,交易类型,交易对方,商品,收/支,金额(元),当前状态,交易单号,支付方式',
+      `${date} 10:30:00,商户消费,古城,景区门票,支出,30.50,支付成功,1234567890123456789,PRIVATE_BANK`,
+      '2020-12-01 10:30:00,商户消费,PRIVATE_SHOP,其他消费,支出,10,支付成功,2234567890123456789,零钱',
+      `${date} 12:30:00,商户消费,午餐,餐饮,支出,100,已退款(￥30.00),3234567890123456789,零钱`,
+    ].join('\n')),
+  };
+  await page.setViewportSize({ width: 1440, height: 844 });
+  await open();
+  const download = page.waitForEvent('download');
+  await modal.getByText('下载 Excel 模板').click();
+  const template = await download;
+  assert.equal(template.suggestedFilename(), 'TripMap-账单导入模板.xlsx');
+  await file.setInputFiles({ name: template.suggestedFilename(), mimeType: 'application/octet-stream', buffer: await readFile(await template.path()) });
+  await modal.getByText('没有可导入的账目').waitFor();
+  await file.setInputFiles(csv);
+  await modal.getByText('古城 · 景区门票').waitFor();
+  const payer = modal.getByRole('radiogroup', { name: '付款人' }).first();
+  assert.equal(await payer.getByText('小泉').getAttribute('aria-checked'), 'true');
+  await payer.getByText('小舟').click();
+  assert.equal(await modal.getByText(/PRIVATE_SHOP/).count(), 0);
+  assert.ok(await modal.getByRole('button', { name: '导入 0 笔' }).isDisabled());
+  await modal.getByText('全选可导入 1 笔').click();
+  await modal.getByText(/已选 1 笔 · ¥30.5/).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await modal.getByText('行程外 1').click();
+  await modal.getByText(/PRIVATE_SHOP/).waitFor();
+  await modal.getByText('已选 1', { exact: true }).click();
+  await modal.getByText('编辑', { exact: true }).click();
+  await modal.getByLabel('备注', { exact: true }).fill('泉州游览门票');
+  await modal.getByRole('toolbar', { name: '分摊人' }).last().getByText('小舟').click();
+  assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth));
+  const request = page.waitForRequest(req => req.method() === 'POST' && req.postData()?.includes('imp_wechat_'));
+  await modal.getByRole('button', { name: '导入 1 笔' }).click();
+  const sent = (await request).postData();
+  assert.doesNotMatch(sent, /PRIVATE_|1234567890123456789|午餐|古城/);
+  await modal.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.getByText('泉州游览门票', { exact: true }).first().waitFor();
+  await open();
+  await file.setInputFiles(csv);
+  await modal.getByText(/已排除 1 笔/).click();
+  await modal.getByText('第 3 行 · 已导入').waitFor();
+  await modal.getByLabel('实付净额').fill('70');
+  await modal.locator('[data-slot="checkbox"]').filter({ has: page.getByRole('checkbox', { name: '选择第 5 行' }) }).click();
+  await modal.getByText(/已选 1 笔 · ¥70/).waitFor();
+  await modal.getByRole('button', { name: '关闭' }).click();
+  await modal.waitFor({ state: 'hidden' });
+}
 
 async function checkWorkspace(page, password) {
   const errors = [];
@@ -389,6 +455,7 @@ async function checkWorkspace(page, password) {
   await page.getByText(/已计入账单/).first().waitFor();
   await go('/trip/quanzhou/costs');
   await page.getByText(/1 笔/).first().waitFor();
+  await checkBillImport(page);
   const getDesktopActive = () => page.evaluate(() =>
     Array.from(document.querySelectorAll('nav[aria-label="行程视图"] a'))
       .filter(el => el.className.includes('bg-surface') && el.getAttribute('aria-current') === 'page')

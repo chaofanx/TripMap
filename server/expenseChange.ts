@@ -1,5 +1,7 @@
 import { buildExpenseFromBooking, findUnrecordedBookedItems } from '../src/utils/expense.ts';
-import type { TripPlan } from '../src/types/trip.ts';
+import { splitAmountEqually } from '../src/utils/expenseSplit.ts';
+import type { TripExpense, TripPlan } from '../src/types/trip.ts';
+import type { ImportExpense } from '../src/types/expenseImport.ts';
 import { mutateTripData } from './storage.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { PrismaClient } from './generated/prisma/client';
@@ -48,14 +50,55 @@ export async function saveExpenseChange(
 
 export async function recordBookingExpenses(userId: string, tripId: string, ids: string[], version: number) {
   const selected = new Set(ids);
-  let error = '';
-  const result = await mutateTripData(userId, tripId, current => {
-    const trip = current as TripPlan;
+  return appendExpenses(userId, tripId, version, trip => {
     const expenses = findUnrecordedBookedItems(trip)
       .filter(item => selected.has(item.id))
       .map(item => buildExpenseFromBooking(item, trip, userId));
-    if (!expenses.length) {
-      error = '没有可入账的预订，请核对账单';
+    return expenses.length ? expenses : '没有可入账的预订，请核对账单';
+  });
+}
+
+export async function importExpenses(userId: string, tripId: string, rows: ImportExpense[], version: number) {
+  return appendExpenses(userId, tripId, version, trip => {
+    const members = new Set(trip.travelers?.map(t => t.id));
+    const bookings = new Set(findUnrecordedBookedItems(trip).map(b => b.id));
+    const ids = new Set(trip.expenses?.map(e => e.id));
+    const expenses: TripExpense[] = [];
+    for (const { currency, participants, ...row } of rows) {
+      if (ids.has(row.id)) return '存在已导入的账目，请重新核对';
+      ids.add(row.id);
+      if (row.bookingId && !bookings.delete(row.bookingId)) return '预订已入账或不可关联，请重新核对';
+      const expense: TripExpense = { ...row, createdAt: Date.now() };
+      const day = trip.days.find(d => d.date === row.date);
+      if (day) expense.dayId = day.id;
+      if (currency !== 'CNY') {
+        const rate = trip.exchange?.rates[currency];
+        if (!rate) return '缺少原币汇率，请刷新汇率后重试';
+        expense.fx = { currency, rate };
+      }
+      if (members.size || row.paidBy || participants) {
+        if (!row.paidBy || !members.has(row.paidBy) || !participants?.length ||
+            participants.some(id => !members.has(id)) || new Set(participants).size !== participants.length) {
+          return '付款人或分摊人无效，请重新选择';
+        }
+        expense.splitMode = 'equal';
+        expense.splits = splitAmountEqually(row.amount, participants);
+      }
+      expenses.push(expense);
+    }
+    return expenses;
+  });
+}
+
+async function appendExpenses(
+  userId: string, tripId: string, version: number, build: (trip: TripPlan) => TripExpense[] | string
+) {
+  let error = '';
+  const result = await mutateTripData(userId, tripId, current => {
+    const trip = current as TripPlan;
+    const expenses = build(trip);
+    if (typeof expenses === 'string') {
+      error = expenses;
       return null;
     }
     const all = [...expenses, ...(trip.expenses ?? [])];

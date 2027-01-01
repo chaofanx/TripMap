@@ -42,6 +42,7 @@ export function CostsIsland() {
       onOpenTravelerManager={ws.openTravelerModal}
       onOpenTravelogue={ws.role === 'owner' ? () => setShowTravelogue(true) : undefined}
       onQuickImportBookings={ws.recordBookings}
+      onImportExpenses={ws.importExpenses}
     />
     {ws.role === 'owner' && showTravelogue && (
       <TravelogueModal tripId={trip.id} flushSave={ws.flushSave} onClose={() => setShowTravelogue(false)} />

@@ -12,9 +12,11 @@ import { unit, type Currency, type Exchange } from '@/types/currency';
 import { Option, TripSelect } from '@/components/ui/Select';
 import { Bar, BarChart, CartesianGrid, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import type { ImportExpense } from '@/types/expenseImport';
 import {
   ArrowRight, ArrowRightLeft, CalendarCheck2, ChartNoAxesColumn, ChartPie, Check, Copy,
-  Download, Link2, MapPin, Pencil, Plus, ReceiptText, RefreshCw, Users, Wallet,
+  Download, Link2, MapPin, Pencil, Plus, ReceiptText, RefreshCw, Upload, Users, Wallet,
 } from 'lucide-react';
 import { ExpenseCategoryIcon } from '@/components/icons/TripIcons';
 import type {
@@ -44,7 +46,10 @@ export interface CostsViewProps {
   onOpenTravelerManager?: () => void;
   onOpenTravelogue?: () => void;
   onQuickImportBookings?: (bookings: TripBookingItem[]) => Promise<void>;
+  onImportExpenses: (rows: ImportExpense[]) => Promise<boolean>;
 }
+
+const ExpenseImportModal = dynamic(() => import('./ExpenseImportModal'));
 
 const card = 'min-w-0 rounded-3xl p-4 sm:p-5 space-y-4';
 const heading = 'flex items-center gap-2 text-sm font-semibold text-foreground [&>svg]:size-4 [&>svg]:text-accent';
@@ -577,7 +582,7 @@ function Estimate({ budget, stats, onOpenAddExpense }: {
   );
 }
 
-function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onOpenTravelogue, onQuickImportBookings }: CostsViewProps) {
+function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onRemoveSettlement, onOpenAddExpense, onOpenEditExpense, onSelectPlace, onOpenTravelerManager, onOpenTravelogue, onQuickImportBookings, onImportExpenses }: CostsViewProps) {
   const money = useMoney();
   const trip = useMemo(() => settlementLedger(source), [source]);
   const [switching, setSwitching] = useState(false);
@@ -608,6 +613,7 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
     }
   };
   const [estimate, setEstimate] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [filters, setFilters] = useState<Filters>({});
   const [importingBookings, setImportingBookings] = useState(false);
   const [importError, setImportError] = useState('');
@@ -682,6 +688,9 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
               onPress={() => exportExpensesCsv(source, source.expenses ?? [])}>
               <Download className="size-3.5" />导出 CSV
             </Button>
+            <Button type="button" variant="secondary" size="sm" onPress={() => setShowImport(true)}>
+              <Upload className="size-3.5" />导入账单
+            </Button>
             <Button type="button" variant="primary" size="sm" onPress={() => onOpenAddExpense()}>
               <Plus className="size-4" />记一笔
             </Button>
@@ -701,6 +710,16 @@ function Dashboard({ trip: source, onExchange, currentUser, onAddSettlement, onR
             </span>
           </div>
         </Surface>
+        {showImport && (
+          <ExpenseImportModal trip={source} myTravelerId={myTravelerId} onRefreshRates={refreshRates}
+            onClose={() => setShowImport(false)} onImport={async rows => {
+              if (!await onImportExpenses(rows)) return false;
+              setShowImport(false);
+              showLedger({});
+              toast.success(`已导入 ${rows.length} 笔费用`);
+              return true;
+            }} />
+        )}
         <SummaryCards trip={trip} total={total} top={stats[0]} budget={budget} summary={summary} />
         {unrecordedBookings.length > 0 && (
           <Surface className="shadow-surface rounded-3xl p-4 space-y-3">

@@ -222,7 +222,8 @@ export function recordedBookingIds(
       recorded.add(expense.bookingId);
       continue;
     }
-    if (!expense.note || expense.fx) continue;
+    // Imported merchant descriptions must never silently mark a booking as paid.
+    if (expense.id.startsWith('imp_') || !expense.note || expense.fx) continue;
 
     // Keep legacy inference, but never let one unlinked row hide multiple bookings.
     const matches = (candidatesByTitle.get(expense.note) ?? []).filter(
