@@ -1,0 +1,55 @@
+server/expenseChange.ts
+  s_9b50eb646ef74c::t_f74092f45d1d88 2-4,53,57-101
+src/utils/billReview.ts
+  s_9b50eb646ef74c::t_acf25a1f5ac96d 1-44
+src/components/trip/TripWorkspaceContext.tsx
+  s_9b50eb646ef74c::t_f74092f45d1d88 21-22,55,314
+package.json
+  s_9b50eb646ef74c::t_6675e93f0c7979 74
+  s_9b50eb646ef74c::t_789c15090816a4 80,86
+src/components/trip/CostsIsland.tsx
+  s_9b50eb646ef74c::t_41742f0797f7f4 45
+tests/e2e/workspace.mjs
+  s_9b50eb646ef74c::t_84b9c2450be1f3 108-132,136-145,147-159,161-165,432
+  s_9b50eb646ef74c::t_eaf4f860a07e92 50-53,96-99,135,160
+  s_9b50eb646ef74c::t_3ae8c0b09b4e17 133-134,146
+src/utils/expense.ts
+  s_9b50eb646ef74c::t_f74092f45d1d88 225-226
+src/actions/workspace.ts
+  s_9b50eb646ef74c::t_f74092f45d1d88 5-6,94-101
+src/utils/billImport.ts
+  s_9b50eb646ef74c::t_739b61ba6228be 1-50,52-134
+  s_9b50eb646ef74c::t_8f8d8be3f3d9d0 51
+src/types/expenseImport.ts
+  s_9b50eb646ef74c::t_df79df9e7bbcd4 1-26
+src/components/CostsView.tsx
+  s_9b50eb646ef74c::t_41742f0797f7f4 15-16,19,49,52-53,585,616,691-693,713-722
+src/utils/billFile.ts
+  s_9b50eb646ef74c::t_21c3c11666a158 1-64,66-74
+  s_9b50eb646ef74c::t_8f8d8be3f3d9d0 65
+tests/billImport.test.mjs
+  s_9b50eb646ef74c::t_dacd1e72a75499 1-5,7-13,15-17,19-29,59-68,70-96
+  s_9b50eb646ef74c::t_f31bdf506bc853 69
+  s_9b50eb646ef74c::t_8bd723101585b2 6,14,18,30-58
+src/components/ExpenseImportModal.tsx
+  s_9b50eb646ef74c::t_7e89e4183c7c31 1-296
+tests/expenseImport.test.mjs
+  s_9b50eb646ef74c::t_b8a511df7f67f5 1-56,66
+  s_9b50eb646ef74c::t_4a746b84629063 57-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "1e648c36cbc1bf94c2c2001dccccd3caefc79fc2",
+  "prompts": {},
+  "sessions": {
+    "s_9b50eb646ef74c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d1dc-3a22-71d1-9c2f-b05d4af52ab0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
