@@ -223,6 +223,7 @@ model AppConfig {
   llmBaseUrl        String   @default("")
   llmApiKey         String   @default("")
   qianfanApiKey     String   @default("")
+  jevApiKey         String   @default("")
   llmModel          String   @default("")
   unsplashAccessKey String   @default("")
   updatedAt         DateTime @updatedAt

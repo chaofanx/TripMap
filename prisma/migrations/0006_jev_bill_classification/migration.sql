@@ -1,0 +1,1 @@
+ALTER TABLE "AppConfig" ADD COLUMN "jevApiKey" TEXT NOT NULL DEFAULT '';

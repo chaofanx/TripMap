@@ -2,10 +2,12 @@
 
 import { Button, Checkbox, Input, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Download, FileSpreadsheet, ShieldCheck, Upload } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { ChoiceGroup, Segments } from '@/components/ui/ChoiceGroup';
 import { Modal } from '@/components/ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
+import { classifyBill } from '@/services/billClassification';
 import { unit } from '@/types/currency';
 import { MAX_IMPORT_ROWS, type ImportExpense } from '@/types/expenseImport';
 import type { ExpenseCategory, TripPlan, TripTraveler } from '@/types/trip';
@@ -60,20 +62,48 @@ function AllocationFields({ travelers, value, onChange }: {
 const sourceNames = { wechat: '微信支付', alipay: '支付宝', excel: 'Excel 模板' };
 
 export default function ExpenseImportModal(props: Props) {
+  const { config } = useTripWorkspace();
   const [bill, setBill] = useState<BillPreview>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [classifying, setClassifying] = useState(false);
+  const [classification, setClassification] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
   const input = useRef<HTMLInputElement>(null);
   const read = async (file: File) => {
+    controller.current?.abort();
+    controller.current = new AbortController();
+    const { signal } = controller.current;
+    setClassifying(false);
+    setClassification('');
     setBusy(true);
     setError('');
     setBill(undefined);
+    let parsed: BillPreview;
     try {
-      setBill(await parseBill(file, props.trip.id));
+      parsed = await parseBill(file, props.trip.id);
+      setBill(parsed);
     } catch (e) {
       setError(e instanceof Error ? e.message : '无法读取文件，请检查账单格式');
+      return;
     } finally {
       setBusy(false);
+    }
+    if (!config.jevApiKeyConfigured || signal.aborted) return;
+    setClassifying(true);
+    try {
+      const changes = await classifyBill(parsed, props.trip, signal);
+      if (signal.aborted || !changes.size) return;
+      setBill({ ...parsed, lines: parsed.lines.map(item => {
+        const category = changes.get(item.line);
+        return category ? { ...item, expense: { ...item.expense, category } } : item;
+      }) });
+      setClassification(`Jev 已为 ${changes.size} 笔账目补充分类，可逐笔编辑。`);
+    } catch (e) {
+      if (!signal.aborted) setClassification(`${e instanceof Error ? e.message : 'Jev 分类失败'}，可手动修改分类。`);
+    } finally {
+      if (!signal.aborted) setClassifying(false);
     }
   };
 
@@ -92,7 +122,8 @@ export default function ExpenseImportModal(props: Props) {
           if (file) void read(file);
         }} />
       {bill ? (
-        <Preview {...props} bill={bill} busy={busy} setBusy={setBusy} />
+        <Preview {...props} bill={bill} busy={busy || classifying} setBusy={setBusy}
+          classification={classifying ? 'Jev 正在识别行程内外的「其他」账目…' : classification} />
       ) : (
         <Modal.Body className="p-5 space-y-4">
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-separator bg-surface-secondary p-6 text-center">
@@ -105,7 +136,9 @@ export default function ExpenseImportModal(props: Props) {
             <Download className="size-4" />下载 Excel 模板
           </a>
           <p className="flex gap-2 leading-5 text-muted"><ShieldCheck className="size-4 shrink-0 mt-0.5" />
-            原文件仅在本机读取。确认后，行程成员可看到勾选的费用和备注，包括商户名及商品说明。
+            <span>原文件仅在本机读取。{config.jevApiKeyConfigured &&
+              '选择微信或支付宝账单后，行程内外归为「其他」的商户和商品描述会自动发送给 TypeSafe Jev 分类，可能包含个人姓名。'}
+              确认导入后，行程成员可看到勾选的费用和备注。</span>
           </p>
           {error && <p role="alert" className="text-danger">{error}</p>}
         </Modal.Body>
@@ -114,8 +147,9 @@ export default function ExpenseImportModal(props: Props) {
   );
 }
 
-function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, setBusy }: Props & {
+function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, setBusy, classification }: Props & {
   bill: BillPreview;
+  classification: string;
   busy: boolean;
   setBusy: (busy: boolean) => void;
 }) {
@@ -175,6 +209,7 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
   return (
     <>
       <Modal.Body className="px-4 sm:px-6 pb-3">
+        {classification && <p role="status" className="mt-3 text-muted">{classification}</p>}
         <div className="rounded-2xl bg-surface-secondary p-3 mt-3">
           {travelers.length ? (
             <>

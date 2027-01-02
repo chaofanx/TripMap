@@ -25,6 +25,7 @@ export interface StoredConfig {
   llmBaseUrl?: string;
   llmApiKey?: string;
   qianfanApiKey: string;
+  jevApiKey: string;
   llmModel?: string;
   unsplashAccessKey: string;
 }
@@ -38,6 +39,7 @@ const DEFAULT_CONFIG: StoredConfig = {
   llmBaseUrl: '',
   llmApiKey: '',
   qianfanApiKey: '',
+  jevApiKey: '',
   llmModel: '',
   unsplashAccessKey: '',
 };
@@ -563,6 +565,7 @@ export async function loadStoredConfig(): Promise<StoredConfig> {
     llmBaseUrl: row.llmBaseUrl,
     llmApiKey: row.llmApiKey,
     qianfanApiKey: row.qianfanApiKey,
+    jevApiKey: row.jevApiKey,
     llmModel: row.llmModel,
     unsplashAccessKey: row.unsplashAccessKey,
   };
@@ -582,6 +585,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       qianfanApiKey: nextConfig.qianfanApiKey,
+      jevApiKey: nextConfig.jevApiKey,
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },
@@ -594,6 +598,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       qianfanApiKey: nextConfig.qianfanApiKey,
+      jevApiKey: nextConfig.jevApiKey,
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },

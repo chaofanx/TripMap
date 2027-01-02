@@ -451,9 +451,11 @@ test('Prisma migration 0002_city_cover_cache applies cleanly and supports CityCo
   await db.exec(readSql('0003_useful_travelogue_link'));
   await db.exec(readSql('0004_useful_travelogue_pending_qr'));
   await db.exec(readSql('0005_qianfan_search'));
+  await db.exec(readSql('0006_jev_bill_classification'));
   const cfg = await prisma.appConfig.findUnique({ where: { id: 'default' } });
   assert.equal(cfg.unsplashAccessKey, 'test-key');
   assert.equal(cfg.qianfanApiKey, '');
+  assert.equal(cfg.jevApiKey, '');
 
   await prisma.cityCoverCache.upsert({
     where: { city: '泉州' },

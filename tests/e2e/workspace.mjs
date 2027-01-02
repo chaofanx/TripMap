@@ -97,6 +97,7 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
       const imported = saved.data.expenses.find(e => e.note === '泉州游览门票');
       assert.equal(imported.paidBy, 't2');
       assert.deepEqual(imported.splits, [{ travelerId: 't1', amount: 30.5 }]);
+      assert.equal(saved.data.expenses.find(e => e.note === '小店 · 米线').category, 'food');
     } finally {
       await browser.close();
     }
@@ -587,6 +588,35 @@ async function checkWorkspace(page, password) {
   assert.deepEqual(errors, []);
 }
 
+async function checkJevImport(page, date) {
+  const calls = [];
+  await page.route('**/api/bills/classify', route => {
+    calls.push(route.request().postDataJSON());
+    return route.fulfill({ json: { categories: ['food', 'transport'] } });
+  });
+  await page.goto(origin + '/trip/quanzhou/costs');
+  await page.getByRole('button', { name: '导入账单', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: '导入账单' });
+  await modal.getByText(/自动发送给 TypeSafe Jev/).waitFor();
+  await modal.locator('input[type=file]').setInputFiles({
+    name: 'bill.csv', mimeType: 'text/csv',
+    buffer: Buffer.from([
+      '交易时间,交易类型,交易对方,商品,收/支,金额(元),当前状态,交易单号,支付方式',
+      `${date} 12:34:00,商户消费,小店,米线,支出,15,支付成功,9876543210,PRIVATE`,
+      '2020-01-01 10:00:00,商户消费,轮渡,船票,支出,22,支付成功,1234567890,PRIVATE',
+    ].join('\n')),
+  });
+  await modal.getByText(/Jev 已为 2 笔/).waitFor();
+  assert.deepEqual(calls, [{ descriptions: ['小店 · 米线', '轮渡 · 船票'] }]);
+  await modal.getByText('餐饮', { exact: true }).waitFor();
+  await modal.getByText('行程外 1').click();
+  await modal.getByText('交通', { exact: true }).waitFor();
+  await modal.getByText('行程内 1').click();
+  await modal.getByText('全选可导入 1 笔').click();
+  await modal.getByRole('button', { name: '导入 1 笔' }).click();
+  await modal.waitFor({ state: 'hidden' });
+}
+
 async function checkAssistantSearch(page) {
   await page.setViewportSize({ width: 1440, height: 844 });
   const openSettings = async () => {
@@ -605,12 +635,15 @@ async function checkAssistantSearch(page) {
   await page.locator('#service-llm-key').fill('fixture-llm');
   await page.locator('#service-llm-model').fill('fixture');
   await page.locator('#service-qianfan-key').fill('fixture-key-1234');
+  await page.locator('#service-jev-key').fill('fixture-jev-5678');
   await save();
   await page.reload();
   await page.waitForLoadState('networkidle');
   await openSettings();
   assert.equal(await page.locator('#service-qianfan-key').inputValue(), '');
   assert.match(await page.locator('#service-qianfan-key').getAttribute('placeholder'), /••••1234/);
+  assert.equal(await page.locator('#service-jev-key').inputValue(), '');
+  assert.match(await page.locator('#service-jev-key').getAttribute('placeholder'), /••••5678/);
   await save();
 
   const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -649,11 +682,15 @@ async function checkAssistantSearch(page) {
   await assistant.getByText(/与前后站点或交通时间冲突/).waitFor();
   assert.equal(await assistant.getByText('预览加入').count(), 1);
   await assistant.getByRole('button', { name: '收起 AI 助手' }).click();
+  await checkJevImport(page, date);
+  await page.goto(origin + '/trip/quanzhou/plan');
   await openSettings();
   await page.getByText('清除搜索密钥', { exact: true }).click();
+  await page.getByText('清除分类密钥', { exact: true }).click();
   await save();
   assert.equal(await page.getByText('发现附近活动', { exact: true }).count(), 0);
   await openSettings();
   assert.match(await page.locator('#service-qianfan-key').getAttribute('placeholder'), /填写后开启/);
+  assert.match(await page.locator('#service-jev-key').getAttribute('placeholder'), /填写后开启/);
   assert.match(await page.locator('#service-llm-key').getAttribute('placeholder'), /已保存/);
 }

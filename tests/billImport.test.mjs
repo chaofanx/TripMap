@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { classifyBill } from '../src/services/billClassification.ts';
 import { parseBill } from '../src/utils/billImport.ts';
 import { reviewBill } from '../src/utils/billReview.ts';
 
@@ -99,6 +100,26 @@ test('模板只解析账单页，保留真实 Excel 日期、时间、币种，�
   assert.notEqual(lines[0].expense.id, lines[1].expense.id);
   assert.match(skipped[0].reason, /公式/);
   assert.match(skipped[1].reason, /金额/);
+});
+
+test('Jev 仅发送行程内外未入账的其他类商户与商品，去重、遮掉长号码并按行回填', async t => {
+  const row = '2027-01-01 09:00:00,商户消费,小店,米线 123456789,支出,18,支付成功,78901234,/';
+  const bill = await csv([wechat, row, row.replace('01-01', '01-02').replace('1234,/', '1235,/'),
+    row.replace('米线', '超市').replace('1234,/', '1236,/'),
+    row.replace('米线', '已导入').replace('1234,/', '1237,/'),
+    row.replace('米线', '未知').replace('1234,/', '1238,/'),
+    row.replace('支出', '收入')].join('\n'));
+  const trip = { days: [{ date: '2027-01-01' }], expenses: [bill.lines[3].expense] };
+  const { signal } = new AbortController();
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([url, JSON.parse(init.body)]);
+    return Response.json({ categories: ['food', 'other'] });
+  });
+  assert.deepEqual([...await classifyBill(bill, trip, signal)], [[2, 'food'], [3, 'food']]);
+  assert.equal(bill.lines[0].expense.note, '小店 · 米线 123456789');
+  assert.equal((await classifyBill({ ...bill, source: 'excel' }, trip, signal)).size, 0);
+  assert.deepEqual(calls, [['/api/bills/classify', { descriptions: ['小店 · 米线', '小店 · 未知'] }]]);
 });
 
 test('不接受任意 CSV、加密压缩包或损坏的文件', async () => {

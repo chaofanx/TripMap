@@ -322,6 +322,7 @@ export async function saveServiceConfigAction(input: Record<string, unknown>) {
         ? body.llmApiKey.trim()
         : prev.llmApiKey,
     qianfanApiKey: body.clearQianfanApiKey ? '' : body.qianfanApiKey || prev.qianfanApiKey,
+    jevApiKey: body.clearJevApiKey ? '' : body.jevApiKey || prev.jevApiKey,
     unsplashAccessKey: body.clearUnsplashAccessKey
       ? ''
       : body.unsplashAccessKey?.trim()

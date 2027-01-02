@@ -16,6 +16,7 @@ import { GET as amapRouteGet } from '../src/app/api/amap/route/route.ts';
 import { GET as amapTestGet } from '../src/app/api/amap/test/route.ts';
 import { POST as assistantChatPost } from '../src/app/api/assistant/chat/route.ts';
 import { POST as assistantSearchPost } from '../src/app/api/assistant/search/route.ts';
+import { POST as classifyPost } from '../src/app/api/bills/classify/route.ts';
 import { GET as exchangeRatesGet } from '../src/app/api/exchange-rates/route.ts';
 import { GET as flightLookupGet } from '../src/app/api/flight/lookup/route.ts';
 import { GET as flightTestGet } from '../src/app/api/flight/test/route.ts';
@@ -108,6 +109,7 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
     llmBaseUrl: 'https://api.example.com/v1',
     llmApiKey: 'llm-secret-3456',
     qianfanApiKey: 'qianfan-secret-2468',
+    jevApiKey: 'jev-secret-2537',
     llmModel: 'gpt-test',
     unsplashAccessKey: 'unsplash-secret-7890',
   };
@@ -121,6 +123,9 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal('qianfanApiKey' in member, false);
   assert.equal(member.qianfanApiKeyConfigured, true);
   assert.equal(member.qianfanApiKeyHint, undefined);
+  assert.equal(member.jevApiKeyConfigured, true);
+  assert.equal(member.jevApiKeyHint, undefined);
+  assert.equal('jevApiKey' in member, false);
   assert.equal(member.amapJsKey, 'js-public-key');
   assert.equal(member.amapSecurityCode, 'js-sec-code');
   assert.equal(member.amapWebServiceConfigured, true);
@@ -140,6 +145,8 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal('llmApiKey' in admin, false);
   assert.equal('qianfanApiKey' in admin, false);
   assert.equal(admin.qianfanApiKeyHint, '••••2468');
+  assert.equal(admin.jevApiKeyHint, '••••2537');
+  assert.equal('jevApiKey' in admin, false);
   assert.equal(admin.amapWebServiceKeyHint, '••••1234');
   assert.equal(admin.airlabsApiKeyHint, '••••5678');
   assert.equal(admin.aviationstackKeyHint, '••••9012');
@@ -370,6 +377,47 @@ test('assistant search requires a session and the saved key, and returns only bo
     const error = await search({ query });
     assert.equal(error.status, expected);
     assert.doesNotMatch(await error.text(), /server-only-key/);
+  }
+});
+
+test('Jev only accepts bounded descriptions from members and matches typed choices by question ID', async t => {
+  setupEnv();
+  const { prisma } = await createTestDb(t);
+  const { makeMemberHeaders } = await seedUsers(prisma);
+  const descriptions = ['过桥米线', '个人转账'];
+  const classify = (body = { descriptions }, headers = makeMemberHeaders()) =>
+    classifyPost(jsonRequest('/api/bills/classify', body, headers));
+  assert.equal((await classify(undefined, { origin })).status, 401);
+  assert.equal((await classify(undefined, makeMemberHeaders({ origin: 'https://evil.example' }))).status, 403);
+  for (const body of [{ descriptions, apiKey: 'override' }, { descriptions, amount: 11 },
+    { descriptions: ['123456789'] }, { descriptions: ['a'.repeat(161)] }, { descriptions: Array(65).fill('a') }]) {
+    assert.equal((await classify(body)).status, 400);
+  }
+  assert.equal((await classify()).status, 503);
+  await prisma.appConfig.create({ data: { jevApiKey: 'jev-only-key' } });
+  let request;
+  mockLlmFetch(req => {
+    request = req;
+    return Response.json({ answers: {
+      q1: { type: 'choice', choice: 'other' },
+      q0: { type: 'choice', choice: 'food', amount: 1 },
+    } });
+  });
+  const response = await classify();
+  assert.deepEqual(await response.json(), { categories: ['food', 'other'] });
+  assert.equal(request.url, 'https://api.typesafe.ai/v1/systemone');
+  assert.equal(request.headers.get('authorization'), 'Bearer jev-only-key');
+  const { model, questions } = await request.json();
+  assert.equal(model, 'jev-1.16.0');
+  assert.equal(questions.q0.type, 'choice');
+  assert.equal(questions.q0.instructions.商户和商品描述, descriptions[0]);
+  assert.deepEqual(Object.keys(questions.q0.criteria).sort(),
+    ['entertainment', 'food', 'hotel', 'other', 'shopping', 'ticket', 'transport']);
+  for (const status of [200, 401, 429, 500]) {
+    mockLlmFetch(() => Response.json({ answers: { q0: { type: 'choice', choice: 'jev-only-key' } } }, { status }));
+    const failure = await classify();
+    assert.equal(failure.status, status === 429 ? 429 : 502);
+    assert.doesNotMatch(await failure.text(), /jev-only-key/);
   }
 });
 

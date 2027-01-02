@@ -19,6 +19,9 @@ export const importExpenseSchema = z.strictObject({
 
 export type ImportExpense = z.infer<typeof importExpenseSchema>;
 export const MAX_IMPORT_ROWS = 1000;
+export const BILL_CLASSIFICATION_BATCH = 64;
+export const BILL_DESCRIPTION_LENGTH = 160;
+
 export const expenseImportSchema = z.object({
   tripId: id,
   version: z.number().int().positive(),

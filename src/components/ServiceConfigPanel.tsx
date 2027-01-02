@@ -62,7 +62,9 @@ export default function ServiceConfigPanel({
   const [llmBaseUrl, setLlmBaseUrl] = useState(config.llmBaseUrl || '');
   const [llmKeyInput, setLlmKeyInput] = useState('');
   const [qianfanKey, setQianfanKey] = useState('');
+  const [jevKey, setJevKey] = useState('');
   const [clearQianfan, setClearQianfan] = useState(false);
+  const [clearJev, setClearJev] = useState(false);
   const [clearLlmKey, setClearLlmKey] = useState(false);
   const [llmModel, setLlmModel] = useState(config.llmModel || '');
   const [models, setModels] = useState<string[]>([]);
@@ -209,7 +211,9 @@ export default function ServiceConfigPanel({
         ...(llmKeyInput.trim() ? { llmApiKey: llmKeyInput.trim() } : {}),
         ...(clearLlmKey && !llmKeyInput.trim() ? { clearLlmApiKey: true } : {}),
         ...(qianfanKey.trim() ? { qianfanApiKey: qianfanKey.trim() } : {}),
+        ...(jevKey.trim() ? { jevApiKey: jevKey.trim() } : {}),
         ...(clearQianfan ? { clearQianfanApiKey: true } : {}),
+        ...(clearJev ? { clearJevApiKey: true } : {}),
         planPrefs,
       });
       onClose();
@@ -711,6 +715,30 @@ export default function ServiceConfigPanel({
                   所有成员共用额度。查攻略、找附近活动和巡检时会将搜索词发送给百度，可能产生费用。
                   <a href="https://cloud.baidu.com/doc/qianfan/s/nmweljpt3" target="_blank" rel="noreferrer"
                     className="text-accent underline">接入与计费说明</a>
+                </p>
+              </div>
+
+              <div className="border-t border-separator pt-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="service-jev-key" className="text-xs font-semibold text-foreground">
+                    TypeSafe Jev 账单分类 API Key（选填）
+                  </label>
+                  {config.jevApiKeyConfigured && (
+                    <Button variant="danger-soft" size="sm" type="button" className="text-[11px]"
+                      onPress={() => { setClearJev(!clearJev); setJevKey(''); }}>
+                      {clearJev ? '撤销清除' : '清除分类密钥'}
+                    </Button>
+                  )}
+                </div>
+                <Input id="service-jev-key" type="password" autoComplete="off" value={jevKey}
+                  onChange={e => { setJevKey(e.target.value); setClearJev(false); }}
+                  placeholder={clearJev ? '保存后将关闭自动分类' : config.jevApiKeyConfigured
+                    ? `已保存 ${config.jevApiKeyHint}，留空则不修改` : '填写后开启账单自动分类'}
+                  className="w-full px-3 text-xs font-mono" />
+                <p className="text-xs text-muted leading-relaxed">
+                  所有成员共用额度。导入微信、支付宝账单时，行程内外归为「其他」的商户和商品描述会自动发给 TypeSafe，可能产生费用。
+                  <a href="https://console.typesafe.ai/" target="_blank" rel="noreferrer"
+                    className="text-accent underline">获取密钥</a>
                 </p>
               </div>
 
