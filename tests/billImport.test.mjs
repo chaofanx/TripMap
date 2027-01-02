@@ -58,6 +58,18 @@ test('微信 Excel 与 CSV 交叉查重，手记与跨日预订只提示候选',
   assert.deepEqual(paid.bookings, []);
 });
 
+test('支付宝说明区用 CRLF、明细区用 LF 时，逐笔读取并保留原文件行号', async () => {
+  const bill = await csv('支付宝交易明细\r\n汇总\r\n\r\n' + [
+    alipay,
+    '2027-01-01 09:00:00,餐饮美食,早餐店,/,"豆浆\r\n油条",支出,8.00,余额,交易成功,12345678,,,',
+    '2027-01-01 10:00:00,交通出行,地铁,/,车票,支出,3.50,余额,交易成功,12345679,,,',
+  ].join('\n'));
+  assert.equal(bill.source, 'alipay');
+  assert.deepEqual(bill.lines.map(({ line, expense }) => [line, expense.amount]), [[5, 8], [7, 3.5]]);
+  assert.equal(bill.lines[0].expense.note, '早餐店 · 豆浆\n油条');
+  assert.deepEqual(bill.skipped, []);
+});
+
 test('支付宝支持带引号的换行、千分位以及 GBK 文件，账号与单号不带入预览', async () => {
   const row = '2027/1/3 12:30,餐饮美食,商家,PRIVATE,"主菜,\n甜品",支出,"1,000.01",银行卡,交易成功,123456789,9999,,';
   const { lines, skipped } = await csv([alipay, row, row.replace('2027/1/3', '2027/2/30')].join('\n'));

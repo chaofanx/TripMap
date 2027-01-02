@@ -11,17 +11,19 @@ function decodeCsv(bytes: ArrayBuffer) {
 
 async function readCsv(bytes: ArrayBuffer) {
   const { default: Papa } = await import('papaparse');
-  const text = decodeCsv(bytes);
+  // 支付宝导出的说明区和交易明细可能分别使用 CRLF 和 LF。
+  const text = decodeCsv(bytes).replace(/\r\n?/g, '\n');
   const rows: FileRow[] = [];
   let cursor = 0;
   let line = 1;
   Papa.parse<string[]>(text, {
     delimiter: ',',
+    newline: '\n',
     step({ data, errors, meta }, parser) {
       if (errors.length) throw new Error(`第 ${line} 行 CSV 格式错误，请检查引号和换行`);
       rows.push({ line, cells: data.map(value => value.trim()) });
       if (rows.length > maxLines) parser.abort();
-      line += text.slice(cursor, meta.cursor).split(/\r\n|\r|\n/).length - 1;
+      line += text.slice(cursor, meta.cursor).split('\n').length - 1;
       cursor = meta.cursor;
     },
   });
