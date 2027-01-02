@@ -15,6 +15,7 @@ import {
   isAllowedCoverImageUrl,
   isValidScenicImage,
   normalizeCityName,
+  resolveCityCover,
   WIKIMEDIA_USER_AGENT,
 } from '../server/cityCover.ts';
 import { PrismaClient } from '../server/generated/prisma/client.ts';
@@ -453,12 +454,14 @@ test('Prisma migration 0002_city_cover_cache applies cleanly and supports CityCo
   await db.exec(readSql('0005_qianfan_search'));
   await db.exec(readSql('0006_jev_bill_classification'));
   await db.exec(readSql('0007_jev_endpoint'));
+  await db.exec(readSql('0008_jev_experimental_images'));
   const cfg = await prisma.appConfig.findUnique({ where: { id: 'default' } });
   assert.equal(cfg.unsplashAccessKey, 'test-key');
   assert.equal(cfg.qianfanApiKey, '');
   assert.equal(cfg.jevApiKey, '');
   assert.equal(cfg.jevBaseUrl, 'https://api.typesafe.ai/v1');
   assert.equal(cfg.jevModel, 'jev-1.16.0');
+  assert.equal(cfg.jevEnableImages, false);
 
   await prisma.cityCoverCache.upsert({
     where: { city: '泉州' },
@@ -493,4 +496,111 @@ test('Prisma migration 0002_city_cover_cache applies cleanly and supports CityCo
   );
   assert.match(script, /"CityCoverCache"/);
   assert.match(script, /"unsplashAccessKey"/);
+  assert.match(script, /"jevEnableImages"/);
+});
+
+test('resolveCityCover uses Jev text-metadata Score by default, experimental image Noul+Score when enabled, and falls back silently', async () => {
+  const unsplashResults = [
+    {
+      alt_description: 'random street sign',
+      width: 1200,
+      height: 800,
+      urls: { regular: 'https://images.unsplash.com/photo-sign?w=1080' },
+      user: { name: 'First User', links: { html: 'https://unsplash.com/@first' } },
+    },
+    {
+      alt_description: 'Quanzhou Kaiyuan Temple skyline panoramic',
+      width: 1600,
+      height: 900,
+      urls: { regular: 'https://images.unsplash.com/photo-temple?w=1080' },
+      user: { name: 'Second User', links: { html: 'https://unsplash.com/@second' } },
+    },
+  ];
+  const baseJev = {
+    jevBaseUrl: 'https://api.typesafe.ai/v1',
+    jevModel: 'jev-1.16.0',
+    jevApiKey: 'jev-cover-key',
+    jevEnableImages: false,
+  };
+
+  let seenJevHeaders;
+  let seenJevBody;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('wikipedia.org') || url.includes('commons.wikimedia.org')) {
+      return Response.json({ query: { pages: [] } });
+    }
+    if (url.includes('api.unsplash.com/search/photos')) {
+      return Response.json({ results: unsplashResults });
+    }
+    if (url.includes('api.typesafe.ai/v1/systemone')) {
+      seenJevHeaders = init?.headers;
+      seenJevBody = JSON.parse(String(init?.body || '{}'));
+      return Response.json({
+        answers: {
+          score_0: { type: 'score', score: 0.5 },
+          score_1: { type: 'score', score: 2.9 },
+        },
+      });
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  };
+  const textPick = await resolveCityCover('泉州', { unsplashAccessKey: 'u-key', amapWebServiceKey: '' }, baseJev);
+  assert.equal(textPick.imageUrl, 'https://images.unsplash.com/photo-temple?w=1080');
+  assert.equal(seenJevHeaders['TypeSafe-Danger-Zone-Images'], undefined);
+  assert.equal(seenJevBody.assets, undefined);
+  assert.equal(seenJevBody.questions.score_0.type, 'score');
+
+  // Experimental image mode fetches allowed thumbnails and sends Danger-Zone header + assets
+  const tinyJpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('wikipedia.org') || url.includes('commons.wikimedia.org')) {
+      return Response.json({ query: { pages: [] } });
+    }
+    if (url.includes('api.unsplash.com/search/photos')) {
+      return Response.json({ results: unsplashResults });
+    }
+    if (url.startsWith('https://images.unsplash.com/photo-')) {
+      return new Response(tinyJpeg, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    }
+    if (url.includes('api.typesafe.ai/v1/systemone')) {
+      seenJevHeaders = init?.headers;
+      seenJevBody = JSON.parse(String(init?.body || '{}'));
+      return Response.json({
+        answers: {
+          ok_0: { type: 'noul', noul: 0.9 },
+          score_0: { type: 'score', score: 2.8 },
+          ok_1: { type: 'noul', noul: 0.2 },
+          score_1: { type: 'score', score: 3.0 },
+        },
+      });
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  };
+  const imgPick = await resolveCityCover('泉州', { unsplashAccessKey: 'u-key', amapWebServiceKey: '' }, {
+    ...baseJev,
+    jevEnableImages: true,
+  });
+  assert.equal(imgPick.imageUrl, 'https://images.unsplash.com/photo-sign?w=1080');
+  assert.equal(seenJevHeaders['TypeSafe-Danger-Zone-Images'], 'true');
+  assert.ok(seenJevBody.assets.img_0);
+  assert.ok(seenJevBody.assets.img_1);
+
+  // Silent fallback to default landscape candidate when Jev and thumbnail fetch fail
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('wikipedia.org') || url.includes('commons.wikimedia.org')) {
+      return Response.json({ query: { pages: [] } });
+    }
+    if (url.includes('api.unsplash.com/search/photos')) {
+      return Response.json({ results: unsplashResults });
+    }
+    return new Response('boom', { status: 502 });
+  };
+  const fallbackPick = await resolveCityCover('泉州', { unsplashAccessKey: 'u-key', amapWebServiceKey: '' }, {
+    ...baseJev,
+    jevEnableImages: true,
+  });
+  assert.equal(fallbackPick.imageUrl, 'https://images.unsplash.com/photo-sign?w=1080');
 });

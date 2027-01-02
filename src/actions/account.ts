@@ -334,6 +334,7 @@ export async function saveServiceConfigAction(input: Record<string, unknown>) {
     jevBaseUrl,
     jevModel: body.jevModel ?? prev.jevModel,
     jevApiKey: body.clearJevApiKey ? '' : body.jevApiKey || prev.jevApiKey,
+    jevEnableImages: body.jevEnableImages ?? prev.jevEnableImages,
     unsplashAccessKey: body.clearUnsplashAccessKey
       ? ''
       : body.unsplashAccessKey?.trim()

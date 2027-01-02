@@ -7,7 +7,7 @@ import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { ChoiceGroup, Segments } from '@/components/ui/ChoiceGroup';
 import { Modal } from '@/components/ui/Modal';
 import { Option, TripSelect } from '@/components/ui/Select';
-import { classifyBill } from '@/services/billClassification';
+import { classifyBill, matchBillLinesWithJev, type BillJevMatches } from '@/services/billClassification';
 import { unit } from '@/types/currency';
 import { MAX_IMPORT_ROWS, type ImportExpense } from '@/types/expenseImport';
 import type { ExpenseCategory, TripPlan, TripTraveler } from '@/types/trip';
@@ -69,6 +69,10 @@ export default function ExpenseImportModal(props: Props) {
   const [classifying, setClassifying] = useState(false);
   const [classifyingText, setClassifyingText] = useState('');
   const [classification, setClassification] = useState('');
+  const [jevMatches, setJevMatches] = useState<BillJevMatches>({
+    duplicates: new Map(),
+    bookings: new Map(),
+  });
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const input = useRef<HTMLInputElement>(null);
@@ -79,6 +83,7 @@ export default function ExpenseImportModal(props: Props) {
     setClassifying(false);
     setClassifyingText('');
     setClassification('');
+    setJevMatches({ duplicates: new Map(), bookings: new Map() });
     setBusy(true);
     setError('');
     setBill(undefined);
@@ -94,17 +99,29 @@ export default function ExpenseImportModal(props: Props) {
     }
     if (!config.jevApiKeyConfigured || signal.aborted) return;
     setClassifying(true);
-    setClassifyingText('Jev 正在识别行程内外的「其他」账目…');
+    setClassifyingText('Jev 正在识别行程内外的「其他」账目并核对重复/预订…');
     try {
-      const changes = await classifyBill(parsed, props.trip, signal);
-      if (signal.aborted || !changes.size) return;
-      setBill(prev => prev ? { ...prev, lines: prev.lines.map(item => {
-        const category = changes.get(item.line);
-        return category ? { ...item, expense: { ...item.expense, category } } : item;
-      }) } : prev);
-      setClassification(`Jev 已为 ${changes.size} 笔账目补充分类，可逐笔编辑。`);
-    } catch (e) {
-      if (!signal.aborted) setClassification(`${e instanceof Error ? e.message : 'Jev 分类失败'}，可手动修改分类。`);
+      const [classifyResult, matchResult] = await Promise.allSettled([
+        classifyBill(parsed, props.trip, signal),
+        matchBillLinesWithJev(parsed, props.trip, signal),
+      ]);
+      if (signal.aborted) return;
+      if (matchResult.status === 'fulfilled') {
+        setJevMatches(matchResult.value);
+      }
+      if (classifyResult.status === 'fulfilled') {
+        const changes = classifyResult.value;
+        if (changes.size) {
+          setBill(prev => prev ? { ...prev, lines: prev.lines.map(item => {
+            const category = changes.get(item.line);
+            return category ? { ...item, expense: { ...item.expense, category } } : item;
+          }) } : prev);
+          setClassification(`Jev 已为 ${changes.size} 笔账目补充分类，可逐笔编辑。`);
+        }
+      } else {
+        const err = classifyResult.reason;
+        setClassification(`${err instanceof Error ? err.message : 'Jev 分类失败'}，可手动修改分类。`);
+      }
     } finally {
       if (!signal.aborted) setClassifying(false);
     }
@@ -155,7 +172,7 @@ export default function ExpenseImportModal(props: Props) {
         }} />
       {bill ? (
         <Preview {...props} bill={bill} busy={busy || classifying} setBusy={setBusy}
-          jevConfigured={Boolean(config.jevApiKeyConfigured)} onReclassify={reclassify}
+          jevConfigured={Boolean(config.jevApiKeyConfigured)} jevMatches={jevMatches} onReclassify={reclassify}
           classification={classifying ? classifyingText : classification} />
       ) : (
         <Modal.Body className="p-5 space-y-4">
@@ -180,12 +197,13 @@ export default function ExpenseImportModal(props: Props) {
   );
 }
 
-function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, setBusy, classification, jevConfigured, onReclassify }: Props & {
+function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, setBusy, classification, jevConfigured, jevMatches, onReclassify }: Props & {
   bill: BillPreview;
   classification: string;
   busy: boolean;
   setBusy: (busy: boolean) => void;
   jevConfigured: boolean;
+  jevMatches: BillJevMatches;
   onReclassify: (noteOverrides: Record<number, string>) => Promise<number[] | undefined>;
 }) {
   const { lines, bookings, skipped, hasDates } = useMemo(() => reviewBill(bill, trip), [bill, trip]);
@@ -206,13 +224,16 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
     const rate = expense.currency === 'CNY' ? 1 : rates?.[expense.currency];
     const valid = !!rate && expense.amount > 0 && expense.amount <= item.expense.amount;
     const settled = valid ? converted(expense.amount, (rates?.[target] ?? 1) / rate) : 0;
-    return { item, expense, draft, valid, settled, rate };
+    const jevDup = jevMatches.duplicates.get(item.line);
+    const jevBooking = jevMatches.bookings.get(item.line);
+    const review = [item.review, jevDup ? `Jev 疑似与已有账目「${jevDup.text}」重复` : ''].filter(Boolean).join(' · ');
+    return { item, expense, draft, valid, settled, rate, review, jevBooking };
   });
   const selected = rows.filter(row => row.draft.selected);
   const outside = rows.filter(row => row.item.outside).length;
   const visible = rows.filter(row => filter === 'selected' ? row.draft.selected : row.item.outside === (filter === 'outside'));
   const hidden = selected.length - visible.filter(row => row.draft.selected).length;
-  const eligible = visible.filter(row => row.valid && !row.item.review);
+  const eligible = visible.filter(row => row.valid && !row.review);
   const all = eligible.length > 0 && eligible.every(row => row.draft.selected);
   const total = selected.reduce((sum, row) => sum + toCents(row.settled), 0) / 100;
   const links = selected.flatMap(row => row.expense.bookingId ? [row.expense.bookingId] : []);
@@ -314,7 +335,7 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
           </p>
         )}
         <div className="space-y-2 sm:space-y-0 sm:divide-y sm:divide-separator">
-          {visible.slice(0, limit).map(({ item, expense, draft, valid, rate }) => {
+          {visible.slice(0, limit).map(({ item, expense, draft, valid, rate, review, jevBooking }) => {
             const open = editing === item.line;
             const update = (patch: Draft) => setDrafts(prev => ({ ...prev, [item.line]: { ...prev[item.line], ...patch } }));
             const change = (patch: Draft['changes']) => update({ changes: { ...draft.changes, ...patch } });
@@ -333,7 +354,7 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
                       <span className="text-muted">{EXPENSE_CATEGORY_META[expense.category].label}</span>
                       <strong className="sm:text-right">{unit(expense.currency)}{formatMoney(valid ? expense.amount : item.expense.amount)}</strong>
                     </div>
-                    {item.review && <p className="mt-1 text-warning-soft-foreground wrap-anywhere">{item.review} · 请单独勾选</p>}
+                    {review && <p className="mt-1 text-warning-soft-foreground wrap-anywhere">{review} · 请单独勾选</p>}
                     {item.partial && (
                       <div className="flex items-center flex-wrap gap-2 mt-2">
                         <span>原额 {formatMoney(item.expense.amount)}</span>
@@ -344,7 +365,16 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
                     )}
                     {!rate && <p className="text-danger">缺少 {expense.currency} 汇率</p>}
                     {booking ? <p className="mt-1 text-accent">已关联 · {booking.title}</p>
-                      : item.candidate && <p className="mt-1 text-accent">可能对应预订「{item.candidate}」，可编辑关联</p>}
+                      : item.candidate ? <p className="mt-1 text-accent">可能对应预订「{item.candidate}」，可编辑关联</p>
+                        : jevBooking && (
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-accent">
+                            <span>Jev 推测对应预订「{jevBooking.title}」</span>
+                            <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[11px] text-accent"
+                              onPress={() => change({ bookingId: jevBooking.id })}>
+                              关联此预订
+                            </Button>
+                          </div>
+                        )}
                     {travelers.length > 0 && (draft.changes?.paidBy || draft.changes?.participants) && (
                       <p className="text-muted mt-1">{travelers.find(t => t.id === expense.paidBy)?.name || '未指定'}付款 · {expense.participants?.length} 人分摊</p>
                     )}

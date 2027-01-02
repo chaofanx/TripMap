@@ -172,6 +172,7 @@ export const configSchema = z.object({
   jevBaseUrl: jevBaseUrlSchema.optional(),
   jevModel: z.string().trim().min(1).max(300).optional(),
   jevApiKey: z.string().trim().max(512).optional(),
+  jevEnableImages: z.boolean().optional(),
   clearQianfanApiKey: z.boolean().optional(),
   clearJevApiKey: z.boolean().optional(),
   unsplashAccessKey: shortText.optional(),

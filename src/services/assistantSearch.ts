@@ -6,6 +6,7 @@ import { slotStart } from '../utils/routePreview.ts';
 import { assessStopScheduleRisks } from '../utils/scheduleGuard.ts';
 import { dayContextArgs, findDay } from './assistantTools.ts';
 import { api, apiError } from './http.ts';
+import { triageSearchWithJev } from './jevService.ts';
 import { hhmmToMinutes } from './llmService.ts';
 import { computeRouteSegment, searchPois } from './mapService.ts';
 
@@ -14,17 +15,86 @@ export interface SearchSource {
   url: string;
   snippet: string;
   publishedAt: string;
+  jev?: {
+    relevant: number;
+    qualityScore: number;
+    closureAlert?: boolean;
+    bookingHint?: boolean;
+  };
 }
 
 export interface SearchResult {
   label: string;
   sources: SearchSource[];
   warning?: string;
+  filteredCount?: number;
+}
+
+async function applySearchTriage(
+  sources: SearchSource[],
+  params: { mode: 'inspect' | 'events' | 'general'; targetDate?: string; city?: string; query?: string },
+  signal: AbortSignal,
+): Promise<{ sources: SearchSource[]; filteredCount: number }> {
+  if (!sources.length) return { sources, filteredCount: 0 };
+  const triaged = await triageSearchWithJev({
+    ...params,
+    items: sources.slice(0, 30).map((s, idx) => ({
+      id: String(idx),
+      title: s.title.slice(0, 300),
+      snippet: s.snippet.slice(0, 1000),
+      ...(s.publishedAt ? { date: s.publishedAt.slice(0, 60) } : {}),
+      ...(s.url ? { url: s.url.slice(0, 500) } : {}),
+    })),
+  }, signal);
+  if (!triaged?.length) return { sources, filteredCount: 0 };
+  const byId = new Map(triaged.map(item => [item.id, item]));
+  const annotated = sources.map((source, idx) => {
+    const entry = byId.get(String(idx));
+    if (!entry) return { source, filtered: false, closure: 0, quality: 1.5, relevant: 1 };
+    return {
+      source: {
+        ...source,
+        jev: {
+          relevant: entry.relevant,
+          qualityScore: entry.qualityScore,
+          ...(params.mode === 'inspect' ? {
+            closureAlert: (entry.closureAlert ?? 0) >= 0.7,
+            bookingHint: (entry.bookingHint ?? 0) >= 0.7,
+          } : {}),
+        },
+      },
+      filtered: entry.filtered,
+      closure: entry.closureAlert ?? 0,
+      quality: entry.qualityScore,
+      relevant: entry.relevant,
+    };
+  });
+  const kept = annotated.filter(item => !item.filtered);
+  const dropped = annotated.length - kept.length;
+  const finalList = kept.length > 0 ? kept : [...annotated].sort((a, b) => b.relevant - a.relevant).slice(0, 1);
+  const filteredCount = annotated.length - finalList.length;
+  finalList.sort((a, b) => {
+    if (params.mode === 'inspect') {
+      const ca = a.source.jev?.closureAlert ? 1 : 0;
+      const cb = b.source.jev?.closureAlert ? 1 : 0;
+      if (ca !== cb) return cb - ca;
+    }
+    if (b.quality !== a.quality) return b.quality - a.quality;
+    return b.relevant - a.relevant;
+  });
+  return {
+    sources: finalList.map(item => item.source),
+    filteredCount: dropped > 0 ? filteredCount : 0,
+  };
 }
 
 // Models can call discovery and inspection in the same turn. Space out starts across both tools.
 let nextSearch = 0;
-export async function searchWeb(query: string, signal: AbortSignal): Promise<SearchResult> {
+export async function searchWeb(
+  query: string,
+  signal: AbortSignal,
+  options?: { useJev?: boolean; mode?: 'inspect' | 'events' | 'general'; targetDate?: string; city?: string },
+): Promise<SearchResult> {
   signal.throwIfAborted();
   const delay = Math.max(0, nextSearch - Date.now());
   nextSearch = Date.now() + delay + 1050;
@@ -33,7 +103,14 @@ export async function searchWeb(query: string, signal: AbortSignal): Promise<Sea
   const response = await api.post<{ sources: SearchSource[] }>('/api/assistant/search', { query }, { signal });
   signal.throwIfAborted();
   if (!response.ok) return { label: query, sources: [], warning: apiError(response, '联网搜索失败') };
-  return { label: query, sources: response.data.sources };
+  if (!options?.useJev) return { label: query, sources: response.data.sources };
+  const triaged = await applySearchTriage(response.data.sources, {
+    mode: options.mode ?? 'general',
+    targetDate: options.targetDate,
+    city: options.city,
+    query,
+  }, signal);
+  return { label: query, sources: triaged.sources, filteredCount: triaged.filteredCount };
 }
 
 function publicStops(trip: TripPlan, day: TripDay) {
@@ -52,7 +129,13 @@ function cityFor(trip: TripPlan, place: PlaceItem) {
   return cities.find(city => location.includes(city.replace(/市$/, ''))) || '';
 }
 
-export async function discoverEvents(trip: TripPlan, day: TripDay, city: string, signal: AbortSignal) {
+export async function discoverEvents(
+  trip: TripPlan,
+  day: TripDay,
+  city: string,
+  signal: AbortSignal,
+  options?: { useJev?: boolean },
+) {
   const label = `Day ${day.dayNumber} · 附近活动`;
   if (!z.iso.date().safeParse(day.date).success) return { label, sources: [], warning: '请先设置当天日期' };
   if (![trip.city, ...(trip.cities ?? [])].includes(city)) return { label, sources: [], warning: '请选择行程中的目的地城市' };
@@ -61,11 +144,20 @@ export async function discoverEvents(trip: TripPlan, day: TripDay, city: string,
     .map(({ place }) => place.name.slice(0, 24));
   const nearby = [...new Set(names)].slice(0, 2).join(' ');
   const date = day.date.replace(/(\d+)-(\d+)-(\d+)/, '$1年$2月$3日');
-  const result = await searchWeb(`${city} ${date} ${nearby} 周边活动 展览 市集 演出 文旅 官方`, signal);
+  const result = await searchWeb(
+    `${city} ${date} ${nearby} 周边活动 展览 市集 演出 文旅 官方`,
+    signal,
+    options?.useJev ? { useJev: true, mode: 'events', targetDate: day.date, city } : undefined,
+  );
   return { ...result, label: `${label} · ${day.date} ${city}`, city, date: day.date };
 }
 
-export async function inspectDay(trip: TripPlan, day: TripDay, signal: AbortSignal) {
+export async function inspectDay(
+  trip: TripPlan,
+  day: TripDay,
+  signal: AbortSignal,
+  options?: { useJev?: boolean },
+) {
   const stops = publicStops(trip, day).filter(({ place }) => place.category !== 'food' || place.bookingRequired);
   const checks = stops.map(({ stop, place }) => ({
     place: place.name,
@@ -82,17 +174,24 @@ export async function inspectDay(trip: TripPlan, day: TripDay, signal: AbortSign
   const unchecked = [...places.values()];
   while (unchecked.length) {
     const place = unchecked[0];
-    const query = `${cityFor(trip, place)} ${place.name.slice(0, 70)} ${day.date} 官方公告 临时闭馆 开放时间 预约购票`;
-    const result = await searchWeb(query.trim(), signal);
+    const city = cityFor(trip, place);
+    const query = `${city} ${place.name.slice(0, 70)} ${day.date} 官方公告 临时闭馆 开放时间 预约购票`;
+    const result = await searchWeb(
+      query.trim(),
+      signal,
+      options?.useJev ? { useJev: true, mode: 'inspect', targetDate: day.date, city: city || undefined } : undefined,
+    );
     results.push({ ...result, label: place.name, sources: result.sources.slice(0, 2) });
     if (result.warning) break;
     unchecked.shift();
   }
+  const filteredCount = results.reduce((sum, r) => sum + (r.filteredCount ?? 0), 0);
   return {
     label, date: day.date, checks,
     noResults: results.filter(r => !r.warning && !r.sources.length).map(r => r.label),
     unchecked: unchecked.map(place => place.name),
     sources: results.flatMap(r => r.sources.map(s => ({ ...s, place: r.label }))),
+    ...(filteredCount > 0 ? { filteredCount } : {}),
     warning: results.at(-1)?.warning,
   };
 }

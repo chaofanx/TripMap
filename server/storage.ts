@@ -28,6 +28,7 @@ export interface StoredConfig {
   jevBaseUrl: string;
   jevModel: string;
   jevApiKey: string;
+  jevEnableImages: boolean;
   llmModel?: string;
   unsplashAccessKey: string;
 }
@@ -44,6 +45,7 @@ const DEFAULT_CONFIG: StoredConfig = {
   jevBaseUrl: 'https://api.typesafe.ai/v1',
   jevModel: 'jev-1.16.0',
   jevApiKey: '',
+  jevEnableImages: false,
   llmModel: '',
   unsplashAccessKey: '',
 };
@@ -572,6 +574,7 @@ export async function loadStoredConfig(): Promise<StoredConfig> {
     jevBaseUrl: row.jevBaseUrl,
     jevModel: row.jevModel,
     jevApiKey: row.jevApiKey,
+    jevEnableImages: Boolean(row.jevEnableImages),
     llmModel: row.llmModel,
     unsplashAccessKey: row.unsplashAccessKey,
   };
@@ -594,6 +597,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       jevBaseUrl: nextConfig.jevBaseUrl,
       jevModel: nextConfig.jevModel,
       jevApiKey: nextConfig.jevApiKey,
+      jevEnableImages: Boolean(nextConfig.jevEnableImages),
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },
@@ -609,6 +613,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       jevBaseUrl: nextConfig.jevBaseUrl,
       jevModel: nextConfig.jevModel,
       jevApiKey: nextConfig.jevApiKey,
+      jevEnableImages: Boolean(nextConfig.jevEnableImages),
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },

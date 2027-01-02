@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Chip, Disclosure, Input, SearchField, Spinner, ToggleButton, toast } from '@heroui/react';
+import { Button, Checkbox, Chip, Disclosure, Input, SearchField, Spinner, ToggleButton, toast } from '@heroui/react';
 import { ChoiceGroup } from '@/components/ui/ChoiceGroup';
 import { Modal } from '@/components/ui/Modal';
 import { useState } from 'react';
@@ -65,6 +65,7 @@ export default function ServiceConfigPanel({
   const [jevBaseUrl, setJevBaseUrl] = useState(config.jevBaseUrl ?? '');
   const [jevModel, setJevModel] = useState(config.jevModel ?? '');
   const [jevKey, setJevKey] = useState('');
+  const [jevEnableImages, setJevEnableImages] = useState(Boolean(config.jevEnableImages));
   const [clearQianfan, setClearQianfan] = useState(false);
   const [clearJev, setClearJev] = useState(false);
   const [clearLlmKey, setClearLlmKey] = useState(false);
@@ -215,6 +216,7 @@ export default function ServiceConfigPanel({
         ...(qianfanKey.trim() ? { qianfanApiKey: qianfanKey.trim() } : {}),
         jevBaseUrl: jevBaseUrl.trim(),
         jevModel: jevModel.trim(),
+        jevEnableImages,
         ...(jevKey.trim() ? { jevApiKey: jevKey.trim() } : {}),
         ...(clearQianfan ? { clearQianfanApiKey: true } : {}),
         ...(clearJev ? { clearJevApiKey: true } : {}),
@@ -757,6 +759,18 @@ export default function ServiceConfigPanel({
                   <a href="https://console.typesafe.ai/" target="_blank" rel="noreferrer"
                     className="text-accent underline">获取 TypeSafe 密钥</a>
                 </p>
+                <div className="pt-1 space-y-1">
+                  <Checkbox id="service-jev-images" isSelected={jevEnableImages}
+                    onChange={setJevEnableImages} className="cursor-pointer">
+                    <Checkbox.Content>
+                      <Checkbox.Control><Checkbox.Indicator /></Checkbox.Control>
+                      <span className="text-xs font-medium text-foreground">启用实验性图像与 Box 定位（Danger-Zone）</span>
+                    </Checkbox.Content>
+                  </Checkbox>
+                  <p className="text-[11px] text-muted leading-relaxed pl-6">
+                    开启后将在请求中携带 TypeSafe-Danger-Zone-Images 请求头，用于小票预筛与 Box 字段核对、城市封面实图评分（需 Jev 1.14+，网关不支持或失败时自动静默降级）。
+                  </p>
+                </div>
               </div>
 
               <div className="border-t border-[#f1f3f6] pt-3 space-y-2">

@@ -113,6 +113,7 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
     jevBaseUrl: 'https://gateway.example/v1',
     jevModel: 'custom/jev',
     jevApiKey: 'jev-secret-2537',
+    jevEnableImages: true,
     llmModel: 'gpt-test',
     unsplashAccessKey: 'unsplash-secret-7890',
   };
@@ -130,6 +131,7 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal(member.jevApiKeyHint, undefined);
   assert.equal(member.jevBaseUrl, undefined);
   assert.equal(member.jevModel, undefined);
+  assert.equal(member.jevEnableImages, true);
   assert.equal('jevApiKey' in member, false);
   assert.equal(member.amapJsKey, 'js-public-key');
   assert.equal(member.amapSecurityCode, 'js-sec-code');
@@ -153,6 +155,7 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal(admin.jevApiKeyHint, '••••2537');
   assert.equal(admin.jevBaseUrl, stored.jevBaseUrl);
   assert.equal(admin.jevModel, stored.jevModel);
+  assert.equal(admin.jevEnableImages, true);
   assert.equal('jevApiKey' in admin, false);
   assert.equal(admin.amapWebServiceKeyHint, '••••1234');
   assert.equal(admin.airlabsApiKeyHint, '••••5678');
@@ -161,6 +164,10 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal(admin.unsplashAccessKeyHint, '••••7890');
   assert.equal(admin.amapJsKey, 'js-public-key');
   assert.equal(admin.sharedByAdmin, false);
+
+  const noJevKey = { ...stored, jevApiKey: '', jevEnableImages: true };
+  assert.equal(sanitizeConfigForClient(noJevKey, false).jevEnableImages, false);
+  assert.equal(sanitizeConfigForClient(noJevKey, true).jevEnableImages, true);
 });
 
 test('binary and dataUrl uploads enforce 4 MiB limit, MIME validation, and authenticated private serving', async (t) => {
@@ -415,6 +422,7 @@ test('Jev only accepts bounded descriptions from members and matches typed choic
   assert.equal((await classify()).status, 503);
   await prisma.appConfig.create({ data: { jevApiKey: 'jev-only-key' } });
   let request;
+  // Backwards-compatible fallback when companion noul answers are omitted
   mockLlmFetch(req => {
     request = req;
     return Response.json({ answers: {
@@ -428,10 +436,12 @@ test('Jev only accepts bounded descriptions from members and matches typed choic
   assert.equal(request.headers.get('authorization'), 'Bearer jev-only-key');
   const { model, questions } = await request.json();
   assert.equal(model, 'jev-1.16.0');
+  assert.equal(questions.n0.type, 'noul');
+  assert.equal(questions.n1.type, 'noul');
   assert.equal(questions.q0.type, 'choice');
   assert.equal(questions.q0.instructions.商户和商品描述, descriptions[0]);
   assert.deepEqual(Object.keys(questions.q0.criteria).sort(),
-    ['entertainment', 'food', 'hotel', 'other', 'shopping', 'ticket', 'transport']);
+    ['entertainment', 'food', 'hotel', 'shopping', 'ticket', 'transport']);
   await prisma.appConfig.update({ where: { id: 'default' }, data: {
     jevBaseUrl: 'https://gateway.example/proxy/v1', jevModel: 'custom/jev', jevApiKey: 'gateway-key',
   } });
@@ -440,13 +450,16 @@ test('Jev only accepts bounded descriptions from members and matches typed choic
   assert.equal(request.headers.get('authorization'), 'Bearer gateway-key');
   assert.equal((await request.json()).model, 'custom/jev');
   assert.equal(request.redirect, 'error');
+  // Companion Noul mode: noul >= 0.5 uses min(choice.confidence, noul); noul < 0.5 yields 'other' with 1 - noul
   mockLlmFetch(() => Response.json({ answers: {
+    n0: { type: 'noul', noul: 0.96 },
     q0: { type: 'choice', choice: 'food', confidence: 0.92 },
-    q1: { type: 'choice', choice: 'other', confidence: 0.45 },
+    n1: { type: 'noul', noul: 0.15 },
+    q1: { type: 'choice', choice: 'shopping', confidence: 0.8 },
   } }));
   assert.deepEqual(await (await classify()).json(), {
     categories: ['food', 'other'],
-    confidences: [0.92, 0.45],
+    confidences: [0.92, 0.85],
   });
   for (const status of [200, 401, 429, 500]) {
     mockLlmFetch(() => Response.json({ answers: { q0: { type: 'choice', choice: 'jev-only-key' } } }, { status }));

@@ -73,9 +73,13 @@ import {
   assessStopScheduleRisks,
   type DayWeatherSummary,
 } from '../utils/scheduleGuard';
+import dynamic from 'next/dynamic';
 import { DayHeaderSummary } from './timeline/DayHeaderSummary';
 import { StopRiskBadges } from './timeline/StopRiskBadges';
 import { DayList, StopRow } from './PlanDrag';
+import { useJevDayRisks } from '@/hooks/useJevDayRisks';
+
+const DayInspectModal = dynamic(() => import('./DayInspectModal'), { ssr: false });
 
 interface ItineraryWorkbenchProps {
   trip: TripPlan;
@@ -193,6 +197,13 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
   const [expandedToolsDayId, setExpandedToolsDayId] = useState<string | null>(
     null
   );
+  const [inspectDayModal, setInspectDayModal] = useState<TripDay | null>(null);
+  const jevRisksByStopId = useJevDayRisks({
+    trip,
+    focusedDayId,
+    weatherByDate,
+    enabled: Boolean(config.jevApiKeyConfigured),
+  });
   const [segFlightLookingKey, setSegFlightLookingKey] = useState<string | null>(
     null
   );
@@ -345,6 +356,10 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                                 <Button variant="secondary" size="sm" type="button" className="h-7 px-2.5 text-[11px] rounded-full"
                                   onPress={() => onOpenAiPlanner(day.id, 'inspect')}>行程巡检</Button>
                               </>
+                            )}
+                            {config.qianfanApiKeyConfigured && config.jevApiKeyConfigured && !isLlmConfigured(config) && (
+                              <Button variant="secondary" size="sm" type="button" className="h-7 px-2.5 text-[11px] rounded-full"
+                                onPress={() => setInspectDayModal(day)}>快速巡检</Button>
                             )}
                             {hasPendingStop && (
                               <Button
@@ -679,12 +694,17 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                         day.stops.map((stop, idx) => {
                           const place = placeById[stop.placeId];
                           if (!place) return null;
-                          const risks = assessStopScheduleRisks({
+                          const localRisks = assessStopScheduleRisks({
                             day,
                             stop,
                             place,
                             weather: weatherByDate[day.date],
                           });
+                          const seenKinds = new Set(localRisks.map((r) => r.kind));
+                          const risks = [
+                            ...localRisks,
+                            ...(jevRisksByStopId[stop.id] ?? []).filter((r) => !seenKinds.has(r.kind)),
+                          ];
                           const nextStop = day.stops[idx + 1];
                           const segKey = nextStop
                             ? `${stop.id}__${nextStop.id}`
@@ -1236,6 +1256,13 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
               AI 补全空档
             </Button>
           </div>
+      {inspectDayModal && (
+        <DayInspectModal
+          trip={trip}
+          day={inspectDayModal}
+          onClose={() => setInspectDayModal(null)}
+        />
+      )}
     </Surface>
   );
 };

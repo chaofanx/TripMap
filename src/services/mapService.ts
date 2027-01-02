@@ -14,6 +14,7 @@ import {
   inferCategoryFromPoi,
 } from '../utils/geo.ts';
 import { api, binaryHeaders } from './http.ts';
+import { classifyOsmPois } from './jevService.ts';
 
 declare global {
   interface Window {
@@ -241,6 +242,13 @@ export async function searchPois(
           cost: raw.cost ? Number(raw.cost) : undefined,
           source: raw.source === 'amap' ? 'amap' : 'osm',
         }));
+        if (data.source === 'osm' && config.jevApiKeyConfigured && mapped.length > 0) {
+          const refined = await classifyOsmPois(mapped);
+          for (const item of mapped) {
+            const nextCat = refined.get(item.id);
+            if (nextCat) item.category = nextCat;
+          }
+        }
         return { items: mapped, source: data.source || 'amap', notice: data.notice };
       }
     }

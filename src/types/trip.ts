@@ -450,6 +450,7 @@ export interface AmapConfig {
   clearJevApiKey?: boolean;
   qianfanApiKeyConfigured?: boolean;
   jevApiKeyConfigured?: boolean;
+  jevEnableImages?: boolean;
   qianfanApiKeyHint?: string;
   jevApiKeyHint?: string;
   /** Optional Unsplash Access Key fallback for city cover images (write-only) */

@@ -10,7 +10,7 @@ export interface DayWeatherSummary {
 }
 
 export interface ScheduleRisk {
-  kind: 'closed_day' | 'opening_hours' | 'weather';
+  kind: 'closed_day' | 'opening_hours' | 'weather' | 'booking_hint';
   message: string;
 }
 

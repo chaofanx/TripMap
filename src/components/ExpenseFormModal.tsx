@@ -39,6 +39,12 @@ import {
   type ExpensePrefill,
 } from '@/utils/expense';
 import { splitAmountByShares, splitAmountEqually, toCents } from '@/utils/expenseSplit';
+import { classifyDescriptionWithJev } from '../services/billClassification';
+import {
+  type ReceiptVerifyField,
+  screenReceiptWithJev,
+  verifyReceiptWithJev,
+} from '../services/jevService';
 import { parseExpenseReceipt } from '../services/llmService';
 import { compressImageForLlm } from '../utils/imageCompress';
 
@@ -247,6 +253,8 @@ function SplitFields({ draft, allocation, onChange, legacy, currentUserId }: {
 export interface ExpenseFormModalProps {
   exchange?: Exchange;
   llmConfigured?: boolean;
+  jevConfigured?: boolean;
+  jevImagesEnabled?: boolean;
   isOpen: boolean;
   expense: TripExpense | null;
   prefill?: ExpensePrefill | null;
@@ -261,6 +269,8 @@ export interface ExpenseFormModalProps {
 export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
   isOpen,
   llmConfigured,
+  jevConfigured = false,
+  jevImagesEnabled = false,
   exchange,
   expense,
   prefill,
@@ -434,12 +444,31 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
 
   const receiptInput = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState('');
+  const [receiptVerify, setReceiptVerify] = useState<ReceiptVerifyField[]>([]);
+  const [receiptNotice, setReceiptNotice] = useState('');
+  useEffect(() => {
+    if (isOpen) return;
+    setReceiptPreview('');
+    setReceiptVerify([]);
+    setReceiptNotice('');
+  }, [isOpen]);
   const readReceipt = async (file: File) => {
     if (reading || saving) return;
     setReading(true);
     setErrorMsg('');
+    setReceiptPreview('');
+    setReceiptVerify([]);
+    setReceiptNotice('');
     try {
-      const imageDataUrl = await compressImageForLlm(file);
+      const imageDataUrl = await compressImageForLlm(file, 1568);
+      if (jevImagesEnabled) {
+        const screened = await screenReceiptWithJev(imageDataUrl);
+        if (screened?.ok && !screened.isReceipt && screened.score < 0.25) {
+          setErrorMsg('该图片看起来不是小票或支付截图，已跳过 AI 识别。请更换票据截图后重试。');
+          return;
+        }
+      }
       const fields = await parseExpenseReceipt({ imageDataUrl });
       if (!Object.values(fields).some(Boolean)) setErrorMsg('未识别到付款信息，请换一张清晰的截图。');
       if (fields.amount) {
@@ -454,6 +483,39 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       }
       if (fields.time) setTime(fields.time);
       if (fields.note) setNote(fields.note);
+
+      const tasks: Promise<void>[] = [];
+      if (jevConfigured && fields.note) {
+        tasks.push(
+          classifyDescriptionWithJev(fields.note).then((refined) => {
+            if (!refined) return;
+            const currentMissingOrOther = !fields.category || fields.category === 'other';
+            const highConfNonOther = refined.category !== 'other' && (refined.confidence ?? 0) >= 0.75;
+            if (currentMissingOrOther || highConfNonOther) {
+              setCategory(refined.category);
+              if (fields.category && fields.category !== refined.category) {
+                setReceiptNotice(`Jev 已将分类校准为「${EXPENSE_CATEGORY_META[refined.category].label}」`);
+              }
+            }
+          })
+        );
+      }
+      if (jevImagesEnabled && (fields.amount || fields.date)) {
+        setReceiptPreview(imageDataUrl);
+        tasks.push(
+          verifyReceiptWithJev({
+            imageDataUrl,
+            ...(fields.amount ? { amount: `${fields.currency ?? currency} ${fields.amount}`.trim() } : {}),
+            ...(fields.date ? { date: fields.date } : {}),
+            ...(fields.note ? { note: fields.note } : {}),
+          }).then((verified) => {
+            if (verified?.ok && verified.fields.length) {
+              setReceiptVerify(verified.fields);
+            }
+          })
+        );
+      }
+      await Promise.allSettled(tasks);
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : '识别失败，请重试。');
     } finally {
@@ -571,17 +633,64 @@ export const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({
       >
         <div inert={saving || reading} className="p-5 space-y-4 overflow-y-auto overscroll-contain flex-1">
               {llmConfigured && (
-                <div className="flex items-center gap-2 rounded-xl bg-surface-secondary p-2">
-                  <input hidden type="file" ref={receiptInput} accept="image/*" onChange={event => {
-                    const file = event.target.files?.[0];
-                    if (file) void readReceipt(file);
-                    event.target.value = '';
-                  }} />
-                  <Button type="button" size="sm" variant="secondary" className="text-accent-soft-foreground"
-                    onPress={() => receiptInput.current?.click()}>
-                    <ScanLine className="size-4 shrink-0" />{reading ? '识别中…' : '识图填单'}
-                  </Button>
-                  <span className="text-xs text-muted">选图或粘贴小票交给 AI 识别，核对后保存</span>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 rounded-xl bg-surface-secondary p-2">
+                    <input hidden type="file" ref={receiptInput} accept="image/*" onChange={event => {
+                      const file = event.target.files?.[0];
+                      if (file) void readReceipt(file);
+                      event.target.value = '';
+                    }} />
+                    <Button type="button" size="sm" variant="secondary" className="text-accent-soft-foreground"
+                      onPress={() => receiptInput.current?.click()}>
+                      <ScanLine className="size-4 shrink-0" />{reading ? '识别中…' : '识图填单'}
+                    </Button>
+                    <span className="text-xs text-muted">选图或粘贴小票交给 AI 识别，核对后保存</span>
+                  </div>
+                  {receiptNotice && (
+                    <p className="text-[11px] text-accent px-1">{receiptNotice}</p>
+                  )}
+                  {receiptPreview && receiptVerify.length > 0 && (
+                    <div className="rounded-xl border border-separator bg-surface-secondary/50 p-2 flex items-start gap-3">
+                      <div className="relative w-20 shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface">
+                        {/* biome-ignore lint/performance/noImgElement: local compressed DataURL thumbnail with overlay boxes */}
+                        <img src={receiptPreview} alt="票据核对缩略图" className="block w-full h-auto" />
+                        {receiptVerify.map((field) =>
+                          field.box ? (
+                            <span
+                              key={field.field}
+                              title={`${field.label}${field.verified ? '已核对' : '请复核'}`}
+                              className={`pointer-events-none absolute border-2 rounded-sm ${
+                                field.verified ? 'border-emerald-500 bg-emerald-500/15' : 'border-amber-500 bg-amber-500/15'
+                              }`}
+                              style={{
+                                top: `${field.box.top * 100}%`,
+                                left: `${field.box.left * 100}%`,
+                                width: `${(field.box.right - field.box.left) * 100}%`,
+                                height: `${(field.box.bottom - field.box.top) * 100}%`,
+                              }}
+                            />
+                          ) : null
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1 text-[11px]">
+                        <p className="font-semibold text-foreground">Jev 票据核对</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {receiptVerify.map((field) => (
+                            <span
+                              key={field.field}
+                              className={`rounded-full px-2 py-0.5 font-medium ${
+                                field.verified
+                                  ? 'bg-emerald-500/15 text-success-soft-foreground'
+                                  : 'bg-warning-soft text-warning-soft-foreground'
+                              }`}
+                            >
+                              {field.label}：{field.verified ? '已核对' : '请人工复核'}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="space-y-1.5">

@@ -533,6 +533,8 @@ export function TripShell({ children }: { children: ReactNode }) {
           travelers={trip.travelers}
           currentUserId={currentUser.id}
           llmConfigured={Boolean(config.llmApiKeyConfigured)}
+          jevConfigured={Boolean(config.jevApiKeyConfigured)}
+          jevImagesEnabled={Boolean(config.jevApiKeyConfigured && config.jevEnableImages)}
           onClose={ws.closeExpenseModal}
           onCommit={async (expense) => {
             const ok = await ws.saveExpense(ws.expenseModalState?.expense ?? null, expense);
@@ -584,6 +586,7 @@ export function TripShell({ children }: { children: ReactNode }) {
           trip={trip}
           existingTripIds={new Set(tripsList.map((t) => t.id))}
           shareActive={ws.isShared}
+          jevConfigured={Boolean(config.jevApiKeyConfigured)}
           onShareActiveChange={(_id, active) => ws.setIsShared(active)}
           onClose={ws.closeExportModal}
           onImportTripJson={async imported => {

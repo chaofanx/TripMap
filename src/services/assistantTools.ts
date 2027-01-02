@@ -13,6 +13,7 @@ import {
   type PlanItem, type SmartImportResult,
 } from './llmService.ts';
 import { searchPoisAcrossCities } from './mapService.ts';
+import { rankPoiCandidates } from './jevService.ts';
 
 export const DEFAULT_REPLAN_NOTE = '根据当前时间、天气和已到站点调整剩余行程。';
 
@@ -189,6 +190,34 @@ export async function proposeDayPlan(trip: TripPlan, config: AmapConfig, args: D
       calcStraightDistanceMeters(b.lng, b.lat, anchor.lng, anchor.lat)) : res.items;
     resolved[it.key] = { options: options.slice(0, 5), choice: 0 };
   }));
+  if (config.jevApiKeyConfigured) {
+    const rankItems = plan.items.flatMap((it, idx) => {
+      if (it.kind !== 'search') return [];
+      const r = resolved[it.key];
+      if (!r || r.options.length < 2) return [];
+      const neighbour = plan.items[idx - 1] || plan.items[idx + 1];
+      const anchor = neighbour ? planItemPoint(trip, day, neighbour, resolved) : null;
+      return [{
+        key: it.key,
+        queryName: it.searchKeyword || it.name || '',
+        ...(it.memo ? { context: it.memo } : {}),
+        ...(cities.length === 1 ? { targetCity: cities[0] } : {}),
+        candidates: r.options.map(opt => ({
+          ...opt,
+          ...(anchor ? { distanceMeters: calcStraightDistanceMeters(opt.lng, opt.lat, anchor.lng, anchor.lat) } : {}),
+        })),
+      }];
+    });
+    if (rankItems.length > 0) {
+      const picks = await rankPoiCandidates(rankItems);
+      for (const [key, pick] of picks) {
+        const entry = resolved[key];
+        if (!entry) continue;
+        const pickedIdx = entry.options.findIndex(o => o.id === pick.candidateId);
+        if (pickedIdx >= 0) entry.choice = pickedIdx;
+      }
+    }
+  }
   return { dayId: day.id, dayNumber: day.dayNumber, replanNote, stopsKey: stopsKey(day), plan, resolved };
 }
 

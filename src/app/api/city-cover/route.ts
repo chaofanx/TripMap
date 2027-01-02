@@ -1,3 +1,4 @@
+import type { JevConfigSlice } from '@server/jev.ts';
 import {
   normalizeCityName,
   resolveCityCover,
@@ -37,12 +38,13 @@ function toClientCover(record: CityCoverRecord) {
 
 function lookupCityCoalesced(
   city: string,
-  keys: { unsplashAccessKey: string; amapWebServiceKey: string }
+  keys: { unsplashAccessKey: string; amapWebServiceKey: string },
+  jev?: JevConfigSlice,
 ): Promise<CityCoverRecord> {
   const existing = pendingLookups.get(city);
   if (existing) return existing;
 
-  const task = resolveCityCover(city, keys)
+  const task = resolveCityCover(city, keys, jev)
     .then(async (record) => {
       await saveCityCoverCache(record).catch(() => {});
       return record;
@@ -57,7 +59,8 @@ function lookupCityCoalesced(
 
 async function resolveWithConcurrency(
   cities: string[],
-  keys: { unsplashAccessKey: string; amapWebServiceKey: string }
+  keys: { unsplashAccessKey: string; amapWebServiceKey: string },
+  jev?: JevConfigSlice,
 ): Promise<CityCoverRecord[]> {
   const results: CityCoverRecord[] = [];
   let idx = 0;
@@ -67,7 +70,7 @@ async function resolveWithConcurrency(
       const current = idx;
       idx += 1;
       const city = cities[current];
-      results[current] = await lookupCityCoalesced(city, keys);
+      results[current] = await lookupCityCoalesced(city, keys, jev);
     }
   }
 
@@ -120,7 +123,15 @@ export async function GET(req: Request) {
         unsplashAccessKey: cfg.unsplashAccessKey || '',
         amapWebServiceKey: cfg.amapWebServiceKey || '',
       };
-      const resolved = await resolveWithConcurrency(misses, keys);
+      const jev: JevConfigSlice | undefined = cfg.jevApiKey
+        ? {
+            jevBaseUrl: cfg.jevBaseUrl,
+            jevModel: cfg.jevModel,
+            jevApiKey: cfg.jevApiKey,
+            jevEnableImages: Boolean(cfg.jevEnableImages),
+          }
+        : undefined;
+      const resolved = await resolveWithConcurrency(misses, keys, jev);
       for (const rec of resolved) {
         covers[rec.city] = toClientCover(rec);
       }

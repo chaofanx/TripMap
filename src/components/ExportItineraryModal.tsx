@@ -100,6 +100,7 @@ interface ExportItineraryModalProps {
   trip: TripPlan;
   existingTripIds?: Set<string>;
   shareActive?: boolean;
+  jevConfigured?: boolean;
   onShareActiveChange?: (tripId: string, active: boolean) => void;
   onClose: () => void;
   onImportTripJson: (imported: TripPlan[]) => Promise<void>;
@@ -1418,6 +1419,7 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
   trip,
   existingTripIds,
   shareActive = false,
+  jevConfigured = false,
   onShareActiveChange,
   onClose,
   onImportTripJson,
@@ -2212,6 +2214,8 @@ export const ExportItineraryModal: React.FC<ExportItineraryModalProps> = ({
             {viewMode === 'share' ? (
               <TripSharePanel
                 tripId={trip.id}
+                trip={trip}
+                jevConfigured={jevConfigured}
                 onShareActiveChange={onShareActiveChange}
               />
             ) : viewMode === 'a4' ? (

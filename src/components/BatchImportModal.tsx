@@ -33,6 +33,7 @@ import { CATEGORY_META } from '../constants/ui';
 import type { SmartImportPlace, SmartImportResult } from '../services/llmService';
 import { lookupTrainSchedule, matchTrainStopPair } from '../services/trainService';
 import { lookupFlightSchedule } from '../services/flightService';
+import { rankPoiCandidates } from '../services/jevService';
 
 interface BatchImportModalProps {
   /** What the assistant extracted; the user checks coordinates and picks what to keep here */
@@ -60,6 +61,7 @@ interface CandidateRow {
   searched: boolean;
   options: SearchPoiResult[];
   chosenOptionId: string;
+  jevPicked?: boolean;
 }
 
 const card = 'rounded-xl bg-surface-secondary p-3 text-sm text-ink-secondary';
@@ -152,8 +154,42 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   const runBatchPoiLookup = async (targetRows: CandidateRow[]) => {
     setBatchSearching(true);
     try {
+      const rankInputs: Array<{
+        key: string;
+        queryName: string;
+        context?: string;
+        targetCity?: string;
+        candidates: SearchPoiResult[];
+      }> = [];
       for (const row of targetRows) {
-        await handleSingleReSearch(row.rowId, row.queryName, row.targetCity);
+        const items = await handleSingleReSearch(row.rowId, row.queryName, row.targetCity, true);
+        if (config.jevApiKeyConfigured && items.length > 1) {
+          rankInputs.push({
+            key: row.rowId,
+            queryName: row.queryName,
+            ...(row.info?.notes ? { context: row.info.notes } : {}),
+            ...(row.targetCity !== 'all' ? { targetCity: row.targetCity } : {}),
+            candidates: items.slice(0, 6),
+          });
+        }
+      }
+      if (rankInputs.length > 0) {
+        const picks = await rankPoiCandidates(rankInputs);
+        if (picks.size > 0) {
+          setRows((prev) =>
+            prev.map((r) => {
+              const pick = picks.get(r.rowId);
+              if (!pick) return r;
+              const exists = r.options.some((o) => o.id === pick.candidateId);
+              return {
+                ...r,
+                chosenOptionId: exists ? pick.candidateId : r.chosenOptionId,
+                category: r.info?.category ?? pick.category ?? r.category,
+                jevPicked: true,
+              };
+            })
+          );
+        }
       }
     } finally {
       setBatchSearching(false);
@@ -163,12 +199,13 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   const handleSingleReSearch = async (
     rowId: string,
     query: string,
-    rowCity: string
-  ) => {
+    rowCity: string,
+    skipJev = false,
+  ): Promise<SearchPoiResult[]> => {
     setRows((prev) =>
-      prev.map((r) => (r.rowId === rowId ? { ...r, searching: true } : r))
+      prev.map((r) => (r.rowId === rowId ? { ...r, searching: true, jevPicked: false } : r))
     );
-    const res = await lookupForRow(query, rowCity).catch(() => ({ items: [] }));
+    const res = await lookupForRow(query, rowCity).catch(() => ({ items: [] as SearchPoiResult[] }));
     const first = res.items[0];
     setRows((prev) =>
       prev.map((r) =>
@@ -185,6 +222,30 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           : r
       )
     );
+    if (!skipJev && config.jevApiKeyConfigured && res.items.length > 1) {
+      const picks = await rankPoiCandidates([{
+        key: rowId,
+        queryName: query,
+        ...(rowCity !== 'all' ? { targetCity: rowCity } : {}),
+        candidates: res.items.slice(0, 6),
+      }]);
+      const pick = picks.get(rowId);
+      if (pick) {
+        setRows((prev) =>
+          prev.map((r) => {
+            if (r.rowId !== rowId) return r;
+            const exists = r.options.some((o) => o.id === pick.candidateId);
+            return {
+              ...r,
+              chosenOptionId: exists ? pick.candidateId : r.chosenOptionId,
+              category: r.info?.category ?? pick.category ?? r.category,
+              jevPicked: true,
+            };
+          })
+        );
+      }
+    }
+    return res.items;
   };
 
   const handleAddManualRow = async () => {
@@ -508,35 +569,43 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                             <Spinner aria-label="加载中" className="w-3.5 h-3.5" /> 搜索坐标中...
                           </span>
                         ) : row.options.length > 0 ? (
-                          <TripSelect aria-label="匹配地点"
-                            value={chosenPoi?.id || ''}
-                            onValueChange={(nextValue) => {
-                              const picked = row.options.find(
-                                (o) => o.id === nextValue
-                              );
-                              setRows((prev) =>
-                                prev.map((r) =>
-                                  r.rowId === row.rowId
-                                    ? {
-                                        ...r,
-                                        chosenOptionId: nextValue,
-                                        category: picked
-                                          ? picked.category
-                                          : r.category,
-                                      }
-                                    : r
-                                )
-                              );
-                            }}
-                            className="w-full px-2.5 text-xs text-emerald-900 truncate"
-                          >
-                            {row.options.map((opt) => (
-                              <Option key={opt.id} value={opt.id}>
-                                📍 {opt.city ? `[${opt.city}] ` : ''}
-                                {opt.name} — {opt.address || opt.district}
-                              </Option>
-                            ))}
-                          </TripSelect>
+                          <div className="space-y-0.5">
+                            <TripSelect aria-label="匹配地点"
+                              value={chosenPoi?.id || ''}
+                              onValueChange={(nextValue) => {
+                                const picked = row.options.find(
+                                  (o) => o.id === nextValue
+                                );
+                                setRows((prev) =>
+                                  prev.map((r) =>
+                                    r.rowId === row.rowId
+                                      ? {
+                                          ...r,
+                                          chosenOptionId: nextValue,
+                                          jevPicked: false,
+                                          category: picked
+                                            ? picked.category
+                                            : r.category,
+                                        }
+                                      : r
+                                  )
+                                );
+                              }}
+                              className="w-full px-2.5 text-xs text-emerald-900 truncate"
+                            >
+                              {row.options.map((opt) => (
+                                <Option key={opt.id} value={opt.id}>
+                                  📍 {opt.city ? `[${opt.city}] ` : ''}
+                                  {opt.name} — {opt.address || opt.district}
+                                </Option>
+                              ))}
+                            </TripSelect>
+                            {row.jevPicked && (
+                              <p className="text-[11px] text-accent flex items-center gap-1 pl-1">
+                                <Sparkles className="w-3 h-3" /> Jev 已优选匹配地点
+                              </p>
+                            )}
+                          </div>
                         ) : row.searched ? (
                           <span className="text-xs text-amber-600 flex items-center gap-1">
                             <MapPin className="w-3.5 h-3.5" /> 未搜到精确点（可换个名称重搜，或在地图上点选）

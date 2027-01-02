@@ -226,6 +226,7 @@ model AppConfig {
   jevBaseUrl        String   @default("https://api.typesafe.ai/v1")
   jevModel          String   @default("jev-1.16.0")
   jevApiKey         String   @default("")
+  jevEnableImages   Boolean  @default(false)
   llmModel          String   @default("")
   unsplashAccessKey String   @default("")
   updatedAt         DateTime @updatedAt

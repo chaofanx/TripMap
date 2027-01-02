@@ -100,8 +100,9 @@ pnpm dev
 - **航班时刻**：选填 AirLabs 或 Aviationstack API Key；查询结果为计划时刻，实际以航司为准。
 - **LLM 模型**：配置兼容 OpenAI Responses API 的 `base_url`、`api_key` 与模型（`/v1/models`、`/v1/responses`）。助手需要流式输出和函数调用；小票、车票等结构化识别需要 JSON 模式，截图识别还需图片输入能力。
 - **联网搜索**：在「LLM 模型」选填[百度千帆搜索 API Key](https://cloud.baidu.com/doc/qianfan/s/nmweljpt3)。可在助手中查攻略，或从当日设置打开「发现附近活动」「行程巡检」。补全空档时助手也会尝试联网核对活动和景区公告。搜索词可能包含城市、日期和景点名，所有成员共用额度，逐站巡检可能产生多次调用。请对照来源确认场次、预约和临时变更。
-- **账单分类**：在「LLM 模型」下的 Jev 设置中填写独立的 [TypeSafe 密钥](https://console.typesafe.ai/)。默认地址为 `https://api.typesafe.ai/v1`，模型为 `jev-1.16.0`。可手填模型名称和兼容 [System One](https://docs.typesafe.ai/api/system-one) 的 HTTPS 基础地址，系统自动追加 `/systemone`。更换地址时请重新填写或清除密钥。
-  启用后，选择微信或支付宝账单就会自动分类「其他」项目；在导入预览（含 Excel）和费用账本中也可一键用 Jev 重新分类已导入或现有账单，低置信度建议默认不勾选供人工核对，所有成员共用额度。查重后仅发送去除了链接、邮箱和长号码的商户、备注或地点名（文字仍可能包含个人姓名），原文件留在本机，确认前均可修改分类。
+- **Jev 智能判断（System One）**：在「LLM 模型」下的 Jev 设置中填写独立的 [TypeSafe 密钥](https://console.typesafe.ai/)。默认地址为 `https://api.typesafe.ai/v1`，模型为 `jev-1.16.0`。可手填模型名称和兼容 [System One](https://docs.typesafe.ai/api/system-one) 的 HTTPS 基础地址，系统自动追加 `/systemone`。更换地址时请重新填写或清除密钥。所有成员共用额度：
+  - **文本能力（配置密钥后默认开启）**：账单分类与一键重分类（`Choice` + 伴生 `Noul` 拒识）、账单导入语义查重与预订关联提示、批量导入与 AI 排程 POI 候选消歧及 OSM 回退类别修正、每日日程风险静默核查（结果哈希缓存，并入站点风险徽章）、联网搜索/活动发现/景区巡检的结果筛选与风险标签（在仅配置千帆搜索 + Jev、未配置 LLM 时提供零 LLM「快速巡检」弹窗）、公开分享备注隐私自检（本地正则 + Jev `Noul`，仅提醒不阻断）、城市封面候选元数据评分（`Score`），以及小票识图分类校准。账单与查重仅发送去除链接、邮箱和 6 位以上号码后的脱敏文本（仍可能含个人姓名）；分享自检最多发送 40 条公开备注。
+  - **实验性图像与 Box 定位（默认关闭）**：勾选「启用实验性图像与 Box 定位（Danger-Zone）」后，请求将携带 `TypeSafe-Danger-Zone-Images: true`（需 Jev 1.14+，失败或网关不支持时自动静默降级），用于小票预筛（`Images + Noul`）、金额/日期核对与缩略图区域框高亮（`Images + Box + Noul`），以及城市封面实图评分（`Images + Noul + Score`）。
 - **封面图**：默认尝试维基百科 / Wikimedia；选填 Unsplash Access Key，之后回退至高德 POI 或默认占位图。
 
 服务端密钥存储在数据库，前端仅显示是否配置和提示；高德浏览器 SDK 所需的 JS Key、安全密钥例外。第三方额度与访问条件以服务商为准。

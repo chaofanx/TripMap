@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, Checkbox, Input, Spinner, Surface, toast } from '@heroui/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Copy,
   ExternalLink,
@@ -11,21 +12,32 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { scanSharePrivacyWithJev } from '../services/jevService';
 import {
   deleteTripShare,
   fetchTripShare,
   saveTripShare,
   type TripShareMeta,
 } from '../services/shareService';
+import type { TripPlan } from '../types/trip';
 import { copyTextToClipboard } from '../utils/clipboard';
+import {
+  collectPublicShareNotes,
+  detectLocalPrivacyRisks,
+  type PrivacyFinding,
+} from '../utils/sharePrivacy';
 
 interface TripSharePanelProps {
   tripId: string;
+  trip?: TripPlan;
+  jevConfigured?: boolean;
   onShareActiveChange?: (tripId: string, active: boolean) => void;
 }
 
 export function TripSharePanel({
   tripId,
+  trip,
+  jevConfigured = false,
   onShareActiveChange,
 }: TripSharePanelProps) {
   const [loading, setLoading] = useState(true);
@@ -36,6 +48,54 @@ export function TripSharePanel({
   const [draftIncludeImages, setDraftIncludeImages] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+
+  const snippets = useMemo(() => (trip ? collectPublicShareNotes(trip) : []), [trip]);
+  const localFindings = useMemo(() => detectLocalPrivacyRisks(snippets), [snippets]);
+  const [jevFindings, setJevFindings] = useState<PrivacyFinding[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [scanDone, setScanDone] = useState(false);
+  const scanController = useRef<AbortController | null>(null);
+
+  const runPrivacyScan = useCallback(async () => {
+    if (!trip || !jevConfigured || !snippets.length) return;
+    scanController.current?.abort();
+    const controller = new AbortController();
+    scanController.current = controller;
+    setScanning(true);
+    setScanDone(false);
+    try {
+      const res = await scanSharePrivacyWithJev(snippets, controller.signal);
+      if (controller.signal.aborted) return;
+      if (res) {
+        setJevFindings(res);
+        setScanDone(true);
+      }
+    } finally {
+      if (!controller.signal.aborted) setScanning(false);
+    }
+  }, [trip, jevConfigured, snippets]);
+
+  useEffect(() => {
+    if (trip && jevConfigured && snippets.length > 0) {
+      void runPrivacyScan();
+    } else {
+      setJevFindings([]);
+      setScanDone(false);
+    }
+    return () => scanController.current?.abort();
+  }, [trip, jevConfigured, snippets.length, runPrivacyScan]);
+
+  const privacyFindings = useMemo(() => {
+    const merged: PrivacyFinding[] = [];
+    const seen = new Set<string>();
+    for (const item of [...localFindings, ...jevFindings]) {
+      const key = `${item.id}:${item.kind}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+    return merged;
+  }, [localFindings, jevFindings]);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +232,71 @@ export function TripSharePanel({
             </p>
           )}
         </div>
+
+        {trip && (privacyFindings.length > 0 || scanning || scanDone || jevConfigured) && (
+          <div
+            className={`rounded-xl px-4 py-3 text-xs space-y-2 ${
+              privacyFindings.length > 0
+                ? 'bg-warning-soft text-warning-soft-foreground'
+                : scanDone
+                  ? 'bg-emerald-500/10 text-success-soft-foreground'
+                  : 'bg-surface-secondary text-muted'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold flex items-center gap-1.5">
+                {scanning ? (
+                  <>
+                    <Spinner aria-label="自检中" className="w-3.5 h-3.5" />
+                    正在检查备注中的隐私风险…
+                  </>
+                ) : privacyFindings.length > 0 ? (
+                  <>
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    检测到 {privacyFindings.length} 处可能包含隐私信息
+                  </>
+                ) : scanDone ? (
+                  <>
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    已完成隐私自检，未发现明显私密信息
+                  </>
+                ) : (
+                  '可进行公开备注隐私自检'
+                )}
+              </div>
+              {jevConfigured && snippets.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={scanning}
+                  onPress={() => void runPrivacyScan()}
+                  className="h-6 px-2 text-[11px]"
+                >
+                  重新自检
+                </Button>
+              )}
+            </div>
+            {jevConfigured && (
+              <p className="text-[11px] opacity-80 leading-relaxed">
+                开启 Jev 后，打开本页会自动将公开备注（地点备注、预约备注、每日备注等，最多 40 条）发送给管理员配置的 Jev 服务进行隐私自检，仅作提醒、不阻断分享。
+              </p>
+            )}
+            {privacyFindings.length > 0 && (
+              <ul className="space-y-1.5 pt-1">
+                {privacyFindings.map((finding) => (
+                  <li key={`${finding.id}:${finding.kind}`} className="rounded-lg bg-surface/70 px-2.5 py-1.5 text-[11.5px] leading-5">
+                    <span className="font-semibold text-foreground">{finding.label}</span>
+                    <span className="ml-1.5 rounded bg-warning-soft px-1.5 py-0.5 text-[10px]">
+                      {finding.kind === 'secret' ? '疑似密码/凭据' : '疑似联系方式/隐私'}
+                    </span>
+                    <p className="text-muted break-words mt-0.5">{finding.snippet}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {error && (
           <div className="rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger-soft-foreground">

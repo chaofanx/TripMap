@@ -23,14 +23,31 @@ function Sources({ result, status, isError }: ToolCallMessagePartProps<Record<st
         <span className="truncate">{result.label}</span>
       </div>
       {result.warning && <p className="text-warning-soft-foreground">{result.warning}</p>}
+      {Boolean(result.filteredCount) && (
+        <p className="text-[11px] text-muted">Jev 已过滤 {result.filteredCount} 条过期/无关结果</p>
+      )}
       {result.sources.length ? (
         <details>
           <summary className="cursor-pointer text-accent">{result.sources.length} 条搜索来源</summary>
           {result.sources.map(source => (
             <a key={source.sourceId} href={source.url} target="_blank" rel="noreferrer"
-              className="block mt-2 text-ink-secondary hover:text-accent">
-              <span className="line-clamp-2">{source.title} <ExternalLink className="inline w-3 h-3" /></span>
-              <span className="text-[11px] text-muted">{new URL(source.url).hostname} {source.publishedAt}</span>
+              className="block mt-2 text-ink-secondary hover:text-accent space-y-0.5">
+              {(source.jev?.closureAlert || source.jev?.bookingHint) && (
+                <span className="flex flex-wrap gap-1">
+                  {source.jev?.closureAlert && (
+                    <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[10px] font-medium text-danger-soft-foreground">
+                      疑似闭馆/变更
+                    </span>
+                  )}
+                  {source.jev?.bookingHint && (
+                    <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning-soft-foreground">
+                      需预约购票
+                    </span>
+                  )}
+                </span>
+              )}
+              <span className="block line-clamp-2">{source.title} <ExternalLink className="inline w-3 h-3" /></span>
+              <span className="block text-[11px] text-muted">{new URL(source.url).hostname} {source.publishedAt}</span>
             </a>
           ))}
         </details>
@@ -88,7 +105,9 @@ export function createSearchTools(bridge: RefObject<AssistantBridge>) {
       type: 'frontend',
       description: '联网搜索公开旅行攻略或公告。只用必要的公开关键词，不传个人信息、链接或行程原文。',
       parameters: z.object({ query: z.string().trim().min(1).max(180) }),
-      execute: async ({ query }, { abortSignal }) => numbered(await searchWeb(query, abortSignal)),
+      execute: async ({ query }, { abortSignal }) => numbered(
+        await searchWeb(query, abortSignal, { useJev: Boolean(bridge.current.config.jevApiKeyConfigured) })
+      ),
       render: Sources,
     },
     discover_events: {
@@ -96,8 +115,10 @@ export function createSearchTools(bridge: RefObject<AssistantBridge>) {
       description: '按当天日期、行程城市及沿途站点发现附近展览、市集、演出等。返回搜索线索，须从原文提取举办日期和场馆，再用 check_event 核对。',
       parameters: searchDayArgs.extend({ city: z.string().describe('从 destinationCities 原样选取当天城市') }),
       execute: async ({ dayNumber, city }, { abortSignal }) => {
-        const { trip } = bridge.current;
-        return numbered(await discoverEvents(trip, findDay(trip, dayNumber), city, abortSignal));
+        const { trip, config } = bridge.current;
+        return numbered(await discoverEvents(trip, findDay(trip, dayNumber), city, abortSignal, {
+          useJev: Boolean(config.jevApiKeyConfigured),
+        }));
       },
       render: Sources,
     },
@@ -113,8 +134,10 @@ export function createSearchTools(bridge: RefObject<AssistantBridge>) {
       description: '逐站查当日景区公告、临时闭馆、预约购票要求，对照本地营业时间与预订。区分未查到和确认开放，列出未完成的检查。',
       parameters: searchDayArgs,
       execute: async ({ dayNumber }, { abortSignal }) => {
-        const { trip } = bridge.current;
-        return numbered(await inspectDay(trip, findDay(trip, dayNumber), abortSignal));
+        const { trip, config } = bridge.current;
+        return numbered(await inspectDay(trip, findDay(trip, dayNumber), abortSignal, {
+          useJev: Boolean(config.jevApiKeyConfigured),
+        }));
       },
       render: Sources,
     },

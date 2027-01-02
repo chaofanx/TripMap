@@ -1,0 +1,2 @@
+ALTER TABLE "AppConfig"
+  ADD COLUMN "jevEnableImages" BOOLEAN NOT NULL DEFAULT false;
