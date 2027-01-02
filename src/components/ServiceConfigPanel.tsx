@@ -61,6 +61,8 @@ export default function ServiceConfigPanel({
   // LLM (OpenAI Responses compatible)
   const [llmBaseUrl, setLlmBaseUrl] = useState(config.llmBaseUrl || '');
   const [llmKeyInput, setLlmKeyInput] = useState('');
+  const [qianfanKey, setQianfanKey] = useState('');
+  const [clearQianfan, setClearQianfan] = useState(false);
   const [clearLlmKey, setClearLlmKey] = useState(false);
   const [llmModel, setLlmModel] = useState(config.llmModel || '');
   const [models, setModels] = useState<string[]>([]);
@@ -206,6 +208,8 @@ export default function ServiceConfigPanel({
         // Only sent when the user typed a new key; the server keeps the old one otherwise
         ...(llmKeyInput.trim() ? { llmApiKey: llmKeyInput.trim() } : {}),
         ...(clearLlmKey && !llmKeyInput.trim() ? { clearLlmApiKey: true } : {}),
+        ...(qianfanKey.trim() ? { qianfanApiKey: qianfanKey.trim() } : {}),
+        ...(clearQianfan ? { clearQianfanApiKey: true } : {}),
         planPrefs,
       });
       onClose();
@@ -684,6 +688,30 @@ export default function ServiceConfigPanel({
                     <span>{llmResult.text}</span>
                   </div>
                 )}
+              </div>
+
+              <div className="border-t border-separator pt-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="service-qianfan-key" className="text-xs font-semibold text-foreground">
+                    百度千帆搜索 API Key（选填）
+                  </label>
+                  {config.qianfanApiKeyConfigured && (
+                    <Button variant="danger-soft" size="sm" type="button" className="text-[11px]"
+                      onPress={() => { setClearQianfan(!clearQianfan); setQianfanKey(''); }}>
+                      {clearQianfan ? '撤销清除' : '清除搜索密钥'}
+                    </Button>
+                  )}
+                </div>
+                <Input id="service-qianfan-key" type="password" autoComplete="off" value={qianfanKey}
+                  onChange={e => { setQianfanKey(e.target.value); setClearQianfan(false); }}
+                  placeholder={clearQianfan ? '保存后将关闭联网搜索' : config.qianfanApiKeyConfigured
+                    ? `已保存 ${config.qianfanApiKeyHint}，留空则不修改` : '填写后开启助手联网搜索'}
+                  className="w-full px-3 text-xs font-mono" />
+                <p className="text-xs text-muted leading-relaxed">
+                  所有成员共用额度。查攻略、找附近活动和巡检时会将搜索词发送给百度，可能产生费用。
+                  <a href="https://cloud.baidu.com/doc/qianfan/s/nmweljpt3" target="_blank" rel="noreferrer"
+                    className="text-accent underline">接入与计费说明</a>
+                </p>
               </div>
 
               <div className="border-t border-[#f1f3f6] pt-3 space-y-2">

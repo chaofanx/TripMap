@@ -99,6 +99,7 @@ pnpm dev
 - **高德地图**：Web 服务 Key 用于服务端 POI 搜索、逆地理编码、天气及路线查询；选填 Web 端 JS API Key 和安全密钥，用于浏览器 SDK 搜索与定位。未配置时可尝试 Nominatim 搜索或内置城市坐标，路线时长为估算。
 - **航班时刻**：选填 AirLabs 或 Aviationstack API Key；查询结果为计划时刻，实际以航司为准。
 - **LLM 模型**：配置兼容 OpenAI Responses API 的 `base_url`、`api_key` 与模型（`/v1/models`、`/v1/responses`）。助手需要流式输出和函数调用；小票、车票等结构化识别需要 JSON 模式，截图识别还需图片输入能力。
+- **联网搜索**：在「LLM 模型」选填[百度千帆搜索 API Key](https://cloud.baidu.com/doc/qianfan/s/nmweljpt3)。可在助手中查攻略，或从当日设置打开「发现附近活动」「行程巡检」。补全空档时助手也会尝试联网核对活动和景区公告。搜索词可能包含城市、日期和景点名，所有成员共用额度，逐站巡检可能产生多次调用。请对照来源确认场次、预约和临时变更。
 - **封面图**：默认尝试维基百科 / Wikimedia；选填 Unsplash Access Key，之后回退至高德 POI 或默认占位图。
 
 服务端密钥存储在数据库，前端仅显示是否配置和提示；高德浏览器 SDK 所需的 JS Key、安全密钥例外。第三方额度与访问条件以服务商为准。

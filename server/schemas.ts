@@ -158,9 +158,18 @@ export const configSchema = z.object({
   llmModel: z.string().max(300).optional(),
   llmApiKey: z.string().max(512).optional(),
   clearLlmApiKey: z.boolean().optional(),
+  qianfanApiKey: z.string().trim().max(512).optional(),
+  clearQianfanApiKey: z.boolean().optional(),
   unsplashAccessKey: shortText.optional(),
   clearUnsplashAccessKey: z.boolean().optional(),
   planPrefs: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const webSearchSchema = z.strictObject({
+  query: z.string().trim().min(1).max(180).refine(
+    query => !/https?:\/\/|@|\d{11,}|\d{1,3}\.\d{4,}\s*[,，]\s*\d{1,3}\.\d{4,}/i.test(query),
+    '请移除搜索词中的链接、联系方式、长号码或精确坐标'
+  ),
 });
 
 export const llmModelsSchema = z.object({

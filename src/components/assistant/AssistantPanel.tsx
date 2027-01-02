@@ -19,6 +19,7 @@ interface AssistantPanelProps {
   pageLabel: string;
   suggestions: AssistantSuggestion[];
   configured: boolean;
+  searchEnabled: boolean;
   offline: boolean;
   prefs: PlanPrefs;
   onSavePrefs: (prefs: PlanPrefs) => Promise<void>;
@@ -64,7 +65,7 @@ function AssistantMessage() {
 }
 
 export function AssistantPanel({
-  pageLabel, suggestions, configured, offline, prefs, onSavePrefs, onOpenLlmSettings, onNewThread, onClose,
+  pageLabel, suggestions, configured, searchEnabled, offline, prefs, onSavePrefs, onOpenLlmSettings, onNewThread, onClose,
 }: AssistantPanelProps) {
   const [editingPrefs, setEditingPrefs] = useState(false);
   const [draftPrefs, setDraftPrefs] = useState(prefs);
@@ -118,6 +119,7 @@ export function AssistantPanel({
           <AuiIf condition={s => s.thread.isEmpty}>
             <div className="space-y-3 text-xs text-muted">
               <p>我可以读取当前页面和整趟行程，帮你补全空档、调整剩余行程、导入攻略和生成清单。改动会先给出预览，你确认后才写入。</p>
+              {searchEnabled && <p>可联网查攻略。查活动、巡检和补全空档时会向百度发送地点、日期等搜索词。</p>}
               <div className="flex flex-wrap gap-1.5">
                 {suggestions.map(s => (
                   <ThreadPrimitive.Suggestion key={s.label} prompt={s.prompt} send

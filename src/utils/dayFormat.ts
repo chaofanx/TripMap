@@ -1,4 +1,4 @@
-import { getStopMinutes, type PlaceItem, type TripDay } from '../types/trip';
+import { getStopMinutes, type PlaceItem, type TripDay } from '../types/trip.ts';
 
 const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 

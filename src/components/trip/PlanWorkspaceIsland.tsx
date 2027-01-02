@@ -335,12 +335,14 @@ export function PlanWorkspaceIsland() {
             today={today}
             weatherByDate={weatherByDate}
             onOpenPlanB={openPlanB}
-            onOpenAiPlanner={id => {
+            onOpenAiPlanner={(id, task) => {
               const day = trip.days.find(d => d.id === id);
-              ws.openAssistant(day ? {
-                text: `请帮我补全 Day ${day.dayNumber}（${day.date}）的空档：游玩时段、停留时长和交通方式。`,
-                send: true,
-              } : undefined);
+              if (!day) return ws.openAssistant();
+              const target = `Day ${day.dayNumber}（${day.date || '日期未定'}）`;
+              const text = task === 'events' ? `请联网发现 ${target} 沿途的活动，核对日期、场馆和交通，推荐适合空档的活动。`
+                : task === 'inspect' ? `请联网巡检 ${target}，逐站核实临时闭馆、开放时间和预约要求。`
+                : `请帮我补全 ${target} 的空档：游玩时段、停留时长和交通方式。`;
+              ws.openAssistant({ text, send: true });
             }}
             onOpenAddExpense={ws.openAddExpense}
             onOpenEditExpense={ws.openEditExpense}

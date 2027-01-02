@@ -15,6 +15,7 @@ import { sanitizeConfigForClient } from '../server/routeUtils.ts';
 import { GET as amapRouteGet } from '../src/app/api/amap/route/route.ts';
 import { GET as amapTestGet } from '../src/app/api/amap/test/route.ts';
 import { POST as assistantChatPost } from '../src/app/api/assistant/chat/route.ts';
+import { POST as assistantSearchPost } from '../src/app/api/assistant/search/route.ts';
 import { GET as exchangeRatesGet } from '../src/app/api/exchange-rates/route.ts';
 import { GET as flightLookupGet } from '../src/app/api/flight/lookup/route.ts';
 import { GET as flightTestGet } from '../src/app/api/flight/test/route.ts';
@@ -106,6 +107,7 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
     aviationstackKey: 'avstack-secret-9012',
     llmBaseUrl: 'https://api.example.com/v1',
     llmApiKey: 'llm-secret-3456',
+    qianfanApiKey: 'qianfan-secret-2468',
     llmModel: 'gpt-test',
     unsplashAccessKey: 'unsplash-secret-7890',
   };
@@ -116,6 +118,9 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal(member.aviationstackKey, '');
   assert.equal(member.unsplashAccessKey, '');
   assert.equal('llmApiKey' in member, false);
+  assert.equal('qianfanApiKey' in member, false);
+  assert.equal(member.qianfanApiKeyConfigured, true);
+  assert.equal(member.qianfanApiKeyHint, undefined);
   assert.equal(member.amapJsKey, 'js-public-key');
   assert.equal(member.amapSecurityCode, 'js-sec-code');
   assert.equal(member.amapWebServiceConfigured, true);
@@ -133,6 +138,8 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal(admin.aviationstackKey, '');
   assert.equal(admin.unsplashAccessKey, '');
   assert.equal('llmApiKey' in admin, false);
+  assert.equal('qianfanApiKey' in admin, false);
+  assert.equal(admin.qianfanApiKeyHint, '••••2468');
   assert.equal(admin.amapWebServiceKeyHint, '••••1234');
   assert.equal(admin.airlabsApiKeyHint, '••••5678');
   assert.equal(admin.aviationstackKeyHint, '••••9012');
@@ -317,6 +324,53 @@ test('Web Standard cookie helpers encode, set Secure dynamically, and round-trip
   const parsed = parseCookies(new Headers({ cookie: `${setCookie.split(';')[0]}; raw=%zz` }));
   assert.equal(parsed.session, 'a=b; 测试');
   assert.equal(parsed.raw, '%zz');
+});
+
+test('assistant search requires a session and the saved key, and returns only bounded web references', async t => {
+  setupEnv();
+  const { prisma } = await createTestDb(t);
+  const { makeMemberHeaders } = await seedUsers(prisma);
+  const search = (body, headers = makeMemberHeaders()) =>
+    assistantSearchPost(jsonRequest('/api/assistant/search', body, headers));
+  const query = '杭州 2027年4月3日 市集';
+  assert.equal((await search({ query }, { origin })).status, 401);
+  assert.equal((await search({ query }, makeMemberHeaders({ origin: 'https://evil.example' }))).status, 403);
+  for (const body of [{ query: ' ' }, { query: 'a'.repeat(181) }, { query, apiKey: 'override' },
+    { query: '查 https://site.example/private' }, { query: '订单 1234567891234' }, { query: '120.12345,30.12345' }]) {
+    assert.equal((await search(body)).status, 400);
+  }
+  assert.equal((await search({ query })).status, 503);
+  await prisma.appConfig.create({ data: { qianfanApiKey: 'server-only-key' } });
+  let request;
+  mockLlmFetch(req => {
+    request = req;
+    return Response.json({ references: [
+      { title: '注入', url: 'javascript:alert(1)' },
+      { title: '伪装', url: 'https://site.example@other.example/' },
+      { title: '市集', url: 'https://city.example/market', date: '2027-03-01', snippet: '文'.repeat(700), secret: 'ignore' },
+      { title: '重复', url: 'https://city.example/market' },
+    ] });
+  });
+  const res = await search({ query });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(request.url, 'https://qianfan.baidubce.com/v2/ai_search/web_search');
+  assert.equal(request.headers.get('authorization'), 'Bearer server-only-key');
+  assert.deepEqual(await request.json(), {
+    messages: [{ role: 'user', content: query }], search_source: 'baidu_search_v2', edition: 'standard',
+    resource_type_filter: [{ type: 'web', top_k: 5 }],
+  });
+  assert.deepEqual(await res.json(), { sources: [
+    { title: '市集', url: 'https://city.example/market', publishedAt: '2027-03-01', snippet: '文'.repeat(600) },
+  ] });
+  mockLlmFetch(() => Response.json({ references: [] }));
+  assert.deepEqual(await (await search({ query })).json(), { sources: [] });
+  for (const [status, expected] of [[401, 502], [429, 429], [500, 502], [200, 502]]) {
+    mockLlmFetch(() => Response.json({ error: 'server-only-key' }, { status }));
+    const error = await search({ query });
+    assert.equal(error.status, expected);
+    assert.doesNotMatch(await error.text(), /server-only-key/);
+  }
 });
 
 async function seedLlmConfig(prisma) {

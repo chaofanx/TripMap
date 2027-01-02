@@ -24,6 +24,7 @@ export interface StoredConfig {
   aviationstackKey: string;
   llmBaseUrl?: string;
   llmApiKey?: string;
+  qianfanApiKey: string;
   llmModel?: string;
   unsplashAccessKey: string;
 }
@@ -36,6 +37,7 @@ const DEFAULT_CONFIG: StoredConfig = {
   aviationstackKey: '',
   llmBaseUrl: '',
   llmApiKey: '',
+  qianfanApiKey: '',
   llmModel: '',
   unsplashAccessKey: '',
 };
@@ -560,6 +562,7 @@ export async function loadStoredConfig(): Promise<StoredConfig> {
     aviationstackKey: row.aviationstackKey,
     llmBaseUrl: row.llmBaseUrl,
     llmApiKey: row.llmApiKey,
+    qianfanApiKey: row.qianfanApiKey,
     llmModel: row.llmModel,
     unsplashAccessKey: row.unsplashAccessKey,
   };
@@ -578,6 +581,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       aviationstackKey: nextConfig.aviationstackKey || '',
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
+      qianfanApiKey: nextConfig.qianfanApiKey,
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },
@@ -589,6 +593,7 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       aviationstackKey: nextConfig.aviationstackKey || '',
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
+      qianfanApiKey: nextConfig.qianfanApiKey,
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
     },

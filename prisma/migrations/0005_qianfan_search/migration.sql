@@ -1,0 +1,1 @@
+ALTER TABLE "AppConfig" ADD COLUMN "qianfanApiKey" TEXT NOT NULL DEFAULT '';

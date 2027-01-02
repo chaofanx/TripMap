@@ -11,12 +11,14 @@ import { ChecklistCard } from './ChecklistCard';
 import { DayPlanCard } from './DayPlanCard';
 import { ImportCard } from './ImportCard';
 import { QuestionsCard } from './QuestionsCard';
+import { createSearchTools } from './SearchTools';
 
 const text = (value: string) => [{ type: 'text' as const, text: value }];
 
 /** Tools run in the browser against the live trip; writes only happen from the preview cards. */
-export function createAssistantToolkit(bridge: RefObject<AssistantBridge>) {
+export function createAssistantToolkit(bridge: RefObject<AssistantBridge>, searchEnabled: boolean) {
   return defineToolkit({
+    ...(searchEnabled ? createSearchTools(bridge) : {}),
     navigate_to: {
       type: 'frontend',
       description: '切换到行程的某个页面，可同时选中某一天。',

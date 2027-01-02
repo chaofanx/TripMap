@@ -42,6 +42,7 @@ import {
   TRANSPORT_META,
 } from '../constants/ui';
 import { lookupFlightSchedule } from '../services/flightService';
+import { isLlmConfigured } from '../services/llmService';
 import { lookupTrainSchedule } from '../services/trainService';
 import { unit } from '../types/currency';
 import {
@@ -144,7 +145,7 @@ interface ItineraryWorkbenchProps {
   today: string;
   weatherByDate: Record<string, DayWeatherSummary>;
   onOpenPlanB: (dayId: string) => void;
-  onOpenAiPlanner: (dayId?: string) => void;
+  onOpenAiPlanner: (dayId?: string, task?: 'events' | 'inspect') => void;
   onOpenAddExpense: (prefill?: ExpensePrefill) => void;
   onOpenEditExpense?: (expense: TripExpense) => void;
   onOpenCostsTab?: () => void;
@@ -337,6 +338,14 @@ export const ItineraryWorkbench: React.FC<ItineraryWorkbenchProps> = ({
                             >
                               <Route className="w-3 h-3 text-accent" /> 优化路线
                             </Button>
+                            {config.qianfanApiKeyConfigured && isLlmConfigured(config) && (
+                              <>
+                                <Button variant="secondary" size="sm" type="button" className="h-7 px-2.5 text-[11px] rounded-full"
+                                  onPress={() => onOpenAiPlanner(day.id, 'events')}>发现附近活动</Button>
+                                <Button variant="secondary" size="sm" type="button" className="h-7 px-2.5 text-[11px] rounded-full"
+                                  onPress={() => onOpenAiPlanner(day.id, 'inspect')}>行程巡检</Button>
+                              </>
+                            )}
                             {hasPendingStop && (
                               <Button
                                 variant="secondary"

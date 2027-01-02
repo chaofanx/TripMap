@@ -7,7 +7,7 @@ import {
 import { AssistantChatTransport, useChatRuntime } from '@assistant-ui/ai-sdk';
 import { lastAssistantMessageIsCompleteWithToolCalls } from 'ai';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ASSISTANT_INSTRUCTIONS, SECTION_LABELS, sectionContext, tripContext } from '@/services/assistantContext';
+import { ASSISTANT_INSTRUCTIONS, SEARCH_INSTRUCTIONS, SECTION_LABELS, sectionContext, tripContext } from '@/services/assistantContext';
 import type { AssistantSection } from '@/services/assistantTools';
 import { AUTH_REQUIRED_EVENT, fetchJson } from '@/services/http';
 import { isLlmConfigured } from '@/services/llmService';
@@ -84,7 +84,9 @@ function ModelContext({ section, focusedDayId, weatherByDate, bridge, prefs }: P
   'section' | 'focusedDayId' | 'weatherByDate' | 'bridge'> & { prefs: PlanPrefs }) {
   const latest = useRef({ section, focusedDayId, weatherByDate, trip: bridge.trip, prefs });
   latest.current = { section, focusedDayId, weatherByDate, trip: bridge.trip, prefs };
-  useAssistantInstructions(ASSISTANT_INSTRUCTIONS);
+  useAssistantInstructions(bridge.config.qianfanApiKeyConfigured
+    ? `${ASSISTANT_INSTRUCTIONS}\n${SEARCH_INSTRUCTIONS}`
+    : `${ASSISTANT_INSTRUCTIONS}\n当前未开启联网搜索。需要实时资料时说明限制，提示管理员在服务配置的 LLM 模型中填写百度千帆搜索密钥。`);
   useAssistantContext({
     getContext: () => {
       const { trip, ...rest } = latest.current;
@@ -123,7 +125,8 @@ function RequestRelay({ request, onRequestHandled, onRunningChange }: Pick<TripA
 function AssistantThread(props: TripAssistantProps & { onNewThread: () => void }) {
   const bridgeRef = useRef(props.bridge);
   bridgeRef.current = props.bridge;
-  const toolkit = useMemo(() => createAssistantToolkit(bridgeRef), []);
+  const searchEnabled = Boolean(props.bridge.config.qianfanApiKeyConfigured);
+  const toolkit = useMemo(() => createAssistantToolkit(bridgeRef, searchEnabled), [searchEnabled]);
   const transport = useMemo(() => new AssistantChatTransport({ api: '/api/assistant/chat', fetch: assistantFetch }), []);
   const runtime = useChatRuntime({
     transport,
@@ -139,7 +142,12 @@ function AssistantThread(props: TripAssistantProps & { onNewThread: () => void }
         <RequestRelay request={props.request} onRequestHandled={props.onRequestHandled} onRunningChange={props.onRunningChange} />
         <AssistantPanel
           pageLabel={SECTION_LABELS[props.section]}
-          suggestions={SUGGESTIONS[props.section]}
+          suggestions={searchEnabled && ['plan', 'map'].includes(props.section) ? [
+            { label: '发现附近活动', prompt: '联网查当前选中这天沿途的活动，核对日期、场馆和路程，推荐适合空档的活动。' },
+            { label: '行程巡检', prompt: '联网巡检当前选中这天的景点，核实临时闭馆、开放时间和预约要求。选中全部天数时逐天检查。' },
+            ...SUGGESTIONS[props.section],
+          ] : SUGGESTIONS[props.section]}
+          searchEnabled={searchEnabled}
           configured={isLlmConfigured(config)}
           offline={props.offline}
           prefs={prefs}

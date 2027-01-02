@@ -442,6 +442,10 @@ export interface AmapConfig {
   clearLlmApiKey?: boolean;
   llmApiKeyConfigured?: boolean;
   llmApiKeyHint?: string;
+  qianfanApiKey?: string;
+  clearQianfanApiKey?: boolean;
+  qianfanApiKeyConfigured?: boolean;
+  qianfanApiKeyHint?: string;
   /** Optional Unsplash Access Key fallback for city cover images (write-only) */
   unsplashAccessKey?: string;
   unsplashAccessKeyHint?: string;

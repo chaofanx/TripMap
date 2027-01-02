@@ -391,6 +391,7 @@ async function checkWorkspace(page, password) {
   await button('AI 助手').click();
   const assistant = page.locator('section[aria-label="AI 助手"]');
   await assistant.waitFor();
+  assert.equal(await assistant.getByText('发现附近活动').count(), 0);
   const drawer = await assistant.boundingBox();
   assert.equal(drawer.x + drawer.width, 1440);
   assert.ok(drawer.width >= 399 && drawer.width <= 400 && drawer.height >= 780);
@@ -582,5 +583,77 @@ async function checkWorkspace(page, password) {
   assert.equal(phoneModal.radius, '0px');
   await button('完成').click();
   await dialog.waitFor({ state: 'hidden' });
+  await checkAssistantSearch(page);
   assert.deepEqual(errors, []);
+}
+
+async function checkAssistantSearch(page) {
+  await page.setViewportSize({ width: 1440, height: 844 });
+  const openSettings = async () => {
+    await page.locator('header:visible button[aria-label="账号设置"]').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('服务配置', { exact: true }).click();
+    await dialog.getByText('LLM 模型', { exact: true }).click();
+  };
+  const save = async () => {
+    await page.getByText('保存并应用', { exact: true }).click();
+    await page.locator('#service-qianfan-key').waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: '关闭账号设置' }).click();
+  };
+  await openSettings();
+  await page.locator('#service-llm-url').fill('https://models.example/v1');
+  await page.locator('#service-llm-key').fill('fixture-llm');
+  await page.locator('#service-llm-model').fill('fixture');
+  await page.locator('#service-qianfan-key').fill('fixture-key-1234');
+  await save();
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await openSettings();
+  assert.equal(await page.locator('#service-qianfan-key').inputValue(), '');
+  assert.match(await page.locator('#service-qianfan-key').getAttribute('placeholder'), /••••1234/);
+  await save();
+
+  const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const url = 'https://city.example/festival';
+  const venue = '古城展馆';
+  await page.route('**/api/assistant/search', route => route.fulfill({ json: { sources: [
+    { title: '古城市集公告', url, snippet: `${date} ${venue}举办古城市集`, publishedAt: '2026-01-01' },
+  ] } }));
+  await page.route('**/api/amap/search?*', route => route.fulfill({ json: { source: 'amap', items: [
+    { name: venue, source: 'amap', lat: 24.9128, lng: 118.5876, city: '泉州' },
+  ] } }));
+  const requests = [];
+  await page.route('**/api/assistant/chat', route => {
+    requests.push(route.request().postDataJSON());
+    const step = requests.length;
+    const input = step === 1 ? { dayNumber: 2, city: '泉州' } : {
+      title: '古城市集', venue, city: '泉州', dayNumber: 2, sourceId: 1, dateEvidence: date,
+      startDate: date, endDate: date, afterStopId: null, visitStart: '07:00', visitEnd: step === 2 ? '09:30' : '08:00',
+    };
+    const parts = step <= 3 ? [
+      { type: 'tool-input-available', toolCallId: 'tool-' + step, toolName: step === 1 ? 'discover_events' : 'check_event', input },
+    ] : [{ type: 'text-start', id: 'txt' }, { type: 'text-delta', id: 'txt', delta: '活动核对完成' }, { type: 'text-end', id: 'txt' }];
+    const chunks = [{ type: 'start' }, { type: 'start-step' }, ...parts, { type: 'finish-step' }, { type: 'finish' }];
+    return route.fulfill({ contentType: 'text/event-stream', headers: { 'x-vercel-ai-ui-message-stream': 'v1' },
+      body: chunks.map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n' });
+  });
+  await page.getByRole('button', { name: '当日设置与路线工具' }).first().click();
+  await page.getByText('行程巡检', { exact: true }).first().waitFor();
+  await page.getByText('发现附近活动', { exact: true }).first().click();
+  const assistant = page.locator('section[aria-label="AI 助手"]');
+  await assistant.getByText('活动核对完成').waitFor();
+  for (const name of ['search_web', 'inspect_day', 'discover_events', 'check_event']) assert.ok(requests[0].tools[name]);
+  assert.doesNotMatch(JSON.stringify(requests), /fixture-key-1234/);
+  await assistant.getByText('1 条搜索来源').click();
+  assert.equal(await assistant.getByRole('link', { name: /古城市集公告/ }).getAttribute('href'), url);
+  await assistant.getByText(/与前后站点或交通时间冲突/).waitFor();
+  assert.equal(await assistant.getByText('预览加入').count(), 1);
+  await assistant.getByRole('button', { name: '收起 AI 助手' }).click();
+  await openSettings();
+  await page.getByText('清除搜索密钥', { exact: true }).click();
+  await save();
+  assert.equal(await page.getByText('发现附近活动', { exact: true }).count(), 0);
+  await openSettings();
+  assert.match(await page.locator('#service-qianfan-key').getAttribute('placeholder'), /填写后开启/);
+  assert.match(await page.locator('#service-llm-key').getAttribute('placeholder'), /已保存/);
 }
