@@ -1,0 +1,21 @@
+tests/billImport.test.mjs
+  s_a29c98ab7087e4::t_a63227b5d6cdf2 61-72
+src/utils/billFile.ts
+  s_a29c98ab7087e4::t_5cfc3aeaa872db 14-15,21,26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "15521aa06c9678add230d43f05626349c95608d8",
+  "prompts": {},
+  "sessions": {
+    "s_a29c98ab7087e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d4a2-7993-7272-a6d2-ca9359ec01a2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
