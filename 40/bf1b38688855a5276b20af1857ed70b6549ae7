@@ -1,0 +1,75 @@
+src/components/assistant/AssistantPanel.tsx
+  s_9b84ff3abd969d::t_1dc5693e949817 22,68,122
+src/components/ItineraryWorkbench.tsx
+  s_9b84ff3abd969d::t_1dc5693e949817 45,148,341-348
+src/utils/dayFormat.ts
+  s_9b84ff3abd969d::t_c7788e95ba98c8 1
+README.zh.md
+  s_9b84ff3abd969d::t_76c1be9cda61a3 102
+tests/cityCover.test.mjs
+  s_9b84ff3abd969d::t_3ecc858d4d523e 451-453,456
+  s_9b84ff3abd969d::t_3548953f2f2d8d 449-450
+src/services/assistantContext.ts
+  s_9b84ff3abd969d::t_1dc5693e949817 22-28
+src/types/trip.ts
+  s_9b84ff3abd969d::t_8c645cd9ff0063 445-448
+src/components/ServiceConfigPanel.tsx
+  s_9b84ff3abd969d::t_8c645cd9ff0063 64-65,211-212,693-714
+src/components/assistant/TripAssistant.tsx
+  s_9b84ff3abd969d::t_1dc5693e949817 10,87-89,128-129,145-150
+src/components/assistant/toolkit.tsx
+  s_9b84ff3abd969d::t_725c304fa0441b 14,19,21
+src/components/trip/PlanWorkspaceIsland.tsx
+  s_9b84ff3abd969d::t_1dc5693e949817 338,340-345
+tests/assistantSearch.test.mjs
+  s_9b84ff3abd969d::t_206b6ac648d243 63-64,87-90
+  s_9b84ff3abd969d::t_b82c48de7a26f4 1-62,65-86,91-93
+src/app/api/assistant/search/route.ts
+  s_9b84ff3abd969d::t_a01612dbb907eb 1-63
+tests/e2e/workspace.mjs
+  s_9b84ff3abd969d::t_2b692e92ae6765 394,586,589-650
+  s_9b84ff3abd969d::t_8313c286b0634e 651-658
+src/components/assistant/SearchTools.tsx
+  s_9b84ff3abd969d::t_76c1be9cda61a3 14
+  s_9b84ff3abd969d::t_29b3a2d197ae32 1-13,17-28,31-54,56-122
+  s_9b84ff3abd969d::t_2ec5f5b84b3720 15-16,29-30,55
+prisma/migrations/0005_qianfan_search/migration.sql
+  s_9b84ff3abd969d::t_8c645cd9ff0063 1
+prisma/schema.prisma
+  s_9b84ff3abd969d::t_8c645cd9ff0063 225
+src/actions/account.ts
+  s_9b84ff3abd969d::t_8c645cd9ff0063 324
+src/services/assistantSearch.ts
+  s_9b84ff3abd969d::t_e88ddab6fbb3aa 1-2,4-24,27,33-47,49-50,52-57,59,61-91,94,96-103,105-119,131,133-142,147-154,161-168
+  s_9b84ff3abd969d::t_206b6ac648d243 48,51,127-130,143-146
+  s_9b84ff3abd969d::t_1c85b72438f264 60,92-93,95,122,126
+  s_9b84ff3abd969d::t_2ec5f5b84b3720 3,25-26,28-32,58,104,120-121,123-125,132,155-160
+server/routeUtils.ts
+  s_9b84ff3abd969d::t_8c645cd9ff0063 41,66-67
+server/storage.ts
+  s_9b84ff3abd969d::t_8c645cd9ff0063 27,40,565,584,596
+README.md
+  s_9b84ff3abd969d::t_76c1be9cda61a3 102
+server/schemas.ts
+  s_9b84ff3abd969d::t_8c645cd9ff0063 161-162,168
+  s_9b84ff3abd969d::t_206b6ac648d243 169-172
+tests/apiRoutes.test.mjs
+  s_9b84ff3abd969d::t_58d9ec40d942eb 18,110,121-123,141-142,329-337,340-373
+  s_9b84ff3abd969d::t_206b6ac648d243 338-339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "40bf1b38688855a5276b20af1857ed70b6549ae7",
+  "prompts": {},
+  "sessions": {
+    "s_9b84ff3abd969d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d469-fd3b-7a40-8e86-97f5b7d4f065",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "chaofan <chaofanxy@outlook.com>"
+    }
+  }
+}
