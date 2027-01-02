@@ -43,6 +43,8 @@ export function CostsIsland() {
       onOpenTravelogue={ws.role === 'owner' ? () => setShowTravelogue(true) : undefined}
       onQuickImportBookings={ws.recordBookings}
       onImportExpenses={ws.importExpenses}
+      jevConfigured={Boolean(ws.config.jevApiKeyConfigured)}
+      onReclassifyExpenses={ws.reclassifyExpenses}
     />
     {ws.role === 'owner' && showTravelogue && (
       <TravelogueModal tripId={trip.id} flushSave={ws.flushSave} onClose={() => setShowTravelogue(false)} />

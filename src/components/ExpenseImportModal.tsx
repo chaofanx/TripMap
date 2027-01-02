@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Checkbox, Input, ToggleButton, ToggleButtonGroup } from '@heroui/react';
-import { Download, FileSpreadsheet, ShieldCheck, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, ShieldCheck, Sparkles, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTripWorkspace } from '@/components/trip/TripWorkspaceContext';
 import { ChoiceGroup, Segments } from '@/components/ui/ChoiceGroup';
@@ -67,6 +67,7 @@ export default function ExpenseImportModal(props: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [classifying, setClassifying] = useState(false);
+  const [classifyingText, setClassifyingText] = useState('');
   const [classification, setClassification] = useState('');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -76,6 +77,7 @@ export default function ExpenseImportModal(props: Props) {
     controller.current = new AbortController();
     const { signal } = controller.current;
     setClassifying(false);
+    setClassifyingText('');
     setClassification('');
     setBusy(true);
     setError('');
@@ -92,16 +94,46 @@ export default function ExpenseImportModal(props: Props) {
     }
     if (!config.jevApiKeyConfigured || signal.aborted) return;
     setClassifying(true);
+    setClassifyingText('Jev 正在识别行程内外的「其他」账目…');
     try {
       const changes = await classifyBill(parsed, props.trip, signal);
       if (signal.aborted || !changes.size) return;
-      setBill({ ...parsed, lines: parsed.lines.map(item => {
+      setBill(prev => prev ? { ...prev, lines: prev.lines.map(item => {
         const category = changes.get(item.line);
         return category ? { ...item, expense: { ...item.expense, category } } : item;
-      }) });
+      }) } : prev);
       setClassification(`Jev 已为 ${changes.size} 笔账目补充分类，可逐笔编辑。`);
     } catch (e) {
       if (!signal.aborted) setClassification(`${e instanceof Error ? e.message : 'Jev 分类失败'}，可手动修改分类。`);
+    } finally {
+      if (!signal.aborted) setClassifying(false);
+    }
+  };
+
+  const reclassify = async (noteOverrides: Record<number, string>): Promise<number[] | undefined> => {
+    if (!bill || !config.jevApiKeyConfigured || classifying || busy) return;
+    controller.current?.abort();
+    controller.current = new AbortController();
+    const { signal } = controller.current;
+    setClassifying(true);
+    setClassifyingText('Jev 正在重新分类全部待导入账目…');
+    setClassification('');
+    try {
+      const changes = await classifyBill(bill, props.trip, signal, { mode: 'all', noteOverrides });
+      if (signal.aborted) return;
+      if (!changes.size) {
+        setClassification('Jev 已核对全部账目，当前分类无需调整。');
+        return [];
+      }
+      setBill(prev => prev ? { ...prev, lines: prev.lines.map(item => {
+        const category = changes.get(item.line);
+        return category ? { ...item, expense: { ...item.expense, category } } : item;
+      }) } : prev);
+      setClassification(`Jev 已重新分类 ${changes.size} 笔账目，可逐笔编辑。`);
+      return [...changes.keys()];
+    } catch (e) {
+      if (!signal.aborted) setClassification(`${e instanceof Error ? e.message : 'Jev 分类失败'}，可手动修改分类。`);
+      return undefined;
     } finally {
       if (!signal.aborted) setClassifying(false);
     }
@@ -123,7 +155,8 @@ export default function ExpenseImportModal(props: Props) {
         }} />
       {bill ? (
         <Preview {...props} bill={bill} busy={busy || classifying} setBusy={setBusy}
-          classification={classifying ? 'Jev 正在识别行程内外的「其他」账目…' : classification} />
+          jevConfigured={Boolean(config.jevApiKeyConfigured)} onReclassify={reclassify}
+          classification={classifying ? classifyingText : classification} />
       ) : (
         <Modal.Body className="p-5 space-y-4">
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-separator bg-surface-secondary p-6 text-center">
@@ -147,11 +180,13 @@ export default function ExpenseImportModal(props: Props) {
   );
 }
 
-function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, setBusy, classification }: Props & {
+function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, setBusy, classification, jevConfigured, onReclassify }: Props & {
   bill: BillPreview;
   classification: string;
   busy: boolean;
   setBusy: (busy: boolean) => void;
+  jevConfigured: boolean;
+  onReclassify: (noteOverrides: Record<number, string>) => Promise<number[] | undefined>;
 }) {
   const { lines, bookings, skipped, hasDates } = useMemo(() => reviewBill(bill, trip), [bill, trip]);
   const travelers = trip.travelers ?? [];
@@ -195,6 +230,26 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
     const next = { ...drafts };
     for (const { item, draft } of eligible) next[item.line] = { ...draft, selected: !all };
     setDrafts(next);
+  };
+  const triggerReclassify = async () => {
+    if (busy) return;
+    const noteOverrides = Object.fromEntries(
+      Object.entries(drafts).flatMap(([line, draft]) =>
+        draft.changes?.note !== undefined ? [[Number(line), draft.changes.note]] : []
+      )
+    );
+    const changedLines = await onReclassify(noteOverrides);
+    if (!changedLines?.length) return;
+    setDrafts(prev => {
+      const next = { ...prev };
+      for (const line of changedLines) {
+        const existing = next[line];
+        if (!existing?.changes || !('category' in existing.changes)) continue;
+        const { category: _removed, ...restChanges } = existing.changes;
+        next[line] = { ...existing, changes: restChanges };
+      }
+      return next;
+    });
   };
   const submit = async () => {
     if (busy || problem || !selected.length) return;
@@ -242,8 +297,16 @@ function Preview({ trip, myTravelerId, onRefreshRates, onImport, bill, busy, set
             {hasDates && <ToggleButton id="outside">行程外 {outside}</ToggleButton>}
             <ToggleButton id="selected">已选 {selected.length}</ToggleButton>
           </Segments>
-          {filter !== 'selected' && <Button type="button" size="sm" variant="ghost" className="text-accent"
-            isDisabled={!eligible.length} onPress={bulk}>{all ? '取消全选' : `全选可导入 ${eligible.length} 笔`}</Button>}
+          <div className="flex flex-wrap items-center gap-1">
+            {jevConfigured && lines.length > 0 && (
+              <Button type="button" size="sm" variant="ghost" className="text-accent"
+                isDisabled={busy} onPress={() => void triggerReclassify()}>
+                <Sparkles className="size-3.5" />Jev 重新分类
+              </Button>
+            )}
+            {filter !== 'selected' && <Button type="button" size="sm" variant="ghost" className="text-accent"
+              isDisabled={!eligible.length} onPress={bulk}>{all ? '取消全选' : `全选可导入 ${eligible.length} 笔`}</Button>}
+          </div>
         </div>
         {!visible.length && (
           <p className="py-10 text-center text-muted">

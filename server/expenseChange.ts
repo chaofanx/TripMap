@@ -1,7 +1,7 @@
 import { buildExpenseFromBooking, findUnrecordedBookedItems } from '../src/utils/expense.ts';
 import { splitAmountEqually } from '../src/utils/expenseSplit.ts';
 import type { TripExpense, TripPlan } from '../src/types/trip.ts';
-import type { ImportExpense } from '../src/types/expenseImport.ts';
+import type { ExpenseCategoryUpdate, ImportExpense } from '../src/types/expenseImport.ts';
 import { mutateTripData } from './storage.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { PrismaClient } from './generated/prisma/client';
@@ -88,6 +88,39 @@ export async function importExpenses(userId: string, tripId: string, rows: Impor
     }
     return expenses;
   });
+}
+
+export async function reclassifyExpenses(
+  userId: string, tripId: string, updates: ExpenseCategoryUpdate[], version: number
+) {
+  let error = '';
+  const result = await mutateTripData(userId, tripId, current => {
+    const trip = current as TripPlan;
+    const existing = trip.expenses ?? [];
+    const nextCategories = new Map(updates.map(item => [item.id, item.category]));
+    if (nextCategories.size !== updates.length) {
+      error = '存在重复账单编号，请刷新后重试';
+      return null;
+    }
+    let matched = 0;
+    const expenses = existing.map(expense => {
+      const category = nextCategories.get(expense.id);
+      if (!category) return expense;
+      matched++;
+      if (expense.category === category) return expense;
+      if (category === 'other') return { ...expense, category };
+      const { customIcon: _removed, ...rest } = expense;
+      return { ...rest, category };
+    });
+    if (matched !== nextCategories.size) {
+      error = '部分账单已变更或删除，请刷新后重试';
+      return null;
+    }
+    return { ...trip, expenses };
+  }, version);
+  if (error) return { ok: false as const, message: error };
+  if (!result.ok) return { ok: false as const, conflict: result.status === 409, message: result.message };
+  return { ok: true as const, trip: result.trip as TripPlan, previousVersion: version, version: result.version };
 }
 
 async function appendExpenses(

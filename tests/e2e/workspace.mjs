@@ -98,6 +98,7 @@ test('homepage preview, responsive workspace, arrival, autosave and booking expe
       assert.equal(imported.paidBy, 't2');
       assert.deepEqual(imported.splits, [{ travelerId: 't1', amount: 30.5 }]);
       assert.equal(saved.data.expenses.find(e => e.note === '小店 · 米线').category, 'food');
+      assert.equal(saved.data.expenses.find(e => e.note === '轮渡 · 船票').category, 'entertainment');
     } finally {
       await browser.close();
     }
@@ -591,8 +592,16 @@ async function checkWorkspace(page, password) {
 async function checkJevImport(page, date) {
   const calls = [];
   await page.route('**/api/bills/classify', route => {
-    calls.push(route.request().postDataJSON());
-    return route.fulfill({ json: { categories: ['food', 'transport'] } });
+    const body = route.request().postDataJSON();
+    calls.push(body);
+    if (calls.length === 1) return route.fulfill({ json: { categories: ['food', 'transport'] } });
+    if (calls.length === 2) return route.fulfill({ json: { categories: ['shopping', 'entertainment'] } });
+    return route.fulfill({ json: {
+      categories: body.descriptions.map(desc =>
+        desc === '小店 · 米线' ? 'food' : desc === '轮渡 · 船票' ? 'ticket' : 'other'),
+      confidences: body.descriptions.map(desc =>
+        desc === '小店 · 米线' ? 0.95 : desc === '轮渡 · 船票' ? 0.45 : 0.9),
+    } });
   });
   await page.goto(origin + '/trip/quanzhou/costs');
   await page.getByRole('button', { name: '导入账单', exact: true }).click();
@@ -607,14 +616,29 @@ async function checkJevImport(page, date) {
     ].join('\n')),
   });
   await modal.getByText(/Jev 已为 2 笔/).waitFor();
-  assert.deepEqual(calls, [{ descriptions: ['小店 · 米线', '轮渡 · 船票'] }]);
+  assert.deepEqual(calls[0], { descriptions: ['小店 · 米线', '轮渡 · 船票'] });
   await modal.getByText('餐饮', { exact: true }).waitFor();
-  await modal.getByText('行程外 1').click();
-  await modal.getByText('交通', { exact: true }).waitFor();
-  await modal.getByText('行程内 1').click();
+  await modal.getByRole('button', { name: 'Jev 重新分类' }).click();
+  await modal.getByText(/Jev 已重新分类 2 笔/).waitFor();
+  assert.deepEqual(calls[1], { descriptions: ['小店 · 米线', '轮渡 · 船票'] });
+  await modal.getByText('购物', { exact: true }).waitFor();
   await modal.getByText('全选可导入 1 笔').click();
-  await modal.getByRole('button', { name: '导入 1 笔' }).click();
+  await modal.getByText('行程外 1').click();
+  await modal.getByText('娱乐', { exact: true }).waitFor();
+  await modal.getByText('全选可导入 1 笔').click();
+  await modal.getByRole('button', { name: '导入 2 笔' }).click();
   await modal.waitFor({ state: 'hidden' });
+
+  await page.getByRole('button', { name: 'Jev 分类', exact: true }).click();
+  const reclassifyModal = page.getByRole('dialog', { name: 'Jev 重新分类账单' });
+  await reclassifyModal.getByRole('button', { name: /一键用 Jev 分类/ }).click();
+  await reclassifyModal.getByText(/低置信度 45% · 请核对/).waitFor();
+  await reclassifyModal.getByText(/置信度 95%/).waitFor();
+  await reclassifyModal.getByRole('button', { name: '应用 1 笔分类' }).click();
+  await reclassifyModal.waitFor({ state: 'hidden' });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await page.getByText(/小店 · 米线/).first().waitFor();
 }
 
 async function checkAssistantSearch(page) {

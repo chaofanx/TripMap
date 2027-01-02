@@ -27,3 +27,17 @@ export const expenseImportSchema = z.object({
   version: z.number().int().positive(),
   rows: z.array(importExpenseSchema).min(1).max(MAX_IMPORT_ROWS),
 });
+
+export const expenseReclassifyItemSchema = z.strictObject({
+  id,
+  category: expenseCategorySchema,
+});
+
+export type ExpenseCategoryUpdate = z.infer<typeof expenseReclassifyItemSchema>;
+
+export const expenseReclassifySchema = z.object({
+  tripId: id,
+  version: z.number().int().positive(),
+  updates: z.array(expenseReclassifyItemSchema).min(1).max(MAX_IMPORT_ROWS)
+    .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, '存在重复账单编号'),
+});

@@ -2,8 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { importExpenses, recordBookingExpenses, saveExpenseChange } from '@server/expenseChange.ts';
-import { expenseImportSchema, type ImportExpense } from '@/types/expenseImport.ts';
+import { importExpenses, reclassifyExpenses, recordBookingExpenses, saveExpenseChange } from '@server/expenseChange.ts';
+import {
+  expenseImportSchema,
+  expenseReclassifySchema,
+  type ExpenseCategoryUpdate,
+  type ImportExpense,
+} from '@/types/expenseImport.ts';
 import { saveMicroChange } from '@server/microChange.ts';
 import { getServerHeaders, getServerSession } from '@server/nextAuth.ts';
 import { getPrisma } from '@server/prismaClient.ts';
@@ -100,6 +105,22 @@ export async function importExpensesAction(tripId: string, rows: ImportExpense[]
   if (!parsed.success) return { ok: false as const, message: '导入账目信息无效，请核对后重试' };
   const result = await importExpenses(session.user.id, tripId, parsed.data.rows, version);
   if (result.ok) revalidateTrip(tripId);
+  return result;
+}
+
+export async function reclassifyExpensesAction(
+  tripId: string,
+  updates: ExpenseCategoryUpdate[],
+  version: number
+) {
+  const session = await getServerSession();
+  if (!session) return { ok: false as const, message: '请先登录' };
+  const rl = await checkRateLimit(await getServerHeaders(), 'expense-save', 120, 60_000);
+  if (!rl.allowed) return { ok: false as const, message: '操作过于频繁，请稍后再试' };
+  const parsed = expenseReclassifySchema.safeParse({ tripId, updates, version });
+  if (!parsed.success) return { ok: false as const, message: '分类变更信息无效，请刷新后重试' };
+  const result = await reclassifyExpenses(session.user.id, parsed.data.tripId, parsed.data.updates, parsed.data.version);
+  if (result.ok) revalidateTrip(parsed.data.tripId);
   return result;
 }
 

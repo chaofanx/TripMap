@@ -18,8 +18,14 @@ import { markHomeNeedsRefresh } from '@/utils/homeRefresh';
 import { mergeSharedFields } from '@/utils/tripSync';
 import { useTripWeather } from '@/hooks/useTripWeather';
 import { useTripActions } from '@/hooks/useTripActions';
-import { importExpensesAction, microChangeAction, recordBookingsAction, saveExpenseAction } from '@/actions/workspace';
-import type { ImportExpense } from '@/types/expenseImport';
+import {
+  importExpensesAction,
+  microChangeAction,
+  reclassifyExpensesAction,
+  recordBookingsAction,
+  saveExpenseAction,
+} from '@/actions/workspace';
+import type { ExpenseCategoryUpdate, ImportExpense } from '@/types/expenseImport';
 import { saveAmapConfig, saveSingleTripSnapshot } from '@/services/mapService';
 import type { AuthUser, OAuthProvider } from '@/services/authService';
 import type {
@@ -53,6 +59,7 @@ export interface TripWorkspaceContextValue {
   acceptRemote: (next: TripPlan, nextVersion: number) => void;
   recordBookings: (items: TripBookingItem[]) => Promise<void>;
   importExpenses: (rows: ImportExpense[]) => Promise<boolean>;
+  reclassifyExpenses: (updates: ExpenseCategoryUpdate[]) => Promise<boolean>;
   weather: ReturnType<typeof useTripWeather>;
   tripActions: ReturnType<typeof useTripActions>;
   toggleHotelCircle: (placeId: string, km: number) => void;
@@ -312,6 +319,7 @@ export function TripWorkspaceProvider({
     applyMicroChange: change => runSave(() => microChangeAction(change)),
     saveExpense: (previous, expense) => runSave(() => saveExpenseAction({ tripId: trip.id, previous, expense })),
     importExpenses: rows => runSave(version => importExpensesAction(trip.id, rows, version)),
+    reclassifyExpenses: updates => runSave(version => reclassifyExpensesAction(trip.id, updates, version)),
     recordBookings: async items => {
       const ok = await runSave(version => recordBookingsAction(trip.id, items.map(item => item.id), version));
       if (!ok) throw new Error('同步入账失败，请核对行程后重试');

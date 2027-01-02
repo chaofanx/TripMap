@@ -11,7 +11,11 @@ const input = z.strictObject({
   descriptions: z.array(z.string().trim().min(1).max(BILL_DESCRIPTION_LENGTH)
     .refine(text => !/https?:\/\/|@|\d{6,}/i.test(text))).min(1).max(BILL_CLASSIFICATION_BATCH),
 });
-const answer = z.object({ type: z.literal('choice'), choice: expenseCategorySchema });
+const answer = z.object({
+  type: z.literal('choice'),
+  choice: expenseCategorySchema,
+  confidence: z.number().min(0).max(1).optional(),
+});
 const criteria = {
   food: '餐饮、小吃、饮品和外卖',
   transport: '交通、打车、车船机票、租车、停车和加油',
@@ -55,8 +59,12 @@ export async function POST(req: Request) {
         return jsonResponse(502, { message: '请管理员检查 Jev 密钥和额度' });
       }
       const body = response.ok ? await response.json() : null;
-      const categories = descriptions.map((_, i) => answer.parse(body?.answers?.[`q${i}`]).choice);
-      return jsonResponse(200, { categories });
+      const parsedAnswers = descriptions.map((_, i) => answer.parse(body?.answers?.[`q${i}`]));
+      const categories = parsedAnswers.map(item => item.choice);
+      const confidences = parsedAnswers.every(item => typeof item.confidence === 'number')
+        ? parsedAnswers.map(item => item.confidence as number)
+        : undefined;
+      return jsonResponse(200, confidences ? { categories, confidences } : { categories });
     } catch {
       return jsonResponse(502, { message: 'Jev 分类超时或未返回有效结果' });
     }

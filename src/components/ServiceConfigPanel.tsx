@@ -753,7 +753,7 @@ export default function ServiceConfigPanel({
                     ? `已保存 ${config.jevApiKeyHint}，留空则不修改` : '填写后开启账单自动分类'}
                   className="w-full px-3 text-xs font-mono" />
                 <p className="text-xs text-muted leading-relaxed">
-                  所有成员共用额度。导入微信、支付宝账单时，行程内外归为「其他」的商户和商品描述会自动发给上方配置的服务，可能产生费用。
+                  所有成员共用额度。导入微信、支付宝账单时会自动分类「其他」项目；也可在导入预览和费用账本中一键用 Jev 重新分类（仅发送脱敏后的商户、备注或地点名）。
                   <a href="https://console.typesafe.ai/" target="_blank" rel="noreferrer"
                     className="text-accent underline">获取 TypeSafe 密钥</a>
                 </p>

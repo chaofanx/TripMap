@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { classifyBill } from '../src/services/billClassification.ts';
+import { classifyBill, classifyExistingExpenses } from '../src/services/billClassification.ts';
 import { parseBill } from '../src/utils/billImport.ts';
 import { reviewBill } from '../src/utils/billReview.ts';
 
@@ -120,6 +120,68 @@ test('Jev 仅发送行程内外未入账的其他类商户与商品，去重、�
   assert.equal(bill.lines[0].expense.note, '小店 · 米线 123456789');
   assert.equal((await classifyBill({ ...bill, source: 'excel' }, trip, signal)).size, 0);
   assert.deepEqual(calls, [['/api/bills/classify', { descriptions: ['小店 · 米线', '小店 · 未知'] }]]);
+});
+
+test('classifyBill 支持全量重分类（含 Excel 与备注覆盖）且默认不降级为其他', async t => {
+  const row = '2027-01-01 09:00:00,餐饮美食,小店,米线 123456789,支出,18,支付成功,78901234,/';
+  const bill = await csv([
+    wechat,
+    row,
+    row.replace('米线', '地铁卡').replace('1234,/', '1235,/'),
+    row.replace('米线', '未知').replace('1234,/', '1236,/'),
+  ].join('\n'));
+  const { signal } = new AbortController();
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([url, JSON.parse(init.body)]);
+    return Response.json({ categories: ['shopping', 'transport', 'other'] });
+  });
+  const changes = await classifyBill(
+    { ...bill, source: 'excel' },
+    { days: [{ date: '2027-01-01' }], expenses: [] },
+    signal,
+    { mode: 'all', noteOverrides: { 2: '文创店 · 伴手礼 987654321' } }
+  );
+  assert.deepEqual([...changes], [[2, 'shopping'], [3, 'transport']]);
+  assert.deepEqual(calls, [['/api/bills/classify', {
+    descriptions: ['文创店 · 伴手礼', '小店 · 地铁卡', '小店 · 未知'],
+  }]]);
+});
+
+test('classifyExistingExpenses 去重脱敏、支持地点名回退、透传置信度并控制是否降级为其他', async t => {
+  const expenses = [
+    { id: 'e1', category: 'other', amount: 20, date: '2027-01-01', time: '12:00', note: '老字号 · 牛肉面 12345678', createdAt: 1 },
+    { id: 'e2', category: 'food', amount: 30, date: '2027-01-01', time: '13:00', note: 'https://x.test 个人转账', createdAt: 2 },
+    { id: 'e3', category: 'other', amount: 50, date: '2027-01-01', time: '14:00', placeId: 'p1', createdAt: 3 },
+    { id: 'e4', category: 'other', amount: 10, date: '2027-01-01', time: '15:00', note: '1234567890', createdAt: 4 },
+  ];
+  const placeNames = new Map([['p1', '开元寺门票处']]);
+  const { signal } = new AbortController();
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push([url, JSON.parse(init.body)]);
+    return Response.json({
+      categories: ['food', 'other', 'ticket'],
+      confidences: [0.95, 0.42, 0.88],
+    });
+  });
+  const keepOther = await classifyExistingExpenses(expenses, signal, { placeNames });
+  assert.deepEqual([...keepOther], [
+    ['e1', { category: 'food', confidence: 0.95 }],
+    ['e3', { category: 'ticket', confidence: 0.88 }],
+  ]);
+  const allowDowngrade = await classifyExistingExpenses(expenses, signal, {
+    includeDowngradeToOther: true,
+    placeNames,
+  });
+  assert.deepEqual([...allowDowngrade], [
+    ['e1', { category: 'food', confidence: 0.95 }],
+    ['e2', { category: 'other', confidence: 0.42 }],
+    ['e3', { category: 'ticket', confidence: 0.88 }],
+  ]);
+  assert.deepEqual(calls[0], ['/api/bills/classify', {
+    descriptions: ['老字号 · 牛肉面', '个人转账', '开元寺门票处'],
+  }]);
 });
 
 test('不接受任意 CSV、加密压缩包或损坏的文件', async () => {

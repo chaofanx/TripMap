@@ -440,6 +440,14 @@ test('Jev only accepts bounded descriptions from members and matches typed choic
   assert.equal(request.headers.get('authorization'), 'Bearer gateway-key');
   assert.equal((await request.json()).model, 'custom/jev');
   assert.equal(request.redirect, 'error');
+  mockLlmFetch(() => Response.json({ answers: {
+    q0: { type: 'choice', choice: 'food', confidence: 0.92 },
+    q1: { type: 'choice', choice: 'other', confidence: 0.45 },
+  } }));
+  assert.deepEqual(await (await classify()).json(), {
+    categories: ['food', 'other'],
+    confidences: [0.92, 0.45],
+  });
   for (const status of [200, 401, 429, 500]) {
     mockLlmFetch(() => Response.json({ answers: { q0: { type: 'choice', choice: 'jev-only-key' } } }, { status }));
     const failure = await classify();
