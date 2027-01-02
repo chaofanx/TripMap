@@ -597,7 +597,7 @@ async function checkJevImport(page, date) {
   await page.goto(origin + '/trip/quanzhou/costs');
   await page.getByRole('button', { name: '导入账单', exact: true }).click();
   const modal = page.getByRole('dialog', { name: '导入账单' });
-  await modal.getByText(/自动发送给 TypeSafe Jev/).waitFor();
+  await modal.getByText(/自动发送给管理员配置的 Jev 服务/).waitFor();
   await modal.locator('input[type=file]').setInputFiles({
     name: 'bill.csv', mimeType: 'text/csv',
     buffer: Buffer.from([
@@ -635,6 +635,8 @@ async function checkAssistantSearch(page) {
   await page.locator('#service-llm-key').fill('fixture-llm');
   await page.locator('#service-llm-model').fill('fixture');
   await page.locator('#service-qianfan-key').fill('fixture-key-1234');
+  assert.equal(await page.locator('#service-jev-url').inputValue(), 'https://api.typesafe.ai/v1');
+  assert.equal(await page.locator('#service-jev-model').inputValue(), 'jev-1.16.0');
   await page.locator('#service-jev-key').fill('fixture-jev-5678');
   await save();
   await page.reload();
@@ -644,6 +646,19 @@ async function checkAssistantSearch(page) {
   assert.match(await page.locator('#service-qianfan-key').getAttribute('placeholder'), /••••1234/);
   assert.equal(await page.locator('#service-jev-key').inputValue(), '');
   assert.match(await page.locator('#service-jev-key').getAttribute('placeholder'), /••••5678/);
+  await page.locator('#service-jev-url').fill('https://gateway.example/ai/v1/');
+  await page.locator('#service-jev-model').fill('custom/jev');
+  await page.getByText('保存并应用', { exact: true }).click();
+  await page.getByText('更换 Jev 地址时，请重新填写或清除分类密钥', { exact: true }).first().waitFor();
+  await page.locator('#service-jev-key').fill('fixture-gateway-9012');
+  await save();
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await openSettings();
+  assert.equal(await page.locator('#service-jev-url').inputValue(), 'https://gateway.example/ai/v1');
+  assert.equal(await page.locator('#service-jev-model').inputValue(), 'custom/jev');
+  assert.match(await page.locator('#service-jev-key').getAttribute('placeholder'), /••••9012/);
+  await page.locator('#service-jev-model').fill('custom/jev-2');
   await save();
 
   const date = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
@@ -685,6 +700,8 @@ async function checkAssistantSearch(page) {
   await checkJevImport(page, date);
   await page.goto(origin + '/trip/quanzhou/plan');
   await openSettings();
+  assert.equal(await page.locator('#service-jev-model').inputValue(), 'custom/jev-2');
+  assert.match(await page.locator('#service-jev-key').getAttribute('placeholder'), /••••9012/);
   await page.getByText('清除搜索密钥', { exact: true }).click();
   await page.getByText('清除分类密钥', { exact: true }).click();
   await save();

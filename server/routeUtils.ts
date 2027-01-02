@@ -67,6 +67,8 @@ export function sanitizeConfigForClient(
     qianfanApiKeyConfigured: Boolean(cfg.qianfanApiKey),
     jevApiKeyConfigured: Boolean(cfg.jevApiKey),
     qianfanApiKeyHint: keyHint(cfg.qianfanApiKey),
+    jevBaseUrl: cfg.jevBaseUrl,
+    jevModel: cfg.jevModel,
     jevApiKeyHint: keyHint(cfg.jevApiKey),
     unsplashAccessKey: '',
     unsplashConfigured,

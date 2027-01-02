@@ -223,6 +223,8 @@ model AppConfig {
   llmBaseUrl        String   @default("")
   llmApiKey         String   @default("")
   qianfanApiKey     String   @default("")
+  jevBaseUrl        String   @default("https://api.typesafe.ai/v1")
+  jevModel          String   @default("jev-1.16.0")
   jevApiKey         String   @default("")
   llmModel          String   @default("")
   unsplashAccessKey String   @default("")

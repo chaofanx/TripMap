@@ -277,7 +277,12 @@ export async function saveServiceConfigAction(input: Record<string, unknown>) {
   if (!session) return { ok: false as const, message: '请先登录' };
 
   const parsed = configSchema.safeParse(input);
-  if (!parsed.success) return { ok: false as const, message: '配置格式无效' };
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === 'jevBaseUrl') return { ok: false as const, message: '请填写有效的 Jev HTTPS 基础地址，不含凭据、查询参数、片段或 /systemone' };
+    if (field === 'jevModel') return { ok: false as const, message: '请填写 1 至 300 个字符的 Jev 模型名称' };
+    return { ok: false as const, message: '配置格式无效' };
+  }
   const body = parsed.data;
   const isAdmin = session.user.role === 'admin';
 
@@ -293,6 +298,10 @@ export async function saveServiceConfigAction(input: Record<string, unknown>) {
   }
 
   const prev = await loadStoredConfig();
+  const jevBaseUrl = body.jevBaseUrl ?? prev.jevBaseUrl;
+  if (jevBaseUrl !== prev.jevBaseUrl && prev.jevApiKey && !body.jevApiKey && !body.clearJevApiKey) {
+    return { ok: false as const, message: '更换 Jev 地址时，请重新填写或清除分类密钥' };
+  }
   const nextConfig: StoredConfig = {
     ...prev,
     amapJsKey: body.amapJsKey !== undefined ? body.amapJsKey.trim() : prev.amapJsKey,
@@ -322,6 +331,8 @@ export async function saveServiceConfigAction(input: Record<string, unknown>) {
         ? body.llmApiKey.trim()
         : prev.llmApiKey,
     qianfanApiKey: body.clearQianfanApiKey ? '' : body.qianfanApiKey || prev.qianfanApiKey,
+    jevBaseUrl,
+    jevModel: body.jevModel ?? prev.jevModel,
     jevApiKey: body.clearJevApiKey ? '' : body.jevApiKey || prev.jevApiKey,
     unsplashAccessKey: body.clearUnsplashAccessKey
       ? ''

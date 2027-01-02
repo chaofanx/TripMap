@@ -12,6 +12,7 @@ import {
 import { createUserSession, internalEmail } from '../server/betterAuth.ts';
 import { enforceRateLimitResponse } from '../server/rateLimit.ts';
 import { sanitizeConfigForClient } from '../server/routeUtils.ts';
+import { configSchema } from '../server/schemas.ts';
 import { GET as amapRouteGet } from '../src/app/api/amap/route/route.ts';
 import { GET as amapTestGet } from '../src/app/api/amap/test/route.ts';
 import { POST as assistantChatPost } from '../src/app/api/assistant/chat/route.ts';
@@ -109,6 +110,8 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
     llmBaseUrl: 'https://api.example.com/v1',
     llmApiKey: 'llm-secret-3456',
     qianfanApiKey: 'qianfan-secret-2468',
+    jevBaseUrl: 'https://gateway.example/v1',
+    jevModel: 'custom/jev',
     jevApiKey: 'jev-secret-2537',
     llmModel: 'gpt-test',
     unsplashAccessKey: 'unsplash-secret-7890',
@@ -125,6 +128,8 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal(member.qianfanApiKeyHint, undefined);
   assert.equal(member.jevApiKeyConfigured, true);
   assert.equal(member.jevApiKeyHint, undefined);
+  assert.equal(member.jevBaseUrl, undefined);
+  assert.equal(member.jevModel, undefined);
   assert.equal('jevApiKey' in member, false);
   assert.equal(member.amapJsKey, 'js-public-key');
   assert.equal(member.amapSecurityCode, 'js-sec-code');
@@ -146,6 +151,8 @@ test('sanitizeConfigForClient never returns plaintext server-side API keys even 
   assert.equal('qianfanApiKey' in admin, false);
   assert.equal(admin.qianfanApiKeyHint, '••••2468');
   assert.equal(admin.jevApiKeyHint, '••••2537');
+  assert.equal(admin.jevBaseUrl, stored.jevBaseUrl);
+  assert.equal(admin.jevModel, stored.jevModel);
   assert.equal('jevApiKey' in admin, false);
   assert.equal(admin.amapWebServiceKeyHint, '••••1234');
   assert.equal(admin.airlabsApiKeyHint, '••••5678');
@@ -380,6 +387,17 @@ test('assistant search requires a session and the saved key, and returns only bo
   }
 });
 
+test('Jev config normalizes a gateway prefix and rejects invalid endpoints and model names', () => {
+  assert.deepEqual(configSchema.parse({
+    jevBaseUrl: ' https://Gateway.example/proxy/v1/// ', jevModel: ' custom/jev ',
+  }), { jevBaseUrl: 'https://gateway.example/proxy/v1', jevModel: 'custom/jev' });
+  for (const jevBaseUrl of ['', 'not a URL', 'http://gateway.example/v1', 'https://user:key@gateway.example',
+    'https://gateway.example/v1?token=key', 'https://gateway.example/#key', 'https://gateway.example/v1/systemone/']) {
+    assert.equal(configSchema.safeParse({ jevBaseUrl }).success, false);
+  }
+  for (const jevModel of [' ', 'a'.repeat(301)]) assert.equal(configSchema.safeParse({ jevModel }).success, false);
+});
+
 test('Jev only accepts bounded descriptions from members and matches typed choices by question ID', async t => {
   setupEnv();
   const { prisma } = await createTestDb(t);
@@ -390,6 +408,7 @@ test('Jev only accepts bounded descriptions from members and matches typed choic
   assert.equal((await classify(undefined, { origin })).status, 401);
   assert.equal((await classify(undefined, makeMemberHeaders({ origin: 'https://evil.example' }))).status, 403);
   for (const body of [{ descriptions, apiKey: 'override' }, { descriptions, amount: 11 },
+    { descriptions, baseUrl: 'https://override.example' }, { descriptions, model: 'override' },
     { descriptions: ['123456789'] }, { descriptions: ['a'.repeat(161)] }, { descriptions: Array(65).fill('a') }]) {
     assert.equal((await classify(body)).status, 400);
   }
@@ -413,6 +432,14 @@ test('Jev only accepts bounded descriptions from members and matches typed choic
   assert.equal(questions.q0.instructions.商户和商品描述, descriptions[0]);
   assert.deepEqual(Object.keys(questions.q0.criteria).sort(),
     ['entertainment', 'food', 'hotel', 'other', 'shopping', 'ticket', 'transport']);
+  await prisma.appConfig.update({ where: { id: 'default' }, data: {
+    jevBaseUrl: 'https://gateway.example/proxy/v1', jevModel: 'custom/jev', jevApiKey: 'gateway-key',
+  } });
+  assert.equal((await classify()).status, 200);
+  assert.equal(request.url, 'https://gateway.example/proxy/v1/systemone');
+  assert.equal(request.headers.get('authorization'), 'Bearer gateway-key');
+  assert.equal((await request.json()).model, 'custom/jev');
+  assert.equal(request.redirect, 'error');
   for (const status of [200, 401, 429, 500]) {
     mockLlmFetch(() => Response.json({ answers: { q0: { type: 'choice', choice: 'jev-only-key' } } }, { status }));
     const failure = await classify();

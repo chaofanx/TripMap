@@ -443,6 +443,8 @@ export interface AmapConfig {
   llmApiKeyConfigured?: boolean;
   llmApiKeyHint?: string;
   qianfanApiKey?: string;
+  jevBaseUrl?: string;
+  jevModel?: string;
   jevApiKey?: string;
   clearQianfanApiKey?: boolean;
   clearJevApiKey?: boolean;

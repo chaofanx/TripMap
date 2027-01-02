@@ -25,6 +25,8 @@ export interface StoredConfig {
   llmBaseUrl?: string;
   llmApiKey?: string;
   qianfanApiKey: string;
+  jevBaseUrl: string;
+  jevModel: string;
   jevApiKey: string;
   llmModel?: string;
   unsplashAccessKey: string;
@@ -39,6 +41,8 @@ const DEFAULT_CONFIG: StoredConfig = {
   llmBaseUrl: '',
   llmApiKey: '',
   qianfanApiKey: '',
+  jevBaseUrl: 'https://api.typesafe.ai/v1',
+  jevModel: 'jev-1.16.0',
   jevApiKey: '',
   llmModel: '',
   unsplashAccessKey: '',
@@ -565,6 +569,8 @@ export async function loadStoredConfig(): Promise<StoredConfig> {
     llmBaseUrl: row.llmBaseUrl,
     llmApiKey: row.llmApiKey,
     qianfanApiKey: row.qianfanApiKey,
+    jevBaseUrl: row.jevBaseUrl,
+    jevModel: row.jevModel,
     jevApiKey: row.jevApiKey,
     llmModel: row.llmModel,
     unsplashAccessKey: row.unsplashAccessKey,
@@ -585,6 +591,8 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       qianfanApiKey: nextConfig.qianfanApiKey,
+      jevBaseUrl: nextConfig.jevBaseUrl,
+      jevModel: nextConfig.jevModel,
       jevApiKey: nextConfig.jevApiKey,
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',
@@ -598,6 +606,8 @@ export async function saveStoredConfig(nextConfig: StoredConfig): Promise<void> 
       llmBaseUrl: nextConfig.llmBaseUrl || '',
       llmApiKey: nextConfig.llmApiKey || '',
       qianfanApiKey: nextConfig.qianfanApiKey,
+      jevBaseUrl: nextConfig.jevBaseUrl,
+      jevModel: nextConfig.jevModel,
       jevApiKey: nextConfig.jevApiKey,
       llmModel: nextConfig.llmModel || '',
       unsplashAccessKey: nextConfig.unsplashAccessKey || '',

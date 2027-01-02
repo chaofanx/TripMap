@@ -100,7 +100,8 @@ pnpm dev
 - **航班时刻**：选填 AirLabs 或 Aviationstack API Key；查询结果为计划时刻，实际以航司为准。
 - **LLM 模型**：配置兼容 OpenAI Responses API 的 `base_url`、`api_key` 与模型（`/v1/models`、`/v1/responses`）。助手需要流式输出和函数调用；小票、车票等结构化识别需要 JSON 模式，截图识别还需图片输入能力。
 - **联网搜索**：在「LLM 模型」选填[百度千帆搜索 API Key](https://cloud.baidu.com/doc/qianfan/s/nmweljpt3)。可在助手中查攻略，或从当日设置打开「发现附近活动」「行程巡检」。补全空档时助手也会尝试联网核对活动和景区公告。搜索词可能包含城市、日期和景点名，所有成员共用额度，逐站巡检可能产生多次调用。请对照来源确认场次、预约和临时变更。
-- **账单分类**：在「LLM 模型」填写独立的 [TypeSafe Jev 密钥](https://console.typesafe.ai/) 后，选择微信或支付宝账单就会自动分类，所有成员共用额度。查重后，行程内外归为「其他」的商户和商品描述会发送给 TypeSafe，文字可能包含个人姓名。原文件留在本机。确认导入前可以修改分类。
+- **账单分类**：在「LLM 模型」下的 Jev 设置中填写独立的 [TypeSafe 密钥](https://console.typesafe.ai/)。默认地址为 `https://api.typesafe.ai/v1`，模型为 `jev-1.16.0`。可手填模型名称和兼容 [System One](https://docs.typesafe.ai/api/system-one) 的 HTTPS 基础地址，系统自动追加 `/systemone`。更换地址时请重新填写或清除密钥。
+  启用后，选择微信或支付宝账单就会自动分类，所有成员共用额度。查重后，行程内外归为「其他」的商户和商品描述会发送给配置的服务，文字可能包含个人姓名。原文件留在本机。确认导入前可以修改分类。
 - **封面图**：默认尝试维基百科 / Wikimedia；选填 Unsplash Access Key，之后回退至高德 POI 或默认占位图。
 
 服务端密钥存储在数据库，前端仅显示是否配置和提示；高德浏览器 SDK 所需的 JS Key、安全密钥例外。第三方额度与访问条件以服务商为准。

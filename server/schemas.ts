@@ -145,6 +145,16 @@ export const tripShareUpdateSchema = z.object({
   regenerate: z.boolean().optional(),
 });
 
+export const jevBaseUrlSchema = z.url({ normalize: true }).max(2048)
+  .transform(value => value.replace(/\/+$/, ''))
+  .refine(value => {
+    const url = new URL(value);
+    const local = process.env.NODE_ENV !== 'production' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    return (url.protocol === 'https:' || (local && url.protocol === 'http:')) &&
+      !url.username && !url.password && !/[?#]/.test(value) && !url.pathname.endsWith('/systemone');
+  });
+
 export const configSchema = z.object({
   amapWebServiceKey: shortText.optional(),
   clearAmapWebServiceKey: z.boolean().optional(),
@@ -159,6 +169,8 @@ export const configSchema = z.object({
   llmApiKey: z.string().max(512).optional(),
   clearLlmApiKey: z.boolean().optional(),
   qianfanApiKey: z.string().trim().max(512).optional(),
+  jevBaseUrl: jevBaseUrlSchema.optional(),
+  jevModel: z.string().trim().min(1).max(300).optional(),
   jevApiKey: z.string().trim().max(512).optional(),
   clearQianfanApiKey: z.boolean().optional(),
   clearJevApiKey: z.boolean().optional(),

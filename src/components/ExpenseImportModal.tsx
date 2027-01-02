@@ -137,7 +137,7 @@ export default function ExpenseImportModal(props: Props) {
           </a>
           <p className="flex gap-2 leading-5 text-muted"><ShieldCheck className="size-4 shrink-0 mt-0.5" />
             <span>原文件仅在本机读取。{config.jevApiKeyConfigured &&
-              '选择微信或支付宝账单后，行程内外归为「其他」的商户和商品描述会自动发送给 TypeSafe Jev 分类，可能包含个人姓名。'}
+              '选择微信或支付宝账单后，行程内外归为「其他」的商户和商品描述会自动发送给管理员配置的 Jev 服务，可能包含个人姓名。'}
               确认导入后，行程成员可看到勾选的费用和备注。</span>
           </p>
           {error && <p role="alert" className="text-danger">{error}</p>}

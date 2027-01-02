@@ -62,6 +62,8 @@ export default function ServiceConfigPanel({
   const [llmBaseUrl, setLlmBaseUrl] = useState(config.llmBaseUrl || '');
   const [llmKeyInput, setLlmKeyInput] = useState('');
   const [qianfanKey, setQianfanKey] = useState('');
+  const [jevBaseUrl, setJevBaseUrl] = useState(config.jevBaseUrl ?? '');
+  const [jevModel, setJevModel] = useState(config.jevModel ?? '');
   const [jevKey, setJevKey] = useState('');
   const [clearQianfan, setClearQianfan] = useState(false);
   const [clearJev, setClearJev] = useState(false);
@@ -211,6 +213,8 @@ export default function ServiceConfigPanel({
         ...(llmKeyInput.trim() ? { llmApiKey: llmKeyInput.trim() } : {}),
         ...(clearLlmKey && !llmKeyInput.trim() ? { clearLlmApiKey: true } : {}),
         ...(qianfanKey.trim() ? { qianfanApiKey: qianfanKey.trim() } : {}),
+        jevBaseUrl: jevBaseUrl.trim(),
+        jevModel: jevModel.trim(),
         ...(jevKey.trim() ? { jevApiKey: jevKey.trim() } : {}),
         ...(clearQianfan ? { clearQianfanApiKey: true } : {}),
         ...(clearJev ? { clearJevApiKey: true } : {}),
@@ -719,9 +723,22 @@ export default function ServiceConfigPanel({
               </div>
 
               <div className="border-t border-separator pt-3 space-y-2">
+                <h3 className="text-sm font-semibold text-foreground">Jev 账单分类（选填）</h3>
+                <p className="text-xs text-muted leading-relaxed">
+                  默认使用 TypeSafe 官方服务。自定义服务需兼容 System One API，系统会在基础地址后追加 /systemone。
+                  更换地址时请重新填写或清除分类密钥。
+                </p>
+                <label htmlFor="service-jev-url" className="block text-xs font-semibold text-foreground">Jev base_url</label>
+                <Input id="service-jev-url" type="url" autoComplete="off" value={jevBaseUrl}
+                  onChange={e => setJevBaseUrl(e.target.value)} maxLength={2048}
+                  className="w-full px-3 text-xs font-mono" />
+                <label htmlFor="service-jev-model" className="block text-xs font-semibold text-foreground">Jev 模型名称</label>
+                <Input id="service-jev-model" type="text" autoComplete="off" value={jevModel}
+                  onChange={e => setJevModel(e.target.value)} maxLength={300}
+                  className="w-full px-3 text-xs font-mono" />
                 <div className="flex items-center justify-between">
                   <label htmlFor="service-jev-key" className="text-xs font-semibold text-foreground">
-                    TypeSafe Jev 账单分类 API Key（选填）
+                    Jev API Key
                   </label>
                   {config.jevApiKeyConfigured && (
                     <Button variant="danger-soft" size="sm" type="button" className="text-[11px]"
@@ -736,9 +753,9 @@ export default function ServiceConfigPanel({
                     ? `已保存 ${config.jevApiKeyHint}，留空则不修改` : '填写后开启账单自动分类'}
                   className="w-full px-3 text-xs font-mono" />
                 <p className="text-xs text-muted leading-relaxed">
-                  所有成员共用额度。导入微信、支付宝账单时，行程内外归为「其他」的商户和商品描述会自动发给 TypeSafe，可能产生费用。
+                  所有成员共用额度。导入微信、支付宝账单时，行程内外归为「其他」的商户和商品描述会自动发给上方配置的服务，可能产生费用。
                   <a href="https://console.typesafe.ai/" target="_blank" rel="noreferrer"
-                    className="text-accent underline">获取密钥</a>
+                    className="text-accent underline">获取 TypeSafe 密钥</a>
                 </p>
               </div>
 
